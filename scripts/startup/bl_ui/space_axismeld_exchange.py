@@ -503,8 +503,8 @@ class _ExportScene:
         return {'FINISHED'}
 
 
-class AXISMELD_OT_export_maya(_ExportScene, bpy.types.Operator):
-    bl_idname = 'axismeld.export_maya'
+class EXPORT_SCENE_OT_axismeld_export_maya(_ExportScene, bpy.types.Operator):
+    bl_idname = 'export_scene.axismeld_export_maya'
     bl_label = 'Export Maya Scene'
     bl_description = 'Export through the local Maya installation without replacing existing files'
     _scene_ext = '.ma'
@@ -517,8 +517,8 @@ class AXISMELD_OT_export_maya(_ExportScene, bpy.types.Operator):
         return '.' + self.format.lower()
 
 
-class AXISMELD_OT_export_max(_ExportScene, bpy.types.Operator):
-    bl_idname = 'axismeld.export_max'
+class EXPORT_SCENE_OT_axismeld_export_max(_ExportScene, bpy.types.Operator):
+    bl_idname = 'export_scene.axismeld_export_max'
     bl_label = 'Export 3ds Max Scene'
     bl_description = 'Export through local 3ds Max without replacing existing files'
     _scene_ext = '.max'
@@ -578,8 +578,8 @@ class _ImportScene:
         return {'FINISHED'}
 
 
-class AXISMELD_OT_import_maya(_ImportScene, bpy.types.Operator):
-    bl_idname = 'axismeld.import_maya'
+class IMPORT_SCENE_OT_axismeld_import_maya(_ImportScene, bpy.types.Operator):
+    bl_idname = 'import_scene.axismeld_import_maya'
     bl_label = 'Import Maya Scene'
     bl_description = 'Import only trusted Maya scenes. External references may be loaded'
     bl_options = {'UNDO'}
@@ -588,8 +588,8 @@ class AXISMELD_OT_import_maya(_ImportScene, bpy.types.Operator):
     filter_glob: StringProperty(default='*.ma;*.mb', options={'HIDDEN'})
 
 
-class AXISMELD_OT_import_max(_ImportScene, bpy.types.Operator):
-    bl_idname = 'axismeld.import_max'
+class IMPORT_SCENE_OT_axismeld_import_max(_ImportScene, bpy.types.Operator):
+    bl_idname = 'import_scene.axismeld_import_max'
     bl_label = 'Import 3ds Max Scene'
     bl_description = 'Import only trusted 3ds Max scenes. External references may be loaded'
     bl_options = {'UNDO'}
@@ -599,16 +599,16 @@ class AXISMELD_OT_import_max(_ImportScene, bpy.types.Operator):
 
 
 def _import_menu(self, context):
-    self.layout.operator('axismeld.import_maya', text=_t(context, 'Maya Scene (.ma, .mb)', 'Maya 场景 (.ma, .mb)'),
+    self.layout.operator('import_scene.axismeld_import_maya', text=_t(context, 'Maya Scene (.ma, .mb)', 'Maya 场景 (.ma, .mb)'),
                          translate=False)
-    self.layout.operator('axismeld.import_max', text=_t(context, '3ds Max Scene (.max)', '3ds Max 场景 (.max)'),
+    self.layout.operator('import_scene.axismeld_import_max', text=_t(context, '3ds Max Scene (.max)', '3ds Max 场景 (.max)'),
                          translate=False)
 
 
 def _export_menu(self, context):
     for kind, label in (('MA', 'Maya ASCII (.ma)'), ('MB', 'Maya Binary (.mb)')):
-        self.layout.operator('axismeld.export_maya', text=label, translate=False).format = kind
-    self.layout.operator('axismeld.export_max', text=_t(context, '3ds Max Scene (.max)', '3ds Max 场景 (.max)'),
+        self.layout.operator('export_scene.axismeld_export_maya', text=label, translate=False).format = kind
+    self.layout.operator('export_scene.axismeld_export_max', text=_t(context, '3ds Max Scene (.max)', '3ds Max 场景 (.max)'),
                          translate=False)
 
 
@@ -623,12 +623,12 @@ def register_props():
         ('*', _PATCH[2]): '重开可信原件，仅将修改过的对象写入新文件',
         (operator, 'Export Maya Scene'): '导出 Maya 场景',
         (operator, 'Import Maya Scene'): '导入 Maya 场景',
-        ('*', AXISMELD_OT_export_maya.bl_description): '通过本机 Maya 导出，不覆盖已有文件',
-        ('*', AXISMELD_OT_import_maya.bl_description): '只导入可信的 Maya 场景，可能加载外部引用',
+        ('*', EXPORT_SCENE_OT_axismeld_export_maya.bl_description): '通过本机 Maya 导出，不覆盖已有文件',
+        ('*', IMPORT_SCENE_OT_axismeld_import_maya.bl_description): '只导入可信的 Maya 场景，可能加载外部引用',
         (operator, 'Export 3ds Max Scene'): '导出 3ds Max 场景',
         (operator, 'Import 3ds Max Scene'): '导入 3ds Max 场景',
-        ('*', AXISMELD_OT_export_max.bl_description): '通过本机 3ds Max 导出，不覆盖已有文件',
-        ('*', AXISMELD_OT_import_max.bl_description): '只导入可信的 3ds Max 场景，可能加载外部引用',
+        ('*', EXPORT_SCENE_OT_axismeld_export_max.bl_description): '通过本机 3ds Max 导出，不覆盖已有文件',
+        ('*', IMPORT_SCENE_OT_axismeld_import_max.bl_description): '只导入可信的 3ds Max 场景，可能加载外部引用',
     }})
     bpy.types.TOPBAR_MT_file_import.append(_import_menu)
     bpy.types.TOPBAR_MT_file_export.append(_export_menu)
@@ -640,4 +640,4 @@ def unregister_props():
     bpy.app.translations.unregister(__name__)
 
 
-classes = (AXISMELD_OT_import_maya, AXISMELD_OT_export_maya, AXISMELD_OT_import_max, AXISMELD_OT_export_max)
+classes = (IMPORT_SCENE_OT_axismeld_import_maya, EXPORT_SCENE_OT_axismeld_export_maya, IMPORT_SCENE_OT_axismeld_import_max, EXPORT_SCENE_OT_axismeld_export_max)

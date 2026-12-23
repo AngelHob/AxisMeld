@@ -72,8 +72,8 @@ def _members(collection):
     return tuple(sorted((obj.session_uid, obj.name) for obj in collection.all_objects))
 
 
-class AXISMELD_OT_current_asset(bpy.types.Operator):
-    bl_idname = 'axismeld.current_asset'
+class OBJECT_OT_axismeld_current_asset(bpy.types.Operator):
+    bl_idname = 'object.axismeld_current_asset'
     bl_label = 'Set Current Asset'
     bl_options = {'INTERNAL'}
 
@@ -123,8 +123,8 @@ class AXISMELD_OT_current_asset(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_asset_members(bpy.types.Operator):
-    bl_idname = 'axismeld.asset_members'
+class OBJECT_OT_axismeld_asset_members(bpy.types.Operator):
+    bl_idname = 'object.axismeld_asset_members'
     bl_label = 'Asset Members'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -250,5 +250,5 @@ def _selected(context):
     return _view(context) and bool(context.selected_objects)
 
 
-classes = (AXISMELD_OT_current_asset, AXISMELD_OT_asset_members)
+classes = (OBJECT_OT_axismeld_current_asset, OBJECT_OT_axismeld_asset_members)
 COMMAND_POLLS = {key: _selected if key.startswith(('asset.add_', 'asset.remove_')) else _view for key in COMMANDS}

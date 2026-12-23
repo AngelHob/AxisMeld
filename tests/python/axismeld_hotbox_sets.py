@@ -189,7 +189,7 @@ def suite():
             assert bpy.ops.screen.screenshot(filepath=str(shot)) == {'FINISHED'} and shot.stat().st_size
         if command == sets.EDITOR:
             with override():
-                assert bpy.ops.axismeld.set_editor(source=menubar_runtime.source_token(C),
+                assert bpy.ops.object.axismeld_set_editor(source=menubar_runtime.source_token(C),
                                                    action='CLOSE') == {'FINISHED'}
             yield from settle(18)
             assert not area.spaces.active.show_region_ui or sidebar.active_panel_category != 'Sets'
@@ -211,7 +211,7 @@ def suite():
     yield from send(sets.CREATE, 'ESC', 'object-create-cancel')
     with override():
         assert not quick_sets.rows(C.scene) and tuple(cube.users_collection) == before
-        assert bpy.ops.axismeld.quick_set(action='CREATE', name=label,
+        assert bpy.ops.object.axismeld_quick_set(action='CREATE', name=label,
                                           source=menubar_runtime.source_token(C)) == {'FINISHED'}
         token, = [r[0] for r in quick_sets.rows(C.scene)]
         private.add(token)
@@ -241,7 +241,7 @@ def suite():
     yield from send(sets.CREATE, 'ESC', 'mesh-create-cancel')
     with override():
         assert not component_sets.rows(C)
-        assert bpy.ops.axismeld.component_set(action='CREATE', name=label,
+        assert bpy.ops.mesh.axismeld_component_set(action='CREATE', name=label,
                                               source=menubar_runtime.source_token(C)) == {'FINISHED'}
         row, = component_sets.rows(C)
         private.add(row[0])

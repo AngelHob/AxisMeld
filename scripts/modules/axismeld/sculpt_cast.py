@@ -125,8 +125,8 @@ def _assign(group, count, weights):
         start = end
 
 
-class AXISMELD_OT_sculpt_cast(bpy.types.Operator):
-    bl_idname = 'axismeld.sculpt_cast'
+class OBJECT_OT_axismeld_sculpt_cast(bpy.types.Operator):
+    bl_idname = 'object.axismeld_sculpt_cast'
     bl_label = 'Sphere Cast with Empty Controller'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -256,4 +256,4 @@ class AXISMELD_OT_sculpt_cast(bpy.types.Operator):
 COMMAND_POLLS = {
     key: (lambda context, command=key: available(context, command)[0]) for key in _COMMANDS
 }
-classes = (AXISMELD_OT_sculpt_cast,)
+classes = (OBJECT_OT_axismeld_sculpt_cast,)

@@ -77,12 +77,12 @@ def run(context, command):
     if not source:
         return {'CANCELLED'}
     if command == EDITOR:
-        return bpy.ops.axismeld.set_editor('INVOKE_DEFAULT', source=source)
+        return bpy.ops.object.axismeld_set_editor('INVOKE_DEFAULT', source=source)
     if route == 'POSE':
         try:
             owners = pose_sets.signature(context)
         except set_management.SetError:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.pose_set('EXEC_DEFAULT', True, action='CREATE', source=source, owners=owners)
-    create = bpy.ops.axismeld.component_set if route == 'COMPONENT' else bpy.ops.axismeld.quick_set
+        return bpy.ops.pose.axismeld_pose_set('EXEC_DEFAULT', True, action='CREATE', source=source, owners=owners)
+    create = bpy.ops.mesh.axismeld_component_set if route == 'COMPONENT' else bpy.ops.object.axismeld_quick_set
     return create('INVOKE_DEFAULT', action='CREATE', source=source)

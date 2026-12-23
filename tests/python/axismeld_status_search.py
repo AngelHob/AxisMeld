@@ -100,7 +100,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(8)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(18)
     assert layout.is_maya(context)
     area, = (a for a in win.screen.areas if a.type == 'VIEW_3D')
@@ -271,7 +271,7 @@ def suite():
         bpy.utils.unregister_class(WM_OT_status_test_probe)
     win.workspace = original
     yield from wait(14)
-    assert not layout.is_maya(context) and not bpy.ops.axismeld.status_search.poll()
+    assert not layout.is_maya(context) and not bpy.ops.wm.axismeld_status_search.poll()
     print('AXISMELD_STATUS_SEARCH_PASS', flush=True)
 
 

@@ -155,7 +155,7 @@ def suite():
         record('safe', state=safe)
         attrs = safe['stable']['attrs']
         assert sorted(attrs['FACE']) == [i for i in range(100, 114) if i != 106]
-        assert last in {'AXISMELD_OT_m3_delete_components', 'axismeld.m3_delete_components'}, last
+        assert last in {'MESH_OT_axismeld_m3_delete_components', 'mesh.axismeld_m3_delete_components'}, last
     scope = tuple(i for i, tag in enumerate(attrs['FACE']) if tag in (100, 101, 107, 108))
     with context():
         assert C.space_data.axismeld_restore_faces(scope)
@@ -175,7 +175,7 @@ def suite():
         assert bpy.ops.screen.screenshot(filepath=str(ROOT/'target.png')) == {'FINISHED'}
 
     calls = []
-    code = AXISMELD_OT_m3_delete_components.execute.__code__
+    code = MESH_OT_axismeld_m3_delete_components.execute.__code__
 
     def trace(frame, event, value):
         if frame.f_code is code and event in ('call', 'return'):
@@ -246,7 +246,7 @@ if __name__ == '__main__':
     import bpy
 
     ROUTE, window, helper, MODE, flag = sys.argv[-5:]
-    from axismeld.modeling_common_ops import AXISMELD_OT_m3_delete_components
+    from axismeld.modeling_common_ops import MESH_OT_axismeld_m3_delete_components
     assert flag == 'filtered' and MODE in ('baseline', 'candidate', 'safe')
     directory = str(Path(helper).parent)
     sys.path.insert(0, directory)

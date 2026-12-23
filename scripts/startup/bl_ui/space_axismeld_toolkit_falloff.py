@@ -29,8 +29,8 @@ def _stamp(context):
                  context.mode, owners, symmetry._world(context), soft.global_enabled(context)))
 
 
-class AXISMELD_OT_toolkit_falloff(bpy.types.Operator):
-    bl_idname = 'axismeld.toolkit_falloff'
+class VIEW3D_OT_axismeld_toolkit_falloff(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_toolkit_falloff'
     bl_label = 'Modeling Toolkit'
     bl_options = {'INTERNAL'}
 
@@ -210,7 +210,7 @@ def draw(layout, context, token, edit):
         cell = row.row(align=True)
         cell.operator_context = 'EXEC_DEFAULT'
         cell.enabled = ok
-        op = cell.operator(AXISMELD_OT_toolkit_falloff.bl_idname, text=label, icon=icon,
+        op = cell.operator(VIEW3D_OT_axismeld_toolkit_falloff.bl_idname, text=label, icon=icon,
                            translate=False, depress=active)
         op.command, op.token, op.stamp, op.hint = key, token, stamp, hint
 
@@ -219,4 +219,4 @@ def draw(layout, context, token, edit):
         _mirror_controls(layout, context, button, reading)
 
 
-classes = (AXISMELD_OT_toolkit_falloff,)
+classes = (VIEW3D_OT_axismeld_toolkit_falloff,)

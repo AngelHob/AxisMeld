@@ -51,7 +51,7 @@ def _objects(context):
     # Selection outside Local View (for example via the Outliner) also counts.
     if not any(obj.select_get(view_layer=layer) for obj in layer.objects):
         return _toggle() if local else {'FINISHED'}
-    load = bpy.ops.axismeld.isolate_members
+    load = bpy.ops.view3d.axismeld_isolate_members
     if not local or not load.poll():
         return {'CANCELLED'}
     return load('EXEC_DEFAULT', False, action='LOAD')

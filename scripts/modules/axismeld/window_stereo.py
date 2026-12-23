@@ -70,10 +70,10 @@ def run(context, key):
     if not target(context, key):
         return {'CANCELLED'}
     if key == PREVIEW:
-        return bpy.ops.axismeld.stereo_eye_preview('INVOKE_DEFAULT', False)
+        return bpy.ops.object.axismeld_stereo_eye_preview('INVOKE_DEFAULT', False)
     if key == LAYER:
-        return bpy.ops.axismeld.stereo_camera_set('INVOKE_DEFAULT', True)
-    return bpy.ops.axismeld.stereo_editor('INVOKE_DEFAULT', False, group=key == MULTI)
+        return bpy.ops.object.axismeld_stereo_camera_set('INVOKE_DEFAULT', True)
+    return bpy.ops.object.axismeld_stereo_editor('INVOKE_DEFAULT', False, group=key == MULTI)
 
 
 def _preview_camera(context):
@@ -125,8 +125,8 @@ def _open_eye(context, eye):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_stereo_eye_preview(bpy.types.Operator):
-    bl_idname = 'axismeld.stereo_eye_preview'
+class OBJECT_OT_axismeld_stereo_eye_preview(bpy.types.Operator):
+    bl_idname = 'object.axismeld_stereo_eye_preview'
     bl_label = 'New Stereo Eye Preview Window'
     bl_options = {'INTERNAL'}
 
@@ -183,8 +183,8 @@ def _camera_sets():
     return result
 
 
-class AXISMELD_OT_stereo_camera_set(bpy.types.Operator):
-    bl_idname = 'axismeld.stereo_camera_set'
+class OBJECT_OT_axismeld_stereo_camera_set(bpy.types.Operator):
+    bl_idname = 'object.axismeld_stereo_camera_set'
     bl_label = 'Stereo Camera Collections'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -302,8 +302,8 @@ class AXISMELD_OT_stereo_camera_set(bpy.types.Operator):
 
 
 
-class AXISMELD_OT_stereo_editor(bpy.types.Operator):
-    bl_idname = 'axismeld.stereo_editor'
+class OBJECT_OT_axismeld_stereo_editor(bpy.types.Operator):
+    bl_idname = 'object.axismeld_stereo_editor'
     bl_label = 'Stereo Camera Settings'
     bl_options = {'INTERNAL'}
 
@@ -350,4 +350,4 @@ class AXISMELD_OT_stereo_editor(bpy.types.Operator):
                                '摄影机选择已变化，请重新打开设置。'), icon='INFO', translate=False)
 
 
-classes = (AXISMELD_OT_stereo_editor, AXISMELD_OT_stereo_eye_preview, AXISMELD_OT_stereo_camera_set)
+classes = (OBJECT_OT_axismeld_stereo_editor, OBJECT_OT_axismeld_stereo_eye_preview, OBJECT_OT_axismeld_stereo_camera_set)

@@ -84,7 +84,7 @@ class AnimationRenderMenuTests(unittest.TestCase):
                 expected = [(operator, vars(properties))]
                 # Only Object Mode wraps factory Shift+S; the native fallback stays second.
                 if (mode, key) == ('Object Mode', 'S'):
-                    expected.insert(0, ('axismeld.key_mark_menu', {}))
+                    expected.insert(0, ('anim.axismeld_key_mark_menu', {}))
                 self.assertEqual(bindings, expected, (mode, key))
             self.assertIn(('anim.keyframe_insert_by_name', {'type': 'S', 'value': 'PRESS'},
                            {'properties': [('type', 'LocRotScale')]}), items)

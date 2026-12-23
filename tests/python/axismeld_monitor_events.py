@@ -136,7 +136,7 @@ def detached_targets():
                   if (Path(path) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from settle()
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(15)
     assert main.workspace.get('axismeld_maya_layout')
     workspace = main.workspace

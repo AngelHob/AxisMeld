@@ -36,8 +36,8 @@ def write(extension, operator, **options):
     print(extension, path.stat().st_size, flush=True)
 
 
-write("ma", bpy.ops.axismeld.export_maya)
-write("mb", bpy.ops.axismeld.export_maya)
+write("ma", bpy.ops.export_scene.axismeld_export_maya)
+write("mb", bpy.ops.export_scene.axismeld_export_maya)
 write("fbx", bpy.ops.export_scene.fbx, add_leaf_bones=False, apply_unit_scale=True,
       axis_forward="-Z", axis_up="Y", path_mode="COPY", embed_textures=True, bake_anim=True,
       bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False, bake_anim_simplify_factor=0)

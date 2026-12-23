@@ -76,8 +76,8 @@ def _caption(name, limit):
     return name[:limit - tail - 1] + '…' + name[-tail:]
 
 
-class AXISMELD_OT_browse_recent_project(bpy.types.Operator):
-    bl_idname = 'axismeld.browse_recent_project'
+class WM_OT_axismeld_browse_recent_project(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_browse_recent_project'
     bl_label = 'Browse Recent Project'
     bl_description = 'Review the last file used in this project in the file browser before opening'
     bl_options = {'INTERNAL'}
@@ -121,12 +121,12 @@ class AXISMELD_MT_recent_projects(bpy.types.Menu):
         for index, entry in enumerate(entries, 1):
             label = _caption(entry.name, 18)
             filename = _caption(os.path.basename(entry.filepath), 25)
-            layout.operator(AXISMELD_OT_browse_recent_project.bl_idname,
+            layout.operator(WM_OT_axismeld_browse_recent_project.bl_idname,
                             text=f'{index}. {label} — {filename}', translate=False,
                             icon='FILE_BLEND').token = entry.token
 
 
-classes = (AXISMELD_OT_browse_recent_project, AXISMELD_MT_recent_projects)
+classes = (WM_OT_axismeld_browse_recent_project, AXISMELD_MT_recent_projects)
 
 
 def register():

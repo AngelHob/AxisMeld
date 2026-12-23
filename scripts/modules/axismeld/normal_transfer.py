@@ -8,9 +8,6 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty
 from idprop.types import IDPropertyGroup
 from mathutils import Vector
-from mathutils.bvhtree import BVHTree
-from mathutils.geometry import barycentric_transform, closest_point_on_tri
-from mathutils.kdtree import KDTree
 
 from .normal_corner_data import read_normals, write_normals
 from .normal_menu import TRANSFER_ACTIONS as ACTIONS
@@ -19,10 +16,6 @@ from .vertex_normal import _text
 HISTORY = '_axismeld_normal_transfer'
 _RECORD = 'AxisMeld/NormalTransfer/1'
 _SPACE = {'UV', 'WORLD'}
-# Probe the inside of each incident triangle to disambiguate a point on a UV seam
-# or a hard edge. The actual interpolation uses the original, unshifted corner.
-_PROBE = 1.0e-4
-_UV_EPS = 2.0e-6
 
 
 def _editable(obj):
@@ -106,35 +99,14 @@ def _sample(src, dst, space):
     triangles = list(_triangles(src.data, src_coords))
     if not triangles:
         raise ValueError('Source has no non-degenerate triangles in the chosen space')
-    tree = BVHTree.FromPolygons(src_coords, triangles, all_triangles=True)
     normals, _ = read_normals(src)
     src_normals = [(basis @ normals[f.index, j]).normalized()
                    for f in src.data.polygons for j in range(f.loop_total)]
-    result = {}
-    handled = set()
-    for tri in _triangles(dst.data, dst_coords):
-        a, b, c = (dst_coords[i] for i in tri)
-        center = (a + b + c) / 3
-        for index in tri:
-            if index in handled:
-                continue
-            handled.add(index)
-            point = dst_coords[index]
-            _, _, hit, _ = tree.find_nearest(point.lerp(center, _PROBE))
-            if hit is None:
-                continue
-            ids = triangles[hit]
-            vertices = tuple(src_coords[i] for i in ids)
-            location = closest_point_on_tri(point, *vertices)
-            if space == 'UV' and (location - point).length > _UV_EPS:
-                continue
-            direction = barycentric_transform(location, *vertices, *(src_normals[i] for i in ids))
-            if direction.length_squared < 1e-12:
-                continue
-            result[index] = to_target @ direction
+    result = bmesh.axismeld_sample_normals(
+        src_coords, triangles, src_normals, dst_coords, list(_triangles(dst.data, dst_coords)), space == 'UV')
     if not result:
         raise ValueError('No matching corners in the chosen space')
-    return {(f.index, j): result[i] for f in dst.data.polygons for j, i in enumerate(f.loop_indices)
+    return {(f.index, j): to_target @ result[i] for f in dst.data.polygons for j, i in enumerate(f.loop_indices)
             if i in result}
 
 
@@ -195,40 +167,9 @@ def mirror(context, axis, reverse):
     if not locked:
         raise ValueError('Lock the source face normals first')
     corners = list(_mirror_points(context, obj))
-    if not corners or any(not all(map(isfinite, p)) for _, p, _, _ in corners):
-        raise ValueError('No valid mesh corners')
-    # One position can belong to many faces. Match an interior point as well
-    # as the actual vertex and face center. Never choose between coincident faces.
-    tree = KDTree(len(corners))
-    sources = []
-    tolerance = max(1.0e-8, max(p.length for _, p, _, _ in corners) * 1.0e-6)
-    for index, (key, p, center, selected) in enumerate(corners):
-        point = p.lerp(center, .25)
-        tree.insert(point, index)
-        if selected and key in locked and abs(point[axis_index]) > tolerance:
-            sources.append((index, point))
-    tree.balance()
-    if not sources:
-        raise ValueError('Select locked corners away from the mirror plane')
-    sides = {point[axis_index] > 0 for _, point in sources}
-    updates = {}
-    for index, point in sources:
-        if len(sides) == 2 and (point[axis_index] > 0) == reverse:
-            continue
-        key, origin, face, _ = corners[index]
-        mirrored = _flip(point, axis_index)
-        target = _flip(origin, axis_index)
-        center = _flip(face, axis_index)
-        matches = [corners[i][0] for _, i, _ in tree.find_range(mirrored, tolerance)
-                   if (corners[i][1] - target).length <= tolerance and
-                   (corners[i][2] - center).length <= tolerance]
-        if len(matches) != 1:
-            continue
-        if matches[0] in updates:
-            raise ValueError('Ambiguous mirrored face corners')
-        updates[matches[0]] = _flip(values[key], axis_index)
-    if not updates:
-        raise ValueError('No matching face corners across the selected mirror plane')
+    pairs = bmesh.axismeld_mirror_corners(corners, locked, axis_index, reverse)
+    updates = {corners[target][0]: _flip(values[corners[source][0]], axis_index)
+               for target, source in pairs}
     write_normals(obj, updates)
     return len(updates)
 
@@ -251,8 +192,8 @@ def reason(context, action):
     return ''
 
 
-class AXISMELD_OT_normal_transfer(bpy.types.Operator):
-    bl_idname = 'axismeld.normal_transfer'
+class MESH_OT_axismeld_normal_transfer(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_normal_transfer'
     bl_label = 'Transfer Normals'
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
@@ -306,7 +247,7 @@ def draw(layout, context):
     for key, en, zh in ACTIONS:
         row = column.row()
         row.enabled = not reason(context, key)
-        row.operator('axismeld.normal_transfer', text=_text(context, en, zh), translate=False).action = key
+        row.operator('mesh.axismeld_normal_transfer', text=_text(context, en, zh), translate=False).action = key
 
 
-classes = (AXISMELD_OT_normal_transfer,)
+classes = (MESH_OT_axismeld_normal_transfer,)

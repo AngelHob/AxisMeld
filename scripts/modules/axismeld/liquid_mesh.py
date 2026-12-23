@@ -140,8 +140,8 @@ def _publish(context, evaluated, matrix, stamp, right):
                 bpy.data.meshes.remove(data)
 
 
-class AXISMELD_OT_liquid_mesh(bpy.types.Operator):
-    bl_idname = 'axismeld.liquid_mesh'
+class OBJECT_OT_axismeld_liquid_mesh(bpy.types.Operator):
+    bl_idname = 'object.axismeld_liquid_mesh'
     bl_label = 'Liquid Surface to Mesh Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -203,4 +203,4 @@ class AXISMELD_OT_liquid_mesh(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'object.fluid_to_polygons': _available}
-classes = (AXISMELD_OT_liquid_mesh,)
+classes = (OBJECT_OT_axismeld_liquid_mesh,)

@@ -36,8 +36,8 @@ def selection_signature(context, action):
             context.edit_object.session_uid, tuple(context.tool_settings.mesh_select_mode), sorted(meshes))
 
 
-class AXISMELD_OT_normal_options(Operator):
-    bl_idname = 'axismeld.normal_options'
+class MESH_OT_axismeld_normal_options(Operator):
+    bl_idname = 'mesh.axismeld_normal_options'
     bl_label = 'Normal Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -111,8 +111,8 @@ class AXISMELD_OT_normal_options(Operator):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_edge_shading(Operator):
-    bl_idname = 'axismeld.edge_shading'
+class MESH_OT_axismeld_edge_shading(Operator):
+    bl_idname = 'mesh.axismeld_edge_shading'
     bl_label = 'Edge Shading'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -151,4 +151,4 @@ class AXISMELD_OT_edge_shading(Operator):
         return {'FINISHED'} if changed else {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_normal_options, AXISMELD_OT_edge_shading)
+classes = (MESH_OT_axismeld_normal_options, MESH_OT_axismeld_edge_shading)

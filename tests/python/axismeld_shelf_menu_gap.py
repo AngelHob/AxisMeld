@@ -88,15 +88,15 @@ def suite():
     bpy.app.timers.unregister(images['tick'])
     shot, wait = images['shot'], images['wait']
     yield from dock['preset']('AxisMeld_Maya_2026')
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(22)
     tab = '落点测试'
     key = '#maya.common.select.all'
     items = ['move', '|', '|', '|', 'cube']
-    edit = bpy.ops.axismeld.shelf_edit
+    edit = bpy.ops.wm.axismeld_shelf_edit
     assert edit(action='new', name=tab) == {'FINISHED'}
     for item in items:
-        assert bpy.ops.axismeld.shelf_drop(key=item) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_shelf_drop(key=item) == {'FINISHED'}
     yield from wait(10)
     path = shelf.path()
     original = path.read_bytes()
@@ -126,7 +126,7 @@ def suite():
     assert len(peaks) == 3 and min(ink[peaks])-np.median(ink) > 12 and min(np.diff(centers)) >= 6
     a, b, c = centers
     targets = {1: a-5, 2: (a+b)//2, 3: (b+c)//2, 4: c+5}
-    code = shelf.AXISMELD_OT_shelf_drop.execute.__code__
+    code = shelf.WM_OT_axismeld_shelf_drop.execute.__code__
     for slot in (4, 1, 2, 3):
         x = targets[slot]
         assert path.read_bytes() == original and shelf.active(ctx) == tab

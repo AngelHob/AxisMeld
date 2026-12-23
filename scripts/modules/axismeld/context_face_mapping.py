@@ -36,7 +36,7 @@ def _scope(context, *, inspect_selection):
     if (not source or source.window != context.window or source.area != context.area or
             source.region != context.region or context.area.spaces.active != context.space_data or
             not context.scene.is_editable or context.window_manager.is_interface_locked or
-            not bpy.ops.axismeld.uv_viewport.poll()):
+            not bpy.ops.uv.axismeld_uv_viewport.poll()):
         return _SOURCE
     obj = context.active_object
     if (not obj or obj.type != 'MESH' or obj != context.edit_object or
@@ -111,7 +111,7 @@ def run(context, command):
     from .uv_editor import viewport
 
     options = command.endswith('.options')
-    return bpy.ops.axismeld.uv_viewport(
+    return bpy.ops.uv.axismeld_uv_viewport(
         'INVOKE_DEFAULT' if options else 'EXEC_DEFAULT', True,
         action=_key(command), source=menubar_runtime.source_token(context),
         stamp=viewport._stamp(context), options_only=options)

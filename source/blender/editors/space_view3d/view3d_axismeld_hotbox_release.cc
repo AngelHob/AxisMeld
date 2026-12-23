@@ -238,7 +238,8 @@ std::string axismeld_hotbox_refresh(bContext *C,
                                      const bool component_rmb,
                                      const unsigned int control_uid,
                                      const char *personal_menu,
-                                     const char *modeling_menu)
+                                     const char *modeling_menu,
+                                     const char *requested_page)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   if (!wm) {
@@ -249,11 +250,14 @@ std::string axismeld_hotbox_refresh(bContext *C,
     return {};
   }
   RNA_string_set(&ptr, "axismeld_hotbox_snapshot", "");
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_hotbox_refresh", true);
+  wmOperatorType *ot = WM_operatortype_find("WM_OT_axismeld_hotbox_refresh", true);
   if (!ot) {
     return {};
   }
-  PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_refresh");
+  PointerRNA props = WM_operator_properties_create("WM_OT_axismeld_hotbox_refresh");
+  if (requested_page) {
+    RNA_string_set(&props, "requested_page", requested_page);
+  }
   if (modeling_menu) {
     if (personal_menu || include_workflows || component_rmb || control_uid ||
         !RNA_struct_find_property(&props, "modeling_menu"))
@@ -350,11 +354,11 @@ bool axismeld_hotbox_history(bContext *C,
   if ((!consume(wm, false) && !clear) || !repeat_title_allowed(title)) {
     return false;
   }
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_hotbox_history", true);
+  wmOperatorType *ot = WM_operatortype_find("WM_OT_axismeld_hotbox_history", true);
   if (!ot) {
     return false;
   }
-  PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_history");
+  PointerRNA props = WM_operator_properties_create("WM_OT_axismeld_hotbox_history");
   if (!repeat_property(props, "title", PROP_STRING) ||
       !repeat_property(props, "clear", PROP_BOOLEAN))
   {
@@ -388,11 +392,11 @@ wmOperatorStatus axismeld_hotbox_dispatch(bContext *C,
   {
     return OPERATOR_CANCELLED;
   }
-  wmOperatorType *target = WM_operatortype_find("AXISMELD_OT_hotbox_dispatch", true);
+  wmOperatorType *target = WM_operatortype_find("WM_OT_axismeld_hotbox_dispatch", true);
   if (!target) {
     return OPERATOR_CANCELLED;
   }
-  PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_dispatch");
+  PointerRNA props = WM_operator_properties_create("WM_OT_axismeld_hotbox_dispatch");
   RNA_string_set(&props, "command", command);
   if (title_row && title_row[0] && repeat_title_allowed(title) &&
       repeat_property(props, "title", PROP_STRING) &&
@@ -425,7 +429,7 @@ wmOperatorStatus axismeld_hotbox_dispatch(bContext *C,
     }
   }
   const wmOperatorStatus result = WM_operator_name_call(
-      C, "AXISMELD_OT_hotbox_dispatch", wm::OpCallContext::ExecDefault, &props, nullptr);
+      C, "WM_OT_axismeld_hotbox_dispatch", wm::OpCallContext::ExecDefault, &props, nullptr);
   WM_operator_properties_free(&props);
   return result;
 }
@@ -433,14 +437,14 @@ wmOperatorStatus axismeld_hotbox_dispatch(bContext *C,
 wmOperatorStatus axismeld_hotbox_setting(bContext *C, const char *setting, const char *value)
 {
   if (!WM_modal_tool_dispatch(C, nullptr, nullptr) ||
-      !WM_operatortype_find("AXISMELD_OT_hotbox_setting", true)) {
+      !WM_operatortype_find("WM_OT_axismeld_hotbox_setting", true)) {
     return OPERATOR_CANCELLED;
   }
-  PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_setting");
+  PointerRNA props = WM_operator_properties_create("WM_OT_axismeld_hotbox_setting");
   RNA_string_set(&props, "setting", setting);
   RNA_string_set(&props, "value", value);
   const wmOperatorStatus result = WM_operator_name_call(
-      C, "AXISMELD_OT_hotbox_setting", wm::OpCallContext::ExecDefault, &props, nullptr);
+      C, "WM_OT_axismeld_hotbox_setting", wm::OpCallContext::ExecDefault, &props, nullptr);
   WM_operator_properties_free(&props);
   return result;
 }

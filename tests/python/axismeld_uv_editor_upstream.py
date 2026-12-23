@@ -44,7 +44,7 @@ def native_signature():
     picking = (('uv.select', {'location', 'deselect_all'}),
                ('uv.select_box', {'xmin', 'ymin', 'xmax', 'ymax', 'wait_for_input', 'mode'}))
     for name, args in (*buttons.NATIVE.values(), *(v[3:] for v in uv.EDITOR_ACTIONS.values()), *picking):
-        if name.startswith('axismeld.'):
+        if '.axismeld_' in name:
             continue
         group, identifier = name.split('.')
         rna = getattr(getattr(bpy.ops, group), identifier).get_rna_type().properties

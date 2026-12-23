@@ -84,8 +84,8 @@ def _stamp(context):
     return token, context.active_object.session_uid, tuple(sorted(rows))
 
 
-class AXISMELD_OT_combine_options(bpy.types.Operator):
-    bl_idname = 'axismeld.combine_options'
+class MESH_OT_axismeld_combine_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_combine_options'
     bl_label = 'Combine Mesh Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -169,4 +169,4 @@ class AXISMELD_OT_combine_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'mesh.combine_objects.options': allowed}
-classes = (AXISMELD_OT_combine_options,)
+classes = (MESH_OT_axismeld_combine_options,)

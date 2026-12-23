@@ -61,26 +61,17 @@ def _pivot(op, signature):
 
 
 def _plan(op, signature):
-    from .edit_keys import _float32
+    import bpy
     pivot = _pivot(op, signature)
-    if not (isfinite(pivot) and 0.001 <= op.factor <= 1000.0):
-        return (), _RANGE
     plans = []
     moved = False
     for row in signature[-1]:
-        previous = float('-inf')
-        changes = []
-        for i, point in enumerate(row.points):
-            old = new = point[0][0]
-            if point[3]:
-                new = _float32(pivot + (old - pivot) * op.factor)
-                changes.append((i, old, new))
-                moved |= old != new
-            if not -1048574 <= new <= 1048574:
-                return (), _RANGE
-            if new - previous <= 0.01:
-                return (), _COLLISION
-            previous = new
+        keys = tuple(value for point in row.points for value in (point[0][0], float(point[3])))
+        result = bpy.context.scene.axismeld_scaled_key_times(keys, pivot, op.factor)
+        if len(result) == 1:
+            return (), _COLLISION if result[0] == -2 else _RANGE
+        changes = [(int(result[i]), result[i+1], result[i+2]) for i in range(0, len(result), 3)]
+        moved |= any(old != new for _, old, new in changes)
         plans.append(changes)
     return plans, '' if moved else _NO_CHANGE
 
@@ -126,11 +117,8 @@ def apply(op, context, signature):
                 continue
             keys = curves[row.pointer].keyframe_points
             touched.append((keys, row))
-            for i, old, new in changes:
-                if new != old:
-                    keys[i].co_ui = (new, row.points[i][0][1])
-            # Do not call FCurve.update(), which may reorder and deduplicate keys.
-            keys.handles_recalc()
+            if not curves[row.pointer].axismeld_scale_selected_times(_pivot(op, signature), op.factor):
+                raise ValueError('Key time scaling rejected')
             if any(keys[i].co[0] != new for i, _, new in changes):
                 raise ValueError('Key time changed unexpectedly')
     except (RuntimeError, ReferenceError, AttributeError, TypeError, ValueError, OverflowError):

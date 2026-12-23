@@ -80,7 +80,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(8)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(18)
 
     def timeline():

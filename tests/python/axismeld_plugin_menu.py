@@ -442,7 +442,7 @@ def exercise(ui, name, before):
         with ui.override():
             record('history-zh-command', command='mesh.duplicate_components', area=C.area.type,
                    region=C.region.type, bounds=ui.rect(), position=tuple(ui.position))
-            assert bpy.ops.axismeld.command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
+            assert bpy.ops.wm.axismeld_command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
         yield from settle(12)
         with ui.override():
             duplicate = history_state('copy', copied=True)
@@ -514,7 +514,7 @@ def compatibility_layout(ui):
     pref, area = next((w, a) for w in C.window_manager.windows for a in w.screen.areas
                       if a.type == 'PREFERENCES')
     with C.temp_override(window=pref, area=area):
-        assert bpy.ops.axismeld.interface_mode(native=True) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_interface_mode(native=True) == {'FINISHED'}
     yield from settle(16)
     with C.temp_override(window=pref, area=area):
         assert bpy.ops.wm.window_close('EXEC_DEFAULT', False) == {'FINISHED'}
@@ -564,7 +564,7 @@ def split_suite(ui, before, child):
         for area in (main, other):
             window = next(r for r in area.regions if r.type == 'WINDOW')
             with C.temp_override(window=win, area=area, region=window):
-                assert layout.is_maya(C) and bpy.ops.axismeld.mesh_context_menu.poll()
+                assert layout.is_maya(C) and bpy.ops.mesh.axismeld_mesh_context_menu.poll()
                 assert snapshot() == before and C.edit_object.data.session_uid == mesh_uid
 
     def bounds(area):
@@ -617,7 +617,7 @@ def split_suite(ui, before, child):
     with ui.override():
         assert C.preferences.view.use_axismeld_blender_ui and not layout.is_maya(C)
         assert C.window_manager.keyconfigs.active.name == 'Blender'
-        assert not bpy.ops.axismeld.mesh_context_menu.poll()
+        assert not bpy.ops.mesh.axismeld_mesh_context_menu.poll()
         assert snapshot() == before
     DRAWS.clear()
     yield from open_view_menu(ui, 'split-compat', compatibility=True)

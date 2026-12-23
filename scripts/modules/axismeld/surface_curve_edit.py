@@ -214,8 +214,8 @@ def _create(operator, context, surface, line, points):
                    lambda result: surface_project.register(surface, result, uv))
 
 
-class AXISMELD_OT_surface_curve_edit(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_curve_edit'
+class CURVE_OT_axismeld_surface_curve_edit(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_curve_edit'
     bl_label = 'Edit Surface Curve on a Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -282,7 +282,7 @@ class AXISMELD_OT_surface_curve_edit(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_surface_curve_edit,)
+classes = (CURVE_OT_axismeld_surface_curve_edit,)
 COMMAND_POLLS = {
     'curve.' + action.lower() + '_on_surface' + suffix:
         (lambda context, tag=action: pair(context, tag) is not None)

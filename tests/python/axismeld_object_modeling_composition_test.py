@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya companion directory and independent option-cell contracts."""
+from contextlib import ExitStack
 from copy import deepcopy
 from pathlib import Path
 import sys
@@ -8,6 +9,7 @@ import unittest
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
 from axismeld import hotbox_catalog, hotbox_runtime, surface_axis
 
@@ -68,23 +70,28 @@ class CompositionTest(unittest.TestCase):
         self.assertEqual(len(recent.items()), 10)
         # Runtime state now reads real tool orientation and Marquee state, while
         # component companion availability must observe an explicit Object context.
-        context = NS(area=NS(type='VIEW_3D'), region=NS(type='WINDOW'), mode='OBJECT',
+        context = NS(area=NS(type='VIEW_3D'), region=NS(type='WINDOW'), space_data=NS(type='VIEW_3D'), mode='OBJECT',
                      active_object=None, selected_objects=(),
                      scene=NS(is_editable=True, transform_orientation_slots=[
                          NS(use=False, type='GLOBAL') for _ in range(4)]),
                      workspace=NS(tools=NS(from_space_view3d_mode=lambda *args, **kw: None)))
         for reason in hotbox_runtime._CAPABILITY_REASONS:
-            adapter = NS(surface_axis=surface_axis, available=lambda context, command, **kw: (False, reason),
+            adapter = NS(surface_axis=surface_axis, misc_pick_enabled=lambda _: False,
+                         available=lambda context, command, **kw: (False, reason),
                          modeling_adapter=NS(available=lambda *args, **kw: (False, reason),
                                              command_state=command_state))
             # Keep catalog construction and resolution live, stub only host-dependent providers.
-            polygon = NS(allowed=lambda *a: False, unavailable_reason=lambda *a: 'Unavailable mode',
-                         state=lambda *a: None)
+            polygon = NS(allowed=lambda *a, **kw: False,
+                         unavailable_reason=lambda *a, **kw: 'Unavailable mode',
+                         state=lambda *a, **kw: None)
             with (patch.object(axismeld, 'adapter', adapter, create=True),
                   patch.object(hotbox_runtime, 'recent', recent),
                   patch.object(axismeld, 'polygon_display', polygon, create=True),
                   patch.object(axismeld, 'svg_creation', NS(label=lambda ctx: 'Import SVG…'), create=True),
-                  patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': NS(_t=lambda ctx, en, zh: en)}),
+                  patch.object(axismeld, 'mask_pivot', NS(label=lambda ctx: 'Edit Shared Pivot'), create=True),
+                  patch.object(axismeld, 'pick_angle', NS(available=adapter.available), create=True),
+                  patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': NS(
+                      _t=lambda ctx, en, zh: en, is_maya_panel=lambda _: True)}),
                   patch.object(hotbox_runtime, 'target_provider', return_value=adapter),
                   patch.object(hotbox_runtime, 'snapshot_targets', return_value=()),
                   patch.multiple(hotbox_runtime.tool_actions, available=adapter.available, state=lambda *a: None),
@@ -93,15 +100,25 @@ class CompositionTest(unittest.TestCase):
                   patch.object(hotbox_runtime.window_preferences, 'available', adapter.available),
                   patch.object(hotbox_runtime.menubar_actions, 'available', adapter.available),
                   patch.multiple(hotbox_runtime.viewport_actions, available=adapter.available, command_state=lambda *a: None),
-                  patch.object(hotbox_runtime.viewport_hud, 'command_state', return_value=None)):
+                  patch.object(hotbox_runtime.viewport_hud, 'command_state', return_value=None),
+                  ExitStack() as providers):
+                # Resolve the full catalog, replacing only queries that require a native window.
+                for name in ('hotbox_generate', 'hotbox_files', 'hotbox_sets', 'hotbox_uv',
+                             'context_face_mapping', 'window_preview', 'edit_by_type', 'edit_keys',
+                             'pane_renderer'):
+                    provider = getattr(hotbox_runtime, name)
+                    providers.enter_context(patch.object(provider, 'available', adapter.available))
+                providers.enter_context(patch.object(hotbox_runtime.hotbox_generate, 'state', return_value=None))
+                providers.enter_context(patch.object(hotbox_runtime.pane_renderer, 'label', return_value='Renderer'))
                 # Pointer snapshots also carry the empty-background fallback.
                 menus = hotbox_runtime._catalog_with_recent(include_empty_rmb=True)
                 gaps = {n['id']: n['reason'] for n in walk(menus) if n['kind'] == 'disabled'}
-                # Only these four placeholders acquire an explanatory runtime reason.
+                # World symmetry now dispatches a per-view operation on all four rings.
+                rows = {n['id']: n for n in walk(menus)}
                 for tool in ('select', 'move', 'rotate', 'scale'):
                     key = f'tools.{tool}.symmetry.world'
-                    self.assertIn(key, gaps)
-                    gaps[key] = 'Mesh symmetry uses object axes only'
+                    self.assertEqual(rows[key]['command'], 'symmetry.world')
+                    self.assertNotIn(key, gaps)
                 hotbox_runtime._apply_runtime_capabilities(context, menus)
                 self.assertEqual({n['id']: n['reason'] for n in walk(menus) if n['kind'] == 'disabled'}, gaps)
                 settings = dict(hotbox_runtime.DEFAULT_SETTINGS)
@@ -197,7 +214,7 @@ class ModifierActionTest(unittest.TestCase):
         for obj in fixture.objects:
             obj.modifiers = Modifiers()
             obj.name = 'Mesh' + str(obj.session_uid)
-        self.action = fixture.module.AXISMELD_OT_object_modeling_action()
+        self.action = fixture.module.OBJECT_OT_axismeld_object_modeling_action()
         self.action.command = 'object.modeling_smooth_options'
         self.action.target_uid = ''
         self.action.smooth_levels = 2

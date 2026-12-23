@@ -148,8 +148,8 @@ def _reject(op, context, exc):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_asset_attach(bpy.types.Operator):
-    bl_idname = 'axismeld.asset_attach'
+class OBJECT_OT_axismeld_asset_attach(bpy.types.Operator):
+    bl_idname = 'object.axismeld_asset_attach'
     bl_label = 'Parent with Asset Anchor'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -197,4 +197,4 @@ class AXISMELD_OT_asset_attach(bpy.types.Operator):
             return _reject(self, context, exc)
 
 
-classes = (AXISMELD_OT_asset_attach,)
+classes = (OBJECT_OT_axismeld_asset_attach,)

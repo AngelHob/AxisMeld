@@ -75,7 +75,7 @@ def _show(context, details=False, page=0):
         layout = self.layout
 
         def button(parent, label, icon, expand, index=0):
-            op = parent.operator('axismeld.graph_snapshot', text=iface(label) if label else '',
+            op = parent.operator('graph.axismeld_graph_snapshot', text=iface(label) if label else '',
                                  icon=icon, translate=False)
             op.source, op.stamp, op.details, op.page = source, stamp, expand, index
 
@@ -131,8 +131,8 @@ def run(context, key=KEY):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_graph_snapshot(bpy.types.Operator):
-    bl_idname = 'axismeld.graph_snapshot'
+class GRAPH_OT_axismeld_graph_snapshot(bpy.types.Operator):
+    bl_idname = 'graph.axismeld_graph_snapshot'
     bl_label = 'Refresh Dependency Graph Statistics'
     bl_options = {'INTERNAL'}
 
@@ -155,4 +155,4 @@ class AXISMELD_OT_graph_snapshot(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_graph_snapshot,)
+classes = (GRAPH_OT_axismeld_graph_snapshot,)

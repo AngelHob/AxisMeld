@@ -82,7 +82,7 @@ def _shelf_options(api, *, detached):
     key = _MOVE_OPTIONS
     assert key in shelf._ALLOWED, key
     assert tab not in shelf.pages() and ctx.preferences.system.ui_scale == 1
-    assert bpy.ops.axismeld.shelf_edit(action='new', name=tab) == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_shelf_edit(action='new', name=tab) == {'FINISHED'}
     yield from wait(8)
     assert shelf.active(ctx) == tab and not shelf.pages()[tab]
     original = shelf.path().read_bytes()

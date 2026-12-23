@@ -105,8 +105,8 @@ def _restore(context, obj, previous, tool):
         return False
 
 
-class AXISMELD_OT_particle_mask(bpy.types.Operator):
-    bl_idname = 'axismeld.particle_mask'
+class PARTICLE_OT_axismeld_particle_mask(bpy.types.Operator):
+    bl_idname = 'particle.axismeld_particle_mask'
     bl_label = 'Edit Legacy Hair Points'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -158,7 +158,7 @@ class AXISMELD_OT_particle_mask(bpy.types.Operator):
 def run(context):
     if not available(context)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.particle_mask('EXEC_DEFAULT', True)
+    return bpy.ops.particle.axismeld_particle_mask('EXEC_DEFAULT', True)
 
 
-classes = (AXISMELD_OT_particle_mask,)
+classes = (PARTICLE_OT_axismeld_particle_mask,)

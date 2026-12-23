@@ -66,12 +66,12 @@ def reject(fn):
 
 def camera():
     options = dict(lens=61, near=0.25, far=700, distance=6, height=3)
-    add = bpy.ops.axismeld.create_camera
+    add = bpy.ops.object.axismeld_create_camera
     reject(lambda: add('EXEC_DEFAULT', kind='AIM', near=3, far=1))
     for kind, count in (('CAMERA', 1), ('AIM', 2), ('AIM_UP', 3)):
         before = set(D.objects)
         if routed:
-            cls = create_camera.AXISMELD_OT_create_camera
+            cls = create_camera.OBJECT_OT_axismeld_create_camera
             op = request(cls, kind=kind, show_options=True, _origin=create_camera._source(C, kind), **options)
             if kind == 'CAMERA':
                 C.scene.cursor.location.z += 1
@@ -106,7 +106,7 @@ def camera():
 
 
 def light():
-    cls = create_light.AXISMELD_OT_create_light_options
+    cls = create_light.OBJECT_OT_axismeld_create_light_options
     for kind in ('SUN', 'POINT', 'SPOT', 'AREA'):
         op = request(cls, kind=kind, color=(0.25, 0.5, 1), strength=3, power=123, angle=0.125,
                      radius=0.5, beam=1, blend=0.25, shape='ELLIPSE', size=3, size_y=2,
@@ -142,7 +142,7 @@ def image():
     original = D.images.new('Artist', width=8, height=4)
     original.filepath_raw, original.file_format = str(path), 'PNG'
     original.save()
-    cls = free_image_plane.AXISMELD_OT_free_image_plane_options
+    cls = free_image_plane.OBJECT_OT_axismeld_free_image_plane_options
 
     def create(file):
         op = request(cls, filepath=str(file), align='WORLD', size=7, depth='BACK', opacity=0.5,
@@ -163,7 +163,7 @@ def image():
 
 def sets():
     from bl_ui import space_axismeld_partitions as ui
-    cls = create_set.AXISMELD_OT_create_set_options
+    cls = create_set.OBJECT_OT_axismeld_create_set_options
     selected = tuple(C.selected_objects)
     assert len(selected) == 1 and create_set.allowed(C)
     name = '独立集合'

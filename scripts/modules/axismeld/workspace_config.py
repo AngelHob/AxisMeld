@@ -28,6 +28,19 @@ class _State(dict):
     saved_content = None
 
 
+def session_for_release(layout, release):
+    """Version only the automatic session. Named profiles must remain portable."""
+    return dict(layout, layout_release=release)
+
+
+def session_layout(session):
+    return {key: value for key, value in session.items() if key != 'layout_release'}
+
+
+def may_resume(session, release):
+    return bool(session and release and session.get('layout_release') == release)
+
+
 def clean_name(name):
     if not isinstance(name, str) or any(unicodedata.category(c) in {'Cc', 'Cf', 'Cs', 'Zl', 'Zp'} for c in name):
         raise WorkspaceError('Invalid workspace name')

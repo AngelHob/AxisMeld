@@ -76,8 +76,8 @@ def _snapshot(context, clear):
     return stamp, mesh, vectors
 
 
-class AXISMELD_OT_explicit_normals(bpy.types.Operator):
-    bl_idname = 'axismeld.explicit_normals'
+class MESH_OT_axismeld_explicit_normals(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_explicit_normals'
     bl_label = 'Whole Mesh Free Corner Normals'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -139,4 +139,4 @@ COMMAND_POLLS = {
     'normals.store_free': lambda context: _target(context, False) is not None,
     'normals.clear_free': lambda context: _target(context, True) is not None,
 }
-classes = (AXISMELD_OT_explicit_normals,)
+classes = (MESH_OT_axismeld_explicit_normals,)

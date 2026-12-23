@@ -9,8 +9,8 @@ from . import menubar_runtime
 from .translations import iface
 
 
-class AXISMELD_OT_snap_together_options(bpy.types.Operator):
-    bl_idname = 'axismeld.snap_together_options'
+class TRANSFORM_OT_axismeld_snap_together_options(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_snap_together_options'
     bl_label = 'Snap Together Tool Options'
     bl_options = {'INTERNAL'}
 
@@ -52,4 +52,4 @@ class AXISMELD_OT_snap_together_options(bpy.types.Operator):
             return {'FINISHED'} if 'RUNNING_MODAL' in result else {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_snap_together_options,)
+classes = (TRANSFORM_OT_axismeld_snap_together_options,)

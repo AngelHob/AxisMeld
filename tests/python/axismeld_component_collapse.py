@@ -182,7 +182,7 @@ def state(bm):
 
 
 def recall(token):
-    return bpy.ops.axismeld.component_set('EXEC_DEFAULT', False, action='SELECT', token=token,
+    return bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', False, action='SELECT', token=token,
                                          source=menubar_runtime.source_token(C))
 
 

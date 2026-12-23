@@ -99,8 +99,8 @@ def _lookup(ctx, token, stamp):
     return None
 
 
-class AXISMELD_OT_find_channel_links(bpy.types.Operator):
-    bl_idname = 'axismeld.find_channel_links'
+class UI_OT_axismeld_find_channel_links(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_find_channel_links'
     bl_label = 'Find Transform Drivers'
     bl_options = {'INTERNAL'}
 
@@ -138,8 +138,8 @@ class AXISMELD_OT_find_channel_links(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_follow_channel_link(bpy.types.Operator):
-    bl_idname = 'axismeld.follow_channel_link'
+class UI_OT_axismeld_follow_channel_link(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_follow_channel_link'
     bl_label = 'Select Connected Object'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -230,7 +230,7 @@ def _draw_links(col, context, token):
     col.operator_context = 'EXEC_REGION_WIN'
     label = (_t(context, 'Refresh Links', '刷新连接') if result else
              _t(context, 'Find Inputs / Outputs', '查找输入与输出'))
-    col.operator('axismeld.find_channel_links', text=label, translate=False, icon='FILE_REFRESH').token = token
+    col.operator('ui.axismeld_find_channel_links', text=label, translate=False, icon='FILE_REFRESH').token = token
     if not result:
         return
     _, stamp, groups, pages = result
@@ -246,7 +246,7 @@ def _draw_links(col, context, token):
             for step, icon in ((-1, 'TRIA_LEFT'), (1, 'TRIA_RIGHT')):
                 cell = row.row(align=True)
                 cell.enabled = 0 <= page + step < total
-                op = cell.operator('axismeld.find_channel_links', text='', icon=icon)
+                op = cell.operator('ui.axismeld_find_channel_links', text='', icon=icon)
                 op.token, op.stamp, op.output, op.page = token, stamp, bool(output), page + step
         start = page * _PAGE
         for index in range(start, min(len(links), start + _PAGE)):
@@ -254,7 +254,7 @@ def _draw_links(col, context, token):
             local, remote = _name(link.local, names), _name(link.remote, names)
             arrow = '→' if output else '←'
             label = f'{local} {arrow} {remote} · {link.name}'
-            op = col.operator('axismeld.follow_channel_link', text=label, translate=False)
+            op = col.operator('ui.axismeld_follow_channel_link', text=label, translate=False)
             op.token, op.stamp, op.output, op.index = token, stamp, bool(output), index
             op.hint = (_t(context, 'Select only the connected object and highlight its visible channel',
                           '仅选中对端物体并高亮对应的可见通道') +
@@ -271,5 +271,5 @@ class VIEW3D_MT_axismeld_transform_drivers(bpy.types.Menu):
             _draw_links(self.layout, context, token)
 
 
-classes = (AXISMELD_OT_find_channel_links, AXISMELD_OT_follow_channel_link,
+classes = (UI_OT_axismeld_find_channel_links, UI_OT_axismeld_follow_channel_link,
            VIEW3D_MT_axismeld_transform_drivers)

@@ -255,8 +255,8 @@ def _create(ctx, obj, ink, paths, radius):
         raise
 
 
-class AXISMELD_OT_auto_strokes(bpy.types.Operator):
-    bl_idname = 'axismeld.auto_strokes'
+class CURVE_OT_axismeld_auto_strokes(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_auto_strokes'
     bl_label = 'Generate Surface Strokes'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -365,10 +365,10 @@ def run(context, suffix, *, cache=None):
     def open_dialog(ctx, _token):
         if target(ctx, suffix) != source:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.auto_strokes('INVOKE_DEFAULT', scatter=suffix.startswith(_RANDOM),
+        return bpy.ops.curve.axismeld_auto_strokes('INVOKE_DEFAULT', scatter=suffix.startswith(_RANDOM),
                                               show_options=suffix.endswith('.options'))
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
 
-classes = (AXISMELD_OT_auto_strokes,)
+classes = (CURVE_OT_axismeld_auto_strokes,)

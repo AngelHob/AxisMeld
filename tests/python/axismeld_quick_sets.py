@@ -69,7 +69,7 @@ C.preferences.edit.use_global_undo = True
 
 
 def action(key, token='', *, name='', source=None, expected='FINISHED'):
-    result = bpy.ops.axismeld.quick_set('EXEC_DEFAULT', True, action=key, token=token, name=name,
+    result = bpy.ops.object.axismeld_quick_set('EXEC_DEFAULT', True, action=key, token=token, name=name,
                                        source=menubar_runtime.source_token(C) if source is None else source)
     assert result == {expected}, (key, result)
 

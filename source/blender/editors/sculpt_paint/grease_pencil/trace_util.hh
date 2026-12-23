@@ -22,7 +22,7 @@ namespace blender {
 struct wmOperatorType;
 
 namespace ed::sculpt_paint::greasepencil {
-void AXISMELD_OT_texture_mask_mesh(wmOperatorType *ot);
+void MESH_OT_axismeld_texture_mask_mesh(wmOperatorType *ot);
 }
 
 namespace bke {

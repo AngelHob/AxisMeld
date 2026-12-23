@@ -57,8 +57,8 @@ def _snapshot(context):
     return stamp, obj, center, radius, rotation, inverse
 
 
-class AXISMELD_OT_m3_object_annotation(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_object_annotation'
+class VIEW3D_OT_axismeld_m3_object_annotation(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_m3_object_annotation'
     bl_label = 'Annotation...'
     bl_options = {'INTERNAL', 'UNDO'}
 

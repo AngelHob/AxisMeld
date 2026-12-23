@@ -47,9 +47,9 @@ if bpy is not None:
         if existing is not None:
             bpy.utils.unregister_class(existing)
         bpy.utils.register_class(cls)
-    from axismeld.modeling_shapes_ops import AXISMELD_OT_m3_curve_geometry
-    if not hasattr(bpy.types, AXISMELD_OT_m3_curve_geometry.__name__):
-        bpy.utils.register_class(AXISMELD_OT_m3_curve_geometry)
+    from axismeld.modeling_shapes_ops import CURVE_OT_axismeld_m3_curve_geometry
+    if not hasattr(bpy.types, CURVE_OT_axismeld_m3_curve_geometry.__name__):
+        bpy.utils.register_class(CURVE_OT_axismeld_m3_curve_geometry)
 
     failures = []
     for spec in SPECS:
@@ -106,12 +106,12 @@ if bpy is not None:
         if host_undo:
             bpy.ops.ed.undo_push(message='Before Common Group')
         print('COMMON_CHECK_GROUP', flush=True)
-        assert bpy.ops.axismeld.m3_group('EXEC_DEFAULT', host_undo) == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_group('EXEC_DEFAULT', host_undo) == {'FINISHED'}
         bpy.context.view_layer.update()
         group = bpy.context.active_object
         assert group.type == 'EMPTY' and set(group.children) == {a, b}
         assert all(matrix_close(obj.matrix_world, before[obj.name]) for obj in (a, b))
-        assert bpy.ops.axismeld.m3_ungroup('EXEC_DEFAULT', host_undo) == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_ungroup('EXEC_DEFAULT', host_undo) == {'FINISHED'}
         bpy.context.view_layer.update()
         assert all(obj.parent is None and matrix_close(obj.matrix_world, before[obj.name]) for obj in (a, b))
 
@@ -124,15 +124,15 @@ if bpy is not None:
         select((a,), a)
         original_world = a.matrix_world.copy()
         original_basis = a.matrix_basis.copy()
-        assert bpy.ops.axismeld.m3_group('EXEC_DEFAULT', host_undo) == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_group('EXEC_DEFAULT', host_undo) == {'FINISHED'}
         bpy.context.view_layer.update()
         assert matrix_close(a.matrix_world, original_world), 'group discarded world shear'
         assert matrix_close(a.matrix_basis, original_basis), 'group changed local channels'
-        assert bpy.ops.axismeld.m3_ungroup('EXEC_DEFAULT', host_undo) == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_ungroup('EXEC_DEFAULT', host_undo) == {'FINISHED'}
         bpy.context.view_layer.update()
         assert a.parent == parent and matrix_close(a.matrix_world, original_world), 'ungroup discarded world shear'
         select((a, b), b)
-        assert bpy.ops.axismeld.m3_match('EXEC_DEFAULT', host_undo, action='LOCATION') == {'FINISHED'}
+        assert bpy.ops.transform.axismeld_m3_match('EXEC_DEFAULT', host_undo, action='LOCATION') == {'FINISHED'}
         bpy.context.view_layer.update()
         expected = original_world.copy()
         expected.translation = b.matrix_world.translation
@@ -142,51 +142,51 @@ if bpy is not None:
         a.matrix_world = Matrix.Translation((1, 2, 3))
 
         select((a, b), b)
-        assert bpy.ops.axismeld.m3_match('EXEC_DEFAULT', host_undo, action='ALL') == {'FINISHED'}
+        assert bpy.ops.transform.axismeld_m3_match('EXEC_DEFAULT', host_undo, action='ALL') == {'FINISHED'}
         bpy.context.view_layer.update()
         assert matrix_close(a.matrix_world, b.matrix_world)
         before_objects = set(bpy.data.objects)
         with patch.object(implementation, '_copy_objects', return_value={'CANCELLED'}):
-            assert bpy.ops.axismeld.m3_cut('EXEC_DEFAULT', host_undo) == {'CANCELLED'}
+            assert bpy.ops.mesh.axismeld_m3_cut('EXEC_DEFAULT', host_undo) == {'CANCELLED'}
         assert set(bpy.data.objects) == before_objects, 'failed copy deleted objects'
 
         select((a,), a)
-        assert bpy.ops.axismeld.m3_object_display('EXEC_DEFAULT', host_undo, action='HIDE_SELECTED') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_object_display('EXEC_DEFAULT', host_undo, action='HIDE_SELECTED') == {'FINISHED'}
         assert a.hide_get()
         assert implementation.COMMAND_POLLS['display.show_last_hidden'](bpy.context)
-        assert bpy.ops.axismeld.m3_object_display('EXEC_DEFAULT', host_undo, action='SHOW_LAST') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_object_display('EXEC_DEFAULT', host_undo, action='SHOW_LAST') == {'FINISHED'}
         assert not a.hide_get()
         a.hide_select = False
         for identifier in ('display.hide_type_mesh', 'display.show_type_mesh'):
-            assert bpy.ops.axismeld.m3_setting('EXEC_DEFAULT', False, action=identifier) == {'FINISHED'}
+            assert bpy.ops.object.axismeld_m3_setting('EXEC_DEFAULT', False, action=identifier) == {'FINISHED'}
             assert bpy.context.space_data.show_object_viewport_mesh == identifier.startswith('display.show_')
         select((a,), a)
         axes = a.show_axis
-        assert bpy.ops.axismeld.m3_object_display('EXEC_DEFAULT', host_undo, action='AXES') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_object_display('EXEC_DEFAULT', host_undo, action='AXES') == {'FINISHED'}
         assert a.show_axis != axes
-        assert bpy.ops.axismeld.m3_wire_color('EXEC_DEFAULT', host_undo, color=(0.2, 0.4, 0.6, 1.0)) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_wire_color('EXEC_DEFAULT', host_undo, color=(0.2, 0.4, 0.6, 1.0)) == {'FINISHED'}
         assert abs(a.color[1] - 0.4) < 1e-5 and bpy.context.space_data.shading.wireframe_color_type == 'OBJECT'
         matrix = a.matrix_basis.copy()
         for order in ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX'):
-            assert bpy.ops.axismeld.m3_rotation_order('EXEC_DEFAULT', host_undo, order=order) == {'FINISHED'}
+            assert bpy.ops.object.axismeld_m3_rotation_order('EXEC_DEFAULT', host_undo, order=order) == {'FINISHED'}
             assert a.rotation_mode == order and matrix_close(a.matrix_basis, matrix)
-        assert bpy.ops.axismeld.m3_custom_property('EXEC_DEFAULT', host_undo, action='ADD', name='AuditValue',
+        assert bpy.ops.object.axismeld_m3_custom_property('EXEC_DEFAULT', host_undo, action='ADD', name='AuditValue',
             kind='INTEGER', value='5') == {'FINISHED'}
         assert a['AuditValue'] == 5
-        assert bpy.ops.axismeld.m3_custom_property('EXEC_DEFAULT', host_undo, action='EDIT', property='AuditValue',
+        assert bpy.ops.object.axismeld_m3_custom_property('EXEC_DEFAULT', host_undo, action='EDIT', property='AuditValue',
             name='AuditRenamed', kind='FLOAT', value='2.5') == {'FINISHED'}
         assert 'AuditValue' not in a and a['AuditRenamed'] == 2.5
-        assert bpy.ops.axismeld.m3_custom_property('EXEC_DEFAULT', host_undo, action='DELETE',
+        assert bpy.ops.object.axismeld_m3_custom_property('EXEC_DEFAULT', host_undo, action='DELETE',
             property='AuditRenamed') == {'FINISHED'}
         assert 'AuditRenamed' not in a
         old_data = a.data
-        assert bpy.ops.axismeld.m3_bounds('EXEC_DEFAULT', host_undo) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_bounds('EXEC_DEFAULT', host_undo) == {'FINISHED'}
         assert a.data != old_data and len(a.data.vertices) == 8 and len(a.data.polygons) == 6
         bpy.context.scene.cursor.location = (3.25, -1.75, 2.5)
         bpy.context.preferences.edit.use_enter_edit_mode = False
         for kind in implementation.CREATORS:
             before_count = len(bpy.data.objects)
-            assert bpy.ops.axismeld.m3_create('EXEC_DEFAULT', host_undo, kind=kind) == {'FINISHED'}, kind
+            assert bpy.ops.object.axismeld_m3_create('EXEC_DEFAULT', host_undo, kind=kind) == {'FINISHED'}, kind
             obj = bpy.context.active_object
             assert len(bpy.data.objects) == before_count + 1 and bpy.context.mode == 'OBJECT', kind
             assert (obj.location - bpy.context.scene.cursor.location).length < 1e-5, kind
@@ -209,32 +209,32 @@ if bpy is not None:
         for vert in bm.verts:
             vert.select_set(vert.index in {0, 1, 4, 5})
         bmesh.update_edit_mesh(data)
-        assert bpy.ops.axismeld.m3_selection_convert('EXEC_DEFAULT', host_undo, action='CONTAINED_EDGES') == {'FINISHED'}
+        assert bpy.ops.mesh.axismeld_m3_selection_convert('EXEC_DEFAULT', host_undo, action='CONTAINED_EDGES') == {'FINISHED'}
         assert sum(edge.select for edge in bm.edges) == 4
-        assert bpy.ops.axismeld.m3_selection_convert('EXEC_DEFAULT', host_undo, action='CONTAINED_FACES') == {'FINISHED'}
+        assert bpy.ops.mesh.axismeld_m3_selection_convert('EXEC_DEFAULT', host_undo, action='CONTAINED_FACES') == {'FINISHED'}
         assert sum(face.select for face in bm.faces) == 1
         bpy.ops.mesh.select_all(action='SELECT')
-        assert bpy.ops.axismeld.m3_selection_convert('EXEC_DEFAULT', host_undo, action='FACE_PERIMETER') == {'FINISHED'}
+        assert bpy.ops.mesh.axismeld_m3_selection_convert('EXEC_DEFAULT', host_undo, action='FACE_PERIMETER') == {'FINISHED'}
         assert sum(face.select for face in bm.faces) == 8
         bpy.ops.mesh.select_all(action='SELECT')
-        assert bpy.ops.axismeld.m3_selection_convert('EXEC_DEFAULT', host_undo, action='VERTEX_PERIMETER') == {'FINISHED'}
+        assert bpy.ops.mesh.axismeld_m3_selection_convert('EXEC_DEFAULT', host_undo, action='VERTEX_PERIMETER') == {'FINISHED'}
         assert sum(vert.select for vert in bm.verts) == 12
-        assert bpy.ops.axismeld.m3_selection_convert('EXEC_DEFAULT', host_undo, action='MULTI') == {'FINISHED'}
+        assert bpy.ops.mesh.axismeld_m3_selection_convert('EXEC_DEFAULT', host_undo, action='MULTI') == {'FINISHED'}
         assert tuple(bpy.context.tool_settings.mesh_select_mode) == (True, True, True)
         bpy.ops.object.mode_set(mode='OBJECT')
-        assert bpy.ops.axismeld.m3_create('EXEC_DEFAULT', host_undo, kind='SURFACE_SURFACE') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_create('EXEC_DEFAULT', host_undo, kind='SURFACE_SURFACE') == {'FINISHED'}
         bpy.ops.object.mode_set(mode='EDIT')
-        assert bpy.ops.axismeld.m3_selection_convert('EXEC_DEFAULT', host_undo, action='SURFACE_CV_BOUNDARY') == {'FINISHED'}
+        assert bpy.ops.mesh.axismeld_m3_selection_convert('EXEC_DEFAULT', host_undo, action='SURFACE_CV_BOUNDARY') == {'FINISHED'}
         for spline in bpy.context.active_object.data.splines:
             assert sum(point.select for point in spline.points) == 2 * spline.point_count_u + 2 * spline.point_count_v - 4
         bpy.ops.object.mode_set(mode='OBJECT')
         print('AXISMELD_M3_COMMON_SELECTION_CONVERSION_PASS', flush=True)
         surface = bpy.context.active_object
         for resolution in (1, 4, 12, 24):
-            assert bpy.ops.axismeld.m3_curve_geometry('EXEC_DEFAULT', host_undo, kind='RESOLUTION',
+            assert bpy.ops.curve.axismeld_m3_curve_geometry('EXEC_DEFAULT', host_undo, kind='RESOLUTION',
                                                      resolution=resolution) == {'FINISHED'}
             assert surface.data.resolution_u == resolution and surface.data.resolution_v == resolution
-        assert bpy.ops.axismeld.m3_setting('EXEC_DEFAULT', False, action='display.curve_normals') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_setting('EXEC_DEFAULT', False, action='display.curve_normals') == {'FINISHED'}
         print('AXISMELD_M3_COMMON_NURBS_DISPLAY_PASS', flush=True)
         baked = cube('History Bake', (0, 0, 0))
         topology = baked.modifiers.new('Topology', 'SUBSURF')
@@ -248,7 +248,7 @@ if bpy is not None:
         assert not implementation.COMMAND_POLLS['edit.bake_selected_non_deform'](bpy.context)
         bpy.data.objects.remove(linked, do_unlink=True)
         assert implementation.COMMAND_POLLS['edit.bake_selected_non_deform'](bpy.context)
-        assert bpy.ops.axismeld.m3_bake_history('EXEC_DEFAULT', host_undo, action='SELECTED_NON_DEFORM') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_bake_history('EXEC_DEFAULT', host_undo, action='SELECTED_NON_DEFORM') == {'FINISHED'}
         assert len(baked.data.vertices) == 26 and len(baked.modifiers) == 1
         assert baked.modifiers[0].name == 'Preserved Deform' and baked.modifiers[0].angle == deform.angle
         backup = baked.copy()
@@ -263,25 +263,25 @@ if bpy is not None:
         failed_objects = set(bpy.data.objects)
         try:
             with patch.object(implementation, '_apply_modifier', return_value={'CANCELLED'}):
-                bpy.ops.axismeld.m3_bake_history('EXEC_DEFAULT', host_undo, action='SELECTED')
+                bpy.ops.object.axismeld_m3_bake_history('EXEC_DEFAULT', host_undo, action='SELECTED')
         except RuntimeError:
             pass
         assert baked.data == failed_data and len(baked.modifiers) == 1
         assert set(bpy.data.objects) == failed_objects, 'failed bake leaked temporary object'
-        assert bpy.ops.axismeld.m3_bake_history('EXEC_DEFAULT', host_undo, action='SELECTED') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_bake_history('EXEC_DEFAULT', host_undo, action='SELECTED') == {'FINISHED'}
         assert not baked.modifiers
         first = cube('History All First', (0, 0, 0))
         first.modifiers.new('All First', 'SUBSURF').levels = 1
         second = cube('History All Second', (3, 0, 0))
         second.modifiers.new('All Second', 'SUBSURF').levels = 1
         select((second,), second)
-        assert bpy.ops.axismeld.m3_bake_history('EXEC_DEFAULT', host_undo, action='ALL_NON_DEFORM') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_bake_history('EXEC_DEFAULT', host_undo, action='ALL_NON_DEFORM') == {'FINISHED'}
         assert not first.modifiers and not second.modifiers
         assert len(first.data.vertices) == 26 and len(second.data.vertices) == 26
         print('AXISMELD_M3_COMMON_HISTORY_BAKE_PASS', flush=True)
         select((first, second), second)
         first_matrix = first.matrix_world.copy()
-        assert bpy.ops.axismeld.m3_relationship('EXEC_DEFAULT', host_undo, action='REPLACE') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_relationship('EXEC_DEFAULT', host_undo, action='REPLACE') == {'FINISHED'}
         assert first.data == second.data and matrix_close(first.matrix_world, first_matrix)
         second['TransferScalar'] = 9.25
         second['TransferString'] = 'source'
@@ -291,7 +291,7 @@ if bpy is not None:
         assert not implementation.COMMAND_POLLS['object.transfer_scalar_properties'](bpy.context)
         assert list(first['TransferString']) == [1, 2, 3]
         del first['TransferString']
-        assert bpy.ops.axismeld.m3_relationship('EXEC_DEFAULT', host_undo, action='TRANSFER') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_relationship('EXEC_DEFAULT', host_undo, action='TRANSFER') == {'FINISHED'}
         assert first['TransferScalar'] == 9.25 and first['TransferString'] == 'source' and 'ExcludedArray' not in first
         for action, native in (('DELETE_HOOK', 'HOOK'), ('DELETE_LATTICE', 'LATTICE'),
                                ('DELETE_NONLINEAR', 'SIMPLE_DEFORM'), ('DELETE_CURVE', 'CURVE')):
@@ -299,7 +299,7 @@ if bpy is not None:
             second.modifiers.new('Family Remove Other', native)
             retained = first.modifiers.new('Family Retained', 'BEVEL')
             select((second,), second)
-            assert bpy.ops.axismeld.m3_relationship('EXEC_DEFAULT', host_undo, action=action) == {'FINISHED'}
+            assert bpy.ops.object.axismeld_m3_relationship('EXEC_DEFAULT', host_undo, action=action) == {'FINISHED'}
             assert all(mod.type != native for obj in (first, second) for mod in obj.modifiers)
             assert retained in list(first.modifiers)
             first.modifiers.remove(retained)
@@ -323,7 +323,7 @@ if bpy is not None:
                 raise RuntimeError('Injected second Hook removal failure')
         try:
             with patch.object(implementation, '_remove_modifier', side_effect=fail_second_remove):
-                bpy.ops.axismeld.m3_relationship('EXEC_DEFAULT', host_undo, action='DELETE_HOOK')
+                bpy.ops.object.axismeld_m3_relationship('EXEC_DEFAULT', host_undo, action='DELETE_HOOK')
         except RuntimeError:
             pass
         for obj in (first, second):
@@ -335,7 +335,7 @@ if bpy is not None:
         first.driver_add('location', 0)
         assert not implementation.COMMAND_POLLS['edit.delete_hook_modifiers'](bpy.context)
         first.driver_remove('location', 0)
-        assert bpy.ops.axismeld.m3_create('EXEC_DEFAULT', host_undo, kind='CURVE_PATH') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_create('EXEC_DEFAULT', host_undo, kind='CURVE_PATH') == {'FINISHED'}
         path = bpy.context.active_object
         select((first, second, path), path)
         path.parent = first
@@ -355,7 +355,7 @@ if bpy is not None:
         assert not implementation.COMMAND_POLLS['transform.follow_curve'](bpy.context)
         for point, co in zip(path.data.splines[0].points, saved_points):
             point.co = co
-        assert bpy.ops.axismeld.m3_relationship('EXEC_DEFAULT', host_undo, action='PATH') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_relationship('EXEC_DEFAULT', host_undo, action='PATH') == {'FINISHED'}
         bpy.context.view_layer.update()
         assert all(obj.constraints[0].type == 'FOLLOW_PATH' and obj.constraints[0].target == path
                    for obj in (first, second))
@@ -364,13 +364,13 @@ if bpy is not None:
         first.constraints.clear()
         second.constraints.clear()
         path.data.splines[0].use_cyclic_u = True
-        assert bpy.ops.axismeld.m3_relationship('EXEC_DEFAULT', host_undo, action='PATH') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_relationship('EXEC_DEFAULT', host_undo, action='PATH') == {'FINISHED'}
         assert {first.constraints[0].offset_factor, second.constraints[0].offset_factor} == {0.0, 0.5}
         print('AXISMELD_M3_COMMON_RELATIONSHIPS_PASS', flush=True)
         a.display_type = 'BOUNDS'
         select((a,), a)
-        assert bpy.ops.axismeld.m3_object_display('EXEC_DEFAULT', host_undo, action='TEMPLATE') == {'FINISHED'}
-        assert bpy.ops.axismeld.m3_object_display('EXEC_DEFAULT', host_undo, action='UNTEMPLATE') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_object_display('EXEC_DEFAULT', host_undo, action='TEMPLATE') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_object_display('EXEC_DEFAULT', host_undo, action='UNTEMPLATE') == {'FINISHED'}
         assert not a.hide_select and a.display_type == 'BOUNDS', 'untemplate lost original display flags'
         a.hide_select = False
         print('AXISMELD_M3_COMMON_COMPOUND_RESULTS_PASS', flush=True)

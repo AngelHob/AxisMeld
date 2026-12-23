@@ -113,7 +113,7 @@ def _plan(ctx):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.remove_pair_springs('INVOKE_DEFAULT', True)
+    return bpy.ops.object.axismeld_remove_pair_springs('INVOKE_DEFAULT', True)
 
 
 def _row(obj):
@@ -124,8 +124,8 @@ def _row(obj):
     return obj.name, axes, limits
 
 
-class AXISMELD_OT_remove_pair_springs(bpy.types.Operator):
-    bl_idname = 'axismeld.remove_pair_springs'
+class OBJECT_OT_axismeld_remove_pair_springs(bpy.types.Operator):
+    bl_idname = 'object.axismeld_remove_pair_springs'
     bl_label = 'Remove Spring Constraints Between Selected Bodies'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -202,4 +202,4 @@ class AXISMELD_OT_remove_pair_springs(bpy.types.Operator):
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context)[0]}
-classes = (AXISMELD_OT_remove_pair_springs,)
+classes = (OBJECT_OT_axismeld_remove_pair_springs,)

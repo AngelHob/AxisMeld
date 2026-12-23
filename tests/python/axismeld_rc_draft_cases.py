@@ -54,7 +54,7 @@ def _draft(api, change_tool):
 
     def set_mode(index):
         with api['view']():
-            assert bpy.ops.axismeld.quick_mode(index=index) == {'FINISHED'}
+            assert bpy.ops.view3d.axismeld_quick_mode(index=index) == {'FINISHED'}
         yield from wait(8)
         with api['view']():
             assert quick._index(ctx) == index and quick._state(ctx) and not any(fields())
@@ -62,7 +62,7 @@ def _draft(api, change_tool):
     def profile_action(action):
         with api['view']():
             kwargs = {'name': profile} if action == 'SAVE' else {'target': profile}
-            assert bpy.ops.axismeld.workspace_profile('EXEC_DEFAULT', False, action=action, **kwargs) == {'FINISHED'}
+            assert bpy.ops.workspace.axismeld_workspace_profile('EXEC_DEFAULT', False, action=action, **kwargs) == {'FINISHED'}
         yield from wait(20)
         assert not profiles._pending
 

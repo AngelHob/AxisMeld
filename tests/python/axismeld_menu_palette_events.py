@@ -148,7 +148,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(12)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(22)
 
     screen, left, grip = yield from dropdown(win, 'Create')
@@ -221,7 +221,7 @@ def suite():
     assert linked.revision != entry.revision and linked.identity != entry.identity
     with bpy.context.temp_override(window=child, area=area, region=region):
         assert palette._source(bpy.context, linked).scene == win.scene
-        assert bpy.ops.axismeld.relink_menu(revision=entry.revision) == {'CANCELLED'}
+        assert bpy.ops.wm.axismeld_relink_menu(revision=entry.revision) == {'CANCELLED'}
     find(shot(child, 'Windows-relinked'), labels[0])
     with bpy.context.temp_override(window=child, area=area, region=region):
         assert bpy.ops.wm.window_close() == {'FINISHED'}

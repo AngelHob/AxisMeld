@@ -268,8 +268,8 @@ def _commit(op, context, changes):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_simulation_view(bpy.types.Operator):
-    bl_idname = 'axismeld.simulation_view'
+class OBJECT_OT_axismeld_simulation_view(bpy.types.Operator):
+    bl_idname = 'object.axismeld_simulation_view'
     bl_label = 'Simulation Viewport Modifiers'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -386,4 +386,4 @@ class AXISMELD_OT_simulation_view(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, command=key: available(context, command)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_simulation_view,)
+classes = (OBJECT_OT_axismeld_simulation_view,)

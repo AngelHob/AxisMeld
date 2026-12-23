@@ -24,7 +24,7 @@ def _original_knife(context):
         return False
     matches = [item for item in km.keymap_items
                if item.type == 'K' and item.active and item.value in {'PRESS', 'ANY'} and
-               item.key_modifier == 'NONE' and item.idname != 'axismeld.virtual_time' and
+               item.key_modifier == 'NONE' and item.idname != 'anim.axismeld_virtual_time' and
                (item.any or not any(getattr(item, key) == 1 for key in (*MODIFIERS, 'hyper')))]
     if len(matches) != 1:
         return False
@@ -67,8 +67,8 @@ def _frame(scene):
     return scene.frame_current, scene.frame_subframe
 
 
-class AXISMELD_OT_virtual_time(bpy.types.Operator):
-    bl_idname = 'axismeld.virtual_time'
+class ANIM_OT_axismeld_virtual_time(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_virtual_time'
     bl_label = 'Virtual Time Slider'
     bl_description = 'Hold the shortcut and middle-drag horizontally to scrub time. Esc restores the starting frame'
     bl_options = {'INTERNAL'}
@@ -191,4 +191,4 @@ def _range(scene):
     return scene.frame_start, scene.frame_end
 
 
-classes = (AXISMELD_OT_virtual_time,)
+classes = (ANIM_OT_axismeld_virtual_time,)

@@ -82,7 +82,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield .4
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield .8
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     with C.temp_override(window=win, area=area, region=next(r for r in area.regions if r.type == 'WINDOW')):
@@ -105,10 +105,10 @@ def suite():
         token = str(dest.session_uid)
         C.view_layer.update()
         save(scene, 'before')
-        assert bpy.ops.axismeld.layer_edit(action='ADD', token=token) == {'FINISHED'}
+        assert bpy.ops.outliner.axismeld_layer_edit(action='ADD', token=token) == {'FINISHED'}
         assert set(cube.users_collection) == {src, dest} and src.hide_render and not dest.hide_render
         save(scene, 'linked')
-        assert bpy.ops.axismeld.layer_edit(action='REMOVE', token=token) == {'FINISHED'}
+        assert bpy.ops.outliner.axismeld_layer_edit(action='REMOVE', token=token) == {'FINISHED'}
         assert set(cube.users_collection) == {src} and not cube.hide_render and src.hide_render
         save(scene, 'removed')
         print('SCENES_SAVED', flush=True)

@@ -101,7 +101,7 @@ def created(before, label, *, cursor=True):
 
 
 def popup(kind, *, end='RET', stale=False, **values):
-    from axismeld.polygon_extras import AXISMELD_OT_m3_polygon_extra as Op
+    from axismeld.polygon_extras import MESH_OT_axismeld_m3_polygon_extra as Op
     before = inventory()
     commits = []
 
@@ -114,7 +114,7 @@ def popup(kind, *, end='RET', stale=False, **values):
     try:
         record('dialog', shape=kind, values=values, end=end, moved=stale)
         if values:
-            status = bpy.ops.axismeld.m3_polygon_extra('INVOKE_DEFAULT', True, kind=kind.upper(),
+            status = bpy.ops.mesh.axismeld_m3_polygon_extra('INVOKE_DEFAULT', True, kind=kind.upper(),
                                                        show_options=True, **values)
         else:
             status = command('mesh.create_' + kind + '.options')
@@ -397,7 +397,7 @@ def scenario():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(12)
-    assert bpy.ops.axismeld.maya_layout() == OK
+    assert bpy.ops.workspace.axismeld_maya_layout() == OK
     yield from wait(24)
     tasks = dict(once=once, repeat=repeat, options=options, extras=extras)
     for CASE in os.environ['AXM_PRIMITIVE_CASES'].split():

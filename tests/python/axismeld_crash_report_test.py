@@ -100,7 +100,7 @@ class DeliveryTests(unittest.TestCase):
             button = layout.column.return_value.row.return_value.row.return_value
             self.assertTrue(button.enabled)
             self.assertEqual(button.operator.return_value.action, 'DISABLE')
-            operator = ui.AXISMELD_OT_crash_reports()
+            operator = ui.WM_OT_axismeld_crash_reports()
             operator.action = 'DISABLE'
             operator.report = Mock()
             context = Mock()

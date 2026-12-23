@@ -47,6 +47,7 @@
 #include "WM_api.hh"
 #include "WM_keymap.hh"
 #include "WM_types.hh"
+#include "wm_axismeld_legacy_ops.hh"
 #include "wm_event_system.hh"
 #include "wm_event_types.hh"
 
@@ -118,6 +119,10 @@ static void wm_keymap_item_clear_runtime(wmKeyMapItem *kmi)
 
 static void wm_keymap_item_properties_set(wmKeyMapItem *kmi)
 {
+  /* Keymap comparisons and shortcut labels use the stored ID, not a type lookup. */
+  if (const char *canonical = axismeld::canonical_operator(kmi->idname)) {
+    STRNCPY(kmi->idname, canonical);
+  }
   WM_operator_properties_alloc(&(kmi->ptr), &(kmi->properties), kmi->idname);
   WM_operator_properties_sanitize(kmi->ptr, true);
 

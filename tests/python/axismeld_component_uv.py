@@ -107,7 +107,7 @@ def roof(face):
 
 def action(verb, token='', name=''):
     source = menubar_runtime.source_token(C)
-    assert source and bpy.ops.axismeld.component_set(action=verb, source=source, name=name, token=token) == {'FINISHED'}
+    assert source and bpy.ops.mesh.axismeld_component_set(action=verb, source=source, name=name, token=token) == {'FINISHED'}
 
 
 def recall(token, domain, count):

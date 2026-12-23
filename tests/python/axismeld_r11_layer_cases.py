@@ -50,7 +50,7 @@ def _layer(api):
             assert bar.requested_layer(ctx, str(first.collection.session_uid), request) is None
             other = next(o for o in ctx.selectable_objects if o != obj)
             other.select_set(True)
-            assert bpy.ops.axismeld.layer_edit(token=token, action='ADD', row_request=request) == {'CANCELLED'}
+            assert bpy.ops.outliner.axismeld_layer_edit(token=token, action='ADD', row_request=request) == {'CANCELLED'}
             other.select_set(False)
             assert not new.objects
         # Use the menu's assigned access keys in the driver's English locale.

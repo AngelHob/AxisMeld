@@ -66,7 +66,7 @@ for _leaf, _label, _rtc, _module, _operator, _icon, _hint in _DETAILS:
         _command = _body + ('.options' if _opts else '')
         BACKENDS[_command] = _module
         SPECS.append(op(_command, _label.rstrip('…') + ' Options' if _opts else _label,
-                        'Modify', 'axismeld.' + _operator, modes=('OBJECT',), section=_section,
+                        'Modify', 'object.axismeld_' + _operator, modes=('OBJECT',), section=_section,
                         kwargs={'command': _command}, invoke=True, replayable=False,
                         undo=_module != 'asset_controls', maya=(_rtc + ('Options' if _opts else ''),) if _rtc else (),
                         difference=_OPTIONS[_leaf] if _opts else _hint,

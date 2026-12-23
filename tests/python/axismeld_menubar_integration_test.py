@@ -53,6 +53,42 @@ HUD_ROWS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object
 
 
 class MenubarIsolationTests(unittest.TestCase):
+    def _before_015_catalog(self, tree):
+        """Check fd677ec7c43 rows before replaying the a5cbe2cd30c fingerprints."""
+        index = {node['id']: node for node in walk(tree)}
+        for key in ('m3.selection.vertex_face_pick', 'context.components.vertex_face'):
+            self.assertEqual(index[key]['label'], 'Vertex Face')
+            index[key]['label'] = 'Pick Face Corners\u2026'
+        for key in ('m3.selection.vertex_face_pick', 'm3.selection.vertex_face_convert'):
+            self.assertEqual(index[key]['reason'], 'Pick corners per face. Shift toggles, Ctrl removes')
+            index[key]['reason'] = ('Temporary corner selection on one visible edit mesh. Return vertices, '
+                                    'edges or faces with 1/2/3 or copy colors on an existing corner layer.')
+        sharp = index['m3.display.sharp_edges']
+        self.assertEqual(sharp.pop('indicator'), 'checkbox')
+        self.assertIs(sharp.pop('checked'), False)
+        center = index['tools.move.snap_menu.view_center']
+        prefix = ('Move in Object or Mesh Edit Mode to the midpoint between the front and back surfaces '
+                  'of the nearest mesh under the pointer. Single sheets are not targets. ')
+        self.assertEqual(center['reason'], prefix + 'Hold X/C/V to override. Takes priority over J and Live. '
+                         'Click again to clear.')
+        center['reason'] = prefix + 'Overrides X/C/V/J and Live. Click again to clear.'
+        for key, directions in (
+                ('context.components.uv', {'uv': 'E', 'shell': 'S'}),
+                ('context.modeling_object.normals', {'display': 'S', 'harden': 'SE', 'angle': 'E', 'soften': 'NE'})):
+            self.assertEqual(index[key]['presentation'], 'radial')
+            index[key]['presentation'] = 'list'
+            for suffix, direction in directions.items():
+                self.assertEqual(index[key + '.' + suffix].pop('direction'), direction)
+        for key in ('context.components.uv.uv', 'context.components.uv.shell',
+                    'context.convert_menu.uv_shell', 'context.convert.uv.uv', 'context.convert.uv.perimeter'):
+            node = index[key]
+            self.assertEqual((node['kind'], node['command'], node['reason']), ('command', key, ''))
+            self.assertIs(node['enabled'], True)
+            node.update(kind='disabled', command='', enabled=False,
+                        reason=('Target-bound UV selection adapter not implemented' if key.startswith('context.components.')
+                                else 'Maya selection operation is not adapted'))
+        return tree
+
     def _before_sculpt_retirement(self, tree):
         """Reinsert just the two removed branches in a test copy for the old fingerprints."""
         from axismeld.commands import COMMANDS
@@ -933,7 +969,7 @@ class MenubarIsolationTests(unittest.TestCase):
             build_menubar()
             self.assertEqual(default_catalog(), before)
             self.assertEqual(set(COMMANDS), command_ids)
-            historical = self._before_sculpt_retirement(default_catalog())
+            historical = self._before_sculpt_retirement(self._before_015_catalog(default_catalog()))
             old_ids = set(self.historical_commands)
             projected = self._restore_december_catalog(deepcopy(historical), old_ids, added_commands)
             normalized = legacy_nodes(projected)
@@ -969,7 +1005,7 @@ class MenubarIsolationTests(unittest.TestCase):
         for suffix, action in (('load', 'LOAD'), ('add', 'ADD'), ('subtract', 'REMOVE')):
             member = specs['display.isolate_' + suffix].calls[0]
             self.assertEqual((member.operator, member.modes, member.undo, dict(member.kwargs)),
-                             ('axismeld.isolate_members', ('OBJECT',), False, {'action': action}))
+                             ('view3d.axismeld_isolate_members', ('OBJECT',), False, {'action': action}))
         remove = specs['display.isolate_remove']
         self.assertEqual(remove.requires, 'selection')
         self.assertEqual((remove.calls[0].operator, remove.calls[0].modes, remove.calls[0].undo),

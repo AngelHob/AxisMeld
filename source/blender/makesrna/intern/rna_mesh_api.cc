@@ -27,6 +27,8 @@
 #  include "DNA_mesh_types.h"
 
 #  include "BKE_anim_data.hh"
+#  include "BKE_editmesh.hh"
+#  include "../../axismeld/AXM_edge_curve.hh"
 #  include "BKE_attribute.hh"
 #  include "BKE_attribute_storage.hh"
 #  include "BKE_customdata.hh"
@@ -45,6 +47,24 @@
 #  include "WM_api.hh"
 
 namespace blender {
+
+static void rna_Mesh_axismeld_edge_curve_paths(Mesh *mesh,
+                                               const float mat[16],
+                                               float **r_data,
+                                               int *r_size)
+{
+  *r_data = nullptr;
+  *r_size = 0;
+  if (const BMesh *bm = BKE_editmesh_bmesh_get(mesh)) {
+    const float4x4 matrix(reinterpret_cast<const float (*)[4]>(mat));
+    const auto data = axismeld::edge_curve_paths(*bm, float3x3(matrix));
+    if (!data.empty()) {
+      *r_size = int(data.size());
+      *r_data = MEM_new_array_uninitialized<float>(data.size(), __func__);
+      std::copy(data.begin(), data.end(), *r_data);
+    }
+  }
+}
 
 /* Attribute.data is writable RNA, even when Python only requests an indexed read.
  * In particular, don't expand a single-value attribute for an inspection popup. */
@@ -366,6 +386,13 @@ void RNA_api_mesh(StructRNA *srna)
   FunctionRNA *func;
   PropertyRNA *parm;
   const int normals_array_dim[] = {1, 3};
+
+  func = RNA_def_function(srna, "axismeld_edge_curve_paths", "rna_Mesh_axismeld_edge_curve_paths");
+  RNA_def_function_ui_description(func, "Selected edit edges to signed path lengths and XYZ, negative for cycles");
+  parm = RNA_def_float_matrix(func, "matrix", 4, 4, nullptr, 0, 0, "", "Linear part only", 0, 0);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "paths", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Packed paths", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
 
   func = RNA_def_function(srna, "axismeld_attribute_samples", "rna_Mesh_axismeld_attribute_samples");
   RNA_def_function_ui_description(

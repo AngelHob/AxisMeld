@@ -71,8 +71,8 @@ def _target(context, props):
     return page
 
 
-class AXISMELD_OT_copy_point_values(bpy.types.Operator):
-    bl_idname = 'axismeld.copy_point_values'
+class UI_OT_axismeld_copy_point_values(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_copy_point_values'
     bl_label = 'Copy Coordinate Values'
     bl_options = {'INTERNAL'}
 
@@ -107,8 +107,8 @@ class AXISMELD_OT_copy_point_values(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_paste_point_values(bpy.types.Operator):
-    bl_idname = 'axismeld.paste_point_values'
+class UI_OT_axismeld_paste_point_values(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_paste_point_values'
     bl_label = 'Paste Coordinate Values'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -149,7 +149,7 @@ def draw(layout, context, button=None):
         return
     slot = -1
     if button is not None:
-        if (button.bl_rna.identifier != 'AXISMELD_OT_point_coordinates' or
+        if (button.bl_rna.identifier != 'VIEW3D_OT_axismeld_point_coordinates' or
                 button.source != page.token or not 0 <= button.index < len(page.rows) or
                 not 0 <= button.axis < 3):
             return
@@ -159,8 +159,8 @@ def draw(layout, context, button=None):
         return
     layout.separator()
     for paste, op_type, en, zh, icon in (
-            (False, AXISMELD_OT_copy_point_values, 'Copy Coordinate Values', '复制坐标值', 'COPYDOWN'),
-            (True, AXISMELD_OT_paste_point_values, 'Paste Coordinate Values', '粘贴坐标值', 'PASTEDOWN')):
+            (False, UI_OT_axismeld_copy_point_values, 'Copy Coordinate Values', '复制坐标值', 'COPYDOWN'),
+            (True, UI_OT_axismeld_paste_point_values, 'Paste Coordinate Values', '粘贴坐标值', 'PASTEDOWN')):
         row = layout.row()
         row.operator_context = 'EXEC_DEFAULT'
         row.enabled = not paste or _can_paste(context, page, mask)
@@ -172,4 +172,4 @@ def draw(layout, context, button=None):
             op.stamp = _copy.stamp
 
 
-classes = (AXISMELD_OT_copy_point_values, AXISMELD_OT_paste_point_values)
+classes = (UI_OT_axismeld_copy_point_values, UI_OT_axismeld_paste_point_values)

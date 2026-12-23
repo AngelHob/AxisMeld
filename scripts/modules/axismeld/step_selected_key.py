@@ -179,7 +179,7 @@ def run(context, key):
     if key not in {PREVIOUS, NEXT}:
         return {'CANCELLED'}
     import bpy
-    return bpy.ops.axismeld.step_selected_key('EXEC_DEFAULT', True, forward=key == NEXT)
+    return bpy.ops.anim.axismeld_step_selected_key('EXEC_DEFAULT', True, forward=key == NEXT)
 
 
 # The command catalog is also imported outside Blender.
@@ -189,8 +189,8 @@ try:
 except ImportError:
     classes = ()
 else:
-    class AXISMELD_OT_step_selected_key(Operator):
-        bl_idname = 'axismeld.step_selected_key'
+    class ANIM_OT_axismeld_step_selected_key(Operator):
+        bl_idname = 'anim.axismeld_step_selected_key'
         bl_label = 'Step Selected Keys'
         bl_options = {'INTERNAL', 'UNDO'}
 
@@ -206,4 +206,4 @@ else:
                 return {'CANCELLED'}
             return _apply(context, plan, self) if plan is not None else {'CANCELLED'}
 
-    classes = (AXISMELD_OT_step_selected_key,)
+    classes = (ANIM_OT_axismeld_step_selected_key,)

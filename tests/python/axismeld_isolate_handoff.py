@@ -146,7 +146,7 @@ def suite():
                 kw['proof'] = proofs[token]
             else:
                 kw['kind'] = 'FACE_BOOKMARK'
-            return sorted(bpy.ops.axismeld.isolation_recall('EXEC_DEFAULT', **kw))
+            return sorted(bpy.ops.view3d.axismeld_isolation_recall('EXEC_DEFAULT', **kw))
 
     def check(stage, lhs, scope, marks, *, rhs=None, status=None, selected=Y):
         # A None mark means do not even read the left Python check list during right-pane churn.

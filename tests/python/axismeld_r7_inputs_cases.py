@@ -84,7 +84,7 @@ def _inputs(api):
         yield from api['tap']('LEFTMOUSE', header)
         with ctx.temp_override(window=win, area=area, region=side):
             def stale():
-                assert bpy.ops.axismeld.channel_input(index=0, token=token) == {'CANCELLED'}
+                assert bpy.ops.ui.axismeld_channel_input(index=0, token=token) == {'CANCELLED'}
                 assert key not in dock._input_rows
             obj.select_set(False)
             other.select_set(True)

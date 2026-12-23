@@ -9,7 +9,7 @@ from bl_ui import space_axismeld_workspace_options as links
 def _menu_link(api):
     ctx, win = bpy.context, api['win']
     target = 'MODELING'
-    op = bpy.ops.axismeld.workspace_menu_link
+    op = bpy.ops.workspace.axismeld_workspace_menu_link
 
     def state():
         return (win.workspace.session_uid, win.screen.session_uid,

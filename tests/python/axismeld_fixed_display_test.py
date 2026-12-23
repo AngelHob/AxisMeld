@@ -15,10 +15,15 @@ from axismeld.modeling_common import SETTINGS
 def production_functions():
     tree = ast.parse((ROOT / 'scripts/modules/axismeld/modeling_common_ops.py').read_text(encoding='utf-8'))
     definitions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in {
-        '_setting_owner', '_setting_available', 'command_state'}]
-    operator = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'AXISMELD_OT_m3_setting')
+        '_setting_owner', '_setting_for_mode', '_setting_available', 'command_state'}]
+    operator = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'OBJECT_OT_axismeld_m3_setting')
     definitions += [n for n in operator.body if isinstance(n, ast.FunctionDef) and n.name == 'execute']
-    scope = {'SETTINGS': SETTINGS}
+    # The general dispatcher also knows unrelated settings from bpy-backed modules.
+    scope = dict(SETTINGS=SETTINGS, WORKSPACE_BARS={},
+                 ink_tubes=SimpleNamespace(DISPLAY='display.paint_effects_mesh_display'),
+                 camera_cuts=SimpleNamespace(KEY=None), asset_members=SimpleNamespace(CLEAR=None, CHOOSE=None),
+                 select_bones=SimpleNamespace(NAMES=None), object_picking=SimpleNamespace(COMMANDS={}),
+                 nurbs_primitives=SimpleNamespace(SETTINGS={}))
     exec(compile(ast.Module(body=definitions, type_ignores=[]), '<production setting methods>', 'exec'), scope)
     return scope
 

@@ -156,7 +156,7 @@ class EditorCatalog(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertTrue(english and chinese and icon)
                 self.assertNotEqual(english, chinese)
-                self.assertTrue(operator.startswith(('uv.', 'axismeld.uv_')))
+                self.assertTrue(operator.startswith('uv.'))
                 self.assertIsInstance(props, dict)
         self.assertEqual(uv.ROOTS, ('modeling.uv',))
         self.assertEqual(uv.SHELVES[50][2], '@UV @IMAGE_EDITOR')
@@ -177,12 +177,12 @@ class EditorCatalog(unittest.TestCase):
         self.assertEqual(uv.EDITOR_ACTIONS['overlap'][3:], ('uv.select_overlap', {'extend': False}))
         self.assertEqual(uv.EDITOR_ACTIONS['pinned'][3], 'uv.select_pinned')
         self.assertEqual(uv.EDITOR_ACTIONS['cut'][3], 'uv.rip_move')
-        self.assertEqual(uv.EDITOR_ACTIONS['stitch'][3], 'axismeld.uv_stitch')
+        self.assertEqual(uv.EDITOR_ACTIONS['stitch'][3], 'uv.axismeld_uv_stitch')
         self.assertEqual({uv.EDITOR_ACTIONS[key][3] for key in uv.INVOKE_ACTIONS},
-                         {'uv.rip_move', 'axismeld.uv_stitch', 'axismeld.uv_automatic', 'uv.pack_islands',
-                          'axismeld.uv_pack_pixels'})
+                         {'uv.rip_move', 'uv.axismeld_uv_stitch', 'uv.axismeld_uv_automatic', 'uv.pack_islands',
+                          'uv.axismeld_uv_pack_pixels'})
         self.assertEqual({props['method'] for *_, op, props in uv.EDITOR_ACTIONS.values()
-                          if op == 'axismeld.uv_unwrap'},
+                          if op == 'uv.axismeld_uv_unwrap'},
                          {'ANGLE_BASED', 'CONFORMAL', 'MINIMUM_STRETCH'})
 
 

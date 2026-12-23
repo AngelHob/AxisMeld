@@ -21,7 +21,7 @@ def _scroll(api):
     def tab(animation):
         with api['view']():
             token = dock._panel_token(bpy.context, area)
-            result = bpy.ops.axismeld.layer_tab(animation=animation, token=token)
+            result = bpy.ops.outliner.axismeld_layer_tab(animation=animation, token=token)
             assert result == {'FINISHED'}
             assert (dock._attribute_view(bpy.context) in dock._anim_views) == animation
 

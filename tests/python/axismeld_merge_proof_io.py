@@ -70,7 +70,7 @@ def action(verb, name):
         token = ''
         if verb != 'CREATE':
             token, = [t for t, label, d in sets.rows(C) if label == name and d == 'POINT']
-        status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', False, action=verb, name=name, token=token,
+        status = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', False, action=verb, name=name, token=token,
                                                source=menubar_runtime.source_token(C))
         assert status == {'FINISHED'}, (verb, name, status)
 

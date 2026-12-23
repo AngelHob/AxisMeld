@@ -457,7 +457,7 @@ def suite():
     config = bpy.context.window_manager.keyconfigs.active
     km = config.keymaps['AxisMeld Hotbox']
     binding = next(item for item in km.keymap_items
-                   if item.idname == 'axismeld.command' and
+                   if item.idname == 'wm.axismeld_command' and
                    item.properties.command == 'hotbox.open')
     check(binding.type == 'SPACE' and binding.value == 'PRESS', 'missing default semantic hotbox binding')
 
@@ -673,7 +673,7 @@ def suite():
     bpy.context.window_manager.keyconfigs.update()
     config = bpy.context.window_manager.keyconfigs.active
     binding = next(item for item in config.keymaps['AxisMeld Hotbox'].keymap_items
-                   if item.idname == 'axismeld.command' and
+                   if item.idname == 'wm.axismeld_command' and
                    item.properties.command == 'hotbox.open')
     check(binding.type == 'F13', 'profile remap did not reach installed hotbox keymap')
     yield from settle()
@@ -974,7 +974,7 @@ def suite():
     # belongs to the Maya timeline, so switch to it just as a user would.
     original_workspace = win.workspace
     if not original_workspace.get('axismeld_maya_layout'):
-        check(bpy.ops.axismeld.maya_layout() == {'FINISHED'}, 'cannot open the Maya timeline')
+        check(bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}, 'cannot open the Maya timeline')
         yield from settle(12)
         area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     check(win.workspace.get('axismeld_maya_layout'), 'playback requires a Maya layout')

@@ -39,11 +39,11 @@ def run(context):
     origin = _origin(context)
     if not origin:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.window_node_choice('EXEC_DEFAULT', False, origin=origin, target='')
+    return bpy.ops.screen.axismeld_window_node_choice('EXEC_DEFAULT', False, origin=origin, target='')
 
 
-class AXISMELD_OT_window_node_choice(bpy.types.Operator):
-    bl_idname = 'axismeld.window_node_choice'
+class SCREEN_OT_axismeld_window_node_choice(bpy.types.Operator):
+    bl_idname = 'screen.axismeld_window_node_choice'
     bl_label = 'Node Editor'
     bl_options = {'INTERNAL'}
 
@@ -69,11 +69,11 @@ class AXISMELD_OT_window_node_choice(bpy.types.Operator):
                 action = menubar_actions.ACTIONS[key]
                 row = menu.layout.row()
                 row.enabled = menubar_actions.available(ctx, key)[0]
-                op = row.operator('axismeld.window_node_choice', text=action['label'], icon=action['icon'])
+                op = row.operator('screen.axismeld_window_node_choice', text=action['label'], icon=action['icon'])
                 op.origin, op.target = origin, key
 
         context.window_manager.popup_menu(draw, title=iface('Node Editor'))
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_window_node_choice,)
+classes = (SCREEN_OT_axismeld_window_node_choice,)

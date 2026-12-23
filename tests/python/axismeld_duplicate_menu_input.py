@@ -235,7 +235,7 @@ def suite():
             if k.active and k.type == 'D' and k.ctrl and not (k.alt or k.shift or k.oskey) and k.value == 'PRESS']
     before = snapshot()
     record('bindings', preset=preset.name, keys=keys, before=before)
-    assert keys == [('axismeld.command', 'edit.duplicate')] and before['chosen'] == [0]
+    assert keys == [('wm.axismeld_command', 'edit.duplicate')] and before['chosen'] == [0]
 
     screen, boxes = yield from open_menu('edit', '编辑')
     # The clipboard, section title and enabled Duplicate command all say 复制.

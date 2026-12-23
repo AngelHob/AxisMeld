@@ -89,8 +89,8 @@ def _selection(context):
     return frozenset(obj.session_uid for obj in context.selected_objects)
 
 
-class AXISMELD_OT_playblast(bpy.types.Operator):
-    bl_idname = 'axismeld.playblast'
+class SCREEN_OT_axismeld_playblast(bpy.types.Operator):
+    bl_idname = 'screen.axismeld_playblast'
     bl_label = 'Playblast'
     bl_options = {'INTERNAL'}
 
@@ -255,4 +255,4 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_playblast,)
+classes = (SCREEN_OT_axismeld_playblast,)

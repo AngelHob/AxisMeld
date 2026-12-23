@@ -582,9 +582,9 @@ static bool button_is_keyboard_navigable(const Button *but)
       but->type != ButtonType::But || but->icon != ICON_PREFERENCES || !but->str.empty() ||
       !but->optype ||
       !STR_ELEM(but->optype->idname,
-                "AXISMELD_OT_menubar_execute",
-                "AXISMELD_OT_skin_normalize_weights",
-                "AXISMELD_OT_skin_prune_weights"))
+                "WM_OT_axismeld_menubar_execute",
+                "OBJECT_OT_axismeld_skin_normalize_weights",
+                "OBJECT_OT_axismeld_skin_prune_weights"))
   {
     return true;
   }

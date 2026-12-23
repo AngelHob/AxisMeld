@@ -148,7 +148,7 @@ def action(verb, label):
     region = next(r for r in area.regions if r.type == 'WINDOW')
     with C.temp_override(area=area, region=region):
         token = '' if verb == 'CREATE' else entries()[label][0]
-        return bpy.ops.axismeld.component_set('EXEC_DEFAULT', False, action=verb, token=token,
+        return bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', False, action=verb, token=token,
                                               name=label, source=menubar_runtime.source_token(C))
 
 

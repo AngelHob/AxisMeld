@@ -71,7 +71,7 @@ def draw_settings(layout, context):
     row = layout.row()
     row.enabled = bool(state and any(c.editable for c in state[2].values()))
     row.operator_context = 'INVOKE_DEFAULT'
-    op = row.operator('axismeld.track_mix', icon='NLA', translate=False,
+    op = row.operator('anim.axismeld_track_mix', icon='NLA', translate=False,
                       text=_t(context, 'NLA Action Strip Blending…', 'NLA 动作条带混合…'))
     op.token = state[0] if state else ''
 
@@ -91,8 +91,8 @@ def _set(strip, blend, fade_in, fade_out):
         raise ValueError('NLA blending unavailable')
 
 
-class AXISMELD_OT_track_mix(bpy.types.Operator):
-    bl_idname = 'axismeld.track_mix'
+class ANIM_OT_axismeld_track_mix(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_track_mix'
     bl_label = 'NLA Action Strip Blending'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -215,4 +215,4 @@ class AXISMELD_OT_track_mix(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_track_mix,)
+classes = (ANIM_OT_axismeld_track_mix,)

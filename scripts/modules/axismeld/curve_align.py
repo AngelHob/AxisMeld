@@ -120,8 +120,8 @@ def _build(data, first, coords):
     row.resolution_u = resolution
 
 
-class AXISMELD_OT_align_curve_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.align_curve_copy'
+class CURVE_OT_axismeld_align_curve_copy(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_align_curve_copy'
     bl_label = 'Align Curve Copy'
     bl_description = 'Match the end of a new curve copy to the start of the active curve'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -199,4 +199,4 @@ class AXISMELD_OT_align_curve_copy(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_align_curve_copy,)
+classes = (CURVE_OT_axismeld_align_curve_copy,)

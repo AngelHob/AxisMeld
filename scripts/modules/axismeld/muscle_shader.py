@@ -199,8 +199,8 @@ def _publish(ctx, owner, image, uv_name, strength):
         raise
 
 
-class AXISMELD_OT_muscle_shader(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_shader'
+class OBJECT_OT_axismeld_muscle_shader(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_shader'
     bl_label = _TITLE[0]
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -276,8 +276,8 @@ class AXISMELD_OT_muscle_shader(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_shader('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_shader('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context, KEY)[0]}
-classes = (AXISMELD_OT_muscle_shader,)
+classes = (OBJECT_OT_axismeld_muscle_shader,)

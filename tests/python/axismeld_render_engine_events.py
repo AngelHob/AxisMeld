@@ -191,7 +191,7 @@ def window():
         with CTX.temp_override(window=win, **top):
             token = menubar_runtime.source_token(CTX)
             assert menubar_runtime.available(CTX, 'action', action, token)[0], action
-            assert bpy.ops.axismeld.menubar_execute(
+            assert bpy.ops.wm.axismeld_menubar_execute(
                 'EXEC_DEFAULT', False, kind='action', key=action, token=token) == {'FINISHED'}
 
     run('create.light_area')

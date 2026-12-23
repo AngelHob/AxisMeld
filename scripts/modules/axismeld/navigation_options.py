@@ -34,7 +34,7 @@ def run(context, command):
     import bpy
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.navigation_options('INVOKE_DEFAULT', False, command=command)
+    return bpy.ops.view3d.axismeld_navigation_options('INVOKE_DEFAULT', False, command=command)
 
 
 def _source(context):
@@ -109,8 +109,8 @@ else:
             layout.prop(context.preferences.inputs.walk_navigation, 'use_gravity')
             prefs.USERPREF_PT_navigation_fly_walk_gravity.draw_centered(self, context, layout.column())
 
-    class AXISMELD_OT_navigation_options(bpy.types.Operator):
-        bl_idname = 'axismeld.navigation_options'
+    class VIEW3D_OT_axismeld_navigation_options(bpy.types.Operator):
+        bl_idname = 'view3d.axismeld_navigation_options'
         bl_label = 'Single Navigation Step'
         bl_description = 'Perform one navigation step without changing drag settings'
         bl_options = {'INTERNAL'}
@@ -220,4 +220,4 @@ else:
                                           '来源视图已改变或无法执行该步。'))
             return {'CANCELLED'}
 
-    classes = (VIEW3D_PT_axismeld_walk_preferences, AXISMELD_OT_navigation_options)
+    classes = (VIEW3D_PT_axismeld_walk_preferences, VIEW3D_OT_axismeld_navigation_options)

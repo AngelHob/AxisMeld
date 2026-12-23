@@ -172,7 +172,7 @@ def enabled(context, command=TOGGLE):
 def run(context, command=CREATE):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.animation_snapshots('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.anim.axismeld_animation_snapshots('INVOKE_DEFAULT', True, command=command)
 
 
 def _frames(op):
@@ -299,8 +299,8 @@ def _adjust(ctx, command, objects):
         raise
 
 
-class AXISMELD_OT_animation_snapshots(bpy.types.Operator):
-    bl_idname = 'axismeld.animation_snapshots'
+class ANIM_OT_axismeld_animation_snapshots(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_animation_snapshots'
     bl_label = 'Mesh Action Snapshots'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -384,4 +384,4 @@ class AXISMELD_OT_animation_snapshots(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, command=key: available(context, command)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_animation_snapshots,)
+classes = (ANIM_OT_axismeld_animation_snapshots,)

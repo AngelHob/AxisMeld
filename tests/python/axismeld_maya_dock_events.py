@@ -40,7 +40,7 @@ def panels(win, event, resume):
     def switch(key, token=None, target=None):
         target = target or area
         with context.temp_override(window=win, area=target):
-            return bpy.ops.axismeld.change_panel(
+            return bpy.ops.screen.axismeld_change_panel(
                 editor=key, token=token if token is not None else dock._panel_token(context, target))
 
     def state():
@@ -78,9 +78,9 @@ def panels(win, event, resume):
     previous, geometry = state(), layout()
     if resume != 'uv':
         assert switch('TOPBAR') == switch('UV', token='expired') == {'CANCELLED'}
-        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
         assert switch('UV') == {'CANCELLED'}
-        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
         for other in win.screen.areas:
             if other != area:
                 assert not dock._has_view(other)
@@ -159,7 +159,7 @@ def panels(win, event, resume):
         area, = (a for a in win.screen.areas if a.type == 'VIEW_3D')
         region = next(r for r in area.regions if r.type == 'WINDOW')
         with context.temp_override(window=win, area=area, region=region):
-            assert bpy.ops.axismeld.panel_display(command='view.' + command) == {'FINISHED'}
+            assert bpy.ops.view3d.axismeld_panel_display(command='view.' + command) == {'FINISHED'}
         yield from settle(10)
         assert not win.screen.show_fullscreen and win.workspace == workspace
         area, = (a for a in win.screen.areas if a.type == 'VIEW_3D')
@@ -191,7 +191,7 @@ def reopen_panels():
 
     def change(area, key):
         with context.temp_override(area=area):
-            assert bpy.ops.axismeld.change_panel(editor=key, token=dock._panel_token(context, area)) == {'FINISHED'}
+            assert bpy.ops.screen.axismeld_change_panel(editor=key, token=dock._panel_token(context, area)) == {'FINISHED'}
 
     bpy.utils.register_class(VIEW3D_PT_axismeld_test_extension)
     try:
@@ -241,7 +241,7 @@ def suite():
     yield from settle(10)
     assert not dock.is_maya(bpy.context)
     with bpy.context.temp_override(window=win):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(18)
     assert win.workspace != original and win.workspace.get('axismeld_maya_layout')
     props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
@@ -438,7 +438,7 @@ def suite():
         custom_width = sidebar.width
         if resume == 'full':
             with override():
-                assert bpy.ops.axismeld.properties_window('EXEC_DEFAULT', False) == {'FINISHED'}
+                assert bpy.ops.screen.axismeld_properties_window('EXEC_DEFAULT', False) == {'FINISHED'}
             yield from settle(12)
             child, = (w for w in wm.windows if w != win)
             assert child.screen.areas[0].type == 'PROPERTIES'
@@ -526,7 +526,7 @@ def suite():
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     with bpy.context.temp_override(window=win, area=area):
         token = dock._panel_token(bpy.context, area)
-        assert bpy.ops.axismeld.change_panel(editor='UV', token=token) == {'CANCELLED'}
+        assert bpy.ops.screen.axismeld_change_panel(editor='UV', token=token) == {'CANCELLED'}
     print('AXISMELD_DOCK_PASS' if resume == 'full' else 'AXISMELD_DOCK_PARTIAL', flush=True)
 
 

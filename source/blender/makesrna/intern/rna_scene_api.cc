@@ -21,6 +21,8 @@
 #ifdef RNA_RUNTIME
 
 #  include "DNA_screen_types.h"
+#  include "MEM_guardedalloc.h"
+#  include "../../axismeld/AXM_scale_keys.hh"
 
 #  include "BLI_math_matrix_c.hh"
 #  include "BLI_math_vector_c.hh"
@@ -52,6 +54,22 @@
 #  endif
 
 namespace blender {
+
+static void rna_Scene_axismeld_scaled_key_times(Scene * /*scene*/,
+                                                 const float *keys,
+                                                 int keys_num,
+                                                 float pivot,
+                                                 float factor,
+                                                 float **r_data,
+                                                 int *r_length)
+{
+  const auto values = axismeld::scale_key_times({keys, keys_num}, pivot, factor);
+  *r_length = int(values.size());
+  *r_data = values.empty() ? nullptr : MEM_new_array_uninitialized<float>(values.size(), __func__);
+  if (!values.empty()) {
+    std::copy(values.begin(), values.end(), *r_data);
+  }
+}
 
 static void rna_Scene_frame_set(Scene *scene, Main *bmain, int frame, float subframe)
 {
@@ -222,6 +240,17 @@ void RNA_api_scene(StructRNA *srna)
 {
   FunctionRNA *func;
   PropertyRNA *parm;
+
+  func = RNA_def_function(srna, "axismeld_scaled_key_times", "rna_Scene_axismeld_scaled_key_times");
+  RNA_def_function_ui_description(func, "Preview selected times without touching live animation data");
+  parm = RNA_def_float_array(func, "frame_selection", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Frame and selection pairs", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_REQUIRED);
+  parm = RNA_def_float(func, "pivot", 0, -FLT_MAX, FLT_MAX, "", "Time pivot", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float(func, "factor", 1, -FLT_MAX, FLT_MAX, "", "Time scale", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "changes", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Index, original, new time per selection or -1 for range, -2 for collision", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
 
   func = RNA_def_function(srna, "frame_set", "rna_Scene_frame_set");
   RNA_def_function_ui_description(

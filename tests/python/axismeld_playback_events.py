@@ -97,7 +97,7 @@ def suite(bpy, output, records):
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(.3)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(.7)
     area, = (a for a in win.screen.areas if a.ui_type == 'TIMELINE')
     region = next(r for r in area.regions if r.type == 'WINDOW')

@@ -126,8 +126,8 @@ def _show(context, action, stamp):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_jiggle_cache(bpy.types.Operator):
-    bl_idname = 'axismeld.jiggle_cache'
+class OBJECT_OT_axismeld_jiggle_cache(bpy.types.Operator):
+    bl_idname = 'object.axismeld_jiggle_cache'
     bl_label = 'Soft Body Cache'
     bl_options = {'INTERNAL'}
 
@@ -163,8 +163,8 @@ def _set_limits(cache, start, end):
         raise RuntimeError
 
 
-class AXISMELD_OT_jiggle_cache_range(bpy.types.Operator):
-    bl_idname = 'axismeld.jiggle_cache_range'
+class OBJECT_OT_axismeld_jiggle_cache_range(bpy.types.Operator):
+    bl_idname = 'object.axismeld_jiggle_cache_range'
     bl_label = 'Soft Body Memory Cache Range'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -247,4 +247,4 @@ class AXISMELD_OT_jiggle_cache_range(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, command=key: available(context, command)[0]) for key in _ACTIONS}
-classes = (AXISMELD_OT_jiggle_cache, AXISMELD_OT_jiggle_cache_range)
+classes = (OBJECT_OT_axismeld_jiggle_cache, OBJECT_OT_axismeld_jiggle_cache_range)

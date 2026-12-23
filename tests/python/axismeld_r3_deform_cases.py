@@ -54,7 +54,7 @@ def _shape(api):
         target.data.vertices[1].co.z = 2
         target.data.update()
 
-    yield from _confirm(api, 'shape', lambda: bpy.ops.axismeld.shape_target_options(
+    yield from _confirm(api, 'shape', lambda: bpy.ops.object.axismeld_shape_target_options(
         'INVOKE_DEFAULT', space='LOCAL', value=0.375),
         lambda: not base.data.shape_keys and not target.data.shape_keys, change)
     with api['view']():
@@ -83,7 +83,7 @@ def _hook(api):
         bpy.ops.mesh.select_all(action='DESELECT')
         _point(obj, 0)
     try:
-        yield from _confirm(api, 'hook', lambda: bpy.ops.axismeld.hook_weight_options(
+        yield from _confirm(api, 'hook', lambda: bpy.ops.object.axismeld_hook_weight_options(
             'INVOKE_DEFAULT', command='deform.hook_selected.options', offset=0.625),
             lambda: not obj.modifiers and len(bpy.data.objects) == count, lambda: _point(obj, 2))
     finally:
@@ -105,7 +105,7 @@ def _shrink(api):
         old = _mesh('R3OldTarget', 1)
         target = _mesh('R3NewTarget', 2)
         _select(obj, old)
-    yield from _confirm(api, 'shrink', lambda: bpy.ops.axismeld.m3_deform(
+    yield from _confirm(api, 'shrink', lambda: bpy.ops.object.axismeld_m3_deform(
         'INVOKE_DEFAULT', kind='SHRINKWRAP', show_options=True, nearest_vertex=True, offset=0.125),
         lambda: not any(o.modifiers for o in (obj, old, target)), lambda: _select(obj, target))
     with api['view']():

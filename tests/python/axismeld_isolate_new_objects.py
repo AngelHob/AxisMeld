@@ -206,7 +206,7 @@ def suite():
     yield from check('linked copy strips left bit', 'AL', right_names, left_off, 'C')
     with panel(left):
         select('N')
-        assert bpy.ops.axismeld.isolate_members(action='ADD') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolate_members(action='ADD') == {'FINISHED'}
     yield from check('manual addition still works', 'ALN', right_names, left_off, 'N')
     option(left, NEW, True)
     yield from check('reenable without backfill', 'ALN', right_names, both, 'N')

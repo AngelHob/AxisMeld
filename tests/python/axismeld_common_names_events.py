@@ -108,7 +108,7 @@ def suite():
             token = dock._channel_token(C)
             assert token
             assert bpy.ops.screen.screenshot(filepath=str(ROOT / 'common-names.png')) == {'FINISHED'}
-            assert bpy.ops.axismeld.find_channel_links(token=token) == {'FINISHED'}
+            assert bpy.ops.ui.axismeld_find_channel_links(token=token) == {'FINISHED'}
             assert links._view(C) in links._results
             assert bpy.ops.wm.call_menu(name='VIEW3D_MT_axismeld_transform_drivers') in (
                 {'FINISHED'}, {'INTERFACE'})

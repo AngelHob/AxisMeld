@@ -95,7 +95,7 @@ def suite():
         assert bpy.ops.nproto.loft(inputs=json.dumps([[g.name, 'S0'] for g in guides])) == {'FINISHED'}
         body = ctx.active_object
         assert cad_hotbox.valid_body(body)
-        assert bpy.ops.axismeld.cad_mode(enable=False, source=cad._source(ctx)) == {'FINISHED'}
+        assert bpy.ops.curve.axismeld_cad_mode(enable=False, source=cad._source(ctx)) == {'FINISHED'}
         plain = bpy.data.objects.new('Plain', body.data.copy())
         ctx.collection.objects.link(plain)
         ctx.view_layer.update()

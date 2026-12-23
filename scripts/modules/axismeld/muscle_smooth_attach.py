@@ -180,8 +180,8 @@ def _create(context, parent, rows, faces, objects, meshes):
             raise ValueError
 
 
-class AXISMELD_OT_muscle_smooth_attach(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_smooth_attach'
+class OBJECT_OT_axismeld_muscle_smooth_attach(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_smooth_attach'
     bl_label = 'Copy Attachments to a Pre-Subdivision Cage'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -257,8 +257,8 @@ class AXISMELD_OT_muscle_smooth_attach(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_smooth_attach('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_smooth_attach('INVOKE_DEFAULT', True, command=command)
 
 
-COMMAND_POLLS = {KEY: AXISMELD_OT_muscle_smooth_attach.poll}
-classes = (AXISMELD_OT_muscle_smooth_attach,)
+COMMAND_POLLS = {KEY: OBJECT_OT_axismeld_muscle_smooth_attach.poll}
+classes = (OBJECT_OT_axismeld_muscle_smooth_attach,)

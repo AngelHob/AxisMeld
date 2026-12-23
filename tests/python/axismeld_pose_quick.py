@@ -231,7 +231,7 @@ def select_cases():
     with override():
         assert before == snapshot()
         for action, token in (('SELECT', key), ('CREATE', '')):
-            result = bpy.ops.axismeld.pose_set('EXEC_DEFAULT', True, action=action, token=token,
+            result = bpy.ops.pose.axismeld_pose_set('EXEC_DEFAULT', True, action=action, token=token,
                                                owners=old, source=source)
             assert result == {'CANCELLED'} and before == snapshot()
     passed('stale popup and explicit old owner rejected')

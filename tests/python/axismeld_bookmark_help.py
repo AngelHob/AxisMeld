@@ -13,7 +13,7 @@ SCRIPT = Path(__file__).resolve()
 PAGE = 'GUID-A15B3808-D3C4-482F-98DD-BC7F45E13A36'
 ANCHOR = PAGE + '__GUID-5C4AFBBE-8393-4A8F-A44D-0988BA112EDD'
 OPS = {'isolation_bookmark': 'action', 'isolation_recall': 'token'}
-IDS = tuple('bpy.ops.axismeld.' + op for op in OPS)
+IDS = tuple('bpy.ops.view3d.axismeld_' + op for op in OPS)
 
 
 def launch():
@@ -63,10 +63,10 @@ def language(code):
     assert sorted((pattern, prefix + path) for pattern, path in pairs) == sorted((i, expected) for i in IDS)
     resolved = {}
     for name, prop in OPS.items():
-        assert prop in getattr(bpy.ops.axismeld, name).get_rna_type().properties
-        for doc in ('axismeld.' + name, f'AXISMELD_OT_{name}.{prop}'):
+        assert prop in getattr(bpy.ops.view3d, 'axismeld_' + name).get_rna_type().properties
+        for doc in ('view3d.axismeld_' + name, f'VIEW3D_OT_axismeld_{name}.{prop}'):
             rna = wm._wm_doc_get_id(doc, do_url=False)
-            assert rna == 'bpy.ops.axismeld.' + name, (doc, rna)
+            assert rna == 'bpy.ops.view3d.axismeld_' + name, (doc, rna)
             resolved[doc] = lookup(rna)
             assert resolved[doc] == expected, (doc, resolved[doc])
     return resolved
@@ -85,8 +85,8 @@ def run():
     original = view.language, view.use_translate_interface
     report = dict(f1=f1(), mappings={})
     native = 'bpy.ops.view3d.localview'
-    controls = (native, 'bpy.ops.axismeld.view_bookmark', 'bpy.ops.axismeld.quick_set',
-                'bpy.ops.axismeld.isolate_members', IDS[0] + '_extra', IDS[1] + '.token')
+    controls = (native, 'bpy.ops.view3d.axismeld_view_bookmark', 'bpy.ops.object.axismeld_quick_set',
+                'bpy.ops.view3d.axismeld_isolate_members', IDS[0] + '_extra', IDS[1] + '.token')
 
     def plugin():
         return 'https://example.invalid/', ((IDS[0], 'plugin'),)
@@ -102,7 +102,7 @@ def run():
         bpy.utils.register_manual_map(plugin)
         try:
             assert lookup(IDS[0]) == 'https://example.invalid/plugin'
-            assert lookup(IDS[1]) == report['mappings']['en_US']['axismeld.isolation_recall']
+            assert lookup(IDS[1]) == report['mappings']['en_US']['view3d.axismeld_isolation_recall']
         finally:
             bpy.utils.unregister_manual_map(plugin)
         assert language('ENU') == report['mappings']['en_US']

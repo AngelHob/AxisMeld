@@ -80,7 +80,7 @@ bpy.app.timers.unregister(dock.tick)
 
 def apply(win, action, name='', target=''):
     with C.temp_override(window=win):
-        assert bpy.ops.axismeld.workspace_profile(
+        assert bpy.ops.workspace.axismeld_workspace_profile(
             'EXEC_DEFAULT', False, action=action, name=name, target=target) == {'FINISHED'}
     yield from dock.settle(10)
     assert not ws._pending
@@ -109,6 +109,27 @@ def unchanged(win):
     print('REUSED', win.workspace.name, len(tagged()), len(bpy.data.screens), flush=True)
 
 
+def verify_tabs_and_common(win):
+    view = dock.area_of(win, 'VIEW_3D')
+    assert view.axismeld_container == 'TAB' and len(view.spaces) == 2
+    assert view.spaces.active.show_region_ui and dock.sidebar(view).width > 2
+    properties = dock.area_of(win, 'PROPERTIES')
+    assert properties.spaces.active.context == 'AXISMELD_CHANNEL'
+    panel = bpy.types.PROPERTIES_PT_axismeld_channels
+    drawn = set()
+
+    def record(self, context):
+        drawn.add(context.area.as_pointer())
+
+    panel.append(record)
+    try:
+        properties.tag_redraw()
+        yield from dock.settle()
+        assert properties.as_pointer() in drawn, drawn
+    finally:
+        panel.remove(record)
+
+
 def suite():
     win, = (w for w in C.window_manager.windows if not w.parent)
     original = bpy.data.workspaces['Maya']
@@ -123,12 +144,19 @@ def suite():
     if PHASE == 'match':
         assert tagged() == [original] and win.workspace == original
         yield from unchanged(win)
-        yield from dock.pointer(win, dock.category(view, 'Channel Box'), dock.center(view))
-        yield from dock.verify_panel(view, bpy.types.VIEW3D_PT_axismeld_channels)
+        # Common now lives in Properties. Create a real editor tab with a visible
+        # sidebar instead of dragging a retired Channel Box category from the N panel.
+        with C.temp_override(window=win, area=view, region=next(r for r in view.regions if r.type == 'WINDOW')):
+            assert not view.spaces.active.show_region_ui
+            assert bpy.ops.screen.axismeld_dock('EXEC_DEFAULT', False, action='ADD_TAB') == {'FINISHED'}
+        yield from dock.settle()
+        view.spaces.active.show_region_ui = True
+        yield from dock.settle(10)
+        yield from verify_tabs_and_common(win)
         return
     assert len(tagged()) == 2 and win.workspace != original
     assert len(view.spaces) == 2
-    yield from dock.verify_panel(view, bpy.types.VIEW3D_PT_axismeld_channels)
+    yield from verify_tabs_and_common(win)
     yield from unchanged(win)
     if PHASE == 'restore':
         active = win.workspace
@@ -142,7 +170,7 @@ def suite():
             assert win.workspace.name == 'Maya.001' and ws._label(C, win.workspace) == '常规'
             token = str(win.workspace.session_uid)
             for name in ('Maya.Stage', 'Maya.Stage.001', 'Maya.2', 'Maya.001'):
-                assert bpy.ops.axismeld.rename_workspace(
+                assert bpy.ops.workspace.axismeld_rename_workspace(
                     'EXEC_DEFAULT', False, token=token, name=name) == {'FINISHED'}
                 assert win.workspace.name == name
                 assert ws._label(C, win.workspace) == ('常规' if name == 'Maya.001' else name)
@@ -158,12 +186,12 @@ def suite():
         old = win.workspace
         old['owner_marker'] = 91
         yield from dock.pointer(win, dock.strip(view, 37))
-        assert view.spaces.active.show_region_tool_header
+        assert view.spaces.active.show_region_tool_header and not view.spaces.active.show_region_ui
         yield from apply(win, 'SESSION')
         assert len(tagged()) == 3 and win.workspace not in {old, original}
         assert original['owner_marker'] == 47 and old['owner_marker'] == 91
         assert ws._current(win.workspace) == 'Maya' and not ws._current(old)
-        yield from dock.verify_panel(dock.area_of(win, 'VIEW_3D'), bpy.types.VIEW3D_PT_axismeld_channels)
+        yield from verify_tabs_and_common(win)
         # Project IDs are not part of a layout file. A redundant restore must
         # preserve the original editor and its image in the floating window.
         child, = ws._children(C, win)
@@ -173,7 +201,7 @@ def suite():
         assert child.screen.areas[0].spaces.active.image == image
         # Explicit reset still creates a separate copy, preserving every project workspace.
         with C.temp_override(window=win):
-            assert bpy.ops.axismeld.workspace_profile(
+            assert bpy.ops.workspace.axismeld_workspace_profile(
                 'EXEC_DEFAULT', False, action='RESET', target='Maya') == {'FINISHED'}
         yield from dock.settle(10)
         assert len(tagged()) == 4 and original['owner_marker'] == 47 and old['owner_marker'] == 91

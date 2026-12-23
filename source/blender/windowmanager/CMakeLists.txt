@@ -80,6 +80,7 @@ set(SRC
   wm_files.hh
   wm_surface.hh
   wm_window.hh
+  intern/wm_axismeld_legacy_ops.hh
   intern/wm_platform_support.hh
   intern/wm_window_private.hh
   gizmo/WM_gizmo_api.hh

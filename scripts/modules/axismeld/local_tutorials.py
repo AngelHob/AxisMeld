@@ -178,8 +178,8 @@ def _zh(context):
     return context.preferences.view.use_translate_interface and bpy.app.translations.locale in {'zh_CN', 'zh_HANS'}
 
 
-class AXISMELD_OT_local_tutorial(bpy.types.Operator):
-    bl_idname = 'axismeld.local_tutorial'
+class WM_OT_axismeld_local_tutorial(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_local_tutorial'
     bl_label = 'AxisMeld Interactive Tutorials'
     bl_options = {'INTERNAL'}
 
@@ -254,4 +254,4 @@ class AXISMELD_OT_local_tutorial(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_local_tutorial,)
+classes = (WM_OT_axismeld_local_tutorial,)

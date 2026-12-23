@@ -86,7 +86,7 @@ def exercise():
         assert cube.select_get()
         assert abs(target.data.splines[0].points[0].co.z - initial - .25) < 1e-5 and cad.active(ctx)
         check(name)
-        assert bpy.ops.axismeld.cad_mode(enable=False, source=cad._source(ctx)) == OK
+        assert bpy.ops.curve.axismeld_cad_mode(enable=False, source=cad._source(ctx)) == OK
     bpy.ops.object.select_all(action='DESELECT')
     guides = [profile(bpy, 'Guide', y) for y in (0, 2)]
     ctx.view_layer.update()
@@ -154,7 +154,7 @@ def exercise():
     assert bpy.ops.object.convert(target='MESH') == OK
     assert ctx.active_object.type == 'MESH'
     check(None)
-    assert bpy.ops.axismeld.cad_mode(enable=False, source=cad._source(ctx)) == OK
+    assert bpy.ops.curve.axismeld_cad_mode(enable=False, source=cad._source(ctx)) == OK
     check(None)
 
 

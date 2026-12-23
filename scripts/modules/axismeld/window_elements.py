@@ -95,8 +95,8 @@ def _apply(current, target):
         raise
 
 
-class AXISMELD_OT_ui_elements(Operator):
-    bl_idname = 'axismeld.ui_elements'
+class SCREEN_OT_axismeld_ui_elements(Operator):
+    bl_idname = 'screen.axismeld_ui_elements'
     bl_label = 'UI Elements'
     bl_options = {'INTERNAL'}
 

@@ -98,7 +98,7 @@ def suite():
         normals, locks = normal_toolkit.read_normals(ctx.edit_object)
         assert locks == {a} and normals[b] == values[b] and normals[a].dot(away) > .99999
         for action, length in [('SMALL', .05), ('MEDIUM', .15), ('LARGE', .4), ('OFF', None)]:
-            assert bpy.ops.axismeld.normal_toolkit(action=action) == {'FINISHED'}
+            assert bpy.ops.mesh.axismeld_normal_toolkit(action=action) == {'FINISHED'}
             overlay = ctx.space_data.overlay
             assert overlay.show_split_normals == bool(length)
             if length:

@@ -46,7 +46,7 @@ def available(context, key):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.selection_relationships('INVOKE_DEFAULT', True, key=key, action='VIEW')
+    return bpy.ops.object.axismeld_selection_relationships('INVOKE_DEFAULT', True, key=key, action='VIEW')
 
 
 @dataclass(frozen=True)
@@ -118,7 +118,7 @@ def _snapshot(context, key):
     write = (set_management.writable(context.scene) and all(map(set_management.writable, subjects)) and
              set(subjects).issubset(context.selectable_objects))
     if key == LAYERS:
-        items = _collections(context, selected, write and bpy.ops.axismeld.layer_edit.poll())
+        items = _collections(context, selected, write and bpy.ops.outliner.axismeld_layer_edit.poll())
     else:
         items = _partitions(context.scene, selected, write)
     return target(context, key), tuple(sorted(items, key=lambda item: (
@@ -146,8 +146,8 @@ def _reset_action(self, context):
     self.action = 'VIEW'
 
 
-class AXISMELD_OT_selection_relationships(bpy.types.Operator):
-    bl_idname = 'axismeld.selection_relationships'
+class OBJECT_OT_axismeld_selection_relationships(bpy.types.Operator):
+    bl_idname = 'object.axismeld_selection_relationships'
     bl_label = 'Selected Object Membership'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -233,7 +233,7 @@ class AXISMELD_OT_selection_relationships(bpy.types.Operator):
                 if not (item.add if self.action == 'ADD' else item.remove):
                     return {'CANCELLED'}
                 if self.key == LAYERS:
-                    return bpy.ops.axismeld.layer_edit(
+                    return bpy.ops.outliner.axismeld_layer_edit(
                         'EXEC_DEFAULT', False, token=item.token, action=self.action)
                 quick_sets.edit(bpy.data, ctx.scene, self.action, token=item.token,
                                 members=quick_sets.selected(ctx))
@@ -243,4 +243,4 @@ class AXISMELD_OT_selection_relationships(bpy.types.Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_PG_relation, AXISMELD_UL_relations, AXISMELD_OT_selection_relationships)
+classes = (AXISMELD_PG_relation, AXISMELD_UL_relations, OBJECT_OT_axismeld_selection_relationships)

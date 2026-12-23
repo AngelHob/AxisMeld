@@ -75,22 +75,37 @@ def summarize():
 
 def suite():
     global pending, handle
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    # As in viewport_input, prepare the factory selection before entering Maya layout.
+    # No Add Cube operation or redo panel may be pending on the first space press.
+    ensure_factory_objects()
     ctx = bpy.context
-    win = ctx.window_manager.windows[0]
+    win = ctx.window
     ctx.preferences.view.show_tooltips = False
     ctx.preferences.view.language = 'en_US'
     preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
-    yield .3
-    with ctx.temp_override(window=win):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
-    yield .65
+    for _ in range(12):
+        yield .025
+    modern = 'axismeld_maya_layout' in dir(bpy.ops.workspace)
+    layout = bpy.ops.workspace.axismeld_maya_layout if modern else getattr(bpy.ops, 'axismeld').maya_layout
+    assert layout() == {'FINISHED'}
+    for _ in range(26):
+        yield .025
+    config = ctx.window_manager.keyconfigs.active
+    assert config.name == 'AxisMeld_Maya_2026'
+    assert config.preferences.hotbox_tap_quad and abs(config.preferences.hotbox_tap_seconds-.4) < 1e-6
+    assert any(k.active and k.type == 'SPACE' and k.value == 'PRESS' and
+               getattr(k.properties, 'command', '') == 'hotbox.open'
+               for k in config.keymaps['AxisMeld Hotbox'].keymap_items)
     assert win.workspace.get('axismeld_maya_layout')
     area, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)
     assert len(panes(area)) == 1
     assert tool(win) == 'builtin.select_box', tool(win)
     with ctx.temp_override(window=win, area=area, region=panes(area)[0]):
+        assert bpy.ops.view3d.axismeld_hotbox.poll() and bpy.ops.view3d.axismeld_view.poll()
         initial = geometry(ctx)
         assert ctx.mode == 'OBJECT' and ctx.active_object.type == 'MESH'
     handle = bpy.types.SpaceView3D.draw_handler_add(post_pixel, (), 'WINDOW', 'POST_PIXEL')
@@ -111,7 +126,8 @@ def suite():
         origin = max(regions, key=lambda r: (r.y, r.x))
         x, y = origin.x + origin.width // 2, origin.y + origin.height // 2
         win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
-        yield .035
+        for _ in range(4):
+            yield .009
         p = dict(area=area.as_pointer(), window=win.as_pointer(), expected=TOOLS.get(case),
                  count=4 if case == 'enter' else 1, ids=frozenset(), times={})
         assert not win.modal_operators, list(win.modal_operators)
@@ -121,10 +137,16 @@ def suite():
         win.event_simulate(type=key, value='PRESS', x=x, y=y)
         if space:
             yield SPACE_HOLD
+            during = [op.bl_idname for op in win.modal_operators]
         pending = p
         release = perf_counter()
         win.event_simulate(type=key, value='RELEASE', x=x, y=y)
         start = release if space else press
+        if space:
+            p.update(hold_ms=round((release-press)*1000, 3), during=during,
+                     threshold_ms=round(config.preferences.hotbox_tap_seconds*1000))
+            assert during == ['VIEW3D_OT_axismeld_hotbox'], (case, iteration, p, win.screen.is_animation_playing)
+            assert release-press < config.preferences.hotbox_tap_seconds, (case, iteration, p)
         while True:
             yield .008
             now = perf_counter()

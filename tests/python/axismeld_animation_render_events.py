@@ -189,7 +189,7 @@ def suite():
 
     bpy.types.TOPBAR_HT_upper_bar.append(header)
     with ctx.temp_override(window=win):
-        assert bpy.ops.axismeld.workspace_profile(
+        assert bpy.ops.workspace.axismeld_workspace_profile(
             'EXEC_DEFAULT', False, action='PRESET', target='ANIMATION') == {'FINISHED'}
     yield .7
     bpy.types.TOPBAR_HT_upper_bar.remove(header)
@@ -322,7 +322,7 @@ def suite():
         with ctx.temp_override(window=win, **top):
             token = menubar_runtime.source_token(ctx)
             assert menubar_runtime.available(ctx, 'action', 'properties.render', token)[0]
-            assert bpy.ops.axismeld.menubar_execute(
+            assert bpy.ops.wm.axismeld_menubar_execute(
                 'EXEC_DEFAULT', False, kind='action', key='properties.render', token=token) == {'FINISHED'}
 
     with view():

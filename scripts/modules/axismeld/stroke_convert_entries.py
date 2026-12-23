@@ -19,7 +19,7 @@ LABELS = {
 SPECS = tuple(
     op(NURBS + ('.options' if options else ''),
        'Grease Pencil Stroke to NURBS Tube' + (' Options' if options else ''),
-       'Modify', 'axismeld.stroke_nurbs', section=('Convert',), requires='object',
+       'Modify', 'curve.axismeld_stroke_nurbs', section=('Convert',), requires='object',
        kwargs={'show_options': options},
        maya=(MODIFY_BOXES[NURBS][1] + ('Options' if options else ''),),
        invoke=options, replayable=False,
@@ -30,7 +30,7 @@ SPECS = tuple(
     for options in (False, True)
 ) + tuple(
     op(key + ('.options' if options else ''), label + (' Options' if options else ''),
-       'Modify', 'axismeld.stroke_convert', section=('Convert',), requires='object',
+       'Modify', 'grease_pencil.axismeld_stroke_convert', section=('Convert',), requires='object',
        kwargs={'target': 'MESH' if key == MESH else 'CURVE', 'show_options': options},
        maya=(MODIFY_BOXES[key][1] + ('Options' if options else ''),),
        invoke=options, replayable=False,

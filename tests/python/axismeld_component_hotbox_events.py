@@ -194,7 +194,7 @@ def suite():
         yield from settle()
         if delta in {'SW', 'SW-outer'} and not cancel:
             from axismeld import face_corners
-            check(modals() == ['AXISMELD_OT_face_corners'] and face_corners._session is not None,
+            check(modals() == ['MESH_OT_axismeld_face_corners'] and face_corners._session is not None,
                   'Vertex Face should take exclusive ownership after RMB: ' + str(modals()))
             check(bpy.context.mode == 'EDIT_MESH', 'Vertex Face should enter Edit Mode')
             event('ESC')
@@ -597,7 +597,7 @@ def suite():
     def binding():
         return next(kmi for km in bpy.context.window_manager.keyconfigs.user.keymaps
                     if km.name == 'Object Mode' for kmi in km.keymap_items
-                    if kmi.idname == 'axismeld.command' and kmi.properties.command == 'context.component_hotbox')
+                    if kmi.idname == 'wm.axismeld_command' and kmi.properties.command == 'context.component_hotbox')
     binding().map_type = 'KEYBOARD'
     binding().type = 'F13'
     bpy.context.window_manager.keyconfigs.update()

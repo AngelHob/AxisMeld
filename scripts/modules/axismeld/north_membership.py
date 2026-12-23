@@ -84,7 +84,7 @@ def draw(context, layout):
             scale = max(.5, context.preferences.system.ui_scale)
             cell.ui_units_x = max(4, min(10, context.area.width / scale / 70))
         cell.enabled = enabled
-        op = cell.operator('axismeld.north_collection', text=label, translate=False, icon=icon)
+        op = cell.operator('outliner.axismeld_north_collection', text=label, translate=False, icon=icon)
         op.action = action
         op.source = token
 
@@ -97,8 +97,8 @@ def draw(context, layout):
     button('BROWSE', 'LINKED', usable)
 
 
-class AXISMELD_OT_north_collection(bpy.types.Operator):
-    bl_idname = 'axismeld.north_collection'
+class OUTLINER_OT_axismeld_north_collection(bpy.types.Operator):
+    bl_idname = 'outliner.axismeld_north_collection'
     bl_label = 'Collection Membership'
     bl_options = {'INTERNAL'}
 
@@ -115,8 +115,8 @@ class AXISMELD_OT_north_collection(bpy.types.Operator):
             name = context.view_layer.active_layer_collection.collection.name
             return name + ' · ' + text(context, 'Select visible direct members. Shift-click to add',
                                         '选择可见的直属成员，Shift 单击追加选择')
-        from bl_ui.space_axismeld_layer_edit import AXISMELD_OT_layer_edit
-        return AXISMELD_OT_layer_edit.description(context, properties)
+        from bl_ui.space_axismeld_layer_edit import OUTLINER_OT_axismeld_layer_edit
+        return OUTLINER_OT_axismeld_layer_edit.description(context, properties)
 
     def invoke(self, context, event):
         from bl_ui.space_axismeld_layer_edit import _writable
@@ -134,19 +134,19 @@ class AXISMELD_OT_north_collection(bpy.types.Operator):
                         ctx.space_data != view.spaces.active):
                     return {'CANCELLED'}
                 if self.action == 'SELECT':
-                    return bpy.ops.axismeld.layer_members('INVOKE_REGION_WIN', True, token=uid, direct_only=True)
+                    return bpy.ops.outliner.axismeld_layer_members('INVOKE_REGION_WIN', True, token=uid, direct_only=True)
                 if self.action == 'BROWSE':
                     from . import selection_relationships as relations
                     if not relations.available(ctx, relations.LAYERS)[0]:
                         self.report({'INFO'}, text(ctx, 'Select an active object in the perspective view',
                                                   '请先在透视图中选中活动物体'))
                         return {'CANCELLED'}
-                    opened = bpy.ops.axismeld.selection_relationships(
+                    opened = bpy.ops.object.axismeld_selection_relationships(
                         'INVOKE_REGION_WIN', True, key=relations.LAYERS, action='VIEW',
                         north_origin=token, initial_collection='' if root else uid)
                     # The dialog has its own undo step and event handler.
                     return {'FINISHED'} if 'RUNNING_MODAL' in opened else opened
-                if root or not _writable(collection) or not bpy.ops.axismeld.layer_edit.poll():
+                if root or not _writable(collection) or not bpy.ops.outliner.axismeld_layer_edit.poll():
                     return {'CANCELLED'}
                 selected = tuple(ctx.selected_objects)
                 if not selected or not set(selected).issubset(ctx.selectable_objects):
@@ -157,11 +157,11 @@ class AXISMELD_OT_north_collection(bpy.types.Operator):
                     self.report({'WARNING'}, text(ctx, 'Selection includes linked or read-only objects',
                                                   '选区包含链接或只读物体'))
                     return {'CANCELLED'}
-                return bpy.ops.axismeld.layer_edit('EXEC_DEFAULT', True, token=uid, action=self.action)
+                return bpy.ops.outliner.axismeld_layer_edit('EXEC_DEFAULT', True, token=uid, action=self.action)
         except _ERRORS:
             self.report({'WARNING'}, text(context, 'The collection or source view changed',
                                          '集合或来源视图已改变'))
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_north_collection,)
+classes = (OUTLINER_OT_axismeld_north_collection,)

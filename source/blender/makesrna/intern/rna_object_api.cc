@@ -51,6 +51,7 @@ static const EnumPropertyItem space_items[] = {
 #  include "BLI_string.hh"
 
 #  include "BKE_bvhutils.hh"
+#  include "../../axismeld/AXM_skin_weights.hh"
 #  include "BKE_camera.h"
 #  include "BKE_constraint.h"
 #  include "BKE_context.hh"
@@ -86,6 +87,39 @@ static const EnumPropertyItem space_items[] = {
 #  include "WM_api.hh"
 
 namespace blender {
+
+static void rna_Object_axismeld_skin_weights(Object *ob,
+                                               bContext *C,
+                                               ReportList *reports,
+                                               bool prune,
+                                               bool lock_active,
+                                               bool keep_strongest,
+                                               bool normalize_after,
+                                               float threshold,
+                                               int *visited,
+                                               int *changed,
+                                               int *zero)
+{
+  *visited = *changed = *zero = 0;
+  if (CTX_data_active_object(C) != ob) {
+    BKE_report(reports, RPT_ERROR, "Select the active mesh");
+    return;
+  }
+  const auto result = axismeld::skin_weights(
+      *ob, {prune, lock_active, keep_strongest, normalize_after, threshold});
+  if (result.error) {
+    BKE_report(reports, RPT_ERROR, result.error);
+    return;
+  }
+  *visited = result.visited;
+  *changed = result.changed;
+  *zero = result.zero;
+  if (*changed) {
+    DEG_id_tag_update(id_cast<ID *>(ob->data), ID_RECALC_GEOMETRY);
+    DEG_id_tag_update(&ob->id, ID_RECALC_GEOMETRY);
+    WM_event_add_notifier(C, NC_GEOM | ND_DATA, ob->data);
+  }
+}
 
 static Base *find_view_layer_base_with_synced_ensure(
     Object *ob, bContext *C, PointerRNA *view_layer_ptr, Scene **r_scene, ViewLayer **r_view_layer)
@@ -819,6 +853,21 @@ void RNA_api_object(StructRNA *srna)
 {
   FunctionRNA *func;
   PropertyRNA *parm;
+
+  func = RNA_def_function(srna, "axismeld_skin_weights", "rna_Object_axismeld_skin_weights");
+  RNA_def_function_ui_description(func, "Normalize or prune visible deform weights in the active mesh selection scope");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT | FUNC_USE_REPORTS);
+  RNA_def_boolean(func, "prune", false, "", "Remove unlocked weights strictly below threshold");
+  RNA_def_boolean(func, "lock_active", false, "", "Preserve the active vertex group");
+  RNA_def_boolean(func, "keep_strongest", true, "", "Keep one positive influence");
+  RNA_def_boolean(func, "normalize_after", true, "", "Normalize after pruning");
+  RNA_def_float(func, "threshold", 0.01f, 0, 1, "", "Prune below this weight", 0, 1);
+  parm = RNA_def_int(func, "visited", 0, 0, INT_MAX, "", "Vertices in scope", 0, INT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_OUTPUT);
+  parm = RNA_def_int(func, "changed", 0, 0, INT_MAX, "", "Vertices changed", 0, INT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_OUTPUT);
+  parm = RNA_def_int(func, "zero", 0, 0, INT_MAX, "", "Vertices with no positive weights", 0, INT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_OUTPUT);
 
   static const EnumPropertyItem mesh_type_items[] = {
       {eModifierMode_Realtime, "PREVIEW", 0, "Preview", "Apply modifier preview settings"},

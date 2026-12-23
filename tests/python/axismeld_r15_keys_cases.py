@@ -42,7 +42,7 @@ def _snap_grid(api):
                 p.select_control_point = p.select_left_handle = p.select_right_handle = i < 2
             before = values()
             # Both selected keys would land at zero. The dialog must not execute the body.
-            assert bpy.ops.axismeld.edit_keys('INVOKE_DEFAULT', True, command=command,
+            assert bpy.ops.anim.axismeld_edit_keys('INVOKE_DEFAULT', True, command=command,
                                              grid='NEAREST_SECOND') == {'RUNNING_MODAL'}
         yield from api['wait'](6)
         yield from api['tap']('RET', count=8)

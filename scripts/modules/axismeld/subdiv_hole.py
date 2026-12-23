@@ -213,8 +213,8 @@ def _change(mesh, key, old, marks):
         raise
 
 
-class AXISMELD_OT_subdiv_hole_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.subdiv_hole_copy'
+class MESH_OT_axismeld_subdiv_hole_copy(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_subdiv_hole_copy'
     bl_label = 'Subdivision Hole Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 

@@ -126,8 +126,8 @@ def _members(context):
     return selected
 
 
-class AXISMELD_OT_layer_create(Operator):
-    bl_idname = 'axismeld.layer_create'
+class OUTLINER_OT_axismeld_layer_create(Operator):
+    bl_idname = 'outliner.axismeld_layer_create'
     bl_label = 'New Scene Collection'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -240,8 +240,8 @@ def _affected(objects):
     return sha256(repr(sorted(obj.session_uid for obj in objects)).encode()).hexdigest()
 
 
-class AXISMELD_OT_layer_edit(Operator):
-    bl_idname = 'axismeld.layer_edit'
+class OUTLINER_OT_axismeld_layer_edit(Operator):
+    bl_idname = 'outliner.axismeld_layer_edit'
     bl_label = 'Edit Collection Membership'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -380,8 +380,8 @@ def _restore_properties(collection, name, tag, wire):
         return False
 
 
-class AXISMELD_OT_layer_properties(Operator):
-    bl_idname = 'axismeld.layer_properties'
+class OUTLINER_OT_axismeld_layer_properties(Operator):
+    bl_idname = 'outliner.axismeld_layer_properties'
     bl_label = 'Collection Name and Colors'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -397,7 +397,7 @@ class AXISMELD_OT_layer_properties(Operator):
 
     @classmethod
     def poll(cls, context):
-        return AXISMELD_OT_layer_edit.poll(context)
+        return OUTLINER_OT_axismeld_layer_edit.poll(context)
 
     def _snapshot(self, context):
         if not self.poll(context):
@@ -532,7 +532,7 @@ class VIEW3D_MT_axismeld_layer_edit(Menu):
     def draw(self, context):
         from . import space_axismeld_layer_bar as bar
 
-        if not AXISMELD_OT_layer_edit.poll(context):
+        if not OUTLINER_OT_axismeld_layer_edit.poll(context):
             return
         token = getattr(context, 'axismeld_layer_token', '')
         request = getattr(context, 'axismeld_layer_edit_request', '')
@@ -560,7 +560,7 @@ def draw_edit_actions(layout, context, collection, request=''):
     token = str(collection.session_uid)
     row = layout.row()
     row.operator_context = 'INVOKE_DEFAULT'
-    props = row.operator('axismeld.layer_properties', icon='OUTLINER_COLLECTION', translate=False,
+    props = row.operator('outliner.axismeld_layer_properties', icon='OUTLINER_COLLECTION', translate=False,
                          text=_t(context, 'Name and Colors...', '名称与颜色…'))
     props.token, props.row_request = token, request
     layout.separator()
@@ -571,7 +571,7 @@ def draw_edit_actions(layout, context, collection, request=''):
             ('REMOVE', _t(context, 'Remove Selected Objects', '移除选中对象'), 'REMOVE', selected & direct)):
         row = layout.row()
         row.enabled = bool(enabled)
-        op = row.operator('axismeld.layer_edit', text=label, translate=False, icon=icon)
+        op = row.operator('outliner.axismeld_layer_edit', text=label, translate=False, icon=icon)
         op.action = action
         op.token, op.row_request = token, request
         op.affected = _affected(enabled)
@@ -580,9 +580,9 @@ def draw_edit_actions(layout, context, collection, request=''):
                  translate=False, icon='INFO')
 
 
-class AXISMELD_OT_layer_color(Operator):
+class OUTLINER_OT_axismeld_layer_color(Operator):
     """Edit a collection tag without changing object colors, selection or wireframe overrides."""
-    bl_idname = 'axismeld.layer_color'
+    bl_idname = 'outliner.axismeld_layer_color'
     bl_label = 'Collection Color'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -657,8 +657,8 @@ def _draw_swatch(layout, layer):
     button = layout.row(align=True)
     button.enabled = _writable(layer.collection)
     button.operator_context = 'INVOKE_DEFAULT'
-    icon = AXISMELD_OT_layer_color.swatch(bpy.context, layer.collection.color_tag)
-    op = button.operator('axismeld.layer_color', text='', icon_value=icon, emboss=False)
+    icon = OUTLINER_OT_axismeld_layer_color.swatch(bpy.context, layer.collection.color_tag)
+    op = button.operator('outliner.axismeld_layer_color', text='', icon_value=icon, emboss=False)
     op.token, op.origin = _identity(layer), _button_origin(bpy.context, layer)
 
 
@@ -703,7 +703,7 @@ def draw_actions(row, layer):
     layer_type.draw_button(row, bpy.context, layer)
     button = row.row(align=True)
     button.ui_units_x = 1.1
-    button.enabled = _writable(layer.collection) and AXISMELD_OT_layer_edit.poll(bpy.context)
+    button.enabled = _writable(layer.collection) and OUTLINER_OT_axismeld_layer_edit.poll(bpy.context)
     button.context_string_set('axismeld_layer_token', str(layer.collection.session_uid))
     button.context_string_set('axismeld_layer_edit_path', _identity(layer))
     button.context_string_set('axismeld_layer_edit_origin', _button_origin(bpy.context, layer))
@@ -716,9 +716,9 @@ classes = (
     *north_membership.classes,
     *playback.classes,
     *layer_type.classes,
-    AXISMELD_OT_layer_create,
-    AXISMELD_OT_layer_edit,
-    AXISMELD_OT_layer_properties,
-    AXISMELD_OT_layer_color,
+    OUTLINER_OT_axismeld_layer_create,
+    OUTLINER_OT_axismeld_layer_edit,
+    OUTLINER_OT_axismeld_layer_properties,
+    OUTLINER_OT_axismeld_layer_color,
     VIEW3D_MT_axismeld_layer_edit,
 )

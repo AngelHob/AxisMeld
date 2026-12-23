@@ -55,7 +55,7 @@ class Editors(unittest.TestCase):
                        _channel_token=lambda c: 'token', _channel_stamp=lambda c, token: repr((0, 0, 1)),
                        _channel_view=lambda c, token: (0, 0, 1), _attribute_token=lambda c: 'attr',
                        _attribute_pages=lambda c: ['OBJECT', 'MATERIAL'])
-        bpy = NS(context=self.c, ops=NS(axismeld=NS(attribute_tab=lambda *a, **kw: self.record(kw['page']))))
+        bpy = NS(context=self.c, ops=NS(ui=NS(axismeld_attribute_tab=lambda *a, **kw: self.record(kw['page']))))
         ui = NS(__name__='bl_ui', __spec__=None, __path__=[str(ROOT / 'scripts/startup/bl_ui')],
                 space_axismeld_dock=self.dock)
         modules = {'bl_ui': ui, 'bl_ui.space_axismeld_layout': NS(_t=lambda c, en, zh: en),
@@ -92,7 +92,7 @@ class Editors(unittest.TestCase):
         buttons = []
 
         def operator(*args, **kwargs):
-            buttons.append(self.editors.AXISMELD_OT_channel_editor())
+            buttons.append(self.editors.UI_OT_axismeld_channel_editor())
             return buttons[-1]
 
         self.editors.draw(NS(separator=lambda: None, row=lambda: NS(operator=operator)), self.c, 'token', (0, 0, 1))

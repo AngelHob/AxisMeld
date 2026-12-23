@@ -71,7 +71,7 @@ def suite():
             yield .5
             nodes = ui._menu_nodes(ctx, 'menubar.help')
             assert [n.get('operator') for n in nodes if n['kind'] == 'help_operator'] == [
-                'wm.search_operator', 'axismeld.feedback']
+                'wm.search_operator', 'wm.axismeld_feedback']
             with override():
                 result = bpy.ops.wm.call_menu(name=ui._MENU_NAMES['menubar.help'])
                 assert result in ({'INTERFACE'}, {'FINISHED'})
@@ -82,7 +82,7 @@ def suite():
             for accept in (False, True):
                 editor.reset_mock()
                 with override():
-                    assert bpy.ops.axismeld.feedback('INVOKE_DEFAULT') in ({'RUNNING_MODAL'}, {'INTERFACE'})
+                    assert bpy.ops.wm.axismeld_feedback('INVOKE_DEFAULT') in ({'RUNNING_MODAL'}, {'INTERFACE'})
                 yield .45
                 editor.assert_not_called()
                 screenshot(('accept-' if accept else 'cancel-') + lang)

@@ -149,8 +149,8 @@ def _create(keys, rig, path, bone_name, axis, endpoints):
         return False
 
 
-class AXISMELD_OT_pose_interpolator(bpy.types.Operator):
-    bl_idname = 'axismeld.pose_interpolator'
+class POSE_OT_axismeld_pose_interpolator(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_pose_interpolator'
     bl_label = 'Create Bone Rotation Shape Key Driver'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -255,5 +255,5 @@ class AXISMELD_OT_pose_interpolator(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_pose_interpolator,)
+classes = (POSE_OT_axismeld_pose_interpolator,)
 COMMAND_POLLS = {KEY: _allowed, OPTIONS: _allowed}

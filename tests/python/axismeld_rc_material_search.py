@@ -27,7 +27,7 @@ def _search(api):
     obj = bpy.data.objects.new('RC Search Faces', mesh)
     materials = []
     assignments = (0, 1, 2, 0)
-    execute = face_material_assign.AXISMELD_OT_face_material_attributes.execute.__code__
+    execute = face_material_assign.MESH_OT_axismeld_face_material_attributes.execute.__code__
     draw = dock._material_properties.__code__
 
     def inspect(expected):
@@ -43,7 +43,7 @@ def _search(api):
         yield from wait(4)
         with api['view']():
             inspect((True,) * 4)
-            result = bpy.ops.axismeld.face_material_attributes('INVOKE_DEFAULT', False)
+            result = bpy.ops.mesh.axismeld_face_material_attributes('INVOKE_DEFAULT', False)
             assert result == {'INTERFACE'}, result
         yield from wait(10)
         for char in query:

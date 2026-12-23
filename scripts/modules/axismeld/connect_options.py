@@ -34,8 +34,8 @@ def _snapshot(context):
     return stamp, tuple(sorted(history))
 
 
-class AXISMELD_OT_connect_options(bpy.types.Operator):
-    bl_idname = 'axismeld.connect_options'
+class MESH_OT_axismeld_connect_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_connect_options'
     bl_label = 'Connect Components Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -93,4 +93,4 @@ class AXISMELD_OT_connect_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'mesh.connect_path.options': _available}
-classes = (AXISMELD_OT_connect_options,)
+classes = (MESH_OT_axismeld_connect_options,)

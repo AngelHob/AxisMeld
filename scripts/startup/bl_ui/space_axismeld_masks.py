@@ -39,7 +39,7 @@ def _item(layout, context, token, command, label, *, checked=False, icon='NONE',
     allowed, reason = menubar_runtime.available(context, 'command', command, token)
     row = layout.row()
     row.enabled = bool(allowed and not checked)
-    op = row.operator('axismeld.menubar_execute', text=iface(label), translate=False,
+    op = row.operator('wm.axismeld_menubar_execute', text=iface(label), translate=False,
                       icon='CHECKMARK' if checked else icon)
     op.kind = 'command'
     op.key = command
@@ -78,8 +78,8 @@ def _group_changes(view, kinds, active):
     return count, () if any(view.is_property_readonly(name) for name in changed) else changed
 
 
-class AXISMELD_OT_pick_group(Operator):
-    bl_idname = 'axismeld.pick_group'
+class VIEW3D_OT_axismeld_pick_group(Operator):
+    bl_idname = 'view3d.axismeld_pick_group'
     bl_label = 'Toggle Picking by Group'
     bl_options = {'INTERNAL'}
 
@@ -147,7 +147,7 @@ def _draw_groups(layout, context, source):
         row = column.row()
         row.enabled = bool(changes)
         text = f'{_t(context, en, zh)}  {count}/{len(kinds)}'
-        op = row.operator('axismeld.pick_group', text=text, icon=icon, translate=False)
+        op = row.operator('view3d.axismeld_pick_group', text=text, icon=icon, translate=False)
         op.group, op.token, op.stamp = key, token, stamp
     layout.separator()
 
@@ -244,5 +244,5 @@ def draw(layout, context, source, hidden):
 
 from axismeld import trim_domain
 
-classes = (*trim_domain.classes, AXISMELD_OT_pick_group,
+classes = (*trim_domain.classes, VIEW3D_OT_axismeld_pick_group,
            AXISMELD_MT_pick_types, AXISMELD_MT_pick_mask)

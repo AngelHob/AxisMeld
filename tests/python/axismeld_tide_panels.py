@@ -273,10 +273,10 @@ def check_set(names, token=None):
         if not token:
             assert set(names) <= {obj.name for obj in C.selectable_objects if quick_sets.writable(obj)}
             select(names, names[0])
-            assert bpy.ops.axismeld.quick_set(action='CREATE', name=SET_NAME, source=source) == {'FINISHED'}
+            assert bpy.ops.object.axismeld_quick_set(action='CREATE', name=SET_NAME, source=source) == {'FINISHED'}
             token = next(row[0] for row in quick_sets.rows(C.scene) if row[1] == SET_NAME)
         select([], None)
-        assert bpy.ops.axismeld.quick_set(action='SELECT', token=token, source=source) == {'FINISHED'}
+        assert bpy.ops.object.axismeld_quick_set(action='SELECT', token=token, source=source) == {'FINISHED'}
         assert {obj.name for obj in C.selected_objects} == set(names) and C.active_object.name == names[0]
         select(original, active)
         return token

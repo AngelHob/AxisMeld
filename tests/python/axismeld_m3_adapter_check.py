@@ -138,11 +138,11 @@ source.parent = parent
 source.rotation_euler = (.4, .5, .2)
 bpy.context.view_layer.update()
 original = source.matrix_world.copy()
-assert bpy.ops.axismeld.m3_group() == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_group() == {'FINISHED'}
 group = bpy.context.object
 bpy.context.view_layer.update()
 assert close_matrix(source.matrix_world, original), 'Group must preserve inherited shear'
-assert bpy.ops.axismeld.m3_ungroup() == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_ungroup() == {'FINISHED'}
 bpy.context.view_layer.update()
 assert close_matrix(source.matrix_world, original), 'Ungroup must preserve inherited shear'
 assert source.select_get() and bpy.context.object == source
@@ -153,7 +153,7 @@ source.select_set(True)
 bpy.context.view_layer.update()
 expected = source.matrix_world.copy()
 expected.translation = target.matrix_world.translation
-assert bpy.ops.axismeld.m3_match(action='LOCATION') == {'FINISHED'}
+assert bpy.ops.transform.axismeld_m3_match(action='LOCATION') == {'FINISHED'}
 bpy.context.view_layer.update()
 assert close_matrix(source.matrix_world, expected), 'Match Location must preserve linear transform'
 print('M3_COMMON_INDEPENDENT_MATRICES_PASS', flush=True)
@@ -192,7 +192,7 @@ proxy = FailHideOnce(second)
 common._display_batch = lambda context, action: (first, proxy)
 try:
     try:
-        result = bpy.ops.axismeld.m3_object_display(action='HIDE_ALL')
+        result = bpy.ops.view3d.axismeld_m3_object_display(action='HIDE_ALL')
     except RuntimeError as error:
         # Blender raises the operator's ERROR report even when execute returns CANCELLED.
         assert 'Independent test:' in str(error)

@@ -51,51 +51,14 @@ def _corner(context):
 COMMAND_POLLS = {'curve.fillet_segments': lambda context: _corner(context) is not None}
 
 
-def _arc(context, obj, group, radius, ends):
-    group.is_modifier = True
-    for side in ('INPUT', 'OUTPUT'):
-        group.interface.new_socket(name='Geometry', in_out=side, socket_type='NodeSocketGeometry')
-    src = group.nodes.new('NodeGroupInput')
-    node = group.nodes.new('GeometryNodeFilletCurve')  # Native default is Bézier.
-    dst = group.nodes.new('NodeGroupOutput')
-    dst.is_active_output = True
-    node.inputs['Radius'].default_value = radius
-    node.inputs['Limit Radius'].default_value = False
-    group.links.new(src.outputs[0], node.inputs['Curve'])
-    group.links.new(node.outputs['Curve'], dst.inputs[0])
-    obj.modifiers.new('Fillet', 'NODES').node_group = group
-    context.view_layer.update()
-    geometry = obj.evaluated_get(context.evaluated_depsgraph_get()).evaluated_geometry()
-    curves = geometry.curves
-    if curves is None or len(curves.curves) != 1 or len(curves.points) != 4:
-        raise ValueError('Expected one four-point fillet curve')
-    # Copy all coordinates while the evaluated geometry is alive.
-    positions, left, right = (
-        tuple(Vector(p.vector) for p in curves.attributes[key].data)
-        for key in ('position', 'handle_left', 'handle_right'))
-    if not all(isfinite(x) for arr in (positions, left, right) for v in arr for x in v):
-        raise ValueError('Invalid fillet coordinates')
-    for end, outer, i, handle in ((ends[0], 0, 1, right[1]), (ends[1], 3, 2, left[2])):
-        unit, eps = end.normalized(), end.length * 1e-6
-        co = positions[i]
-        if ((positions[outer] - end).length > eps or co.cross(unit).length > eps
-                or not eps < co.dot(unit) < end.length - eps):
-            raise ValueError('Fillet radius must place both tangent points inside the segments')
-        if (handle - co).normalized().dot(unit) > -0.99999:
-            raise ValueError('Expected tangent Bézier handles')
-    if positions[1] == positions[2]:
-        raise ValueError('Collapsed fillet')
-    return tuple((positions[i], left[i], right[i]) for i in (1, 2))
-
-
 def _inputs(context, corner):
     sources, joint, ends = corner
     return (context.collection.session_uid, tuple((obj.session_uid, obj.data.session_uid) for obj in sources),
             joint, tuple(tuple(end) for end in ends))
 
 
-class AXISMELD_OT_curve_fillet_segments(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_fillet_segments'
+class CURVE_OT_axismeld_curve_fillet_segments(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_fillet_segments'
     bl_label = 'Fillet Two Touching Segments'
     bl_description = 'Create a separate cubic Bézier arc without trimming the two open Poly segments'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -126,25 +89,18 @@ class AXISMELD_OT_curve_fillet_segments(bpy.types.Operator):
             return {'CANCELLED'}
         sources, joint, ends = corner
         layer = context.view_layer
-        data = obj = group = None
+        data = obj = None
         try:
+            points = sources[0].data.axismeld_fillet_segments(*ends, self.radius)
+            if len(points) != 18:
+                raise ValueError('Fillet radius must place both tangent points inside the segments')
+            arc = [(points[i:i+3], points[i+3:i+6], points[i+6:i+9]) for i in (0, 9)]
             data = bpy.data.curves.new('Fillet', 'CURVE')
             data.dimensions = '3D'
             data.resolution_u = 32
-            row = data.splines.new('BEZIER')
-            row.bezier_points.add(2)
-            for p, co in zip(row.bezier_points, (ends[0], (0, 0, 0), ends[1])):
-                p.co = co
-                p.handle_left_type = p.handle_right_type = 'VECTOR'
             obj = bpy.data.objects.new(data.name, data)
             obj.location = joint
             context.collection.objects.link(obj)
-            group = bpy.data.node_groups.new('Fillet', 'GeometryNodeTree')
-            arc = _arc(context, obj, group, self.radius, ends)
-            obj.modifiers.remove(obj.modifiers[0])
-            bpy.data.node_groups.remove(group)
-            group = None
-            data.splines.clear()
             row = data.splines.new('BEZIER')
             row.bezier_points.add(1)
             for p, (co, left, right) in zip(row.bezier_points, arc):
@@ -163,8 +119,6 @@ class AXISMELD_OT_curve_fillet_segments(bpy.types.Operator):
             try:
                 if obj is not None:
                     bpy.data.objects.remove(obj, do_unlink=True)
-                if group is not None:
-                    bpy.data.node_groups.remove(group)
                 if data is not None and not data.users:
                     bpy.data.curves.remove(data)
                 for source in sources:
@@ -178,4 +132,4 @@ class AXISMELD_OT_curve_fillet_segments(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_curve_fillet_segments,)
+classes = (CURVE_OT_axismeld_curve_fillet_segments,)

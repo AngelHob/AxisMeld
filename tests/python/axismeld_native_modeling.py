@@ -212,7 +212,7 @@ def normal(win, area, region):
     bmesh.update_edit_mesh(obj.data)
     key = 'normals.set_vector'
     assert adapter.available(ctx, key)[0], adapter.available(ctx, key)
-    set_normal = bpy.ops.axismeld.set_vertex_normal
+    set_normal = bpy.ops.mesh.axismeld_set_vertex_normal
     ctx.tool_settings.normal_vector = (-.25, .5, .125)
     saved = tuple(ctx.tool_settings.normal_vector)
     assert adapter.run(ctx, key) in ({'RUNNING_MODAL'}, {'INTERFACE'})
@@ -350,7 +350,7 @@ def _confirm(win, region, key, cls, prop, value):
 
 
 def transfer(win, area, region):
-    from axismeld.transfer_attributes import AXISMELD_OT_transfer_attributes as op
+    from axismeld.transfer_attributes import MESH_OT_axismeld_transfer_attributes as op
     key = 'mesh.transfer_attributes'
     for domain, kind, prop in [('POINT', 'FLOAT_COLOR', 'color'), ('CORNER', 'BYTE_COLOR', 'color_srgb')]:
         def build(name, red, active):
@@ -386,7 +386,7 @@ def transfer(win, area, region):
 
 
 def fillet(win, area, region):
-    from axismeld.curve_fillet import AXISMELD_OT_curve_fillet_segments as op
+    from axismeld.curve_fillet import CURVE_OT_axismeld_curve_fillet_segments as op
     key = 'curve.fillet_segments'
 
     def build(name, end):
@@ -411,7 +411,7 @@ def fillet(win, area, region):
     select(a, b)
     before = counts()
     assert adapter.available(ctx, key)[0], adapter.available(ctx, key)
-    assert bpy.ops.axismeld.curve_fillet_segments(radius=2) == {'CANCELLED'}
+    assert bpy.ops.curve.axismeld_curve_fillet_segments(radius=2) == {'CANCELLED'}
     assert counts() == before and ctx.active_object == a
     assert bpy.ops.ed.undo_push(message='Before Fillet') == {'FINISHED'}
     yield from _confirm(win, region, key, op, 'radius', .25)
@@ -431,7 +431,7 @@ def fillet(win, area, region):
 
 def cleanup(win, area, region):
     import bmesh
-    from axismeld.cleanup_selection import AXISMELD_OT_cleanup_selection
+    from axismeld.cleanup_selection import MESH_OT_axismeld_cleanup_selection
     obj = _edit_fixture('Polygon Checks',
                         [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0),
                          (2, 0, 0), (2.5, .5, 0), (2, 1, 0)],
@@ -447,10 +447,10 @@ def cleanup(win, area, region):
         assert (len(current.verts), len(current.edges), len(current.faces)) == (7, 8, 2)
         return [len(f.verts) for f in current.faces if f.select]
 
-    assert bpy.ops.axismeld.cleanup_selection(issue='LOOSE') == {'CANCELLED'}
+    assert bpy.ops.mesh.axismeld_cleanup_selection(issue='LOOSE') == {'CANCELLED'}
     assert selected() == [4]
     assert bpy.ops.ed.undo_push(message='Before Problem Selection') == {'FINISHED'}
-    yield from _confirm(win, region, 'mesh.cleanup_selection', AXISMELD_OT_cleanup_selection, 'issue', 'NGON')
+    yield from _confirm(win, region, 'mesh.cleanup_selection', MESH_OT_axismeld_cleanup_selection, 'issue', 'NGON')
     assert selected() == [5], selected()
     assert bpy.ops.ed.undo() == {'FINISHED'} and selected() == [4]
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -584,7 +584,7 @@ def _popup(win, region, key, cls, configure, *, accept=True):
 def special(win, area, region):
     from axismeld import duplicate_special as special
     from axismeld import hotbox_runtime
-    op = bpy.ops.axismeld.m3_duplicate_special
+    op = bpy.ops.object.axismeld_m3_duplicate_special
     bpy.ops.mesh.primitive_cube_add(location=(3, 2, 1))
     original = ctx.object.name
     before = (len(bpy.data.objects), len(bpy.data.meshes))
@@ -607,7 +607,7 @@ def special(win, area, region):
         assert tuple(ctx.object.scale) == (-1., 8., 1.) and abs(ctx.object.rotation_euler.z - 1.5) < 1e-5
 
     assert bpy.ops.ed.undo_push(message='Source') == {'FINISHED'}
-    yield from _popup(win, region, base+'.options', special.AXISMELD_OT_m3_duplicate_special, configure)
+    yield from _popup(win, region, base+'.options', special.OBJECT_OT_axismeld_m3_duplicate_special, configure)
     verify()
     assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before and ctx.object.name == original
     assert hotbox_runtime.dispatch(ctx, base) == {'FINISHED'}
@@ -663,7 +663,7 @@ def recent(win, area, region):
     assert runtime.dispatch(ctx, 'selection.select_all') == {'FINISHED'}
     assert runtime.dispatch(ctx, 'selection.clear') == {'FINISHED'}
     assert not ctx.selected_objects
-    assert bpy.ops.axismeld.recent_command(slot=0, command='selection.select_all', token=token) == {'CANCELLED'}
+    assert bpy.ops.wm.axismeld_recent_command(slot=0, command='selection.select_all', token=token) == {'CANCELLED'}
 
     def rows(nodes):
         for node in nodes:
@@ -673,7 +673,7 @@ def recent(win, area, region):
     tree = {n['id']: n for n in rows(json.loads(runtime.snapshot(ctx))['menus'])}
     for name in ('center.recent', 'maya.common.edit.recent_commands_list'):
         assert [n['command'] for n in tree[name]['children']][:2] == ['selection.clear', 'selection.select_all']
-    assert bpy.ops.axismeld.recent_command(slot=1, command='selection.select_all', token=token) == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_recent_command(slot=1, command='selection.select_all', token=token) == {'FINISHED'}
     assert ctx.selected_objects and runtime.recent.items()[0] == 'selection.select_all'
     win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=pos[0], y=pos[1])
     yield
@@ -1005,7 +1005,7 @@ def curve_span(win, area, region):
 
 def connect(win, area, region):
     import bmesh
-    from axismeld.connect_edges import AXISMELD_OT_connect_edges as op, _strip
+    from axismeld.connect_edges import MESH_OT_axismeld_connect_edges as op, _strip
     obj = _edit_fixture('Connect', [(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 2, 0)], [(0, 1, 2, 3)])
     bpy.ops.mesh.select_mode(type='EDGE')
 

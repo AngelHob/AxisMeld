@@ -956,7 +956,7 @@ bool menu_search_shelf_reference(const void *item_ptr, std::string &key, std::st
   }
   const auto *op = std::get_if<MenuSearch_Item::OperatorData>(&item->data);
   if (!op || !op->opptr || !op->type ||
-      op->type != WM_operatortype_find("AXISMELD_OT_menubar_execute", true) ||
+      op->type != WM_operatortype_find("WM_OT_axismeld_menubar_execute", true) ||
       !RNA_struct_find_property(op->opptr, "axismeld_shelf_key") ||
       RNA_string_get(op->opptr, "kind") != "command")
   {

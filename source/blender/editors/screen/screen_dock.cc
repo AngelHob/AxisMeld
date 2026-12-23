@@ -1538,9 +1538,9 @@ static wmOperatorStatus dock_run(bContext *C,
       dock_context(C, to.win, to.area);
       CTX_wm_region_set(C, BKE_area_find_region_type(to.area, RGN_TYPE_WINDOW));
       wmOperatorStatus result = OPERATOR_CANCELLED;
-      if (WM_operatortype_find("AXISMELD_OT_return_panel", true)) {
+      if (WM_operatortype_find("SCREEN_OT_axismeld_return_panel", true)) {
         result = WM_operator_name_call(
-            C, "AXISMELD_OT_return_panel", wm::OpCallContext::ExecRegionWin, nullptr, nullptr);
+            C, "SCREEN_OT_axismeld_return_panel", wm::OpCallContext::ExecRegionWin, nullptr, nullptr);
       }
       dock_context(C, win, area);
       CTX_wm_region_set(C, region);

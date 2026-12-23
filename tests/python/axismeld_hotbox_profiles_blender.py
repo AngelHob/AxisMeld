@@ -39,7 +39,7 @@ def run():
         'schema_version': 1, 'settings': {'transparency': 75}}), encoding='utf-8')
     config = runtime.load()
     move = next(item.type for item in config.keymaps['Mesh'].keymap_items
-                if item.idname == 'axismeld.command' and item.properties.command == 'transform.move')
+                if item.idname == 'wm.axismeld_command' and item.properties.command == 'transform.move')
     first = json.loads(hotbox_runtime.snapshot(bpy.context))
     check(move == 'T', 'schema-1 keybinding edit was not preserved')
     check(first['settings']['style'] == 'zones' and first['settings']['transparency'] == 75,
@@ -50,7 +50,7 @@ def run():
     # The native Controls operator and preference callback share one persisted mutation path.
     hotbox_runtime.reload_settings(bpy.context, session={
         'schema_version': 1, 'settings': {'style': 'center'}})
-    check(bpy.ops.axismeld.hotbox_setting(setting='center.RIGHTMOUSE', value='pane.shading') ==
+    check(bpy.ops.wm.axismeld_hotbox_setting(setting='center.RIGHTMOUSE', value='pane.shading') ==
           {'FINISHED'}, 'Controls setting failed')
     user = json.loads((directory / 'hotbox_user.json').read_text(encoding='utf-8'))
     check(user == {'schema_version': 1, 'settings': {
@@ -69,7 +69,7 @@ def run():
           'invalid user layer did not roll back atomically')
     check(any('hotbox user:' in message for message in runtime.diagnostics),
           'invalid hotbox layer diagnostic missing')
-    check(bpy.ops.axismeld.hotbox_setting(setting='style', value='rows') == {'CANCELLED'},
+    check(bpy.ops.wm.axismeld_hotbox_setting(setting='style', value='rows') == {'CANCELLED'},
           'malformed user layer was overwritten')
     check((directory / 'hotbox_user.json').read_text(encoding='utf-8') == invalid,
           'malformed user layer changed')
@@ -78,7 +78,7 @@ def run():
     config = bpy.context.window_manager.keyconfigs.active
     config.preferences.use_file_overrides = False
     before = (directory / 'hotbox_user.json').read_text(encoding='utf-8')
-    check(bpy.ops.axismeld.hotbox_setting(setting='transparency', value='100') == {'FINISHED'},
+    check(bpy.ops.wm.axismeld_hotbox_setting(setting='transparency', value='100') == {'FINISHED'},
           'session-only Controls mutation failed')
     current = json.loads(hotbox_runtime.snapshot(bpy.context))
     check(current['settings']['transparency'] == 100, 'session-only override not applied')

@@ -199,8 +199,8 @@ def _open(context, stamp, index):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_select_field_weights(bpy.types.Operator):
-    bl_idname = 'axismeld.select_field_weights'
+class OBJECT_OT_axismeld_select_field_weights(bpy.types.Operator):
+    bl_idname = 'object.axismeld_select_field_weights'
     bl_label = _TITLE
     bl_options = {'INTERNAL'}
 
@@ -236,7 +236,7 @@ def run(context, key):
         def draw(menu, _ctx):
             menu.layout.operator_context = 'EXEC_DEFAULT'
             for index, (name, icon) in enumerate(labels):
-                op = menu.layout.operator('axismeld.select_field_weights', text=name, icon=icon, translate=False)
+                op = menu.layout.operator('object.axismeld_select_field_weights', text=name, icon=icon, translate=False)
                 op.origin, op.stamp, op.index = stamp[0], identity, index
 
         context.window_manager.popup_menu(draw, title=iface(_TITLE))
@@ -245,4 +245,4 @@ def run(context, key):
         return {'CANCELLED'}
 
 
-classes = (VIEW3D_PT_axismeld_field_weights, AXISMELD_OT_select_field_weights)
+classes = (VIEW3D_PT_axismeld_field_weights, OBJECT_OT_axismeld_select_field_weights)

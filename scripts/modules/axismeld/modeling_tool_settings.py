@@ -20,6 +20,11 @@ def available(context, command, *, target_uid='', cache=None):
     if not ok:
         return False, reason
     if context.mode == 'OBJECT':
+        from . import shelf_mesh_entry
+        if body in shelf_mesh_entry.MENU_TOOLS:
+            if target_uid:
+                return False, 'Select a mesh before opening the tool settings'
+            return shelf_mesh_entry.menu_available(context, body, cache)
         if not entry.object_command:
             return False, 'Enter Mesh Edit Mode'
         targets = object_modeling_targets(context, target_uid) if target_uid else snapshot_targets(context, cache)
@@ -38,8 +43,8 @@ def available(context, command, *, target_uid='', cache=None):
     return modeling_adapter.available(context, body, cache=cache)
 
 
-class AXISMELD_OT_mesh_tool_settings(bpy.types.Operator):
-    bl_idname = 'axismeld.mesh_tool_settings'
+class MESH_OT_axismeld_mesh_tool_settings(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_mesh_tool_settings'
     bl_label = 'Modeling Tool Settings'
     bl_description = 'Activate the modeling tool and show its settings in the right sidebar'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -61,7 +66,7 @@ class AXISMELD_OT_mesh_tool_settings(bpy.types.Operator):
         body = self.command.removesuffix('.options')
         entry = modeling_tool_entries.ENTRIES[body]
         if context.mode == 'OBJECT':
-            result = bpy.ops.axismeld.object_modeling_tool('EXEC_DEFAULT', False, command=entry.object_command,
+            result = bpy.ops.object.axismeld_object_modeling_tool('EXEC_DEFAULT', False, command=entry.object_command,
                                                           target_uid=self.target_uid)
             if 'FINISHED' not in result:
                 return {'CANCELLED'}
@@ -84,4 +89,4 @@ class AXISMELD_OT_mesh_tool_settings(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_mesh_tool_settings,)
+classes = (MESH_OT_axismeld_mesh_tool_settings,)

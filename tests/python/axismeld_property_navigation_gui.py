@@ -124,7 +124,7 @@ def main():
     record('independent-window-source-fixture', windows=identities(), expectedObject=obj.name)
     recent_before = hotbox_runtime.recent.items()
     from bl_operators import axismeld as operators
-    for cls in (operators.AXISMELD_OT_object_transform_properties, operators.AXISMELD_OT_modifier_properties):
+    for cls in (operators.OBJECT_OT_axismeld_object_transform_properties, operators.OBJECT_OT_axismeld_modifier_properties):
         assert not ({'UNDO', 'REGISTER', 'INTERNAL'} & cls.bl_options), cls.bl_options
 
     with override(source_window, viewport):
@@ -137,8 +137,8 @@ def main():
         prefs.view.ui_scale = scale
         yield from settle()
         for target, key, op in (
-                ('OBJECT', 'properties.object_transform', bpy.ops.axismeld.object_transform_properties),
-                ('MODIFIER', 'properties.modifier', bpy.ops.axismeld.modifier_properties)):
+                ('OBJECT', 'properties.object_transform', bpy.ops.object.axismeld_object_transform_properties),
+                ('MODIFIER', 'properties.modifier', bpy.ops.object.axismeld_modifier_properties)):
             props.spaces.active.search_filter = 'filter to clear'
             with override(source_window, viewport):
                 assert op.poll(), (locale, target, property_navigation.available(bpy.context, target))
@@ -212,7 +212,7 @@ def main():
     props.spaces.active.use_pin_id = True
     yield from settle()
     with override(source_window, viewport):
-        assert bpy.ops.axismeld.object_transform_properties() == {'FINISHED'}
+        assert bpy.ops.object.axismeld_object_transform_properties() == {'FINISHED'}
     navigate('properties.attribute')
     assert props.spaces.active.pin_id == obj and props.spaces.active.use_pin_id
     props.spaces.active.pin_id = pin_obj
@@ -235,7 +235,7 @@ def main():
     assert props.spaces.active.pin_id is None and not props.spaces.active.use_pin_id
     obj.select_set(False, view_layer=source_window.view_layer)
     with override(source_window, viewport):
-        assert bpy.ops.axismeld.swap_attribute_channel() == {'CANCELLED'}
+        assert bpy.ops.ui.axismeld_swap_attribute_channel() == {'CANCELLED'}
         assert not obj.select_get(view_layer=source_window.view_layer)
         assert property_navigation.run(bpy.context, 'OBJECT') == {'CANCELLED'}
     obj.select_set(True, view_layer=source_window.view_layer)
@@ -279,8 +279,8 @@ def main():
         initial_location = tuple(obj.location)
         assert bpy.ops.transform.translate('EXEC_DEFAULT', True, value=(2.0, 0.0, 0.0)) == {'FINISHED'}
         assert tuple(obj.location) != initial_location
-        assert bpy.ops.axismeld.modifier_properties() == {'FINISHED'}
-        assert bpy.ops.axismeld.swap_attribute_channel() == {'FINISHED'}
+        assert bpy.ops.object.axismeld_modifier_properties() == {'FINISHED'}
+        assert bpy.ops.ui.axismeld_swap_attribute_channel() == {'FINISHED'}
         assert props.spaces.active.context == 'OBJECT'
         with override(source_window, props):
             assert bpy.context.object == obj, identities()

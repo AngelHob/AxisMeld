@@ -119,7 +119,7 @@ def open_child(name, x):
 
 def switch(target):
     with C.temp_override(window=parent):
-        assert bpy.ops.axismeld.workspace_profile(
+        assert bpy.ops.workspace.axismeld_workspace_profile(
             'EXEC_DEFAULT', False, action='PRESET', target=target) == {'FINISHED'}
 
 

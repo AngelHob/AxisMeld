@@ -29,7 +29,7 @@ inline bool axismeld_point_redo_event(bContext *C, const wmEvent *event)
   if (STREQ(item->idname, "ED_OT_redo")) {
     return true;
   }
-  return STREQ(item->idname, "AXISMELD_OT_command") && item->ptr &&
+  return STREQ(item->idname, "WM_OT_axismeld_command") && item->ptr &&
          RNA_struct_find_property(item->ptr, "command") &&
          RNA_string_get(item->ptr, "command") == "edit.redo";
 }

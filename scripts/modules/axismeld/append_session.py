@@ -54,7 +54,7 @@ def option_values(props):
 
 
 def settings(tool):
-    return option_values(tool.operator_properties('axismeld.append_polygon'))
+    return option_values(tool.operator_properties('mesh.axismeld_append_polygon'))
 
 
 def mouse(context, event):

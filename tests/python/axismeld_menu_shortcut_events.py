@@ -208,10 +208,10 @@ def suite():
     def bindings(command):
         return [item for km in bpy.context.window_manager.keyconfigs.user.keymaps
                 for item in km.keymap_items
-                if item.idname == 'axismeld.command' and item.properties.command == command]
+                if item.idname == 'wm.axismeld_command' and item.properties.command == command]
 
     map_names = [km.name for km in bpy.context.window_manager.keyconfigs.user.keymaps
-                 if any(item.idname == 'axismeld.command' and item.properties.command in commands
+                 if any(item.idname == 'wm.axismeld_command' and item.properties.command in commands
                         for item in km.keymap_items)]
     records, execution_records = [], []
     for requested in (1.0, 1.5):
@@ -234,7 +234,7 @@ def suite():
             else:
                 for km in bpy.context.window_manager.keyconfigs.user.keymaps:
                     for item in list(km.keymap_items):
-                        if item.idname == 'axismeld.command' and item.properties.command in commands:
+                        if item.idname == 'wm.axismeld_command' and item.properties.command in commands:
                             km.keymap_items.remove(item)
             yield from settle(12)
             current = {command: [item.to_string() for item in bindings(command) if item.active]

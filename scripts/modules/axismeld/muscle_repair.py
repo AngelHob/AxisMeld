@@ -83,8 +83,8 @@ def target(context, command=KEY):
         return None
 
 
-class AXISMELD_OT_muscle_repair(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_repair'
+class OBJECT_OT_axismeld_muscle_repair(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_repair'
     bl_label = 'Repair Missing Surface Target on a New Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -146,8 +146,8 @@ class AXISMELD_OT_muscle_repair(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_repair('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_repair('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context, KEY)[0]}
-classes = (AXISMELD_OT_muscle_repair,)
+classes = (OBJECT_OT_axismeld_muscle_repair,)

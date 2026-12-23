@@ -160,7 +160,7 @@ def _popup_choices(api):
         first.select_set(True)
         keep = second.session_uid
         old_count = len(ctx.scene.objects)
-        assert bpy.ops.axismeld.combine_options('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
+        assert bpy.ops.mesh.axismeld_combine_options('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
     yield from api['wait'](7)
     api['grab']('combine')
     yield from api['tap']('RET')

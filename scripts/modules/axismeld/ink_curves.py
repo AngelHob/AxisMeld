@@ -232,8 +232,8 @@ def _profile(obj, values, count):
         raise
 
 
-class AXISMELD_OT_ink_curves(bpy.types.Operator):
-    bl_idname = 'axismeld.ink_curves'
+class GREASE_PENCIL_OT_axismeld_ink_curves(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_ink_curves'
     bl_label = 'Grease Pencil Curve Utilities'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -331,9 +331,9 @@ def run(context, suffix, *, cache=None):
         if target(ctx, key) != source:
             return {'CANCELLED'}
         action = {_ATTACH: 'ATTACH', _PROFILE: 'PROFILE', _OPTIONS: 'OPTIONS'}[key]
-        return bpy.ops.axismeld.ink_curves('INVOKE_DEFAULT', action=action)
+        return bpy.ops.grease_pencil.axismeld_ink_curves('INVOKE_DEFAULT', action=action)
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
 
-classes = (AXISMELD_OT_ink_curves,)
+classes = (GREASE_PENCIL_OT_axismeld_ink_curves,)

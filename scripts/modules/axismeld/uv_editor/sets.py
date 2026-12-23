@@ -362,8 +362,8 @@ def _confirm(context, action, layers):
     return None
 
 
-class AXISMELD_OT_uv_sets(Operator):
-    bl_idname = 'axismeld.uv_sets'
+class UV_OT_axismeld_uv_sets(Operator):
+    bl_idname = 'uv.axismeld_uv_sets'
     bl_label = 'UV Sets'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'UNDO'}

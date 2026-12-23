@@ -147,7 +147,7 @@ class NativeRiggingTests(unittest.TestCase):
                 before = deepcopy(source)
                 event = self.draw(key, source)
                 self.assertEqual((event['api'], event.get('identifier'), event['enabled']),
-                                 ('operator', 'axismeld.menubar_execute', False))
+                                 ('operator', 'wm.axismeld_menubar_execute', False))
                 self.assertEqual((event['text'], event['icon']), (entry['label'], entry['icon']))
                 props = event['properties']
                 self.assertEqual((props.kind, props.key, props.token), ('disabled', '', ''))
@@ -233,11 +233,12 @@ class NativeRiggingTests(unittest.TestCase):
     def test_disabled_button_description_and_execution_use_safe_dispatcher(self):
         from axismeld import menubar_runtime
         tree = ast.parse((ROOT / 'scripts/startup/bl_ui/space_axismeld_menubar.py').read_text(encoding='utf-8'))
-        declaration = next(node for node in tree.body if getattr(node, 'name', '') == 'AXISMELD_OT_menubar_execute')
+        declaration = next(node for node in tree.body if getattr(node, 'name', '') == 'WM_OT_axismeld_menubar_execute')
         namespace = dict(Operator=type('Operator', (), {}), StringProperty=lambda **_kwargs: None,
-                         menubar_runtime=menubar_runtime, tip=self.api.bpy.app.translations.pgettext_tip)
+                         menu_repeat=NS(reset_group=lambda *_: None), menubar_runtime=menubar_runtime,
+                         tip=self.api.bpy.app.translations.pgettext_tip)
         exec(compile(ast.Module(body=[declaration], type_ignores=[]), 'menubar_executor', 'exec'), namespace)
-        operator = namespace['AXISMELD_OT_menubar_execute']
+        operator = namespace['WM_OT_axismeld_menubar_execute']
         for key in self.api.ENTRIES:
             source = context('POSE')
             event = self.draw(key, source)
@@ -245,6 +246,8 @@ class NativeRiggingTests(unittest.TestCase):
             props = event['properties']
             self.assertEqual(operator.description(source, props), props.reason)
             instance = operator()
+            instance.axismeld_show_settings = False  # RNA default on an ordinary menu click.
+            instance.repeat_owner = instance.editor_subject = ''
             vars(instance).update(vars(props))
             # The actual runtime must reject the payload before source resolution,
             # native execution, Recent insertion or an undo operation can occur.

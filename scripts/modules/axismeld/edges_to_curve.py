@@ -45,30 +45,6 @@ def _private_destination(context):
     return False
 
 
-def _paths(neighbors):
-    seen = set()
-    paths = []
-    for degree in (1, 2):
-        for start, adjacent in neighbors.items():
-            if len(adjacent) != degree or start in seen:
-                continue
-            if len(paths) >= 256:
-                raise ValueError
-            path = []
-            previous, current = None, start
-            while current is not None and current not in seen:
-                path.append(current)
-                seen.add(current)
-                head = neighbors[current]
-                following = head[0] if head[0] != previous else (head[1] if len(head) == 2 else None)
-                previous, current = current, following
-            cyclic = current == start
-            if (current is not None and not cyclic) or len(path) < (3 if cyclic else 2):
-                raise ValueError
-            paths.append((cyclic, tuple(path)))
-    return tuple(paths)
-
-
 def _capture(context):
     from .menubar_runtime import source_token
 
@@ -77,35 +53,26 @@ def _capture(context):
     obj = context.edit_object
     bm = bmesh.from_edit_mesh(obj.data)
     matrix = obj.matrix_world
-    linear = matrix.to_3x3()
     origin = tuple(matrix.translation)
     token = source_token(context)
     if not token or not all(map(isfinite, origin)):
         raise ValueError
-    neighbors, coords = {}, {}
-    for edge in bm.edges:
-        if not edge.select:
-            continue
-        a, b = edge.verts
-        if edge.hide or a.hide or b.hide:
-            raise ValueError
-        for point, other in ((a, b), (b, a)):
-            if point not in neighbors:
-                neighbors[point] = []
-                coords[point] = tuple(linear @ point.co)
-                if not all(map(isfinite, coords[point])):
-                    raise ValueError
-            if len(neighbors[point]) >= 2 or other in neighbors[point]:
-                raise ValueError
-            neighbors[point].append(other)
-        if coords[a] == coords[b]:
-            raise ValueError
-    if not neighbors:
+    coords = obj.data.axismeld_edge_curve_paths(matrix)
+    if not coords:
         raise ValueError
+    paths = []
+    offset = 0
+    while offset < len(coords):
+        count = int(coords[offset])
+        end = offset + 1 + abs(count) * 3
+        if count == 0 or end > len(coords):
+            raise ValueError
+        paths.append((count < 0, range(offset + 1, end, 3)))
+        offset = end
     stamp = (token, context.workspace.session_uid, context.space_data.as_pointer(),
              obj.session_uid, obj.data.session_uid, context.collection.as_pointer(),
              len(bm.verts), len(bm.edges), len(bm.faces))
-    return stamp, origin, coords, _paths(neighbors)
+    return stamp, origin, coords, tuple(paths)
 
 
 def _create(context, captured, order):
@@ -118,9 +85,8 @@ def _create(context, captured, order):
         for cyclic, path in paths:
             spline = curve.splines.new('NURBS' if order else 'POLY')
             spline.points.add(len(path) - 1)
-            for point, key in zip(spline.points, path):
-                point.co[:3] = coords[key]
-                point.weight = 1.0
+            # SplinePoint.co exposes the fourth (weight) component through SDNA.
+            spline.points.foreach_set('co', [value for i in path for value in (*coords[i:i+3], 1.0)])
             spline.use_cyclic_u = cyclic
             if order:
                 spline.order_u = order
@@ -139,8 +105,8 @@ def _create(context, captured, order):
         raise
 
 
-class AXISMELD_OT_edges_to_curve(bpy.types.Operator):
-    bl_idname = 'axismeld.edges_to_curve'
+class MESH_OT_axismeld_edges_to_curve(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_edges_to_curve'
     bl_label = 'Polygon Edges to Curve'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -218,4 +184,4 @@ COMMAND_POLLS = {
     'object.convert_curve': lambda context: context.mode == 'OBJECT' or _allowed(context),
     'object.convert_curve.options': _allowed,
 }
-classes = (AXISMELD_OT_edges_to_curve,)
+classes = (MESH_OT_axismeld_edges_to_curve,)

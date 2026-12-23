@@ -173,7 +173,7 @@ def view():
 def show(mode):
     with override():
         token = dock._channel_token(C)
-        assert bpy.ops.axismeld.channel_filter(token=token, display=dock._channel_stamp(C, token),
+        assert bpy.ops.ui.axismeld_channel_filter(token=token, display=dock._channel_stamp(C, token),
                                                mode=mode) == OK
     yield from wait()
     record('filter', state=view())
@@ -200,7 +200,7 @@ def capture(operation, row=-1):
 
         def operator(self, name, **kwargs):
             prop = self.layout.operator(name, **kwargs)
-            if name == 'axismeld.channel_action':
+            if name == 'ui.axismeld_channel_action':
                 writers.append(prop)
             return prop
 
@@ -232,7 +232,7 @@ def capture(operation, row=-1):
 
 def execute(props, expected=OK):
     with override():
-        result = bpy.ops.axismeld.channel_action('EXEC_DEFAULT', True, **props)
+        result = bpy.ops.ui.axismeld_channel_action('EXEC_DEFAULT', True, **props)
     record(props['operation'], result=sorted(result), mask=props['mask'])
     assert result == expected, (result, expected)
 
@@ -240,7 +240,7 @@ def execute(props, expected=OK):
 def copy(mask):
     with override():
         token = dock._channel_token(C)
-        assert bpy.ops.axismeld.copy_channels(token=token, display=dock._channel_stamp(C, token), mask=mask) == OK
+        assert bpy.ops.ui.axismeld_copy_channels(token=token, display=dock._channel_stamp(C, token), mask=mask) == OK
 
 
 def clipboard():
@@ -290,7 +290,7 @@ def filters():
     shot('sparse')
     with override():
         token = dock._channel_token(C)
-        assert bpy.ops.axismeld.channel_action(operation='RESET', token=token, mask=2,
+        assert bpy.ops.ui.axismeld_channel_action(operation='RESET', token=token, mask=2,
                                               display=repr(view()), targets=dock._channel_targets(C)) == NO
     yield from show('ALL')
     a.lock_scale[1] = True

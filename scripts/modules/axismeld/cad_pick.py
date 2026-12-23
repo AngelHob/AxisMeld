@@ -19,32 +19,18 @@ def _identity(context):
 
 
 def _hull(context, xy):
-    from bpy_extras.view3d_utils import location_3d_to_region_2d
     from .parameter_pick import _visible
     obj = context.active_object
-    cursor = Vector(xy)
-    limit = 10 * context.preferences.system.ui_scale
+    candidates = obj.data.axismeld_hull_candidates(
+        obj.matrix_world, context.region_data.perspective_matrix,
+        (context.region.width, context.region.height), xy, 10 * context.preferences.system.ui_scale)
     best = None
-    for spline in obj.data.splines:
-        if spline.hide:
-            continue
-        points = spline.points
-        world = [obj.matrix_world @ p.co.xyz for p in points]
-        projected = [location_3d_to_region_2d(context.region, context.region_data, p) for p in world]
-        nu, nv = spline.point_count_u, spline.point_count_v
-        for i, a in enumerate(projected):
-            if a is None or points[i].hide:
-                continue
-            u, v = i % nu, i // nu
-            for j in (i + 1 if u + 1 < nu else i - u if spline.use_cyclic_u else None,
-                      i + nu if v + 1 < nv else u if nv > 1 and spline.use_cyclic_v else None):
-                if j is None or projected[j] is None or points[j].hide:
-                    continue
-                d = projected[j] - a
-                t = max(0, min(1, (cursor - a).dot(d) / max(1e-10, d.length_squared)))
-                distance = (cursor - a - d * t).length
-                if distance < limit and _visible(context, world[i].lerp(world[j], t)):
-                    limit, best = distance, (points[i], points[j])
+    for offset in range(0, len(candidates), 6):
+        if _visible(context, Vector(candidates[offset+3:offset+6])):
+            index, a, b = map(int, candidates[offset:offset+3])
+            points = obj.data.splines[index].points
+            best = points[a], points[b]
+            break
     if not best:
         return False
     for spline in obj.data.splines:
@@ -145,8 +131,8 @@ def _body_pick(context, xy, action):
     return paths, f'U = {u:.6g}   V = {v:.6g}'
 
 
-class AXISMELD_OT_cad_pick(bpy.types.Operator):
-    bl_idname = 'axismeld.cad_pick'
+class CURVE_OT_axismeld_cad_pick(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_cad_pick'
     bl_label = 'Pick CAD Component'
     bl_options = {'INTERNAL', 'UNDO', 'BLOCKING'}
 

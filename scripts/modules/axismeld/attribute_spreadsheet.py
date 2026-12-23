@@ -33,7 +33,7 @@ def available(context):
 def run(context):
     if not available(context)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.attribute_spreadsheet('INVOKE_DEFAULT', False)
+    return bpy.ops.ui.axismeld_attribute_spreadsheet('INVOKE_DEFAULT', False)
 
 
 def _editable(obj, path, count, autokey):
@@ -95,8 +95,8 @@ def _row(layout, obj, group, autokey):
         cell.prop(obj, path, index=index, text='')
 
 
-class AXISMELD_OT_attribute_spreadsheet(bpy.types.Operator):
-    bl_idname = 'axismeld.attribute_spreadsheet'
+class UI_OT_axismeld_attribute_spreadsheet(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_attribute_spreadsheet'
     bl_label = 'Selected Object Transforms'
     bl_options = {'INTERNAL'}
 
@@ -174,4 +174,4 @@ class AXISMELD_OT_attribute_spreadsheet(bpy.types.Operator):
         layout.label(text='Cell edits apply immediately. Closing keeps committed changes.', icon='INFO')
 
 
-classes = (AXISMELD_OT_attribute_spreadsheet,)
+classes = (UI_OT_axismeld_attribute_spreadsheet,)

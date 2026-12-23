@@ -316,8 +316,8 @@ def _mirror(preview, name, axis, enabled):
         raise
 
 
-class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
-    bl_idname = 'axismeld.smooth_proxy'
+class OBJECT_OT_axismeld_smooth_proxy(bpy.types.Operator):
+    bl_idname = 'object.axismeld_smooth_proxy'
     bl_label = 'Independent Smooth Preview'
     bl_options = {'INTERNAL', 'UNDO'}
 

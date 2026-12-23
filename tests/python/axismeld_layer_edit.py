@@ -232,12 +232,12 @@ def open_row(win, row, label, offset=0):
 
 def start(win):
     with override(win, 'WINDOW'):
-        check('native-workspace', not bpy.ops.axismeld.layer_edit.poll())
+        check('native-workspace', not bpy.ops.outliner.axismeld_layer_edit.poll())
     preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(8)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(16)
     with override(win, 'WINDOW'):
         fixture(win)
@@ -253,7 +253,7 @@ def local(name):
 
 def execute(win, token, action):
     with override(win, 'WINDOW'):
-        return bpy.ops.axismeld.layer_edit('EXEC_DEFAULT', True, token=token, action=action)
+        return bpy.ops.outliner.axismeld_layer_edit('EXEC_DEFAULT', True, token=token, action=action)
 
 
 def expected(before, *, add=None, remove=None):
@@ -448,7 +448,7 @@ def protection(win):
         assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
     yield from wait(8)
     with override(win):
-        assert not bpy.ops.axismeld.layer_edit.poll()
+        assert not bpy.ops.outliner.axismeld_layer_edit.poll()
     before = graph(win)
     point = yield from open_row(win, 1, 'edit-disabled', offset=21)
     yield from key(win, point, 'ESC')

@@ -65,7 +65,7 @@ def dock(win, area, action, index=0, allowed=True):
 
 def change(win, area, editor):
     with C.temp_override(window=win, area=area):
-        result = bpy.ops.axismeld.change_panel(editor=editor, token=panels._panel_token(C, area))
+        result = bpy.ops.screen.axismeld_change_panel(editor=editor, token=panels._panel_token(C, area))
     assert result == {'FINISHED'}, (editor, result)
     yield from settle()
     assert area.ui_type == editor, (editor, area.ui_type)
@@ -186,7 +186,7 @@ def no_borrow(win, area):
     yield from drag(win, outliner, 10, (area.x + area.width // 2, area.y + area.height // 2))
     assert area.type == 'OUTLINER' and lenses(area) == [35, 77]
     with C.temp_override(window=win, area=area):
-        result = bpy.ops.axismeld.change_panel(editor='VIEW_3D', token=panels._panel_token(C, area))
+        result = bpy.ops.screen.axismeld_change_panel(editor='VIEW_3D', token=panels._panel_token(C, area))
     assert result == {'CANCELLED'} and area.type == 'OUTLINER', (result, area.ui_type)
     assert not area.axismeld_has_view3d_history and not panels._has_view(area)
     yield from dock(win, area, 'SELECT', 2)
@@ -274,7 +274,7 @@ def suite():
                if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(cfg))
     yield from settle(10)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(16)
     win = C.window
     area, = (a for a in win.screen.areas if a.type == 'VIEW_3D')

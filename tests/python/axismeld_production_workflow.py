@@ -220,14 +220,14 @@ def run_step(step):
         km = cfg.user.keymaps['3D View Generic']
         active = [i for i in km.keymap_items if i.active]
         bindings = [(i.properties.command, i.type, i.value, i.shift, i.ctrl, i.alt, i.oskey,
-                     i.any, i.repeat) for i in active if i.idname == 'axismeld.panel_display']
+                     i.any, i.repeat) for i in active if i.idname == 'view3d.axismeld_panel_display']
         assert sorted(bindings) == [
             ('view.focus_panel', 'SPACE', 'PRESS', False, True, False, False, False, False),
             ('view.maximize_panel', 'SPACE', 'PRESS', True, False, False, False, False, False),
         ], bindings
         shift = [i for i in active if i.type == 'SPACE' and i.value == 'PRESS' and
                  i.shift and not (i.ctrl or i.alt or i.oskey)]
-        assert [i.idname for i in shift] == ['axismeld.panel_display', 'wm.context_toggle']
+        assert [i.idname for i in shift] == ['view3d.axismeld_panel_display', 'wm.context_toggle']
         assert shift[1].properties.data_path == 'space_data.show_region_asset_shelf'
         record['bindings'] = bindings
         seed = json.loads((root / 'seed.json').read_text(encoding='utf8'))

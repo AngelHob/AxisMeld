@@ -850,6 +850,10 @@ class VIEW3D_HT_header(Header):
                 translate=False,
             )
 
+            if getattr(context.space_data, "axismeld_snap_target", None) is not None:
+                from . import space_axismeld_status_snap
+                space_axismeld_status_snap.draw_header(row, context)
+
         # Proportional editing
         if object_mode in {
             'EDIT',
@@ -7366,7 +7370,7 @@ class VIEW3D_PT_overlay_edit_mesh(Panel):
             status = polygon_display.state(context, command)
             sharp = row.row(align=True)
             sharp.enabled = polygon_display.allowed(context, command)
-            sharp.operator("axismeld.polygon_guides", text="Sharp", icon='EDGE_SHARP',
+            sharp.operator("view3d.axismeld_polygon_guides", text="Sharp", icon='EDGE_SHARP',
                            text_ctxt=i18n_contexts.plural, depress=bool(status and status[1])).command = command
         else:
             row.prop(

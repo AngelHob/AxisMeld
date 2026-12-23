@@ -196,7 +196,7 @@ class NativeModelingGroupsTests(unittest.TestCase):
                 api.draw_group(layout, context, key)
                 actions = [row for row in layout.log if row[0] != 'column']
                 self.assertEqual([row[0] for row in actions], ['operator'] * len(expected))
-                self.assertEqual([row[1] for row in actions], ['axismeld.menubar_execute'] * len(expected))
+                self.assertEqual([row[1] for row in actions], ['wm.axismeld_menubar_execute'] * len(expected))
                 self.assertEqual([row[2]['text'] for row in actions], expected)
                 for row in actions:
                     self.assertFalse(row[-1])
@@ -247,7 +247,7 @@ class NativeModelingGroupsTests(unittest.TestCase):
         actions = [row for row in disabled.log if row[0] == 'operator']
         self.assertEqual(len(actions), 9)
         self.assertEqual([row[2]['text'] for row in actions], expected)
-        self.assertTrue(all(row[1] == 'axismeld.menubar_execute' and not row[-1] for row in actions))
+        self.assertTrue(all(row[1] == 'wm.axismeld_menubar_execute' and not row[-1] for row in actions))
         self.assertFalse(any(row[0] in {'menu', 'menu_contents'} for row in disabled.log))
         empty = Layout()
         api.draw_group(empty, context, 'uv.unwrap', include=())
@@ -268,7 +268,7 @@ class NativeModelingGroupsTests(unittest.TestCase):
                 api.draw_group(disabled, context, 'object.modifiers')
                 actions = [row for row in disabled.log if row[0] == 'operator']
                 self.assertEqual([row[2]['text'] for row in actions], expected)
-                self.assertTrue(all(row[1] == 'axismeld.menubar_execute' and not row[-1] for row in actions))
+                self.assertTrue(all(row[1] == 'wm.axismeld_menubar_execute' and not row[-1] for row in actions))
                 self.assertFalse(any(row[0] in {'menu', 'menu_contents'} for row in disabled.log))
                 self.assertIn('Object Mode', actions[0][3]['reason'])
                 if active is None:

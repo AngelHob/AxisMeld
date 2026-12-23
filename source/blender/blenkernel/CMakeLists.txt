@@ -319,6 +319,7 @@ set(SRC
   intern/workspace.cc
   intern/world.cc
 
+  BKE_axismeld_snap_keys.hh
   BKE_action.hh
   BKE_addon.h
   BKE_anim_data.hh

@@ -33,8 +33,8 @@ def _message(context, exc):
     return text(context, 'Unable to create this asset', '无法创建此资产')
 
 
-class AXISMELD_OT_create_asset(bpy.types.Operator):
-    bl_idname = 'axismeld.create_asset'
+class OBJECT_OT_axismeld_create_asset(bpy.types.Operator):
+    bl_idname = 'object.axismeld_create_asset'
     bl_label = 'Create Asset'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -133,7 +133,7 @@ class AXISMELD_OT_create_asset(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_create_asset,)
+classes = (OBJECT_OT_axismeld_create_asset,)
 COMMAND_POLLS = {
     'object.create_asset': asset_collection.allowed,
     'object.create_asset.options': asset_collection.allowed,

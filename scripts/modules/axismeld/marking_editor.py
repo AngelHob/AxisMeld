@@ -239,7 +239,7 @@ def _direct_key(context, i, zh):
                 km.region_type != 'WINDOW'):
             continue
         for item in km.keymap_items:
-            if (not item.active or item.idname != 'axismeld.command' or
+            if (not item.active or item.idname != 'wm.axismeld_command' or
                     item.type not in KEY_TYPES or item.type.endswith('MOUSE') or
                     item.value not in {'PRESS', 'ANY'} or item.key_modifier != 'NONE'):
                 continue
@@ -273,8 +273,8 @@ def _storage(context, zh):
     return note
 
 
-class AXISMELD_OT_marking_editor(bpy.types.Operator):
-    bl_idname = 'axismeld.marking_editor'
+class WM_OT_axismeld_marking_editor(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_marking_editor'
     bl_label = 'Marking Menu Editor'
     bl_options = {'INTERNAL'}
 
@@ -813,7 +813,7 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
 
 
 # Distinct RNA fields keep all five pages intact while the dialog is open.
-_props = AXISMELD_OT_marking_editor.__annotations__
+_props = WM_OT_axismeld_marking_editor.__annotations__
 for _n in range(ROW_LIMIT):
     for _verb, (_, _name) in _ROW_TOOLS.items():
         _props[f'row_{_verb}_{_n}'] = BoolProperty(name=_name, options={'SKIP_SAVE'})
@@ -845,4 +845,4 @@ for _i in range(1, len(CUSTOM) + 1):
         _props[f'item_{_i}_{_direction}'] = StringProperty(
             search=_search('action'), search_options=set(), options={'SKIP_SAVE'})
 
-classes = (AXISMELD_OT_marking_editor,)
+classes = (WM_OT_axismeld_marking_editor,)

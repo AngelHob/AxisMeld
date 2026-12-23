@@ -216,8 +216,8 @@ def _create(context, prototype, cloud):
         raise
 
 
-class AXISMELD_OT_cloud_instances(bpy.types.Operator):
-    bl_idname = 'axismeld.cloud_instances'
+class OBJECT_OT_axismeld_cloud_instances(bpy.types.Operator):
+    bl_idname = 'object.axismeld_cloud_instances'
     bl_label = 'Instance Mesh on Point Cloud'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -277,7 +277,7 @@ class AXISMELD_OT_cloud_instances(bpy.types.Operator):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.cloud_instances('INVOKE_DEFAULT', True)
+    return bpy.ops.object.axismeld_cloud_instances('INVOKE_DEFAULT', True)
 
 
-classes = (AXISMELD_OT_cloud_instances,)
+classes = (OBJECT_OT_axismeld_cloud_instances,)

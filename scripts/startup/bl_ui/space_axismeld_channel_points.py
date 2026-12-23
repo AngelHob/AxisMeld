@@ -127,8 +127,8 @@ def _load(context, owner, start):
     return page
 
 
-class AXISMELD_OT_point_page(Operator):
-    bl_idname = 'axismeld.point_page'
+class UI_OT_axismeld_point_page(Operator):
+    bl_idname = 'ui.axismeld_point_page'
     bl_label = 'Channel Box Points'
     bl_options = {'INTERNAL'}
 
@@ -202,8 +202,8 @@ def _pick(context, source, first, last, ctrl=False, shift=False):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_point_pick(Operator):
-    bl_idname = 'axismeld.point_pick'
+class VIEW3D_OT_axismeld_point_pick(Operator):
+    bl_idname = 'view3d.axismeld_point_pick'
     bl_label = 'Select Coordinate Cells'
     bl_options = {'INTERNAL'}
 
@@ -236,8 +236,8 @@ def _row(context, op):
     return page, key, label, xyz
 
 
-class AXISMELD_OT_point_coordinates(Operator):
-    bl_idname = 'axismeld.point_coordinates'
+class VIEW3D_OT_axismeld_point_coordinates(Operator):
+    bl_idname = 'view3d.axismeld_point_coordinates'
     bl_label = 'Edit Local Coordinates'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -371,7 +371,7 @@ def _value(context, value, precision):
 
 def _control(row, source, action, icon, text=''):
     row.operator_context = 'EXEC_DEFAULT'
-    op = row.operator('axismeld.point_page', text=text, icon=icon, translate=False, emboss=False)
+    op = row.operator('ui.axismeld_point_page', text=text, icon=icon, translate=False, emboss=False)
     op.source, op.action = source, action
 
 
@@ -395,7 +395,7 @@ def _draw_values(column, context, page, width):
             text = 'XYZ'[axis] + ' ' + _value(context, value, 5 if narrow or width >= 365 else 3)
             field.context_string_set('axismeld_point_page', page.token)
             selected = bool(page.mask & (1 << (index * 3 + axis)))
-            op = field.operator('axismeld.point_coordinates', text=text, translate=False, depress=selected)
+            op = field.operator('view3d.axismeld_point_coordinates', text=text, translate=False, depress=selected)
             op.source, op.index, op.axis = page.token, index, axis
 
 
@@ -446,14 +446,14 @@ def draw(layout, context):
     row = box.row(align=True)
     row.operator_context = 'EXEC_DEFAULT'
     if page.mask:
-        op = row.operator('axismeld.point_pick', text=str(page.mask.bit_count()), icon='X', translate=False)
+        op = row.operator('view3d.axismeld_point_pick', text=str(page.mask.bit_count()), icon='X', translate=False)
         op.source = page.token
     elif width >= 236:
         row.label(text=_t(context, 'Local', '局部'), translate=False)
     for axis, caption in enumerate('XY' if _flat(context) else 'XYZ'):
         last = (len(page.rows) - 1) * 3 + axis
         column = cells.rectangle(axis, last)
-        op = row.operator('axismeld.point_pick', text=caption, translate=False,
+        op = row.operator('view3d.axismeld_point_pick', text=caption, translate=False,
                           depress=page.mask & column == column)
         op.source, op.first, op.last = page.token, axis, last
     if page.start or page.more:
@@ -470,4 +470,4 @@ def draw(layout, context):
     _draw_values(box, context, page, width)
 
 
-classes = (AXISMELD_OT_point_page, AXISMELD_OT_point_pick, AXISMELD_OT_point_coordinates)
+classes = (UI_OT_axismeld_point_page, VIEW3D_OT_axismeld_point_pick, VIEW3D_OT_axismeld_point_coordinates)

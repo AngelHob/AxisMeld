@@ -232,8 +232,8 @@ def _publish(op, ctx, base, other, mode, count):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_distribution_type(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_type'
+class OBJECT_OT_axismeld_distribution_type(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_type'
     bl_label = 'Drive Text / Curve Mesh Islands from Distribution'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -290,7 +290,7 @@ class AXISMELD_OT_distribution_type(bpy.types.Operator):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.distribution_type('INVOKE_DEFAULT', True)
+    return bpy.ops.object.axismeld_distribution_type('INVOKE_DEFAULT', True)
 
 
-classes = (AXISMELD_OT_distribution_type,)
+classes = (OBJECT_OT_axismeld_distribution_type,)

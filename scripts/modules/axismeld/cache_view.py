@@ -93,8 +93,8 @@ def _plan(context, enable):
     return (context.workspace.session_uid, enable, tuple(o.session_uid for o in selected), tuple(rows)), targets
 
 
-class AXISMELD_OT_cache_view(bpy.types.Operator):
-    bl_idname = 'axismeld.cache_view'
+class OBJECT_OT_axismeld_cache_view(bpy.types.Operator):
+    bl_idname = 'object.axismeld_cache_view'
     bl_label = 'Mesh Cache Modifiers in Viewports'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -152,4 +152,4 @@ class AXISMELD_OT_cache_view(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_cache_view,)
+classes = (OBJECT_OT_axismeld_cache_view,)

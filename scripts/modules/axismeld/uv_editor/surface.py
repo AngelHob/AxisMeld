@@ -139,8 +139,8 @@ class _Surface:
         return seams.COMMANDS[command](context, command, 0, brushed={self.m: self.edges})
 
 
-class AXISMELD_OT_uv_surface(Operator):
-    bl_idname = 'axismeld.uv_surface'
+class UV_OT_axismeld_uv_surface(Operator):
+    bl_idname = 'uv.axismeld_uv_surface'
     bl_label = '3D UV Brush'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL', 'UNDO', 'BLOCKING'}

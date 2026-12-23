@@ -2351,7 +2351,7 @@ static void draw_axismeld_connect_preview(const bContext *C,
     return;
   }
   const Base *base = BKE_view_layer_active_base_get(CTX_data_view_layer(C));
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_connect_tool_commit", true);
+  wmOperatorType *ot = WM_operatortype_find("MESH_OT_axismeld_connect_tool_commit", true);
   if (!ot || !base || base->object != CTX_data_edit_object(C) || !BASE_VISIBLE(v3d, base) ||
       ED_view3d_axismeld_camera_hidden(C, base->object))
   {

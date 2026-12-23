@@ -26,8 +26,8 @@ def _signature(state):
     return blake2s(repr(state).encode('utf-8', 'surrogatepass')).hexdigest()
 
 
-class AXISMELD_OT_align_tool_step(bpy.types.Operator):
-    bl_idname = 'axismeld.align_tool_step'
+class TRANSFORM_OT_axismeld_align_tool_step(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_align_tool_step'
     bl_label = 'Align to Active Object'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -56,8 +56,8 @@ class AXISMELD_OT_align_tool_step(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_align_tool(bpy.types.Operator):
-    bl_idname = 'axismeld.align_tool'
+class TRANSFORM_OT_axismeld_align_tool(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_align_tool'
     bl_label = 'Align Tool'
     bl_options = {'INTERNAL'}
 
@@ -86,7 +86,7 @@ class AXISMELD_OT_align_tool(bpy.types.Operator):
                 row = line.row(align=True)
                 row.enabled = not locked[index]
                 for side, (label, icon) in zip(_SIDES, buttons):
-                    props = row.operator(AXISMELD_OT_align_tool_step.bl_idname, text=label, icon=icon)
+                    props = row.operator(TRANSFORM_OT_axismeld_align_tool_step.bl_idname, text=label, icon=icon)
                     props.source = source
                     props.signature = signature
                     props.axis = axis
@@ -97,4 +97,4 @@ class AXISMELD_OT_align_tool(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'transform.align_tool': align.available}
-classes = (AXISMELD_OT_align_tool_step, AXISMELD_OT_align_tool)
+classes = (TRANSFORM_OT_axismeld_align_tool_step, TRANSFORM_OT_axismeld_align_tool)

@@ -160,8 +160,8 @@ def _snapshot(context, target, show_options):
             paint._group_id(group), paint._group_id(obj.vertex_groups.active), show_options)
 
 
-class AXISMELD_OT_deformer_paint(bpy.types.Operator):
-    bl_idname = 'axismeld.deformer_paint'
+class OBJECT_OT_axismeld_deformer_paint(bpy.types.Operator):
+    bl_idname = 'object.axismeld_deformer_paint'
     bl_label = 'Paint Deformer Weights'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -219,4 +219,4 @@ class AXISMELD_OT_deformer_paint(bpy.types.Operator):
 COMMAND_POLLS = {
     key: (lambda context, command=key: available(context, command)[0]) for key in _CALLS
 }
-classes = (AXISMELD_OT_deformer_paint,)
+classes = (OBJECT_OT_axismeld_deformer_paint,)

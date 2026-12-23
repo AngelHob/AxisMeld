@@ -59,7 +59,7 @@ def action(verb, name):
         token = ''
         if verb == 'SELECT':
             token, = [t for t, label, domain in component_sets.rows(C) if label == name and domain == 'POINT']
-        return bpy.ops.axismeld.component_set('EXEC_DEFAULT', False, action=verb, token=token,
+        return bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', False, action=verb, token=token,
                                               name=name, source=menubar_runtime.source_token(C))
 
 

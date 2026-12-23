@@ -89,7 +89,7 @@ def exercise():
     prefs.view.use_translate_interface = True
     win = bpy.context.window
     yield from dock.preset('AxisMeld_Maya_2026')
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from dock.settle(14)
     view = dock.area_of(win, 'VIEW_3D')
     out = dock.area_of(win, 'OUTLINER')
@@ -170,7 +170,7 @@ def across_displays():
     prefs.view.use_translate_interface = True
     win = bpy.context.window
     yield from dock.preset('AxisMeld_Maya_2026')
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from dock.settle(14)
     main, = monitors.handles()
     monitors.match_client(win, main)

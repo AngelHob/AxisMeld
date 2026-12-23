@@ -258,7 +258,7 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
                         (scope == 'SELECTED' and not object_modeling_targets(context)) or
                         (scope == 'ALL' and context.selected_objects)):
                     return {'CANCELLED'}
-                return bpy.ops.axismeld.polygon_guides('EXEC_DEFAULT', False, command=command, scope=scope)
+                return bpy.ops.view3d.axismeld_polygon_guides('EXEC_DEFAULT', False, command=command, scope=scope)
         if command == 'color.attribute_editor':
             from . import context_colors
             return {'CANCELLED'} if polygon_row else context_colors.hotbox_editor(context)
@@ -277,7 +277,7 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
             return stereo_camera.after_release(context, key)
         if command in MEDIA_ROWS:
             import bpy
-            return bpy.ops.axismeld.view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
+            return bpy.ops.view3d.axismeld_view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
         if command in viewport_actions.PANEL_OBJECT_DIALOGS:
             if polygon_row:
                 return {'CANCELLED'}
@@ -1395,6 +1395,11 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
     while pending:
         node = pending.pop()
         identifier = node.get('id', '')
+        if identifier == 'center.controls.transparency':
+            # Keep the profile and IDs readable without offering an ineffective control.
+            for item in (node, *node['children']):
+                item.update(enabled=False, reason='Hotbox buttons are always opaque')
+            continue
         if identifier == 'center.controls.restore_sets':
             node['enabled'] = _can_restore_rows()
             node['reason'] = '' if node['enabled'] else 'No previous menu rows'
@@ -1722,7 +1727,16 @@ _DIRECT_MENUS = {**MODEL_COMPANION_MAP, OBJECT_ROOT: OBJECT_MENU, CREATE_ROOT: C
 def _direct_snapshot(context, root, preselection):
     # Shift-RMB never displays Space rows, recent items, workspace lists or
     # personal zones. Resolve only the menu that native hit-testing can reach.
-    if root in _DIRECT_MENUS:
+    if root in TOOL_COMPANION_ROOTS and root in TOOL_ROOTS.values():
+        # A nested Select or Snap page owns a separate companion group.
+        groups = tuple(group for page, group in TOOL_COMPANION_ROOTS.items()
+                       if page == root or page.startswith(root + '.'))
+        menus = direct_catalog(root, groups)
+        _apply_runtime_capabilities(context, menus)
+    elif root in (HISTORY_ROOT, CONVERSION_ROOT, *mask_menu.TOOLS.values()):
+        menus = direct_catalog(root, CONVERSION_MENU if root == CONVERSION_ROOT else None)
+        _apply_runtime_capabilities(context, menus)
+    elif root in _DIRECT_MENUS:
         menus = direct_catalog(root, _DIRECT_MENUS[root])
         _apply_runtime_capabilities(context, menus, preselection=preselection, direct_root=root)
     elif root in (bezier_hotbox.ANCHOR, bezier_hotbox.HANDLE):
@@ -1742,8 +1756,11 @@ def _direct_snapshot(context, root, preselection):
 
 def snapshot(context, *, preselection=None, include_empty_rmb=False, include_workflows=True,
              component_actions=False, control_shape=None, control_target=None, bezier_root=None,
-             personal_menu=None, direct_root=None):
+             personal_menu=None, direct_root=None, space_page=None):
     """Return a capability-resolved snapshot for a live Blender context."""
+    if space_page is not None and (not include_workflows or include_empty_rmb or preselection or
+                                   direct_root or personal_menu or component_actions):
+        raise ValueError('Invalid Space page request')
     if direct_root is not None:
         if (include_workflows or include_empty_rmb or component_actions or control_shape is not None or
                 control_target is not None or personal_menu is not None or bezier_root is not None or
@@ -1758,7 +1775,11 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
         raise ValueError('Invalid personal marking menu request')
     # The native RMB pick may still switch between the hovered mesh, background
     # and control object. Keep those targets live, omit unreachable Space trees.
-    if component_actions and not include_workflows and preselection is None:
+    if personal_menu is not None:
+        # Personal branches are attached below from the current live profile.
+        catalog = direct_catalog(None, None)
+        settings = _settings
+    elif component_actions and not include_workflows and preselection is None:
         catalog = direct_catalog(COMPONENT_ROOT, COMPONENT_MENU, include_empty_rmb=include_empty_rmb)
         # Preserve bindings whose targets are still present, including the two
         # parent directories. The source settings always remain untouched.
@@ -1782,6 +1803,22 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
         view = getattr(getattr(context, 'preferences', None), 'view', None)
         chinese = getattr(view, 'use_translate_interface', False) and view.language.startswith('zh')
         settings = hotbox_cad.project(catalog, settings, chinese)
+        # Keep the ordinary title rows, Views and zones. Non-standard center bindings
+        # can target arbitrary descendants and therefore use the complete catalog.
+        if (space_page is not None and not settings.get('center_rmb_popups') and
+                all(key in (None, 'views') or key in marking_profile.MENU_LABELS
+                    for key in settings['center_buttons'].values()) and
+                all(key is None or key in marking_profile.MENU_LABELS
+                    for key in settings.get('zone_buttons', {}).values())):
+            for group in catalog:
+                if group['id'] in ('common', 'pane', 'modeling', 'center'):
+                    for title in group['children']:
+                        if title['kind'] == 'menu' and title['id'] not in ('views', space_page):
+                            title['children'] = []
+                else:
+                    group['children'] = []
+        else:
+            space_page = None
     menus = _apply_runtime_capabilities(context, catalog, preselection=preselection,
                                         component_actions=component_actions)
     if control_shape and component_actions and not include_workflows and not preselection:
@@ -1791,10 +1828,12 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
     mode_menu = None
     if space_menu:
         mode_menu = toolbox_tools.insert_mode_menu(context, menus)
-        hotbox_edit.insert(context, menus)
+        if space_page in (None, 'common.edit'):
+            hotbox_edit.insert(context, menus)
         if not component_actions and control_shape is None and control_target is None and bezier_root is None:
             hotbox_tear.attach(context, menus)
-        _insert_personal_buttons(menus, settings, chinese)
+        if space_page is None:
+            _insert_personal_buttons(menus, settings, chinese)
         if (settings['style'] != 'center' or
                 any(key in marking_profile.MENU_LABELS for key in settings['center_buttons'].values())):
             hotbox_zones.attach(context, menus, settings)

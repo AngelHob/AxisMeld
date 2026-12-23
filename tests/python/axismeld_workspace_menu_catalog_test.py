@@ -365,11 +365,11 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         for key, action in overrides.items():
             panel = rows[key]['maya_panel']
             option = key.endswith('.options')
-            operator = 'axismeld.uv_viewport'
+            operator = 'uv.axismeld_uv_viewport'
             if not option and action in {'surface_cut', 'surface_grab'}:
-                operator = 'axismeld.uv_surface'
+                operator = 'uv.axismeld_uv_surface'
             elif action == 'preview':
-                operator = 'axismeld.uv_preview'
+                operator = 'uv.axismeld_uv_preview'
             self.assertEqual((panel['action'], panel['operator'], panel['options_only']), (action, operator, option))
         for key, row in rows.items():
             if row['entry_type'] == 'options' and key not in overrides:

@@ -160,13 +160,13 @@ def _draw_rows(layout, context, name, entries):
             row.operator_context = 'INVOKE_DEFAULT'
             row.operator(key, text=caption, translate=False)
             continue
-        op = row.operator('axismeld.application_native', text=caption, translate=False)
+        op = row.operator('wm.axismeld_application_native', text=caption, translate=False)
         op.topic, op.key, op.stamp = name, key, stamp
         op.hint = tip(_operator(key).get_rna_type().description, 'Operator') if row.enabled else hint
 
 
-class AXISMELD_OT_application_native(Operator):
-    bl_idname = 'axismeld.application_native'
+class WM_OT_axismeld_application_native(Operator):
+    bl_idname = 'wm.axismeld_application_native'
     bl_label = ''
     bl_options = {'INTERNAL'}
     topic: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -236,8 +236,8 @@ class AXISMELD_MT_application_directory(Menu):
                          translate=False)
 
 
-class AXISMELD_OT_application_cad(Operator):
-    bl_idname = 'axismeld.application_cad'
+class WM_OT_axismeld_application_cad(Operator):
+    bl_idname = 'wm.axismeld_application_cad'
     bl_label = 'CAD'
     bl_options = {'INTERNAL'}
     key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -304,15 +304,15 @@ class AXISMELD_MT_application_mode_tools(Menu):
                 column = columns.column()
             row = column.row()
             row.enabled = key in active
-            op = row.operator('axismeld.application_tool', text=label, text_ctxt='Operator')
+            op = row.operator('wm.axismeld_application_tool', text=label, text_ctxt='Operator')
             op.key, op.mode, op.stamp = key, mode, stamp
             op.hint = label if row.enabled else _text(context, 'Requires', '需要') + ' ' + _mode_name(mode)
         if not items:
             self.layout.label(text=_text(context, 'No tools registered', '未注册工具'), translate=False)
 
 
-class AXISMELD_OT_application_tool(Operator):
-    bl_idname = 'axismeld.application_tool'
+class WM_OT_axismeld_application_tool(Operator):
+    bl_idname = 'wm.axismeld_application_tool'
     bl_label = ''
     bl_options = {'INTERNAL'}
 
@@ -358,8 +358,8 @@ def _bindings(context):
     return result
 
 
-class AXISMELD_OT_application_gesture(Operator):
-    bl_idname = 'axismeld.application_gesture'
+class VIEW3D_OT_axismeld_application_gesture(Operator):
+    bl_idname = 'view3d.axismeld_application_gesture'
     bl_label = 'View Shortcut'
     bl_description = 'Show this gesture in the Hotkey Editor'
     bl_options = {'INTERNAL'}
@@ -387,8 +387,8 @@ class AXISMELD_OT_application_gesture(Operator):
         return result
 
 
-class AXISMELD_OT_application_normals(Operator):
-    bl_idname = 'axismeld.application_normals'
+class WM_OT_axismeld_application_normals(Operator):
+    bl_idname = 'wm.axismeld_application_normals'
     bl_label = 'Normal Toolkit'
     bl_options = {'INTERNAL'}
     kind: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -424,10 +424,10 @@ def _normal_op(context, kind, action):
     from axismeld import normal_menu, normal_transfer
     if kind == 'normal_transfer' and any(key == action for key, _, _ in normal_menu.TRANSFER_ACTIONS):
         reason = normal_transfer.reason(context, action)
-        return (None, tip(reason)) if reason else (bpy.ops.axismeld.normal_transfer, '')
+        return (None, tip(reason)) if reason else (bpy.ops.mesh.axismeld_normal_transfer, '')
     if kind == 'normal_toolkit' and any(key == action for items in normal_menu.ACTIONS.values() for key, _, _ in items):
-        if bpy.ops.axismeld.normal_toolkit.poll():
-            return bpy.ops.axismeld.normal_toolkit, ''
+        if bpy.ops.mesh.axismeld_normal_toolkit.poll():
+            return bpy.ops.mesh.axismeld_normal_toolkit, ''
     return None, _text(context, 'Edit a mesh to use this tool', '请先进入网格编辑模式')
 
 
@@ -444,7 +444,7 @@ def _draw_normal(layout, context, node):
     row = layout.row()
     row.enabled = not reason
     caption = title(context, node)
-    op = row.operator('axismeld.application_normals', text=caption, translate=False)
+    op = row.operator('wm.axismeld_application_normals', text=caption, translate=False)
     op.kind, op.action, op.stamp, op.token = kind, key, stamp, token
     op.hint = reason or caption
 
@@ -461,7 +461,7 @@ def draw(layout, context, node, cache):
         bindings = cache['gestures'].get(node['command'], ())
         value = ' / '.join(bindings) or _text(context, 'Unassigned', '未分配')
         caption = f"{title(context, node)}    {value}"
-        op = layout.operator('axismeld.application_gesture', text=caption, translate=False)
+        op = layout.operator('view3d.axismeld_application_gesture', text=caption, translate=False)
         op.key = node['command']
     elif kind in {'normal_toolkit', 'normal_transfer'}:
         _draw_normal(layout, context, node)
@@ -484,11 +484,11 @@ def draw(layout, context, node, cache):
         row = layout.row()
         row.enabled = not reason
         caption = title(context, node)
-        op = row.operator('axismeld.application_cad', text=caption, icon=node['icon'], translate=False)
+        op = row.operator('wm.axismeld_application_cad', text=caption, icon=node['icon'], translate=False)
         op.token, op.key, op.hint = token, key, reason or caption
 
 
-classes = (AXISMELD_OT_application_gesture, AXISMELD_OT_application_normals,
-           AXISMELD_OT_application_tool, AXISMELD_MT_application_tools, AXISMELD_MT_application_mode_tools,
-           AXISMELD_OT_application_native, AXISMELD_MT_application_page,
-           AXISMELD_MT_application_directory, AXISMELD_OT_application_cad)
+classes = (VIEW3D_OT_axismeld_application_gesture, WM_OT_axismeld_application_normals,
+           WM_OT_axismeld_application_tool, AXISMELD_MT_application_tools, AXISMELD_MT_application_mode_tools,
+           WM_OT_axismeld_application_native, AXISMELD_MT_application_page,
+           AXISMELD_MT_application_directory, WM_OT_axismeld_application_cad)

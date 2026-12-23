@@ -243,7 +243,7 @@ def run(context, key):
             restore(context, origin)
         return result
     if shape == 'CAD_BREP' and key == 'object':
-        return bpy.ops.axismeld.cad_pick('EXEC_DEFAULT', True, action='object')
+        return bpy.ops.curve.axismeld_cad_pick('EXEC_DEFAULT', True, action='object')
     if shape in {'CAD_BREP', 'CAD_CAGE'} and key in {'cv', 'hull'}:
         if shape == 'CAD_BREP':
             previous = _selection(context)
@@ -285,7 +285,7 @@ def run(context, key):
         if shape == 'CAD_SURFACE':
             context.space_data.overlay.show_surface_hulls = True
     if shape == 'CAD_BREP' or key in {'hull', 'patch'}:
-        return bpy.ops.axismeld.cad_pick('INVOKE_DEFAULT', True, action=key)
+        return bpy.ops.curve.axismeld_cad_pick('INVOKE_DEFAULT', True, action=key)
     if key == 'uv':
         # The native parameter picker exposes exact U and V together with the surface point.
         key = 'surface'

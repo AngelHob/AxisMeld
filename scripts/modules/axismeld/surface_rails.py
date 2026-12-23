@@ -190,8 +190,8 @@ def _net(edges, mode, flip):
     return order, k, tuple(tuple((tuple(p), 1.0) for p in (row[::-1] if flip else row)) for row in rows)
 
 
-class AXISMELD_OT_surface_rails(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_rails'
+class CURVE_OT_axismeld_surface_rails(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_rails'
     bl_label = 'Surface from Boundary Curves'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -251,4 +251,4 @@ class AXISMELD_OT_surface_rails(bpy.types.Operator):
                                        _MODES[self.mode][0], v_order=k)
 
 
-classes = (AXISMELD_OT_surface_rails,)
+classes = (CURVE_OT_axismeld_surface_rails,)

@@ -184,14 +184,14 @@ def draw_grip(layout, context, identifier, nodes):
     grip.scale_y = .55
     grip.alignment = 'EXPAND'
     grip.operator_context = 'INVOKE_DEFAULT'
-    op = grip.operator('axismeld.tear_off_menu', text=iface('Tear Off Menu'), translate=False, icon='NONE')
+    op = grip.operator('screen.axismeld_tear_off_menu', text=iface('Tear Off Menu'), translate=False, icon='NONE')
     op.identifier = identifier
     op.source = runtime.source_token(context)
     return True
 
 
-class AXISMELD_OT_tear_off_menu(Operator):
-    bl_idname = 'axismeld.tear_off_menu'
+class SCREEN_OT_axismeld_tear_off_menu(Operator):
+    bl_idname = 'screen.axismeld_tear_off_menu'
     bl_label = 'Tear Off Menu'
     bl_description = 'Click to keep this menu open. Drag its title bar to move it between screens'
     bl_options = {'INTERNAL'}
@@ -230,8 +230,8 @@ class AXISMELD_OT_tear_off_menu(Operator):
         return result
 
 
-class AXISMELD_OT_tear_hotbox(Operator):
-    bl_idname = 'axismeld.tear_hotbox'
+class SCREEN_OT_axismeld_tear_hotbox(Operator):
+    bl_idname = 'screen.axismeld_tear_hotbox'
     bl_label = 'Tear Off Menu'
     bl_options = {'INTERNAL'}
     identifier: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -241,12 +241,12 @@ class AXISMELD_OT_tear_hotbox(Operator):
         source = runtime.source_token(context) if target else ''
         if not source:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.tear_off_menu(
+        return bpy.ops.screen.axismeld_tear_off_menu(
             'INVOKE_DEFAULT', False, identifier=target, source=source)
 
 
-class AXISMELD_OT_relink_menu(Operator):
-    bl_idname = 'axismeld.relink_menu'
+class WM_OT_axismeld_relink_menu(Operator):
+    bl_idname = 'wm.axismeld_relink_menu'
     bl_label = 'Connect to Current View'
     bl_description = 'Use the main window’s current 3D view for this menu'
     bl_options = {'INTERNAL'}
@@ -325,16 +325,16 @@ def _add_to_shelf(op, context, palette, node):
     if (kind not in {'command', 'action'} or not original or key not in shelf._ALLOWED or
             kind != original.get('kind') or not node.get(field) or node[field] != original.get(field) or
             not runtime.available(context, kind, node[field], palette.source)[0] or shelf._problem or
-            not bpy.ops.axismeld.shelf_drop.poll()):
+            not bpy.ops.wm.axismeld_shelf_drop.poll()):
         op.report({'WARNING'}, iface('This menu item cannot be added to the shelf.'))
         return {'CANCELLED'}
     tab = shelf.active(context)
-    return bpy.ops.axismeld.shelf_drop('EXEC_DEFAULT', False, key=key, destination=tab,
+    return bpy.ops.wm.axismeld_shelf_drop('EXEC_DEFAULT', False, key=key, destination=tab,
                                        route='add', drag_token=shelf._drag_token(tab))
 
 
-class AXISMELD_OT_palette_action(Operator):
-    bl_idname = 'axismeld.palette_action'
+class WM_OT_axismeld_palette_action(Operator):
+    bl_idname = 'wm.axismeld_palette_action'
     bl_label = 'Menu Action'
     bl_options = {'INTERNAL'}
     identifier: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -375,9 +375,9 @@ class AXISMELD_OT_palette_action(Operator):
                     if self.side != 'WINDOW' or self.add_to_shelf or not node.get('enabled', True):
                         return {'CANCELLED'}
                     if node['kind'] == 'window_editor':
-                        result = bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor=node['editor'])
+                        result = bpy.ops.screen.axismeld_open_editor('EXEC_DEFAULT', False, editor=node['editor'])
                     else:
-                        result = bpy.ops.axismeld.change_panel(
+                        result = bpy.ops.screen.axismeld_change_panel(
                             'EXEC_DEFAULT', False, editor='VIEW_3D', token=node['token'])
                 elif self.add_to_shelf:
                     if self.side not in {'BODY', 'OPTIONS'} or _in_view(bar, view, node):
@@ -388,10 +388,10 @@ class AXISMELD_OT_palette_action(Operator):
                     if not host.enabled(view, node):
                         return {'CANCELLED'}
                     if node['skin_operation'] == 'NORMALIZE':
-                        result = bpy.ops.axismeld.skin_normalize_weights(
+                        result = bpy.ops.object.axismeld_skin_normalize_weights(
                             'INVOKE_REGION_WIN', True, show_options=True, lock_active=False)
                     else:
-                        result = bpy.ops.axismeld.skin_prune_weights(
+                        result = bpy.ops.object.axismeld_skin_prune_weights(
                             'INVOKE_REGION_WIN', True, show_options=True, threshold=.01, keep_strongest=True)
                 elif _in_view(bar, view, node) and not (self.side == 'OPTIONS' and node['kind'] == 'native'):
                     if self.side != 'HOST' or not host.visible(view, node) or not host.enabled(view, node):
@@ -412,7 +412,7 @@ class AXISMELD_OT_palette_action(Operator):
                             return {'CANCELLED'}
                     # Neither dispatcher owns undo. Suppressing it here would block native
                     # undo registration for every tool invoked from a detached menu.
-                    result = bpy.ops.axismeld.menubar_execute(
+                    result = bpy.ops.wm.axismeld_menubar_execute(
                         'EXEC_REGION_WIN', True, kind=kind, key=key, token=palette.source,
                         editor_subject=self.subject, repeat_owner=self.identifier,
                         axismeld_shelf_key=('#' + node['id'] if self.side == 'BODY' and node.get('id') else ''))
@@ -442,7 +442,7 @@ def _row(layout, bar, context, palette, identifier, index, node, *, popup=True):
         cell.operator_context = 'EXEC_DEFAULT'
         if side == 'OPTIONS':
             cell.ui_units_x = 1.25
-        op = cell.operator('axismeld.palette_action', **kwargs)
+        op = cell.operator('wm.axismeld_palette_action', **kwargs)
         op.identifier, op.index, op.side = identifier, index, side
         op.stamp, op.revision = _stamp(node, context.mode), palette.revision
         return op
@@ -505,7 +505,7 @@ def _draw(layout, context, identifier, palette, *, popup):
     if not source or not _menu_in_tree(bar, palette.root, identifier):
         layout.label(text=iface('The source view has changed.'), translate=False, icon='INFO')
         if palette and not popup:
-            layout.operator('axismeld.relink_menu', icon='LINKED').revision = palette.revision
+            layout.operator('wm.axismeld_relink_menu', icon='LINKED').revision = palette.revision
         return
     with runtime._override(source):
         view = bpy.context
@@ -561,5 +561,5 @@ class INFO_PT_axismeld_menu(Panel):
             self.layout.label(text=iface('Close this menu and tear it off again.'), translate=False)
 
 
-classes = (AXISMELD_OT_tear_off_menu, AXISMELD_OT_tear_hotbox, AXISMELD_OT_relink_menu, AXISMELD_OT_palette_action,
+classes = (SCREEN_OT_axismeld_tear_off_menu, SCREEN_OT_axismeld_tear_hotbox, WM_OT_axismeld_relink_menu, WM_OT_axismeld_palette_action,
            AXISMELD_MT_palette_files, INFO_PT_axismeld_menu)

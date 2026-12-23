@@ -176,7 +176,7 @@ class Stroke:
         if kind == 'WIDTH':
             # A tool setting is not a mesh edit. Do not push an empty mesh undo.
             if self.dragging:
-                props = quad_guard.tool(context).operator_properties('axismeld.quad_draw')
+                props = quad_guard.tool(context).operator_properties('mesh.axismeld_quad_draw')
                 props.strip_width = value
                 context.area.tag_redraw()
             return False

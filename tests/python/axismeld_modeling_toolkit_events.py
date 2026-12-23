@@ -80,7 +80,7 @@ def test():
                   if (Path(p)/'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(12)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(26)
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -178,6 +178,16 @@ def test():
             key, ctx.mode, tuple(ctx.tool_settings.mesh_select_mode))
         check(True)
         shot('edit-' + key)
+    if os.environ.get('AM_MODELING_016'):
+        for tool in ('smooth', 'straight', 'circle', 'select'):
+            with view():
+                assert bpy.ops.wm.axismeld_modeling_options(action=tool) == {'FINISHED'}
+            yield from wait(8)
+            assert ctx.window_manager.axismeld_modeling.active == tool
+            shot('tool-' + tool)
+        with view():
+            assert bpy.ops.wm.axismeld_modeling_options(action='select') == {'FINISHED'}
+        yield from wait()
     header = next(r for r in area.regions if r.type == 'TOOL_HEADER')
     assert header.width > 1 and header.height > 1
     if os.environ.get('AXISMELD_TOOLKIT_MEASURE'):

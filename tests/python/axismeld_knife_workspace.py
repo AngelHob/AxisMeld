@@ -111,7 +111,7 @@ def record(stage):
 def switch(workspace, identity):
     note('REQUEST', target=workspace.name, uid=identity[0], current=C.workspace.name)
     assert workspace.session_uid == identity[0] and C.workspace != workspace
-    assert bpy.ops.axismeld.choose_workspace('EXEC_DEFAULT', False, name=workspace.name) == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_choose_workspace('EXEC_DEFAULT', False, name=workspace.name) == {'FINISHED'}
     yield from panel.settle(16)
     note('ARRIVED', current=C.workspace.name, layout=layout())
     assert layout() == identity, 'Did not reach the original workspace, screen, and view'
@@ -129,7 +129,7 @@ def suite():
     yield from panel.settle(10)
     assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
     if CASE == 'tool-page' and not C.workspace.get('axismeld_maya_layout'):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         yield from panel.settle(24)
     C.workspace['axismeld_maya_layout'] = 1
     yield from panel.settle(12)

@@ -20,7 +20,7 @@ def _activate(obj):
     if tuple(ctx.tool_settings.mesh_select_mode) != (False, True, False):
         assert bpy.ops.mesh.select_mode(type='EDGE') == {'FINISHED'}
     assert bpy.ops.wm.tool_set_by_id(name='builtin.axismeld_crease') == {'FINISHED'}
-    assert bpy.ops.axismeld.crease_quick_set.poll()
+    assert bpy.ops.mesh.axismeld_crease_quick_set.poll()
 
 
 def _edge(x):
@@ -44,7 +44,7 @@ def _selected(obj):
 def _search(api, stale):
     ctx = bpy.context
     wait, put = api['wait'], api['put']
-    op = bpy.ops.axismeld.crease_quick_set
+    op = bpy.ops.mesh.axismeld_crease_quick_set
     owned = []
     with api['view']():
         assert ctx.mode == 'OBJECT'
@@ -95,7 +95,7 @@ def _search(api, stale):
         # Observe the native callback without replacing it. A dismissed popup
         # or a failed poll must not count as rejection of a stale request.
         returned, choices = [], []
-        code = crease_sets.AXISMELD_OT_crease_quick_set.execute.__code__
+        code = crease_sets.MESH_OT_axismeld_crease_quick_set.execute.__code__
         take = popup_choices.take_search.__code__
 
         def watch(frame, event, value):

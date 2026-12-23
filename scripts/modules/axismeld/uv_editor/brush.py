@@ -92,8 +92,8 @@ class _EdgeStroke:
         return seams.sew(context, 'sew', 0, brushed=self.chosen)
 
 
-class AXISMELD_OT_uv_stroke(Operator):
-    bl_idname = 'axismeld.uv_stroke'
+class UV_OT_axismeld_uv_stroke(Operator):
+    bl_idname = 'uv.axismeld_uv_stroke'
     bl_label = 'UV Toolkit'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'UNDO', 'BLOCKING'}

@@ -115,8 +115,8 @@ def _resolve(context, pin):
     return item
 
 
-class AXISMELD_OT_attribute_hold(bpy.types.Operator):
-    bl_idname = 'axismeld.attribute_hold'
+class UI_OT_axismeld_attribute_hold(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_attribute_hold'
     bl_label = 'Pin in Attribute Editor'
     bl_options = {'INTERNAL'}
 
@@ -186,7 +186,7 @@ def draw_header(layout, context):
         action, stamp = 'SET', _stamp(context, target)
     row = layout.row(align=True)
     row.operator_context = 'EXEC_DEFAULT'
-    op = row.operator('axismeld.attribute_hold', text='', emboss=False, depress=bool(pin and pin.active),
+    op = row.operator('ui.axismeld_attribute_hold', text='', emboss=False, depress=bool(pin and pin.active),
                       icon='PINNED' if pin else 'UNPINNED')
     op.action, op.source = action, stamp
 
@@ -233,4 +233,4 @@ def draw_body(layout, context, pin, *, temporary=False):
         tabs.draw_input(body, context, item, tabs.resolve(item, pin.page), pinned=True)
 
 
-classes = (AXISMELD_OT_attribute_hold,)
+classes = (UI_OT_axismeld_attribute_hold,)

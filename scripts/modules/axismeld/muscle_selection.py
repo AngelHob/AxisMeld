@@ -50,8 +50,8 @@ def _targets(context, command, snapshot):
     return {obj.session_uid for obj in results if obj and obj.session_uid in snapshot.pickable}
 
 
-class AXISMELD_OT_muscle_selection(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_selection'
+class OBJECT_OT_axismeld_muscle_selection(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_selection'
     bl_label = 'Select Linked Muscle Proxies'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -78,4 +78,4 @@ class AXISMELD_OT_muscle_selection(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, k=key: available(context, k)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_muscle_selection,)
+classes = (OBJECT_OT_axismeld_muscle_selection,)

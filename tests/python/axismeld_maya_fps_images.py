@@ -60,7 +60,7 @@ def make_sample(root):
     (root / 'sample.json').write_text(json.dumps(expected), encoding='utf8')
     scene.frame_set(12, subframe=0.25)
     assert len(bpy.context.selected_objects) == 1
-    result = bpy.ops.axismeld.export_maya(filepath=str(root / 'original.ma'))
+    result = bpy.ops.export_scene.axismeld_export_maya(filepath=str(root / 'original.ma'))
     assert result == {'FINISHED'} and (scene.frame_current, scene.frame_subframe) == (12, 0.25)
     assert bpy.ops.export_scene.fbx(filepath=str(root / 'direct.fbx'), path_mode='ABSOLUTE',
                                     bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False,
@@ -140,7 +140,7 @@ def verify(root):
         if direct:
             result = bpy.ops.import_scene.fbx(filepath=str(path), use_image_search=False)
         else:
-            result = bpy.ops.axismeld.import_maya(filepath=str(path), trusted=True)
+            result = bpy.ops.import_scene.axismeld_import_maya(filepath=str(path), trusted=True)
         assert result == {'FINISHED'} and all(action_times(o) == old for o, old in curves.items())
         assert scene.render.fps == (24 if merge else 30) and abs(scene.render.fps_base - 1.001) < 1e-6
         added = set(scene.objects) - before

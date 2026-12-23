@@ -85,8 +85,8 @@ def _failure(op, exc):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_distribution_trails(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_trails'
+class OBJECT_OT_axismeld_distribution_trails(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_trails'
     bl_label = 'Distribution Point Trails to Curve Copy'
     bl_options = {'INTERNAL'}
 
@@ -126,7 +126,7 @@ class AXISMELD_OT_distribution_trails(bpy.types.Operator):
             if not stamp or stamp != _capture(context):
                 raise ValueError(_STALE)
             frames = _frames(stamp, self.length, self.step)
-            return pc2._dispatch(bpy.ops.axismeld.distribution_trail_sample, (KEY, stamp, frames), undo=True)
+            return pc2._dispatch(bpy.ops.object.axismeld_distribution_trail_sample, (KEY, stamp, frames), undo=True)
         except Exception as exc:
             return _failure(self, exc)
 
@@ -172,12 +172,12 @@ def _publish(op, ctx):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_distribution_trail_sample(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_trail_sample'
+class OBJECT_OT_axismeld_distribution_trail_sample(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_trail_sample'
     bl_label = 'Sample Distribution Trails'
     bl_options = {'INTERNAL', 'UNDO', 'BLOCKING'}
 
-    _restore = pc2.AXISMELD_OT_pc2_sample._restore
+    _restore = pc2.OBJECT_OT_axismeld_pc2_sample._restore
 
     def invoke(self, context, event):
         payload = pc2._receive()
@@ -272,7 +272,7 @@ class AXISMELD_OT_distribution_trail_sample(bpy.types.Operator):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.distribution_trails('INVOKE_DEFAULT', False)
+    return bpy.ops.object.axismeld_distribution_trails('INVOKE_DEFAULT', False)
 
 
-classes = (AXISMELD_OT_distribution_trails, AXISMELD_OT_distribution_trail_sample)
+classes = (OBJECT_OT_axismeld_distribution_trails, OBJECT_OT_axismeld_distribution_trail_sample)

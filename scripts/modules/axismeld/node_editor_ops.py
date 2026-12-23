@@ -70,63 +70,63 @@ class _NodeAction:
         return result
 
 
-class AXISMELD_OT_node_collapse(_NodeAction, bpy.types.Operator):
+class NODE_OT_axismeld_node_collapse(_NodeAction, bpy.types.Operator):
     action = 'COLLAPSE'
     bl_idname = NODE_OPS[action]
     bl_label = 'Hide Node Attributes'
     bl_description = 'Collapse selected nodes without changing their socket display choices'
 
 
-class AXISMELD_OT_node_connected(_NodeAction, bpy.types.Operator):
+class NODE_OT_axismeld_node_connected(_NodeAction, bpy.types.Operator):
     action = 'CONNECTED'
     bl_idname = NODE_OPS[action]
     bl_label = 'Show Connected Attributes'
     bl_description = 'Expand selected nodes and hide their unused sockets'
 
 
-class AXISMELD_OT_node_all(_NodeAction, bpy.types.Operator):
+class NODE_OT_axismeld_node_all(_NodeAction, bpy.types.Operator):
     action = 'ALL'
     bl_idname = NODE_OPS[action]
     bl_label = 'Show All Attributes'
     bl_description = 'Expand selected nodes and show all available sockets'
 
 
-class AXISMELD_OT_node_upstream(_NodeAction, bpy.types.Operator):
+class NODE_OT_axismeld_node_upstream(_NodeAction, bpy.types.Operator):
     action = 'UPSTREAM'
     bl_idname = NODE_OPS[action]
     bl_label = 'Select Upstream Nodes'
     bl_description = 'Extend selection through all upstream links in this node tree'
 
 
-class AXISMELD_OT_node_downstream(_NodeAction, bpy.types.Operator):
+class NODE_OT_axismeld_node_downstream(_NodeAction, bpy.types.Operator):
     action = 'DOWNSTREAM'
     bl_idname = NODE_OPS[action]
     bl_label = 'Select Downstream Nodes'
     bl_description = 'Extend selection through all downstream links in this node tree'
 
 
-class AXISMELD_OT_node_both(_NodeAction, bpy.types.Operator):
+class NODE_OT_axismeld_node_both(_NodeAction, bpy.types.Operator):
     action = 'BOTH'
     bl_idname = NODE_OPS[action]
     bl_label = 'Select Connected Nodes'
     bl_description = 'Select all upstream and downstream nodes from the original selection'
 
 
-class AXISMELD_OT_node_zoom_in(_NodeAction, bpy.types.Operator):
+class NODE_OT_axismeld_node_zoom_in(_NodeAction, bpy.types.Operator):
     action = 'ZOOM_IN'
     bl_idname = NODE_OPS[action]
     bl_label = 'Zoom In'
     bl_options = {'INTERNAL'}
 
 
-class AXISMELD_OT_node_zoom_out(_NodeAction, bpy.types.Operator):
+class NODE_OT_axismeld_node_zoom_out(_NodeAction, bpy.types.Operator):
     action = 'ZOOM_OUT'
     bl_idname = NODE_OPS[action]
     bl_label = 'Zoom Out'
     bl_options = {'INTERNAL'}
 
 
-class AXISMELD_OT_node_link(_NodeAction, bpy.types.Operator):
+class NODE_OT_axismeld_node_link(_NodeAction, bpy.types.Operator):
     action = 'LINK'
     bl_idname = NODE_OPS[action]
     bl_label = 'Connect Selected Nodes'
@@ -144,6 +144,6 @@ def draw(layout, context, *, attributes=False):
         group.operator(NODE_OPS[action])
 
 
-classes = (AXISMELD_OT_node_collapse, AXISMELD_OT_node_connected, AXISMELD_OT_node_all,
-           AXISMELD_OT_node_upstream, AXISMELD_OT_node_downstream, AXISMELD_OT_node_both,
-           AXISMELD_OT_node_zoom_in, AXISMELD_OT_node_zoom_out, AXISMELD_OT_node_link)
+classes = (NODE_OT_axismeld_node_collapse, NODE_OT_axismeld_node_connected, NODE_OT_axismeld_node_all,
+           NODE_OT_axismeld_node_upstream, NODE_OT_axismeld_node_downstream, NODE_OT_axismeld_node_both,
+           NODE_OT_axismeld_node_zoom_in, NODE_OT_axismeld_node_zoom_out, NODE_OT_axismeld_node_link)

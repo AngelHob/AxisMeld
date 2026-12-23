@@ -177,7 +177,7 @@ def blender():
     face.select_set(True)
     bm.select_flush_mode()
     bmesh.update_edit_mesh(mesh, destructive=False, loop_triangles=False)
-    assert bpy.ops.axismeld.component_set('EXEC_DEFAULT', action='UPDATE', token=before['A'][0],
+    assert bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', action='UPDATE', token=before['A'][0],
                                          source=menubar_runtime.source_token(c)) == {'FINISHED'}
     assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
     after = inventory(c, owners, base, changed=True)

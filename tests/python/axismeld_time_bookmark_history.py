@@ -106,7 +106,7 @@ def suite():
     C.preferences.edit.use_global_undo = True
     assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
     yield from wait(8)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(18)
     scene = C.scene
     scene.lock_frame_selection_to_range = False

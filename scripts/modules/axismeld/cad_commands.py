@@ -128,7 +128,7 @@ def invoke(context, key, report=None, *, confirmed_join=False):
     if not confirmed_join and join_needs_confirmation(context, key):
         if bpy.app.background:
             return cancel(_hint(context, 'Confirm the join in a 3D viewport', '请在三维视口确认连接操作'))
-        result = bpy.ops.axismeld.cad_confirm_join('INVOKE_REGION_WIN', key=key)
+        result = bpy.ops.curve.axismeld_cad_confirm_join('INVOKE_REGION_WIN', key=key)
         # The inner operator owns the confirmation and its modal handler.
         return {'CANCELLED'} if 'CANCELLED' in result else {'FINISHED'}
     name = ITEMS[key][3].split('.')[1]

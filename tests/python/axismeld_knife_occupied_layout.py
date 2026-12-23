@@ -108,7 +108,7 @@ def suite():
     sibling.target = b.as_pointer()
     yield from panel.settle(4)
     assert C.window == b
-    assert bpy.ops.axismeld.choose_workspace('EXEC_DEFAULT', False, name=target.name) == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_choose_workspace('EXEC_DEFAULT', False, name=target.name) == {'FINISHED'}
     yield from panel.settle(72)
     assert C.window == b and b.workspace == target and b.screen == occupied
     assert list(target.screens) == [b.screen] and len(panel.views(b)) == 1
@@ -170,7 +170,7 @@ def suite():
     owner, = [op.as_pointer() for op in a.modal_operators]
     assert list(target.screens) == [b.screen] and b.screen == occupied
     snapshot('before', a, b)
-    assert bpy.ops.axismeld.choose_workspace('EXEC_DEFAULT', False, name=target.name) == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_choose_workspace('EXEC_DEFAULT', False, name=target.name) == {'FINISHED'}
     for _ in range(72):
         yield
         assert ws.layout() == origin and C.window == a and b.screen == occupied

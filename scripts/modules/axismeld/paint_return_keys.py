@@ -11,7 +11,7 @@ _DRAW = 'Grease Pencil Draw Mode'
 _MAPS = {'SCULPT': 'Sculpt', 'PAINT_VERTEX': 'Vertex Paint', 'PAINT_WEIGHT': 'Weight Paint',
          'PAINT_GREASE_PENCIL': _DRAW}
 _TOOLS = {'Q': 'builtin.select_box', 'W': 'builtin.move', 'E': 'builtin.rotate', 'R': 'builtin.scale'}
-_OP = 'axismeld.return_tool'
+_OP = 'view3d.axismeld_return_tool'
 _MODS = (*MODIFIERS, 'hyper')
 
 
@@ -79,7 +79,7 @@ def _owner(item, name, event, command):
     if not _exact(item, event):
         return None
     if name == 'Object Mode':
-        if item.idname == 'axismeld.command' and getattr(item.properties, 'command', '') == command:
+        if item.idname == 'wm.axismeld_command' and getattr(item.properties, 'command', '') == command:
             return 'object'
         return None
     if (name in _MAPS.values() and item.idname == _OP and

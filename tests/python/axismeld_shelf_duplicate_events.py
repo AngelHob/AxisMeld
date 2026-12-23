@@ -64,7 +64,7 @@ def scenario(root):
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait()
-    bpy.ops.axismeld.maya_layout()
+    bpy.ops.workspace.axismeld_maya_layout()
     yield from wait(22)
     from bl_ui import space_axismeld_shelf as shelf
     path = shelf.path().resolve()
@@ -73,7 +73,7 @@ def scenario(root):
     tab, name = 'Animation', 'review'
     gear, target = (19, 84), (405, 206)
     ok = {'FINISHED'}
-    edit = bpy.ops.axismeld.shelf_edit
+    edit = bpy.ops.wm.axismeld_shelf_edit
 
     def log(stage, **fields):
         row = dict(stage=stage, active=shelf.active(ctx), tabs=list(shelf.pages()),
@@ -147,7 +147,7 @@ def scenario(root):
     log('setup', size=[win.width, win.height], locale=bpy.app.translations.locale)
     assert bpy.app.translations.locale == 'zh_HANS' and 900 <= win.width <= 1024 and win.height >= 650
     original = state()
-    assert bpy.ops.axismeld.shelf_tab(tab=tab) == ok
+    assert bpy.ops.wm.axismeld_shelf_tab(tab=tab) == ok
     if os.environ.get('AXISMELD_TEST_NAMES') == '1':
         # Exercise the real text control, including shortcut letters and Numpad Enter.
         def type_name(text):

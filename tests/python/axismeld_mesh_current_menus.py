@@ -47,7 +47,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from settle(12)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(20)
     area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -215,7 +215,7 @@ def suite():
         yield from hover(child, direction)
         yield from release()
 
-    owner = 'AXISMELD_OT_append_polygon'
+    owner = 'MESH_OT_axismeld_append_polygon'
 
     def click(x, y):
         point = location_3d_to_region_2d(region, rv, Vector((x, y, 0)))
@@ -297,8 +297,8 @@ def suite():
         yield from activate('axismeld_append')
         with override():
             assert modeling_tool_entries.append_tool(bpy.context) == 'builtin.axismeld_append'
-            assert bpy.ops.axismeld.append_polygon.poll()
-        append = current().operator_properties('axismeld.append_polygon')
+            assert bpy.ops.mesh.axismeld_append_polygon.poll()
+        append = current().operator_properties('mesh.axismeld_append_polygon')
         append.divisions = 1
         append.planar = True
         rects = yield from begin('append', CARDINAL)
@@ -371,7 +371,7 @@ def suite():
         print('PASS bevel miter, vertex restriction and count boundaries', flush=True)
 
         yield from activate('axismeld_append')
-        append = current().operator_properties('axismeld.append_polygon')
+        append = current().operator_properties('mesh.axismeld_append_polygon')
         append.uv_mode = 'NONE'
         append.corners = 4
         append.limit_points = False
@@ -400,7 +400,7 @@ def suite():
         # Draw on the lower border of the isolated plane using event coordinates.
         # The menu and a live polygon must share one pending stroke, even across Escape.
         yield from activate('axismeld_append')
-        append = current().operator_properties('axismeld.append_polygon')
+        append = current().operator_properties('mesh.axismeld_append_polygon')
         append.divisions = 1
         append.planar = True
         append.limit_points = False
@@ -460,7 +460,7 @@ def suite():
         yield from settle()
         original = mesh()
         yield from activate('axismeld_append')
-        append = current().operator_properties('axismeld.append_polygon')
+        append = current().operator_properties('mesh.axismeld_append_polygon')
         append.divisions = 1
         append.planar = False
         append.limit_points = False
@@ -568,7 +568,7 @@ def suite():
 
         def shelf(name):
             with override():
-                assert bpy.ops.axismeld.shelf_action(key=name) == {'FINISHED'}
+                assert bpy.ops.wm.axismeld_shelf_action(key=name) == {'FINISHED'}
             yield from settle()
             expect(name)
 
@@ -620,7 +620,7 @@ def suite():
 
     def chinese():
         from types import SimpleNamespace
-        from bl_ui.space_axismeld_layout import AXISMELD_OT_shelf_action
+        from bl_ui.space_axismeld_layout import WM_OT_axismeld_shelf_action
         from bl_ui import space_axismeld_toolkit_keys as tk
         from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX
         prefs = bpy.context.preferences.view
@@ -633,7 +633,7 @@ def suite():
             props = SimpleNamespace(key=name, recent='', axismeld_shelf_index=12, axismeld_toolbox_button=False,
                                     axismeld_shelf_tool=True, axismeld_double_command='')
             with override():
-                desc = AXISMELD_OT_shelf_action.description(bpy.context, props)
+                desc = WM_OT_axismeld_shelf_action.description(bpy.context, props)
                 key = tk.mesh_menu_shortcut(bpy.context, 'builtin.' + name)
                 print(name, repr(desc), repr(key), flush=True)
                 assert key == 'Ctrl+Shift+右键' and '当前工具菜单' in desc and key in desc

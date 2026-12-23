@@ -38,19 +38,19 @@ class HelpTests(unittest.TestCase):
             if r['label'] in {'Search', 'Feedback'}:
                 self.ui._draw_item(layout, self.context, r)
         self.assertEqual([(r[1], r[-1]) for r in layout.log], [
-            ('wm.search_operator', True), ('axismeld.feedback', True)])
+            ('wm.search_operator', True), ('wm.axismeld_feedback', True)])
 
     def test_confirmation_is_local(self):
         with patch.object(feedback, 'open_editor') as launch, patch.object(
                 self.ui, '_feedback_chinese', return_value=True):
             wm = SimpleNamespace(invoke_props_dialog=lambda op, **kw: {'RUNNING_MODAL'})
-            self.assertEqual(self.ui.AXISMELD_OT_feedback().invoke(SimpleNamespace(window_manager=wm), None),
+            self.assertEqual(self.ui.WM_OT_axismeld_feedback().invoke(SimpleNamespace(window_manager=wm), None),
                              {'RUNNING_MODAL'})
             launch.assert_not_called()
 
     def test_failure_and_retry(self):
         messages = []
-        op = self.ui.AXISMELD_OT_feedback()
+        op = self.ui.WM_OT_axismeld_feedback()
         op.report = lambda level, message: messages.append((level, message))
         with patch.object(feedback, 'open_editor', side_effect=[False, True]) as launch:
             self.assertEqual(op.execute(self.context), {'CANCELLED'})

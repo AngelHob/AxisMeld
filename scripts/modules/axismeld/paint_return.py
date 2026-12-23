@@ -103,8 +103,8 @@ def switch(context, command, operator, *, keyboard=False):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_return_tool(bpy.types.Operator):
-    bl_idname = 'axismeld.return_tool'
+class VIEW3D_OT_axismeld_return_tool(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_return_tool'
     bl_label = 'Finish Painting and Select Tool'
     bl_options = {'INTERNAL'}
 
@@ -121,4 +121,4 @@ class AXISMELD_OT_return_tool(bpy.types.Operator):
         return switch(context, self.command, self, keyboard=True)
 
 
-classes = (AXISMELD_OT_return_tool,)
+classes = (VIEW3D_OT_axismeld_return_tool,)

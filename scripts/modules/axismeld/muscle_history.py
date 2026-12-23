@@ -128,8 +128,8 @@ def _freeze(ctx, obj, coords):
         raise
 
 
-class AXISMELD_OT_muscle_history(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_history'
+class OBJECT_OT_axismeld_muscle_history(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_history'
     bl_label = 'Review Skin Copy Bindings'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -195,4 +195,4 @@ class AXISMELD_OT_muscle_history(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, k=key: available(context, k)[0]) for key in _LABELS}
-classes = (AXISMELD_OT_muscle_history,)
+classes = (OBJECT_OT_axismeld_muscle_history,)

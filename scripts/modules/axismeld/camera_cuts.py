@@ -39,8 +39,8 @@ def available(context):
     return bool(context.window and (checked(context) or _timeline(context) is not None))
 
 
-class AXISMELD_OT_cut_slider(bpy.types.Operator):
-    bl_idname = 'axismeld.cut_slider'
+class ANIM_OT_axismeld_cut_slider(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_cut_slider'
     bl_label = 'Camera Cut Navigation (Timeline)'
     bl_options = {'INTERNAL'}
 
@@ -112,7 +112,7 @@ def view_available(context, command):
 def view_execute(context, command):
     if not view_available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.camera_cut_jump('INVOKE_DEFAULT', from_view=True, step=VIEW_STEPS[command])
+    return bpy.ops.anim.axismeld_camera_cut_jump('INVOKE_DEFAULT', from_view=True, step=VIEW_STEPS[command])
 
 
 def _ready(context, from_view):
@@ -137,8 +137,8 @@ def _shots(context, from_view, step):
     return cuts
 
 
-class AXISMELD_OT_camera_cut_jump(bpy.types.Operator):
-    bl_idname = 'axismeld.camera_cut_jump'
+class ANIM_OT_axismeld_camera_cut_jump(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_camera_cut_jump'
     bl_label = 'Go to Camera Cut'
     bl_options = {'INTERNAL'}
     bl_property = 'shot'
@@ -218,7 +218,7 @@ def draw(layout, context):
     wide = context.area.width >= 1250 * context.preferences.system.ui_scale
     row = layout.row(align=True)
     row.operator_context = 'INVOKE_DEFAULT'
-    command = AXISMELD_OT_camera_cut_jump.bl_idname
+    command = ANIM_OT_axismeld_camera_cut_jump.bl_idname
     if wide:
         row.operator(command, text='', icon='TRIA_LEFT').step = -1
     label = text(context, 'Cuts', '切镜') if wide else ''
@@ -275,20 +275,20 @@ class _CutShortcut:
         if event.value != 'PRESS' or not _owns_shortcut(
                 context.window_manager.keyconfigs, type(self).bl_idname, event, from_view=from_view):
             return {'PASS_THROUGH'}
-        return bpy.ops.axismeld.camera_cut_jump('INVOKE_DEFAULT', from_view=from_view, step=self.step)
+        return bpy.ops.anim.axismeld_camera_cut_jump('INVOKE_DEFAULT', from_view=from_view, step=self.step)
 
 
-class AXISMELD_OT_previous_camera_cut(_CutShortcut, bpy.types.Operator):
-    bl_idname = 'axismeld.previous_camera_cut'
+class ANIM_OT_axismeld_previous_camera_cut(_CutShortcut, bpy.types.Operator):
+    bl_idname = 'anim.axismeld_previous_camera_cut'
     bl_label = 'Previous Camera Cut'
     step = -1
 
 
-class AXISMELD_OT_next_camera_cut(_CutShortcut, bpy.types.Operator):
-    bl_idname = 'axismeld.next_camera_cut'
+class ANIM_OT_axismeld_next_camera_cut(_CutShortcut, bpy.types.Operator):
+    bl_idname = 'anim.axismeld_next_camera_cut'
     bl_label = 'Next Camera Cut'
     step = 1
 
 
-classes = (AXISMELD_OT_cut_slider, AXISMELD_OT_camera_cut_jump,
-           AXISMELD_OT_previous_camera_cut, AXISMELD_OT_next_camera_cut)
+classes = (ANIM_OT_axismeld_cut_slider, ANIM_OT_axismeld_camera_cut_jump,
+           ANIM_OT_axismeld_previous_camera_cut, ANIM_OT_axismeld_next_camera_cut)

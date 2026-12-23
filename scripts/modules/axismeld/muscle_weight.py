@@ -171,8 +171,8 @@ def _apply(ctx, op, obj, state):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_muscle_weight(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_weight'
+class OBJECT_OT_axismeld_muscle_weight(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_weight'
     bl_label = 'Active Deform Bone Weights'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -270,8 +270,8 @@ class AXISMELD_OT_muscle_weight(bpy.types.Operator):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_weight('INVOKE_DEFAULT', True, command=key)
+    return bpy.ops.object.axismeld_muscle_weight('INVOKE_DEFAULT', True, command=key)
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in _TITLES}
-classes = (AXISMELD_OT_muscle_weight,)
+classes = (OBJECT_OT_axismeld_muscle_weight,)

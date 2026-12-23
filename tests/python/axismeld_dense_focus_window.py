@@ -111,7 +111,7 @@ def suite():
     groups, faces, footprint = grid.setup()
     yield from ui.settle()
     source = menubar_runtime.source_token(C)
-    assert bpy.ops.axismeld.set_editor('EXEC_DEFAULT', source=source, action='OPEN') == {'FINISHED'}
+    assert bpy.ops.object.axismeld_set_editor('EXEC_DEFAULT', source=source, action='OPEN') == {'FINISHED'}
     yield from ui.settle(16)
     yield from ui.select_page(w, 'Sets')
     assert ui.current(w)['query'] == ''
@@ -131,7 +131,7 @@ def suite():
     yield from ui.settle()
     start = read('initial', view, groups, footprint, 0)
     assert start['active'] == faces[0]
-    assert bpy.ops.axismeld.command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
     yield from ui.settle(10)
     copied = read('duplicate', view, groups, footprint, 1, start)
     assert start['objects'] == copied['objects']

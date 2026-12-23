@@ -104,8 +104,8 @@ def _apply(operator, objects, rows):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_align_objects_options(bpy.types.Operator):
-    bl_idname = 'axismeld.align_objects_options'
+class TRANSFORM_OT_axismeld_align_objects_options(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_align_objects_options'
     bl_label = 'Align Objects Options'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -160,4 +160,4 @@ class AXISMELD_OT_align_objects_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'transform.align.options': available}
-classes = (AXISMELD_OT_align_objects_options,)
+classes = (TRANSFORM_OT_axismeld_align_objects_options,)

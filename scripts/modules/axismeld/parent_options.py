@@ -191,8 +191,8 @@ def _apply(context, operator, parent, children):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_parent_options(bpy.types.Operator):
-    bl_idname = 'axismeld.parent_options'
+class OBJECT_OT_axismeld_parent_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_parent_options'
     bl_label = 'Parent Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -257,4 +257,4 @@ COMMAND_POLLS = {
     'edit.unparent.options': lambda context: _allowed(context, True),
 }
 
-classes = (AXISMELD_OT_parent_options,)
+classes = (OBJECT_OT_axismeld_parent_options,)

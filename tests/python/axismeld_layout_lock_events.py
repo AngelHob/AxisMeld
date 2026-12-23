@@ -60,7 +60,7 @@ def suite():
 
     def toggle(locked):
         with in_view():
-            assert bpy.ops.axismeld.layout_lock.poll()
+            assert bpy.ops.workspace.axismeld_layout_lock.poll()
         # The lock is the last control on the top workspace row.
         inset = round(14 * prefs.system.ui_scale)
         for key, value in (('MOUSEMOVE', 'NOTHING'), ('LEFTMOUSE', 'PRESS'), ('LEFTMOUSE', 'RELEASE')):
@@ -115,7 +115,7 @@ def suite():
     with in_view():
         assert bpy.ops.screen.area_split.poll()
     del native[LOCK]
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(14)
     maya = win.workspace
     assert maya != native and maya.get('axismeld_maya_layout') == 1

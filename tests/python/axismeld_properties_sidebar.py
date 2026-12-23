@@ -129,7 +129,7 @@ def check_buttons(win, view, props, nav, ui):
         print('PRESS', owner, page, icon, active, flush=True)
         area, target = (props, nav) if owner == 'PROPERTIES' else (view, region(view))
         with bpy.context.temp_override(window=win, area=area, region=target):
-            assert bpy.ops.axismeld.dock_page('EXEC_DEFAULT', False, **data) == {'FINISHED'}
+            assert bpy.ops.screen.axismeld_dock_page('EXEC_DEFAULT', False, **data) == {'FINISHED'}
         yield from wait(15)
         yield from read_buttons()
 
@@ -279,7 +279,7 @@ def suite(draws):
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(12)
     if not win.workspace.get('axismeld_maya_layout'):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         yield from wait(22)
     maya = win.workspace
     assert maya.get('axismeld_maya_layout')

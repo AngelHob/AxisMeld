@@ -233,8 +233,8 @@ def _publish(context, source, baked, current, expected, offset):
         raise
 
 
-class AXISMELD_OT_bake_topology_targets(bpy.types.Operator):
-    bl_idname = 'axismeld.bake_topology_targets'
+class ANIM_OT_axismeld_bake_topology_targets(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_bake_topology_targets'
     bl_label = 'Bake Subdivision to Shape Keys on a Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -294,4 +294,4 @@ class AXISMELD_OT_bake_topology_targets(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'deform.bake_topology_targets': _allowed}
-classes = (AXISMELD_OT_bake_topology_targets,)
+classes = (ANIM_OT_axismeld_bake_topology_targets,)

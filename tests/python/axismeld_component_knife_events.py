@@ -189,7 +189,7 @@ def act(action, domain):
         params['name'] = name
     else:
         params['token'], = [t for t, label, d in component_sets.rows(C) if label == name and domain == d]
-    status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, **params)
+    status = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, **params)
     assert status == {'FINISHED'}, (params, status)
 
 
@@ -488,7 +488,7 @@ def audit(stage, count, saved, *, invoke=False):
         previous = cursor()
         error = None
         try:
-            status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='SELECT', token=token,
+            status = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action='SELECT', token=token,
                                                     source=menubar_runtime.source_token(C))
         except RuntimeError as exc:
             if not MULTI:
@@ -535,7 +535,7 @@ def create_cut_sets():
         bm.select_flush_mode()
         bmesh.update_edit_mesh(C.edit_object.data, destructive=False)
         assert cursor()['selected'][domain] == wanted
-        assert bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='CREATE', name=name,
+        assert bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action='CREATE', name=name,
                                               source=menubar_runtime.source_token(C)) == {'FINISHED'}
 
 

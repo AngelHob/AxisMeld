@@ -6,7 +6,7 @@ from functools import cache
 import bpy
 from axismeld import adapter, menubar_runtime, modeling_adapter, selection_constraints as constraints
 from axismeld import modeling_tool_entries, pick_angle, preselection, property_navigation, selection_depth
-from . import space_axismeld_toolkit_falloff
+from . import space_axismeld_toolkit_falloff, space_axismeld_toolkit_modeling
 from axismeld.maya_options import OPTION_COMMANDS
 from axismeld.translations import tip
 from .space_axismeld_layout import _t, is_maya_panel
@@ -29,8 +29,8 @@ _SLIDE_LABELS = {
 _CONSTRAINTS = {**_PICK_LABELS, **_SLIDE_LABELS, constraints.NORMALS: ('Along Normals', '沿法线')}
 
 
-class AXISMELD_OT_toolkit_constraint(bpy.types.Operator):
-    bl_idname = 'axismeld.toolkit_constraint'
+class VIEW3D_OT_axismeld_toolkit_constraint(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_toolkit_constraint'
     bl_label = 'Modeling Toolkit'
     bl_options = {'INTERNAL'}
 
@@ -54,7 +54,7 @@ class AXISMELD_OT_toolkit_constraint(bpy.types.Operator):
             if self.command == pick_angle.COMMAND:
                 if not pick_angle.available(bpy.context, self.command)[0]:
                     return {'CANCELLED'}
-                result = bpy.ops.axismeld.pick_angle('INVOKE_DEFAULT', False)
+                result = bpy.ops.mesh.axismeld_pick_angle('INVOKE_DEFAULT', False)
                 return {'FINISHED'} if 'RUNNING_MODAL' in result else result
             if (self.command == constraints.NORMALS and
                     not constraints.state(bpy.context, constraints.SLIDE_SURFACE)[1]):
@@ -69,8 +69,8 @@ _CONVERT = {
 }
 
 
-class AXISMELD_OT_toolkit_mode(bpy.types.Operator):
-    bl_idname = 'axismeld.toolkit_mode'
+class VIEW3D_OT_axismeld_toolkit_mode(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_toolkit_mode'
     bl_label = 'Modeling Toolkit'
     bl_options = {'INTERNAL'}
 
@@ -109,7 +109,7 @@ class AXISMELD_OT_toolkit_mode(bpy.types.Operator):
                 return {'CANCELLED'}
             if not adapter.available(ctx, key, invoke=False)[0]:
                 return {'CANCELLED'}
-            return bpy.ops.axismeld.command('EXEC_DEFAULT', True, command=key)
+            return bpy.ops.wm.axismeld_command('EXEC_DEFAULT', True, command=key)
 
 
 def _constraints(layout, context, token, columns):
@@ -139,7 +139,7 @@ def _constraints(layout, context, token, columns):
         cell = row.row(align=True)
         cell.operator_context = 'EXEC_DEFAULT'
         cell.enabled = ok
-        op = cell.operator('axismeld.toolkit_constraint', text=_t(context, *_CONSTRAINTS[key]),
+        op = cell.operator('view3d.axismeld_toolkit_constraint', text=_t(context, *_CONSTRAINTS[key]),
                            translate=False, depress=key in active)
         op.command, op.token = key, token
         op.reason = reason or constraints.COMMANDS[key][1]
@@ -147,7 +147,7 @@ def _constraints(layout, context, token, columns):
             ok, reason = status.get(pick_angle.COMMAND, (False, 'Requires a 3D View.'))
             options = cell.row(align=True)
             options.enabled = ok
-            op = options.operator('axismeld.toolkit_constraint', text='', icon='PREFERENCES')
+            op = options.operator('view3d.axismeld_toolkit_constraint', text='', icon='PREFERENCES')
             op.command, op.token = pick_angle.COMMAND, token
             op.reason = reason or _t(context, 'Linked Face Angle · This View', '相连面角度 · 当前视区')
 
@@ -236,7 +236,7 @@ def _component_option(key):
     if option not in OPTION_COMMANDS or not spec or len(spec.calls) != 1:
         return None
     call = spec.calls[0]
-    if call.invoke and call.operator in {'axismeld.mesh_parameters', 'axismeld.extrude_options'}:
+    if call.invoke and call.operator in {'mesh.axismeld_mesh_parameters', 'mesh.axismeld_extrude_options'}:
         return option
     return None
 
@@ -252,7 +252,7 @@ def _toolkit_option(mode, key):
     if option not in OPTION_COMMANDS or not spec or len(spec.calls) != 1:
         return None
     call = spec.calls[0]
-    if call.invoke and mode in call.modes and call.operator == 'axismeld.combine_options' and not call.kwargs:
+    if call.invoke and mode in call.modes and call.operator == 'mesh.axismeld_combine_options' and not call.kwargs:
         return option
     return None
 
@@ -292,7 +292,7 @@ def _selection(layout, context, token):
         row.operator_context = 'EXEC_DEFAULT'
         for drag, en, zh in ((False, 'Marquee', '框选'), (True, 'Drag Select', '拖选')):
             label = _t(context, en, zh)
-            op = row.operator('axismeld.toolkit_mode', text=label, translate=False,
+            op = row.operator('view3d.axismeld_toolkit_mode', text=label, translate=False,
                               depress=drag == view.axismeld_drag_selection)
             op.command, op.token, op.hint = 'style.drag' if drag else 'style.box', token, label
     if hasattr(view, 'axismeld_selection_depth'):
@@ -307,7 +307,7 @@ def _selection(layout, context, token):
             cell = body.row(align=True)
             cell.enabled = allowed
             cell.operator_context = 'EXEC_DEFAULT'
-            op = cell.operator('axismeld.toolkit_mode', text=_t(context, en, zh), translate=False,
+            op = cell.operator('view3d.axismeld_toolkit_mode', text=_t(context, en, zh), translate=False,
                                icon='CHECKBOX_HLT' if active else 'CHECKBOX_DEHLT', emboss=False)
             op.command, op.token, op.hint = key, token, tip(reason or preselection.COMMANDS[key][1])
 
@@ -330,9 +330,9 @@ def _components(context):
     return _COMPONENTS
 
 
-class AXISMELD_OT_toolkit_options(bpy.types.Operator):
+class VIEW3D_OT_axismeld_toolkit_options(bpy.types.Operator):
     """Open parameters without running a topology-changing command first"""
-    bl_idname = 'axismeld.toolkit_options'
+    bl_idname = 'view3d.axismeld_toolkit_options'
     bl_label = 'Component Options'
     bl_options = {'INTERNAL'}
 
@@ -358,7 +358,7 @@ class AXISMELD_OT_toolkit_options(bpy.types.Operator):
             for key, label, enabled, reason in rows:
                 row = menu.layout.row()
                 row.enabled = enabled
-                op = row.operator('axismeld.menubar_execute', text=label + '…', translate=False)
+                op = row.operator('wm.axismeld_menubar_execute', text=label + '…', translate=False)
                 op.kind, op.key, op.token = 'command', key, token
                 op.reason = reason or modeling_adapter.SPECS[key].label
 
@@ -366,8 +366,8 @@ class AXISMELD_OT_toolkit_options(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_toolkit_constraint, AXISMELD_OT_toolkit_mode, AXISMELD_OT_toolkit_options,
-           *space_axismeld_toolkit_falloff.classes)
+classes = (VIEW3D_OT_axismeld_toolkit_constraint, VIEW3D_OT_axismeld_toolkit_mode, VIEW3D_OT_axismeld_toolkit_options,
+           *space_axismeld_toolkit_falloff.classes, *space_axismeld_toolkit_modeling.classes)
 
 
 def _group(layout, context, status, token, title, commands):
@@ -375,7 +375,7 @@ def _group(layout, context, status, token, title, commands):
     header.label(text=_t(context, *title), translate=False)
     if title[0] == 'Components' and context.mode == 'EDIT_MESH':
         header.operator_context = 'EXEC_DEFAULT'
-        header.operator('axismeld.toolkit_options', text='', icon='PREFERENCES', emboss=False).token = token
+        header.operator('view3d.axismeld_toolkit_options', text='', icon='PREFERENCES', emboss=False).token = token
     if not body:
         return
     grid = body.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
@@ -394,7 +394,7 @@ def _group(layout, context, status, token, title, commands):
         cell.context_string_set('axismeld_toolkit_capture', _t(
             context, 'Use an open shelf in the main window to add a registered menu command',
             '请在主窗口打开工具架后添加已登记的菜单命令'))
-        op = cell.operator('axismeld.menubar_execute', text=_t(context, english, chinese),
+        op = cell.operator('wm.axismeld_menubar_execute', text=_t(context, english, chinese),
                            translate=False, depress=active, **art)
         op.kind, op.key, op.token = 'command', key, token
         op.reason = reason or modeling_adapter.SPECS[key].difference
@@ -413,9 +413,12 @@ def _group(layout, context, status, token, title, commands):
             gear.ui_units_x = 1.15
             enabled, hint, _ = status.get(option, (False, 'Requires a 3D View.', False))
             gear.enabled = enabled
-            op = gear.operator('axismeld.menubar_execute', text='', icon='PREFERENCES')
+            op = gear.operator('wm.axismeld_menubar_execute', text='', icon='PREFERENCES')
             op.kind, op.key, op.token = 'command', option, token
             op.reason = hint or modeling_adapter.SPECS[option].label
+
+    if commands is _TOOLS and context.mode == "EDIT_MESH":
+        space_axismeld_toolkit_modeling.draw(body, context)
 
 
 def _current_settings(layout, context, status, token):

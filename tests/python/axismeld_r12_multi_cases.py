@@ -34,7 +34,7 @@ def _multi(api):
         assert set(ctx.selected_objects) == {obj, child, locked}
         assert bpy.ops.wm.tool_set_by_id(name='builtin.select_box') == {'FINISHED'}
         token = dock._channel_token(ctx)
-        assert bpy.ops.axismeld.select_channel('INVOKE_DEFAULT', False, token=token, row=0) == {'FINISHED'}
+        assert bpy.ops.ui.axismeld_select_channel('INVOKE_DEFAULT', False, token=token, row=0) == {'FINISHED'}
         start_world = {o.session_uid: o.matrix_world.copy() for o in (obj, child, locked)}
     yield from wait(6)
     _, region = api['loc']()

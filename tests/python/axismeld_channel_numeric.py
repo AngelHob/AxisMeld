@@ -110,7 +110,7 @@ def use_native_interface(window):
     yield from settle(12)
     prefs, area = next((w, a) for w in C.window_manager.windows for a in w.screen.areas if a.type == 'PREFERENCES')
     with C.temp_override(window=prefs, area=area):
-        assert bpy.ops.axismeld.interface_mode(native=True) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_interface_mode(native=True) == {'FINISHED'}
     yield from settle(12)
     with C.temp_override(window=prefs, area=area):
         assert bpy.ops.wm.window_close() == {'FINISHED'}

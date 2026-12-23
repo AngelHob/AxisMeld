@@ -58,11 +58,11 @@ def _current(context):
 
 def _menu_allowed(context, obj, pinned):
     return bool(obj and not pinned and _editable(context, obj, False) and
-                context.scene.is_editable and bpy.ops.axismeld.m3_custom_property.poll())
+                context.scene.is_editable and bpy.ops.object.axismeld_m3_custom_property.poll())
 
 
-class AXISMELD_OT_attribute_extra(bpy.types.Operator):
-    bl_idname = 'axismeld.attribute_extra'
+class UI_OT_axismeld_attribute_extra(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_attribute_extra'
     bl_label = 'Extra Attributes'
     bl_options = {'INTERNAL'}
 
@@ -97,7 +97,7 @@ class AXISMELD_OT_attribute_extra(bpy.types.Operator):
         if not _menu_allowed(context, obj, pinned) or (not keys and self.action != 'ADD'):
             return {'CANCELLED'}
         # The actual dialog owns its source snapshot, confirmation and undo step.
-        result = bpy.ops.axismeld.m3_custom_property('INVOKE_DEFAULT', True, action=self.action, extra_only=True)
+        result = bpy.ops.object.axismeld_m3_custom_property('INVOKE_DEFAULT', True, action=self.action, extra_only=True)
         return {'FINISHED'} if result & {'RUNNING_MODAL', 'FINISHED'} else {'CANCELLED'}
 
 
@@ -111,7 +111,7 @@ def draw_menu(layout, context):
     for action, en, zh, icon in _ACTIONS:
         row = column.row()
         row.enabled = allowed and (action == 'ADD' or bool(keys))
-        op = row.operator('axismeld.attribute_extra', text=_t(context, en, zh), translate=False, icon=icon)
+        op = row.operator('ui.axismeld_attribute_extra', text=_t(context, en, zh), translate=False, icon=icon)
         op.source, op.action = source, action
 
 
@@ -135,7 +135,7 @@ def draw(layout, context, obj, *, pinned=False):
         for pos, icon in ((page - 1, 'TRIA_LEFT'), (page + 1, 'TRIA_RIGHT')):
             button = nav.row(align=True)
             button.enabled = 0 <= pos < total
-            op = button.operator('axismeld.attribute_extra', text='', icon=icon, emboss=False)
+            op = button.operator('ui.axismeld_attribute_extra', text='', icon=icon, emboss=False)
             op.source, op.action, op.page = source, 'PAGE', max(0, pos)
 
     fields = body.column(align=True)
@@ -154,4 +154,4 @@ def draw(layout, context, obj, *, pinned=False):
             cell.prop_decorator(obj, path)
 
 
-classes = (AXISMELD_OT_attribute_extra,)
+classes = (UI_OT_axismeld_attribute_extra,)

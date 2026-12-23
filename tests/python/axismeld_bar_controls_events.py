@@ -157,9 +157,9 @@ def adjacent(move, tap, seen, scene_state):
     tab = '相邻移除'
     items = ['move', '|', '|', 'move']
     state = scene_state()
-    assert bpy.ops.axismeld.shelf_edit(action='new', name=tab) == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_shelf_edit(action='new', name=tab) == {'FINISHED'}
     for key in items:
-        assert bpy.ops.axismeld.shelf_drop(key=key) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_shelf_drop(key=key) == {'FINISHED'}
     yield from wait(10)
     path = shelf.path()
     records = []
@@ -208,7 +208,7 @@ def adjacent(move, tap, seen, scene_state):
     verify(items)
     restore_only = os.environ.get('AXISMELD_RESTORE_ONLY') == '1'
     if restore_only:
-        assert bpy.ops.axismeld.shelf_edit(action='remove', index=1, expected='|') == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_shelf_edit(action='remove', index=1, expected='|') == {'FINISHED'}
         yield from wait()
     else:
         yield from click(2, 'remove-after')
@@ -237,13 +237,13 @@ def drag_conflict(first, move, scene_state, mode):
     source, target = ['move', 'rotate', 'move', 'scale'], ['move', 'scale', 'move', 'rotate']
     with C.temp_override(window=first):
         for name, items in ((a, source), (b, target)):
-            assert bpy.ops.axismeld.shelf_edit(action='new', name=name) == ok
+            assert bpy.ops.wm.axismeld_shelf_edit(action='new', name=name) == ok
             for item in items:
-                assert bpy.ops.axismeld.shelf_drop(key=item) == ok
+                assert bpy.ops.wm.axismeld_shelf_drop(key=item) == ok
     path = shelf.path()
     backup = path.with_suffix('.json.bak')
     original = scene_state()
-    code = shelf.AXISMELD_OT_shelf_drop.execute.__code__
+    code = shelf.WM_OT_axismeld_shelf_drop.execute.__code__
 
     def event(owner, kind, value, x):
         owner.event_simulate(type=kind, value=value, x=x, y=owner.height-96)
@@ -251,7 +251,7 @@ def drag_conflict(first, move, scene_state, mode):
 
     def select(owner, tab):
         with C.temp_override(window=owner):
-            assert bpy.ops.axismeld.shelf_tab(tab=tab) == ok
+            assert bpy.ops.wm.axismeld_shelf_tab(tab=tab) == ok
 
     after_control = os.environ.get('AXISMELD_DRAG_AFTER_CONTROL') == '1'
     cases = ('control', 'switch', 'edit', 'cross', 'second')
@@ -274,7 +274,7 @@ def drag_conflict(first, move, scene_state, mode):
             select(second, b)
         if case == 'edit':
             with C.temp_override(window=second):
-                assert bpy.ops.axismeld.shelf_edit(action='remove', index=3, expected='scale') == ok
+                assert bpy.ops.wm.axismeld_shelf_edit(action='remove', index=3, expected='scale') == ok
             assert shelf.pages()[a] == source[:-1] and a in shelf._removed
         yield from wait(8)
         active = shelf.active(C)
@@ -319,12 +319,12 @@ def drag_conflict(first, move, scene_state, mode):
         if case in ('control', 'switch', 'edit'):
             with C.temp_override(window=first):
                 if changed:
-                    assert bpy.ops.axismeld.shelf_drop(key='move', source=len(after[active])-1, index=0) == ok
+                    assert bpy.ops.wm.axismeld_shelf_drop(key='move', source=len(after[active])-1, index=0) == ok
                 if case == 'edit':
                     if changed:
-                        assert bpy.ops.axismeld.shelf_drop(key='scale') == ok
+                        assert bpy.ops.wm.axismeld_shelf_drop(key='scale') == ok
                     else:
-                        assert bpy.ops.axismeld.shelf_edit(action='restore') == ok
+                        assert bpy.ops.wm.axismeld_shelf_edit(action='restore') == ok
             assert shelf.pages()[a] == source and shelf.pages()[b] == target
     print('SHELF_DRAG_REMAINING' if after_control else 'SHELF_DRAG_COMPLETE', mode, flush=True)
 
@@ -345,7 +345,7 @@ def suite():
     assert bpy.utils.keyconfig_set(str(cfg))
     yield from wait(10)
     original = win.workspace
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(20)
     maya = win.workspace
     assert maya.get('axismeld_maya_layout') == 1
@@ -490,7 +490,7 @@ def suite():
         shot('status-file-' + ('hidden' if hidden else 'restored'))
     # Legacy keys are still valid, but neither Show All nor a saved key can restore a snap strip.
     yield from move(250, 240)
-    toggle = bpy.ops.axismeld.status_button
+    toggle = bpy.ops.wm.axismeld_status_button
     assert toggle(key='SHOW_ALL') == {'FINISHED'}
     yield from wait()
     assert maya['axismeld_status_hidden'] == ''
@@ -507,11 +507,11 @@ def suite():
 
     # Use a short, known shelf so a disabled tool, editor and text command all fit at 1024px.
     tab = '按钮验证'
-    edit = bpy.ops.axismeld.shelf_edit
+    edit = bpy.ops.wm.axismeld_shelf_edit
     assert edit(action='new', name=tab) == {'FINISHED'}
     items = ['move', 'cube', 'knife', '@UV', '#maya.common.select.all']
     for key in items:
-        assert bpy.ops.axismeld.shelf_drop(key=key) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_shelf_drop(key=key) == {'FINISHED'}
     yield from wait(8)
     shot('custom-items')
 
@@ -545,7 +545,7 @@ def suite():
     for language in ('zh_HANS', 'en_US'):
         prefs.view.language = language
         for _ in range(3):
-            assert bpy.ops.axismeld.shelf_drop(key='|', index=1) == {'FINISHED'}
+            assert bpy.ops.wm.axismeld_shelf_drop(key='|', index=1) == {'FINISHED'}
         yield from wait(10)
         divided = items[:1] + ['|'] * 3 + items[1:]
         verify(divided)

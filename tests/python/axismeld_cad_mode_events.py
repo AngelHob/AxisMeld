@@ -32,7 +32,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(10)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(16)
     area, = [a for a in win.screen.areas if a.type == 'VIEW_3D']
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -54,7 +54,7 @@ def suite():
         yield from wait(8)
 
     ok = {'FINISHED'}
-    switch = bpy.ops.axismeld.cad_mode
+    switch = bpy.ops.curve.axismeld_cad_mode
     with override(area):
         addons = tuple(a.module for a in ctx.preferences.addons)
         assert bpy.ops.mesh.primitive_cube_add() == ok
@@ -73,11 +73,11 @@ def suite():
     assert bpy.ops.screen.screenshot(filepath=str(ART / 'mesh-restored.png')) == ok
     with override(area):
         assert bpy.ops.object.mode_set(mode='OBJECT') == ok
-        assert bpy.ops.axismeld.cad_open(token='stale') == {'CANCELLED'}
+        assert bpy.ops.curve.axismeld_cad_open(token='stale') == {'CANCELLED'}
     topbar = next(a for a in win.global_areas if a.type == 'TOPBAR')
     header = next(r for r in topbar.regions if r.type == 'HEADER')
     with ctx.temp_override(window=win, area=topbar, region=header):
-        assert bpy.ops.axismeld.cad_open(token=menubar_runtime.source_token(ctx)) == ok
+        assert bpy.ops.curve.axismeld_cad_open(token=menubar_runtime.source_token(ctx)) == ok
     yield from wait(12)
     assert bpy.ops.screen.screenshot(filepath=str(ART / 'cad-topbar.png')) == ok
     win.event_simulate(type='ESC', value='PRESS', **point)
@@ -86,7 +86,7 @@ def suite():
     with override(area):
         assert cad.active(ctx)
         if cad_runtime.available():
-            assert bpy.ops.axismeld.cad_command('INVOKE_DEFAULT', key='cad_draw_line', source=cad._source(ctx)) == ok
+            assert bpy.ops.curve.axismeld_cad_command('INVOKE_DEFAULT', key='cad_draw_line', source=cad._source(ctx)) == ok
     yield from wait(8)
     with override(area):
         if cad_runtime.available():

@@ -23,8 +23,8 @@ CONTEXT_TARGETS = {COMPONENT_HOTBOX: ('Object Mode', 'Mesh', 'Curve', 'Lattice')
                    CREATE_HOTBOX: ('Object Mode',), MODEL_HOTBOX: ('Object Mode', 'Mesh', 'Curve')}
 CONTEXT_HOTBOXES = frozenset(CONTEXT_TARGETS)
 HELD_GESTURES = {
-    interaction_keys.VIRTUAL_TIME: 'axismeld.virtual_time',
-    interaction_keys.CAMERA_FRAME: 'axismeld.camera_frame_drag',
+    interaction_keys.VIRTUAL_TIME: 'anim.axismeld_virtual_time',
+    interaction_keys.CAMERA_FRAME: 'anim.axismeld_camera_frame_drag',
     SOFT_SELECT: 'view3d.axismeld_soft_selection',
     'transform.edit_pivot': 'view3d.axismeld_pivot',
     interaction_keys.TOGGLE_PIVOT: 'view3d.axismeld_pivot',
@@ -34,12 +34,12 @@ COMPONENT_PIVOT = 'view3d.axismeld_component_pivot'
 _GESTURE_COMMANDS = {value: key for key, value in HELD_GESTURES.items() if key != interaction_keys.TOGGLE_PIVOT}
 _GESTURE_COMMANDS[COMPONENT_PIVOT] = 'transform.edit_pivot'
 MASK_TOGGLE = 'selection.toggle_component'
-MASK_RETURN = 'axismeld.mask_return'
+MASK_RETURN = 'view3d.axismeld_mask_return'
 CONTROL_MAPS = {'EDIT_CURVE': 'Curve', 'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 'Lattice'}
-CONTROL_CLEAR = 'axismeld.control_clear'
-CONTROL_SELECT = 'axismeld.control_select'
-BONE_INVERT = 'axismeld.bone_invert'
-OBJECT_MESH_ENTRY = 'axismeld.object_mesh_entry'
+CONTROL_CLEAR = 'view3d.axismeld_control_clear'
+CONTROL_SELECT = 'view3d.axismeld_control_select'
+BONE_INVERT = 'pose.axismeld_bone_invert'
+OBJECT_MESH_ENTRY = 'object.axismeld_object_mesh_entry'
 MESH_ENTRY_KEYS = ('tool.mesh_poly_build', 'tool.mesh_knife')
 CONTROL_SELECTION = {
     'Curve': ('selection.select_all', 'selection.grow', 'selection.shrink'),
@@ -49,7 +49,7 @@ CONTROL_DESELECT = {'Curve': 'curve.select_all', 'Lattice': 'lattice.select_all'
 MASK_MAPS = {'EDIT_ARMATURE': 'Armature', 'PARTICLE': 'Particle', **CONTROL_MAPS}
 BONE_MAPS = ('Armature', 'Pose')
 PLAYBACK = 'time.play_pause'
-PLAYBACK_FALLBACK = 'axismeld.playback_fallback'
+PLAYBACK_FALLBACK = 'anim.axismeld_playback_fallback'
 # Only primary content-region modes outside the modeling and Pose operators.
 PLAYBACK_MAPS = {
     'EDIT_ARMATURE': 'Armature', 'EDIT_CURVES': 'Curves', 'EDIT_METABALL': 'Metaball',
@@ -96,18 +96,18 @@ def command_operator(command, keymap):
     if command in HELD_GESTURES:
         return HELD_GESTURES[command]
     if command in PANEL_DISPLAY_COMMANDS:
-        return 'axismeld.panel_display'
+        return 'view3d.axismeld_panel_display'
     if command in MENU_SET_COMMANDS:
-        return 'axismeld.menu_set'
+        return 'wm.axismeld_menu_set'
     if command == 'view.swap_attribute_channel':
-        return 'axismeld.swap_attribute_channel'
+        return 'ui.axismeld_swap_attribute_channel'
     if command in interaction_keys.VIEW_TIME and keymap == 'Pose':
-        return 'axismeld.bone_command'
+        return 'pose.axismeld_bone_command'
     if command in interaction_keys.BONE_COMMANDS and keymap in BONE_MAPS:
-        return 'axismeld.bone_command'
+        return 'pose.axismeld_bone_command'
     if command == 'selection.select_all' and keymap in BONE_MAPS:
-        return 'axismeld.select_all_bones'
-    return 'axismeld.command'
+        return 'pose.axismeld_select_all_bones'
+    return 'wm.axismeld_command'
 
 
 def overlaps(event, owned):
@@ -226,7 +226,7 @@ def validate_global_bindings(base, bindings):
                         continue
                     if name not in {'Object Mode', 'Mesh', 'Object Non-modal', '3D View Generic', '3D View'}:
                         continue
-                    if operator == 'axismeld.command' and data and ('command', command) in data.get('properties', ()):
+                    if operator == 'wm.axismeld_command' and data and ('command', command) in data.get('properties', ()):
                         continue
                 elif name == '3D View':
                     continue
@@ -318,7 +318,7 @@ def _component_pivot_available(items, command, event):
 def _cut_shortcuts(items):
     # Industry owns Ctrl+arrows. Refresh only our exact opt-in rows, never user bindings.
     for direction, arrow in (('previous', 'LEFT_ARROW'), ('next', 'RIGHT_ARROW')):
-        operator = 'axismeld.' + direction + '_camera_cut'
+        operator = 'anim.axismeld_' + direction + '_camera_cut'
         default = (operator, {'type': arrow, 'value': 'PRESS', 'ctrl': True}, {'active': False})
         # Older presets could contain several copies after multiple regenerations.
         items[:] = [row for row in items if row != default]
@@ -402,7 +402,7 @@ def generate_keymaps(base, bindings):
             # Connect uses Select Box itself. Other tools keep their original mouse bindings.
             drag = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
             if not any(evt and overlaps(evt, drag) for _, evt in binding_events(bindings)):
-                _insert_missing(content['items'], 0, [('axismeld.connect_drag', drag, None)])
+                _insert_missing(content['items'], 0, [('mesh.axismeld_connect_drag', drag, None)])
         if (name == '3D View Tool: Edit Mesh, Knife' and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
             # The running Knife keeps its own modal map. These gestures are for an idle tool.
@@ -442,8 +442,8 @@ def generate_keymaps(base, bindings):
             items = content['items']
             if items and items[0] == ('mesh.bisect', drag, None):
                 items[0:0] = [
-                    ('axismeld.empty_tool_select', drag, None),
-                    ('axismeld.empty_tool_lasso', dict(drag), None),
+                    ('mesh.axismeld_empty_tool_select', drag, None),
+                    ('mesh.axismeld_empty_tool_lasso', dict(drag), None),
                 ]
         if name == '3D View' and args == {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'}:
             # Only the factory Shift click. Keep center picks and press/drag tools independent.
@@ -461,7 +461,7 @@ def generate_keymaps(base, bindings):
                 tab = {'type': 'TAB', 'value': 'PRESS'}
                 if (not any(evt and overlaps(evt, tab) for evt in bindings.values()) and
                         not any(overlaps(evt, tab) for _, evt, _ in content['items'])):
-                    content['items'].append(('axismeld.tab_stroke', tab, None))
+                    content['items'].append(('screen.axismeld_tab_stroke', tab, None))
             # Box and lasso toggle with Shift and add with Ctrl+Shift in Maya.
             # Plain drag still uses the tool's mode, including Intersect.
             drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}
@@ -477,10 +477,10 @@ def generate_keymaps(base, bindings):
         if name == 'Generic Gizmo Maybe Drag':
             # Axis/plane constraints only claim highlighted W/E/R handles in mesh edit mode.
             _insert_missing(content['items'], 0, [
-                ('axismeld.axis_select', {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None),
-                ('axismeld.shift_drag', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}, None),
-                ('axismeld.move_surface_slide', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}, None),
-                ('axismeld.move_surface_slide', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG',
+                ('transform.axismeld_axis_select', {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None),
+                ('transform.axismeld_shift_drag', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}, None),
+                ('transform.axismeld_move_surface_slide', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}, None),
+                ('transform.axismeld_move_surface_slide', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG',
                                                   'ctrl': True, 'shift': True}, None),
             ])
         legacy_map = modeling_keymap(name, args)
@@ -512,16 +512,16 @@ def generate_keymaps(base, bindings):
         if mode_map and name != 'Pose':
             local_owned.extend(event for key, event in bindings.items() if event and key in SELECTION_COMMANDS)
         content['items'] = [item for item in content['items']
-                             if item[0] not in {*_GESTURE_COMMANDS, 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
-                                                'axismeld.select_all_bones', 'axismeld.bone_command',
-                                                'axismeld.panel_display', OBJECT_MESH_ENTRY}
-                             and not (item[0] == 'axismeld.command' and item[2] and
+                             if item[0] not in {*_GESTURE_COMMANDS, 'wm.axismeld_menu_set', 'ui.axismeld_swap_attribute_channel',
+                                                'pose.axismeld_select_all_bones', 'pose.axismeld_bone_command',
+                                                'view3d.axismeld_panel_display', OBJECT_MESH_ENTRY}
+                             and not (item[0] == 'wm.axismeld_command' and item[2] and
                                      any(('command', command) in item[2].get('properties', ())
                                          for command in (*CONTEXT_HOTBOXES, *OBJECT_BOUND_COMMANDS,
                                                          *VIEW_MODE_KEYS, *interaction_keys.KEYS, 'selection.select_all')))
                             and ((name in {'3D View Tool: Move', '3D View Tool: Rotate', '3D View Tool: Scale'} and
-                                  item[0] in {'axismeld.axis_drag', 'axismeld.edge_drag', 'axismeld.axis_clear'}) or
-                                 (name == 'Object Non-modal' and item[0] in {'axismeld.tweak_hold', 'axismeld.tweak_move'}) or
+                                  item[0] in {'transform.axismeld_axis_drag', 'transform.axismeld_edge_drag', 'transform.axismeld_axis_clear'}) or
+                                 (name == 'Object Non-modal' and item[0] in {'transform.axismeld_tweak_hold', 'transform.axismeld_tweak_move'}) or
                                  not any(overlaps(item[1], event) for event in local_owned))]
         for command, event in binding_events(bindings):
             if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in VIEW_MODE_KEYS)
@@ -593,19 +593,19 @@ def generate_keymaps(base, bindings):
             # These menu actions have no default chord. An explicit profile disable wins too.
             for command in (*interaction_keys.TOOL_OPTION_KEYS, *interaction_keys.PERSONAL):
                 if command not in bindings:
-                    content['items'].append(('axismeld.command', {'type': 'NONE', 'value': 'PRESS'},
+                    content['items'].append(('wm.axismeld_command', {'type': 'NONE', 'value': 'PRESS'},
                                              {'active': False, 'properties': [('command', command)]}))
         if mode_map and name == 'Object Mode':
             # Show both actions in Preferences without taking Shift+[ / Shift+] from Select Hierarchy.
             for command, (bracket, _, _) in interaction_keys.ARRANGEMENTS.items():
                 if command not in bindings:
-                    content['items'].append(('axismeld.command',
+                    content['items'].append(('wm.axismeld_command',
                                              {'type': bracket, 'value': 'PRESS', 'shift': True},
                                              {'active': False, 'properties': [('command', command)]}))
             # No Maya default for these menu actions. Keep the keyboard recorder blank.
             for command in interaction_keys.CAMERA_ACTIONS:
                 if command not in bindings:
-                    content['items'].append(('axismeld.command', {'type': 'NONE', 'value': 'PRESS'},
+                    content['items'].append(('wm.axismeld_command', {'type': 'NONE', 'value': 'PRESS'},
                                              {'active': False, 'properties': [('command', command)]}))
         if (name in {'Curve', 'Lattice'} and not args.get('modal') and
                 args.get('space_type', 'EMPTY') == 'EMPTY' and args.get('region_type', 'WINDOW') == 'WINDOW'):
@@ -614,7 +614,7 @@ def generate_keymaps(base, bindings):
                                             'value': 'PRESS', 'repeat': True}, None)
                      for direction in ('LEFT', 'RIGHT')]
             if name == 'Curve':
-                tails.append(('axismeld.hold_hull_length', {'type': 'L', 'value': 'PRESS'}, None))
+                tails.append(('transform.axismeld_hold_hull_length', {'type': 'L', 'value': 'PRESS'}, None))
             else:
                 tails.extend((walk.OPS[direction], {'type': walk.DIRECTIONS[direction][0],
                                                     'value': 'PRESS', 'repeat': True, 'ctrl': True},
@@ -626,19 +626,19 @@ def generate_keymaps(base, bindings):
             gesture = {'type': 'L', 'value': 'PRESS'}
             if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
                     event and overlaps(event, gesture) for _, event in binding_events(bindings)):
-                content['items'].append(('axismeld.hold_hull_length', gesture, None))
+                content['items'].append(('transform.axismeld_hold_hull_length', gesture, None))
         if mode_map and name == 'Mesh':
             # Rebuild only the exact generated tails after the profile bindings.
-            tails = [('axismeld.connect_tool_commit', {'type': key, 'value': 'PRESS'}, None)
+            tails = [('mesh.axismeld_connect_tool_commit', {'type': key, 'value': 'PRESS'}, None)
                      for key in ('RET', 'NUMPAD_ENTER')]
-            tails.extend(('axismeld.pick_walk_loop', {'type': key, 'value': 'PRESS'}, None)
+            tails.extend(('mesh.axismeld_pick_walk_loop', {'type': key, 'value': 'PRESS'}, None)
                          for key in ('LEFT_ARROW', 'RIGHT_ARROW'))
             content['items'][:] = [row for row in content['items'] if row not in tails]
             for key in ('RET', 'NUMPAD_ENTER'):
                 gesture = {'type': key, 'value': 'PRESS'}
                 if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
                         event and overlaps(event, gesture) for _, event in binding_events(bindings)):
-                    content['items'].append(('axismeld.connect_tool_commit', gesture, None))
+                    content['items'].append(('mesh.axismeld_connect_tool_commit', gesture, None))
             # Keep the original Grow / Shrink item as the native fallback, including repeat.
             items = content['items']
             for arrow, fallback in RING_FALLBACKS.items():
@@ -647,18 +647,18 @@ def generate_keymaps(base, bindings):
                 if (original in items and sum(overlaps(evt, gesture) for _, evt, _ in items) == 1 and
                         not any(evt and key not in interaction_keys.WALK and overlaps(evt, gesture)
                                 for key, evt in binding_events(bindings))):
-                    items.insert(items.index(original), ('axismeld.pick_walk_loop', dict(gesture), None))
+                    items.insert(items.index(original), ('mesh.axismeld_pick_walk_loop', dict(gesture), None))
             for arrow in ('LEFT_ARROW', 'RIGHT_ARROW'):
                 gesture = {'type': arrow, 'value': 'PRESS'}
                 if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
                         event and command not in interaction_keys.WALK and overlaps(event, gesture)
                         for command, event in binding_events(bindings)):
-                    content['items'].append(('axismeld.pick_walk_loop', gesture, None))
+                    content['items'].append(('mesh.axismeld_pick_walk_loop', gesture, None))
         if (name == '3D View' and args.get('space_type') == 'VIEW_3D' and
                 args.get('region_type', 'WINDOW') == 'WINDOW'):
             gesture = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
             items = content['items']
-            scrub = ('axismeld.channel_scrub', gesture, None)
+            scrub = ('anim.axismeld_channel_scrub', gesture, None)
             # Keep the generated tail after the per-profile commands on repeated generation.
             if scrub in items:
                 items.remove(scrub)
@@ -676,35 +676,35 @@ def generate_keymaps(base, bindings):
             for index, (operator, event, data) in enumerate(content['items']):
                 if operator == 'object.transfer_mode' and event == grave and data is None:
                     _insert_missing(content['items'], index, [
-                        ('axismeld.tweak_hold', dict(grave), None),
-                        ('axismeld.tweak_move', {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG',
+                        ('transform.axismeld_tweak_hold', dict(grave), None),
+                        ('transform.axismeld_tweak_move', {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG',
                                                   'key_modifier': 'ACCENT_GRAVE'}, None),
                     ])
                     break
         if name in {'3D View Tool: Move', '3D View Tool: Rotate', '3D View Tool: Scale'}:
             _insert_missing(content['items'], 0, [
-                ('axismeld.axis_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None),
-                ('axismeld.edge_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS',
+                ('transform.axismeld_axis_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None),
+                ('transform.axismeld_edge_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS',
                                          'ctrl': True, 'shift': True}, None),
-                ('axismeld.axis_clear', {'type': 'ESC', 'value': 'PRESS'}, None),
+                ('transform.axismeld_axis_clear', {'type': 'ESC', 'value': 'PRESS'}, None),
             ])
     # Each workspace tool owns its gestures. Leave Industry Poly Build unchanged.
     append_map = '3D View Tool: Edit Mesh, Append to Polygon'
     if not any(name == append_map for name, _args, _content in result):
         result.append((append_map, {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'},
                        {'items': [
-                           ('axismeld.append_polygon', {'type': 'LEFTMOUSE', 'value': 'PRESS'}, None),
-                           ('axismeld.append_hover', {'type': 'MOUSEMOVE', 'value': 'ANY', 'any': True}, None),
+                           ('mesh.axismeld_append_polygon', {'type': 'LEFTMOUSE', 'value': 'PRESS'}, None),
+                           ('mesh.axismeld_append_hover', {'type': 'MOUSEMOVE', 'value': 'ANY', 'any': True}, None),
                        ]}))
     quad_map = '3D View Tool: Edit Mesh, Quad Draw'
     if not any(name == quad_map for name, _args, _content in result):
-        quad_items = [('axismeld.quad_draw', {'type': button, 'value': 'PRESS', **mods}, None)
+        quad_items = [('mesh.axismeld_quad_draw', {'type': button, 'value': 'PRESS', **mods}, None)
                       for button in ('LEFTMOUSE', 'MIDDLEMOUSE')
                       for mods in ({}, {'shift': True}, {'ctrl': True}, {'ctrl': True, 'shift': True})]
         tab = {'type': 'TAB', 'value': 'PRESS'}
         if not any(evt and overlaps(evt, tab) for evt in bindings.values()):
-            quad_items.append(('axismeld.quad_draw', tab, None))
-        quad_items.extend(('axismeld.quad_hover', {'type': key, 'value': 'ANY', 'any': True}, None)
+            quad_items.append(('mesh.axismeld_quad_draw', tab, None))
+        quad_items.extend(('mesh.axismeld_quad_hover', {'type': key, 'value': 'ANY', 'any': True}, None)
                           for key in ('MOUSEMOVE', 'LEFT_SHIFT', 'RIGHT_SHIFT', 'LEFT_CTRL',
                                       'RIGHT_CTRL', 'LEFT_ALT', 'RIGHT_ALT'))
         result.append((quad_map, {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'},
@@ -712,7 +712,7 @@ def generate_keymaps(base, bindings):
     hotbox_items = []
     hotbox_event = bindings.get('hotbox.open')
     if hotbox_event is not None:
-        hotbox_items.append(('axismeld.command', dict(hotbox_event),
+        hotbox_items.append(('wm.axismeld_command', dict(hotbox_event),
                              {'properties': [('command', 'hotbox.open')]}))
     hotbox_maps = [entry for entry in result if entry[0] == 'AxisMeld Hotbox']
     if hotbox_maps:
@@ -816,7 +816,7 @@ def connect_key_free(keyconfigs, key):
                 continue
             if not item.any and (item.hyper == 1 or any(getattr(item, m) == 1 for m in MODIFIERS)):
                 continue
-            if km.name == 'Mesh' and item.idname == 'axismeld.connect_tool_commit':
+            if km.name == 'Mesh' and item.idname == 'mesh.axismeld_connect_tool_commit':
                 continue
             if item.is_user_defined or item.is_user_modified or item.id <= 0:
                 return False
@@ -854,7 +854,7 @@ def smooth_key_free(keyconfigs, mode, command):
                 continue
             if not item.any and (item.hyper == 1 or any(getattr(item, m) == 1 for m in MODIFIERS)):
                 continue
-            if item.idname == 'axismeld.command' and getattr(item.properties, 'command', '') == command:
+            if item.idname == 'wm.axismeld_command' and getattr(item.properties, 'command', '') == command:
                 continue
             return False
     return True
@@ -878,7 +878,7 @@ def playback_key_free(context, event):
             if not item.any and not all(getattr(item, key) in {-1, int(getattr(event, key))}
                                         for key in (*MODIFIERS, 'hyper')):
                 continue
-            if (km.name == '3D View' and item.idname == 'axismeld.command' and
+            if (km.name == '3D View' and item.idname == 'wm.axismeld_command' and
                     getattr(item.properties, 'command', '') == PLAYBACK):
                 primary |= item.value in {'ANY', 'PRESS'}
             elif item.is_user_defined or item.is_user_modified or item.id <= 0 or km.name == scope:
@@ -910,7 +910,7 @@ def interaction_key_free(context, command, event):
             # View and layout shortcuts yield even to stock bindings or release-only shortcuts.
             if not strict and item.value not in {'ANY', 'PRESS'}:
                 continue
-            if (item.idname in {'axismeld.command', 'axismeld.bone_command'} and
+            if (item.idname in {'wm.axismeld_command', 'pose.axismeld_bone_command'} and
                     getattr(item.properties, 'command', '') == command):
                 continue
             if command in {interaction_keys.VIRTUAL_TIME, interaction_keys.CAMERA_FRAME} and gesture_command(item) == command:
@@ -1012,7 +1012,7 @@ def _pose_space_owner(keyconfigs):
         return None
 
     if original('Frames', 'screen.animation_play', {}, enabled=False) is not None:
-        return original('AxisMeld Hotbox', 'axismeld.command', {'command': 'hotbox.open'})
+        return original('AxisMeld Hotbox', 'wm.axismeld_command', {'command': 'hotbox.open'})
     return None
 
 
@@ -1051,7 +1051,7 @@ def live_conflicts(keyconfigs, *, locations=None):
             command = None
             if item.idname in _GESTURE_COMMANDS:
                 command = gesture_command(item)
-            elif item.idname.startswith('axismeld.'):
+            elif '.axismeld_' in item.idname:
                 command = getattr(item.properties, 'command', None)
                 if command not in COMMANDS or item.idname != command_operator(command, km.name):
                     continue

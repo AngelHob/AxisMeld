@@ -159,8 +159,8 @@ def _items(self, _context):
     return getattr(self, '_items_cache', ())
 
 
-class AXISMELD_OT_ink_blend(bpy.types.Operator):
-    bl_idname = 'axismeld.ink_blend'
+class GREASE_PENCIL_OT_axismeld_ink_blend(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_ink_blend'
     bl_label = 'Blend Grease Pencil Brush Copy'
     # ID_BR is excluded from memfile undo. Never promise an undo step for this operation.
     bl_options = {'INTERNAL'}
@@ -261,9 +261,9 @@ def run(context, suffix, *, cache=None):
     def open_dialog(ctx, _token):
         if target(ctx, suffix) != stamp:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.ink_blend('INVOKE_DEFAULT', False, command=stamp[0])
+        return bpy.ops.grease_pencil.axismeld_ink_blend('INVOKE_DEFAULT', False, command=stamp[0])
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
 
-classes = (AXISMELD_OT_ink_blend,)
+classes = (GREASE_PENCIL_OT_axismeld_ink_blend,)

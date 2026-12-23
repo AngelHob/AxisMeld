@@ -18,7 +18,7 @@ else:
     p=w/('raw' if phase.startswith('blraw') else 'delivery')/('Tide07.'+ext)
     assert p.is_file()
     if ext in ['ma','mb']:
-        status=bpy.ops.axismeld.import_maya('EXEC_DEFAULT',False,filepath=str(p),trusted=True)
+        status=bpy.ops.import_scene.axismeld_import_maya('EXEC_DEFAULT',False,filepath=str(p),trusted=True)
     elif ext=='fbx':
         status=bpy.ops.import_scene.fbx('EXEC_DEFAULT',False,filepath=str(p),use_anim=True,anim_offset=0.0,ignore_leaf_bones=False,use_image_search=False)
     else:

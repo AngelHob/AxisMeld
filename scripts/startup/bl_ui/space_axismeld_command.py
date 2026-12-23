@@ -89,8 +89,8 @@ def _bind(context):
     return (runtime.source_token(context), context.workspace.session_uid, context.mode)
 
 
-class AXISMELD_OT_status_query(Operator):
-    bl_idname = 'axismeld.status_query'
+class WM_OT_axismeld_status_query(Operator):
+    bl_idname = 'wm.axismeld_status_query'
     bl_label = 'Search Commands'
     bl_options = {'INTERNAL'}
 
@@ -148,8 +148,8 @@ def _search(op, context, draft, query):
     return result
 
 
-class AXISMELD_OT_status_recall(Operator):
-    bl_idname = 'axismeld.status_recall'
+class WM_OT_axismeld_status_recall(Operator):
+    bl_idname = 'wm.axismeld_status_recall'
     bl_label = 'Recall Command Search'
     bl_options = {'INTERNAL'}
 
@@ -197,7 +197,7 @@ def draw_history(layout, context):
         return
     if draft.compact_token and draft.text:
         layout.separator()
-        op = layout.operator('axismeld.status_recall', icon='VIEWZOOM',
+        op = layout.operator('wm.axismeld_status_recall', icon='VIEWZOOM',
                              text=_t(context, 'Continue Last Query', '继续上次输入'), translate=False)
         op.token, op.index = marker, -2
     entries = _history(context)
@@ -208,10 +208,10 @@ def draw_history(layout, context):
     group = layout.column()
     group.operator_context = 'EXEC_DEFAULT'
     for i, query in enumerate(entries):
-        op = group.operator('axismeld.status_recall', text=query, translate=False)
+        op = group.operator('wm.axismeld_status_recall', text=query, translate=False)
         op.token, op.index = marker, i
     layout.separator()
-    op = layout.operator('axismeld.status_recall', icon='TRASH',
+    op = layout.operator('wm.axismeld_status_recall', icon='TRASH',
                          text=_t(context, 'Clear Search History', '清空搜索历史'), translate=False)
     op.token, op.index = marker, -1
 
@@ -239,7 +239,7 @@ def draw(row, context):
         cell = row.row(align=True)
         if entries or draft.text:
             cell.context_string_set('axismeld_search_history_token', draft.compact_token)
-        cell.operator('axismeld.status_search', icon='VIEWZOOM', text=title, translate=False)
+        cell.operator('wm.axismeld_status_search', icon='VIEWZOOM', text=title, translate=False)
         return
     if not draft.token:
         draft.compact_token = ''
@@ -254,7 +254,7 @@ def draw(row, context):
         context, 'Up/Down history · Enter to search · Ctrl+Shift+click result for shelf · Esc clears draft',
         '↑↓ 历史 · 回车搜索 · Ctrl+Shift 单击固定命令添加到工具架 · Esc 清草稿'))
     cell.prop(context.window_manager, _FIELD, text='', placeholder=title, translate=False)
-    row.operator('axismeld.status_query', icon='VIEWZOOM', text='').token = draft.token
+    row.operator('wm.axismeld_status_query', icon='VIEWZOOM', text='').token = draft.token
 
 
-classes = (AXISMELD_OT_status_query, AXISMELD_OT_status_recall)
+classes = (WM_OT_axismeld_status_query, WM_OT_axismeld_status_recall)

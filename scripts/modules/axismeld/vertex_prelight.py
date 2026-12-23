@@ -69,8 +69,8 @@ def _enum(layout, context, op, prop, choices):
         row.prop_enum(op, prop, key, text=text(context, *labels), translate=False)
 
 
-class AXISMELD_OT_vertex_prelight(bpy.types.Operator):
-    bl_idname = 'axismeld.vertex_prelight'
+class MESH_OT_axismeld_vertex_prelight(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_vertex_prelight'
     bl_label = 'Vertex Prelight'
     bl_options = {'INTERNAL'}
 
@@ -178,4 +178,4 @@ class AXISMELD_OT_vertex_prelight(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_vertex_prelight,)
+classes = (MESH_OT_axismeld_vertex_prelight,)

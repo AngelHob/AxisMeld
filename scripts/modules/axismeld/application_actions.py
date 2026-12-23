@@ -88,9 +88,9 @@ def _available(context, key):
     if key in _PANEL_DISPLAY or key == _SWAP:
         import bpy
         if key == _SWAP:
-            ready = bpy.ops.axismeld.swap_attribute_channel.poll()
+            ready = bpy.ops.ui.axismeld_swap_attribute_channel.poll()
         else:
-            ready = bpy.ops.axismeld.panel_display.poll() and bpy.ops.screen.screen_full_area.poll()
+            ready = bpy.ops.view3d.axismeld_panel_display.poll() and bpy.ops.screen.screen_full_area.poll()
         return (True, '') if ready else (False, 'Requires an available Maya viewport')
     provider = _provider(key)
     return provider.available(context, key) if provider else (False, 'Unknown AxisMeld command')
@@ -99,7 +99,7 @@ def _available(context, key):
 def run(context, key):
     if key in _PANEL_DISPLAY or key == _SWAP:
         import bpy
-        op = bpy.ops.axismeld.swap_attribute_channel if key == _SWAP else bpy.ops.axismeld.panel_display
+        op = bpy.ops.ui.axismeld_swap_attribute_channel if key == _SWAP else bpy.ops.view3d.axismeld_panel_display
         return op('EXEC_DEFAULT', False, command=key) if available(context, key)[0] else {'CANCELLED'}
     provider = _provider(key)
     return provider.run(context, key) if provider else {'CANCELLED'}

@@ -192,8 +192,8 @@ def _create(context, obj, mask, rest, moved, offset, strength=None):
         raise
 
 
-class AXISMELD_OT_rigid_translation_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.rigid_translation_copy'
+class OBJECT_OT_axismeld_rigid_translation_copy(bpy.types.Operator):
+    bl_idname = 'object.axismeld_rigid_translation_copy'
     bl_label = 'Rigid Group Copy (Translation Only, No Rotation)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -255,4 +255,4 @@ class AXISMELD_OT_rigid_translation_copy(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_rigid_translation_copy,)
+classes = (OBJECT_OT_axismeld_rigid_translation_copy,)

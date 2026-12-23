@@ -58,8 +58,8 @@ def _entries(self, context):
     return entries
 
 
-class AXISMELD_OT_uv_find(bpy.types.Operator):
-    bl_idname = 'axismeld.uv_find'
+class UV_OT_axismeld_uv_find(bpy.types.Operator):
+    bl_idname = 'uv.axismeld_uv_find'
     bl_label = 'Search UV Commands'
     bl_translation_context = 'AxisMeldUV'
     bl_property = 'command'
@@ -83,7 +83,7 @@ class AXISMELD_OT_uv_find(bpy.types.Operator):
             self.report({'WARNING'}, t(context, 'Enter mesh Edit Mode with an active UV set', '请在网格编辑模式选择 UV 集'))
             return {'CANCELLED'}
         if key == 'image_range':
-            result = bpy.ops.axismeld.uv_options('INVOKE_REGION_WIN', action=key)
+            result = bpy.ops.uv.axismeld_uv_options('INVOKE_REGION_WIN', action=key)
         else:
             result = run(context, key)
         if 'CANCELLED' in result:

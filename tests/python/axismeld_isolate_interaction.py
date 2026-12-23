@@ -207,14 +207,14 @@ def suite():
                 if not cancelled:
                     assert options['proof'] not in ('', 'INVALID')
                 assert options['source'] not in ('', 'INVALID')
-            result = bpy.ops.axismeld.isolation_recall(**options)
+            result = bpy.ops.view3d.axismeld_isolation_recall(**options)
             assert result == ({'CANCELLED'} if cancelled else {'FINISHED'}), (name, result)
             assert before == (selected(), objects().active, data_state())
 
     def manual(action, names):
         with panel(left):
             select(names)
-            assert bpy.ops.axismeld.isolate_members(action=action) == {'FINISHED'}
+            assert bpy.ops.view3d.axismeld_isolate_members(action=action) == {'FINISHED'}
 
     yield from check('initial', 'D')
     if CASE == 'policy':

@@ -488,7 +488,7 @@ def suite():
     config = runtime.load()
     bpy.context.window_manager.keyconfigs.update()
     binding = next(item for keymap in config.keymaps for item in keymap.keymap_items
-                   if item.idname == 'axismeld.command' and
+                   if item.idname == 'wm.axismeld_command' and
                    item.properties.command == 'selection.select_all')
     check(binding.type == 'F13', 'private Select All binding did not reload')
     defaults = baseline_bindings()

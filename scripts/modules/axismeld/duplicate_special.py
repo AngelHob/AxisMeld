@@ -113,8 +113,8 @@ def _build(context, obj, collection, settings):
         raise
 
 
-class AXISMELD_OT_m3_duplicate_special(Operator):
-    bl_idname = 'axismeld.m3_duplicate_special'
+class OBJECT_OT_axismeld_m3_duplicate_special(Operator):
+    bl_idname = 'object.axismeld_m3_duplicate_special'
     bl_label = 'Duplicate Special'
     bl_options = {'INTERNAL', 'UNDO'}
 

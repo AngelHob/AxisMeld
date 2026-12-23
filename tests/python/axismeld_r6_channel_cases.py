@@ -46,7 +46,7 @@ def _lead(api):
         with api['view']():
             ctx = bpy.context
             a, b, c = objects
-            op = bpy.ops.axismeld.channel_lead
+            op = bpy.ops.ui.axismeld_channel_lead
             first, candidates = dock._channel_leads(ctx)
             assert first and candidates[0] == a and set(candidates) == set(objects)
             args = dict(source=first, target_uid=str(b.session_uid))
@@ -83,7 +83,7 @@ def _search(api):
             with api['view']():
                 source, candidates = dock._channel_leads(ctx)
                 assert wanted not in candidates[:10]
-                assert bpy.ops.axismeld.channel_lead('INVOKE_DEFAULT', source=source) == {'INTERFACE'}
+                assert bpy.ops.ui.axismeld_channel_lead('INVOKE_DEFAULT', source=source) == {'INTERFACE'}
             yield from api['wait'](6)
             for _ in range(4):
                 api['put']('Z', unicode='z')

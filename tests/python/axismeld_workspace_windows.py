@@ -239,7 +239,7 @@ def suite():
     keymap = bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig')
     assert keymap and bpy.utils.keyconfig_set(keymap)
     yield from settle()
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(15)
     parent, = ctx.window_manager.windows
     assert not bpy.ops.wm.axismeld_layout_position.poll()

@@ -110,7 +110,7 @@ def suite():
             token = bar.source_token(ctx)
             before = bar.state(ctx, 'command', key, token)
             assert bar.available(ctx, 'command', key, token)[0], key
-            assert bpy.ops.axismeld.menubar_execute('EXEC_DEFAULT', True, kind='command',
+            assert bpy.ops.wm.axismeld_menubar_execute('EXEC_DEFAULT', True, kind='command',
                                                     key=key, token=token) == {'FINISHED'}
             assert bar.state(ctx, 'command', key, token) == ('checkbox', not before[1])
 

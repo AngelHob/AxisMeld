@@ -39,7 +39,7 @@ class FX(unittest.TestCase):
             return {'FINISHED'}
 
         self.enterContext(patch.dict(sys.modules, {
-            'bpy': NS(ops=NS(axismeld=NS(open_editor=open_editor))),
+            'bpy': NS(ops=NS(screen=NS(axismeld_open_editor=open_editor))),
             'bl_ui': NS(space_axismeld_layout=NS(is_maya=lambda ctx: True))}))
         self.enterContext(patch.object(runtime, 'source_token', lambda c: 'view'))
         self.enterContext(patch.object(navigation, '_plan', lambda ctx, key: ((self.source, self.area), '')))

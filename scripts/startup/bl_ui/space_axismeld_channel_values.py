@@ -88,7 +88,7 @@ def heading(layout, mask, stamp):
     row = layout.row(align=True)
     row.alignment = 'RIGHT'
     row.operator_context = 'EXEC_DEFAULT'
-    op = row.operator('axismeld.value_pick', text=str(mask.bit_count()), translate=False, icon='X')
+    op = row.operator('view3d.axismeld_value_pick', text=str(mask.bit_count()), translate=False, icon='X')
     op.stamp, op.row = stamp, -1
 
 
@@ -108,8 +108,8 @@ def _pick(mask, anchor, shown, first, last, ctrl):
     return bits & shown, origin
 
 
-class AXISMELD_OT_value_pick(Operator):
-    bl_idname = 'axismeld.value_pick'
+class VIEW3D_OT_axismeld_value_pick(Operator):
+    bl_idname = 'view3d.axismeld_value_pick'
     bl_label = 'Select Channel Values'
     bl_options = {'INTERNAL'}
     row: IntProperty(default=-1, min=-1, max=9, options={'SKIP_SAVE', 'HIDDEN'})
@@ -156,4 +156,4 @@ class AXISMELD_OT_value_pick(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_value_pick,)
+classes = (VIEW3D_OT_axismeld_value_pick,)

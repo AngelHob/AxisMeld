@@ -240,7 +240,7 @@ def exercise():
     yield from panel.settle(12)
     assert C.window_manager.keyconfigs.active.name == preset
     if not ws.general.is_maya(C):
-        assert bpy.ops.axismeld.maya_layout('EXEC_DEFAULT', False) == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout('EXEC_DEFAULT', False) == {'FINISHED'}
     origin = yield from base.stable('GENERAL')
     assert ws._instance('MODELING', C.window) is None
     initial = pages()

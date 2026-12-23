@@ -73,7 +73,7 @@ def wait(n=10):
 
 def edit_ring(ctx, runtime):
     from axismeld import marking_editor as editor
-    cls = editor.AXISMELD_OT_marking_editor
+    cls = editor.WM_OT_axismeld_marking_editor
 
     class Draft:
         _snapshot = cls._snapshot
@@ -116,13 +116,12 @@ def scenario(root, step):
     import numpy as np
     ctx = bpy.context
     win, = ctx.window_manager.windows
-    op = bpy.ops.axismeld
     ok = {'FINISHED'}
     preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(12)
-    assert op.maya_layout() == ok
+    assert bpy.ops.workspace.axismeld_maya_layout() == ok
     yield from wait(26)
     from bl_ui import space_axismeld_shelf as shelf
     from axismeld import hotbox_runtime as hr, runtime, shelf_config as sc, marking_profile as mp
@@ -168,7 +167,7 @@ def scenario(root, step):
         return
     if step == 'endpoints':
         cancel = {'CANCELLED'}
-        assert op.shelf_edit(action='new', name=tab) == ok
+        assert bpy.ops.wm.axismeld_shelf_edit(action='new', name=tab) == ok
         full = expected + ['|', '|'] + ['rotate'] * (sc.MAX_ITEMS - len(expected) - 2)
         sc.save(path, {**shelf.pages(), tab: full}, shelf._DEFAULTS, shelf._ALLOWED, expected=shelf._revision)
         shelf._reload()
@@ -177,7 +176,7 @@ def scenario(root, step):
         def drop(slot, gap, token, **kw):
             item = full[slot]
             key = item if isinstance(item, str) else item['key']
-            return op.shelf_drop(key=key, route='move', source=slot, index=gap, drag_token=token, **kw)
+            return bpy.ops.wm.axismeld_shelf_drop(key=key, route='move', source=slot, index=gap, drag_token=token, **kw)
 
         for slot, gap in ((3, 0), (1, len(full)), (5, 0)):
             token = shelf._drag_token(tab)
@@ -187,7 +186,7 @@ def scenario(root, step):
             assert shelf.pages()[tab] == target and sc.load_snapshot(path, shelf._DEFAULTS,
                                                                      shelf._ALLOWED)[0][tab] == target
             assert drop(slot, gap, token) == cancel
-            assert op.shelf_edit(action='undo_transfer', tab=tab, revision=shelf._revision_token()) == ok
+            assert bpy.ops.wm.axismeld_shelf_edit(action='undo_transfer', tab=tab, revision=shelf._revision_token()) == ok
             assert shelf.pages()[tab] == full
         token = shelf._drag_token(tab)
         assert drop(0, 0, token) == cancel and drop(3, 2, token) == cancel
@@ -203,26 +202,26 @@ def scenario(root, step):
     shelf.pages()
     if step == 'edit' and (root / 'styles.json').is_file():
         images = json.loads((root / 'styles.json').read_bytes())
-        assert not hot.exists() and op.shelf_tab(tab=tab) == ok
+        assert not hot.exists() and bpy.ops.wm.axismeld_shelf_tab(tab=tab) == ok
         yield from wait()
         assert shelf._view_style == 'BOTH' and shelf.pages()[tab] == expected
         edit_ring(ctx, hr)
         yield from wait()
     elif step == 'edit':
         assert sc.load_view(path) == ('DEFAULT', 'missing') and not hot.exists()
-        assert op.shelf_edit(action='new', name=tab) == ok
+        assert bpy.ops.wm.axismeld_shelf_edit(action='new', name=tab) == ok
         for k in ('move', '|', 'rotate', key):
-            assert op.shelf_drop(key=k) == ok
-        assert op.shelf_appearance(tab=tab, revision=shelf._revision_token(), index=3, expected=key,
+            assert bpy.ops.wm.axismeld_shelf_drop(key=k) == ok
+        assert bpy.ops.wm.axismeld_shelf_appearance(tab=tab, revision=shelf._revision_token(), index=3, expected=key,
                                    caption='选定测试', hint='保留提示', icon='MESH_CUBE', badge='甲',
                                    popup_0='selection.clear') == ok
         original = [digest(p) for p in files[:2]]
         images = {}
         for style in ('DEFAULT', 'ICONS', 'TEXT', 'BOTH'):
             prior = shelf._view_revision
-            assert op.shelf_view(style=style, revision=prior) == ok
+            assert bpy.ops.wm.axismeld_shelf_view(style=style, revision=prior) == ok
             if style != 'DEFAULT':
-                assert op.shelf_view(style='DEFAULT', revision=prior) == {'CANCELLED'}
+                assert bpy.ops.wm.axismeld_shelf_view(style='DEFAULT', revision=prior) == {'CANCELLED'}
             yield from wait()
             assert sc.load_view(path) == (style, shelf._view_revision) and shelf._view_style == style
             assert [digest(p) for p in files[:2]] == original
@@ -230,9 +229,9 @@ def scenario(root, step):
             images[style] = shot(style)
             print('SHELF_STYLE', style, images[style], flush=True)
         assert len(set(images.values())) == 4, images
-        assert op.shelf_edit(action='reload') == ok
+        assert bpy.ops.wm.axismeld_shelf_edit(action='reload') == ok
         base = hr.marking_settings()
-        assert op.marking_editor('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
+        assert bpy.ops.wm.axismeld_marking_editor('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
         yield from wait()
         shot('editor')
         for value in ('PRESS', 'RELEASE'):
@@ -243,7 +242,7 @@ def scenario(root, step):
         yield from wait()
     else:
         saved = json.loads(evidence.read_bytes())
-        assert op.shelf_tab(tab=tab) == ok
+        assert bpy.ops.wm.axismeld_shelf_tab(tab=tab) == ok
         yield from wait()
         assert shot('reopened') == saved['images']['BOTH']
     assert shelf._view_style == 'BOTH' and shelf.active(ctx) == tab and shelf.pages()[tab] == expected

@@ -54,8 +54,8 @@ def can_place(context, primitive):
             bpy.ops.view3d.interactive_add.poll())
 
 
-class AXISMELD_OT_nurbs_workflow(bpy.types.Operator):
-    bl_idname = 'axismeld.nurbs_workflow'
+class CURVE_OT_axismeld_nurbs_workflow(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_nurbs_workflow'
     bl_label = 'NURBS Creation Workflow'
     bl_options = {'INTERNAL'}
 
@@ -249,8 +249,8 @@ def _create(context, op):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_nurbs_primitive(bpy.types.Operator):
-    bl_idname = 'axismeld.nurbs_primitive'
+class CURVE_OT_axismeld_nurbs_primitive(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_nurbs_primitive'
     bl_label = 'Create NURBS Primitive'
     bl_options = {'INTERNAL', 'UNDO'}
 

@@ -68,8 +68,8 @@ def _plan(context, options):
             choices, paint._group_id(obj.vertex_groups.active), options)
 
 
-class AXISMELD_OT_paint_membership(bpy.types.Operator):
-    bl_idname = 'axismeld.paint_membership'
+class OBJECT_OT_axismeld_paint_membership(bpy.types.Operator):
+    bl_idname = 'object.axismeld_paint_membership'
     bl_label = 'Paint Modifier Mask Weights'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -139,4 +139,4 @@ COMMAND_POLLS = {
     'deform.paint_membership': lambda context: available(context)[0],
     'deform.paint_membership.options': lambda context: available(context, True)[0],
 }
-classes = (AXISMELD_OT_paint_membership,)
+classes = (OBJECT_OT_axismeld_paint_membership,)

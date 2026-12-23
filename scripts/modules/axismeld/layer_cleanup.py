@@ -180,8 +180,8 @@ def _clear(context, command, objects):
             return False
 
 
-class AXISMELD_OT_layer_cleanup(bpy.types.Operator):
-    bl_idname = 'axismeld.layer_cleanup'
+class OUTLINER_OT_axismeld_layer_cleanup(bpy.types.Operator):
+    bl_idname = 'outliner.axismeld_layer_cleanup'
     bl_label = 'Review View Layer Cleanup'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -292,7 +292,7 @@ class AXISMELD_OT_layer_cleanup(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.layer_cleanup('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.outliner.axismeld_layer_cleanup('INVOKE_DEFAULT', True, command=command)
 
 
-classes = (AXISMELD_OT_layer_cleanup,)
+classes = (OUTLINER_OT_axismeld_layer_cleanup,)

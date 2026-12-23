@@ -48,7 +48,7 @@ def _remove(api):
         ws._apply(ctx, 'UPDATE', name, '')
         assert _row(ctx)['enabled']
         revision = config.load(folder).revision
-        assert bpy.ops.axismeld.forget_current_layout('EXEC_DEFAULT', False) == {'CANCELLED'}
+        assert bpy.ops.workspace.axismeld_forget_current_layout('EXEC_DEFAULT', False) == {'CANCELLED'}
 
     # Observe the deferred dialog preflight without replacing confirmation or file writes.
     checks = []

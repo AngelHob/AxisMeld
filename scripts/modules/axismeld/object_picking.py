@@ -65,8 +65,8 @@ def available(context, preset):
     return not kinds or any(getattr(view, 'show_object_viewport_' + kind) for kind in kinds)
 
 
-class AXISMELD_OT_m3_object_picking(Operator):
-    bl_idname = 'axismeld.m3_object_picking'
+class VIEW3D_OT_axismeld_m3_object_picking(Operator):
+    bl_idname = 'view3d.axismeld_m3_object_picking'
     bl_label = 'Object Picking'
     bl_options = {'INTERNAL'}
 

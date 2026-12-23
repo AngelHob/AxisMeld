@@ -1485,7 +1485,7 @@ static Button *uiItemFullO_ptr_ex(Layout *layout,
   {
     button_drawflag_enable(but, BUT_TEXT_LEFT);
   }
-  if (icon && !name->is_empty() && STREQ(but->optype->idname, "AXISMELD_OT_menubar_execute") &&
+  if (icon && !name->is_empty() && STREQ(but->optype->idname, "WM_OT_axismeld_menubar_execute") &&
       layout->context_string_get("axismeld_toolkit_capture").has_value())
   {
     but->drawflag |= BUT_ICON_LEFT | BUT_TEXT_LEFT;

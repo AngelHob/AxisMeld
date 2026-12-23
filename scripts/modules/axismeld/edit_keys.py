@@ -310,7 +310,7 @@ def run(context, command):
     if command == COPY:
         with context.temp_override(area=target[1], region=target[2]):
             return bpy.ops.graph.copy('EXEC_DEFAULT', False)
-    return bpy.ops.axismeld.edit_keys('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.anim.axismeld_edit_keys('INVOKE_DEFAULT', True, command=command)
 
 
 def hotbox(context, command):

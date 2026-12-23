@@ -19,8 +19,8 @@ def _state(context, obj):
         return identity, tuple((tuple(point.co), point.weight) for point in obj.data.splines[0].points)
 
 
-class AXISMELD_OT_cluster_curve(bpy.types.Operator):
-    bl_idname = 'axismeld.cluster_curve'
+class CURVE_OT_axismeld_cluster_curve(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_cluster_curve'
     bl_label = 'Hook Each CV on a Curve Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -112,4 +112,4 @@ class AXISMELD_OT_cluster_curve(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_cluster_curve,)
+classes = (CURVE_OT_axismeld_cluster_curve,)

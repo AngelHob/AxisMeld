@@ -74,8 +74,8 @@ def _icon(obj):
     return bpy.types.Object.bl_rna.properties['type'].enum_items[obj.type].icon or 'OBJECT_DATA'
 
 
-class AXISMELD_OT_browse_attribute_object(bpy.types.Operator):
-    bl_idname = 'axismeld.browse_attribute_object'
+class UI_OT_axismeld_browse_attribute_object(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_browse_attribute_object'
     bl_label = 'Browse Object Attributes'
     bl_options = {'INTERNAL'}
     bl_property = 'choice'
@@ -164,7 +164,7 @@ class AXISMELD_OT_browse_attribute_object(bpy.types.Operator):
         return obj if _identity(obj) == expected else None
 
 
-classes = (AXISMELD_OT_browse_attribute_object,)
+classes = (UI_OT_axismeld_browse_attribute_object,)
 
 
 def draw(layout, context):
@@ -185,7 +185,7 @@ def draw(layout, context):
     col.operator_context = 'INVOKE_REGION_WIN'
 
     def button(label, symbol, uid='', selected_only=True):
-        op = col.operator('axismeld.browse_attribute_object', text=label, icon=symbol, translate=False)
+        op = col.operator('ui.axismeld_browse_attribute_object', text=label, icon=symbol, translate=False)
         op.token, op.stamp = token, stamp
         op.target_uid, op.selected_only = uid, selected_only
 

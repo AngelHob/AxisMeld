@@ -92,8 +92,8 @@ def _links(layer, obj):
             yield light.name_full, _uid(light), _uid(light.data), uid, states[uid]
 
 
-class AXISMELD_OT_light_linking(bpy.types.Operator):
-    bl_idname = 'axismeld.light_linking'
+class OBJECT_OT_axismeld_light_linking(bpy.types.Operator):
+    bl_idname = 'object.axismeld_light_linking'
     bl_label = 'Light Linking'
     bl_options = {'INTERNAL'}
 
@@ -174,7 +174,7 @@ class AXISMELD_OT_light_linking(bpy.types.Operator):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.light_linking('INVOKE_DEFAULT', False, reverse=key == OBJECT)
+    return bpy.ops.object.axismeld_light_linking('INVOKE_DEFAULT', False, reverse=key == OBJECT)
 
 
-classes = (AXISMELD_OT_light_linking,)
+classes = (OBJECT_OT_axismeld_light_linking,)

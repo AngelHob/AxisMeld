@@ -109,7 +109,7 @@ def select(domain, wanted):
 
 
 def command(action, label, token=''):
-    status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, source=menubar_runtime.source_token(C),
+    status = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, source=menubar_runtime.source_token(C),
                                             action=action, name=label, token=token)
     assert status == {'FINISHED'}, (action, label, status)
 

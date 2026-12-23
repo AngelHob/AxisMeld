@@ -79,7 +79,7 @@ def suite():
 
     def command(name, action):
         return next(k for k in kc.user.keymaps[name].keymap_items
-                    if k.idname.startswith('axismeld.') and getattr(k.properties, 'command', None) == action)
+                    if '.axismeld_' in k.idname and getattr(k.properties, 'command', None) == action)
 
     def plugin_key(key):
         return next(k for k in kc.user.keymaps['Object Mode'].keymap_items
@@ -162,7 +162,7 @@ def suite():
     kc.update()
     yield from wait()
     assert not any(row[1] == 'transform.move' for row in warnings())
-    assert bpy.ops.axismeld.reload_profile() == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_reload_profile() == {'FINISHED'}
     yield from wait()
     assert command('Object Mode', 'transform.move').type == 'F16' and not plugin_key('F16').active
     assert not any(row[1] == 'transform.move' for row in warnings())

@@ -67,8 +67,8 @@ class SkinWeightTests(unittest.TestCase):
 
     def operation(self, kind='normalize', **kwargs):
         name = 'skin_' + kind + '_weights'
-        self.assertTrue(hasattr(bpy.types, 'AXISMELD_OT_' + name), 'Skin weight adapter is missing')
-        return getattr(bpy.ops.axismeld, name)(**kwargs)
+        self.assertTrue(hasattr(bpy.types, 'OBJECT_OT_axismeld_' + name), 'Skin weight adapter is missing')
+        return getattr(bpy.ops.object, 'axismeld_' + name)(**kwargs)
 
     def assert_close(self, actual, expected):
         self.assertTrue(math.isclose(actual, expected, abs_tol=1e-6), (actual, expected))
@@ -220,7 +220,7 @@ class SkinWeightTests(unittest.TestCase):
 
     def test_fake_user_is_not_a_second_mesh_object(self):
         self.obj.data.use_fake_user = True
-        self.assertTrue(bpy.ops.axismeld.skin_normalize_weights.poll())
+        self.assertTrue(bpy.ops.object.axismeld_skin_normalize_weights.poll())
         self.obj.vertex_groups[0].add([0], .05, 'REPLACE')
         self.assertEqual(self.operation(), {'FINISHED'})
 
@@ -230,8 +230,8 @@ class SkinWeightTests(unittest.TestCase):
         bpy.ops.object.mode_set(mode='EDIT')
         self.assertEqual(len(bpy.context.objects_in_mode), 2)
         before, other_before = snapshot(self.obj), snapshot(other)
-        self.assertFalse(bpy.ops.axismeld.skin_normalize_weights.poll())
-        self.assertFalse(bpy.ops.axismeld.skin_prune_weights.poll())
+        self.assertFalse(bpy.ops.object.axismeld_skin_normalize_weights.poll())
+        self.assertFalse(bpy.ops.object.axismeld_skin_prune_weights.poll())
         self.assertEqual(snapshot(self.obj), before); self.assertEqual(snapshot(other), other_before)
         self.assertEqual(bpy.context.mode, 'EDIT_MESH')
 
@@ -244,14 +244,14 @@ class SkinWeightTests(unittest.TestCase):
                 target.meshes = source.meshes
             self.rig.data = target.armatures[0]
             self.obj.vertex_groups[0].add([0], .05, 'REPLACE')
-            self.assertTrue(bpy.ops.axismeld.skin_normalize_weights.poll())
+            self.assertTrue(bpy.ops.object.axismeld_skin_normalize_weights.poll())
             self.assertEqual(self.operation(), {'FINISHED'})
             linked = bpy.data.objects.new('Linked Mesh', target.meshes[0])
             bpy.context.collection.objects.link(linked)
             self.obj.select_set(False); linked.select_set(True)
             bpy.context.view_layer.objects.active=linked
-            self.assertFalse(bpy.ops.axismeld.skin_normalize_weights.poll())
-            self.assertFalse(bpy.ops.axismeld.skin_prune_weights.poll())
+            self.assertFalse(bpy.ops.object.axismeld_skin_normalize_weights.poll())
+            self.assertFalse(bpy.ops.object.axismeld_skin_prune_weights.poll())
 
     def test_empty_edit_selection_cancel_has_no_writes(self):
         bpy.ops.object.mode_set(mode='EDIT')

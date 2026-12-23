@@ -34,7 +34,7 @@ def _free(configs, mode, event, command=MASK_TOGGLE):
         if km.name in {'Object Mode', 'Mesh'}:
             # A native edit or disable of either primary item must not leave a stale shortcut.
             for k in km.keymap_items:
-                if (k.active and k.idname == 'axismeld.command' and
+                if (k.active and k.idname == 'wm.axismeld_command' and
                         getattr(k.properties, 'command', '') == command and _overlap(k, event)):
                     owners.add(km.name)
             continue
@@ -61,9 +61,9 @@ def _free(configs, mode, event, command=MASK_TOGGLE):
 
 
 def _invert_bones(context):
-    from .select_bones import AXISMELD_OT_select_visible_bones
+    from .select_bones import POSE_OT_axismeld_select_visible_bones
 
-    if not AXISMELD_OT_select_visible_bones.poll(context):
+    if not POSE_OT_axismeld_select_visible_bones.poll(context):
         return {'PASS_THROUGH'}
     if context.mode == 'POSE':
         owners = {obj for obj in context.objects_in_mode
@@ -141,7 +141,7 @@ class _ConditionalKey:
         return adapter.run(context, self.command, invoke=False)
 
 
-class AXISMELD_OT_mask_return(_ConditionalKey, bpy.types.Operator):
+class VIEW3D_OT_axismeld_mask_return(_ConditionalKey, bpy.types.Operator):
     bl_idname = MASK_RETURN
     bl_label = 'Object / Component'
     bl_options = {'INTERNAL'}
@@ -149,7 +149,7 @@ class AXISMELD_OT_mask_return(_ConditionalKey, bpy.types.Operator):
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
 
-class AXISMELD_OT_control_clear(_ConditionalKey, bpy.types.Operator):
+class VIEW3D_OT_axismeld_control_clear(_ConditionalKey, bpy.types.Operator):
     bl_idname = CONTROL_CLEAR
     bl_label = 'Clear Selection'
     bl_options = {'INTERNAL'}
@@ -157,7 +157,7 @@ class AXISMELD_OT_control_clear(_ConditionalKey, bpy.types.Operator):
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
 
-class AXISMELD_OT_control_select(_ConditionalKey, bpy.types.Operator):
+class VIEW3D_OT_axismeld_control_select(_ConditionalKey, bpy.types.Operator):
     bl_idname = CONTROL_SELECT
     bl_label = 'Control Point Selection'
     bl_options = {'INTERNAL'}
@@ -165,7 +165,7 @@ class AXISMELD_OT_control_select(_ConditionalKey, bpy.types.Operator):
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
 
-class AXISMELD_OT_bone_invert(_ConditionalKey, bpy.types.Operator):
+class POSE_OT_axismeld_bone_invert(_ConditionalKey, bpy.types.Operator):
     bl_idname = BONE_INVERT
     bl_label = 'Invert Selection'
     bl_options = {'INTERNAL'}
@@ -196,7 +196,7 @@ def _mesh_entry_free(configs, command, event):
     return owners == {'Object Mode', 'Mesh'}
 
 
-class AXISMELD_OT_object_mesh_entry(bpy.types.Operator):
+class OBJECT_OT_axismeld_object_mesh_entry(bpy.types.Operator):
     bl_idname = OBJECT_MESH_ENTRY
     bl_label = 'Start Mesh Tool from Object Mode'
     bl_options = {'INTERNAL'}
@@ -232,5 +232,5 @@ class AXISMELD_OT_object_mesh_entry(bpy.types.Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_mask_return, AXISMELD_OT_control_clear, AXISMELD_OT_control_select,
-           AXISMELD_OT_bone_invert, AXISMELD_OT_object_mesh_entry)
+classes = (VIEW3D_OT_axismeld_mask_return, VIEW3D_OT_axismeld_control_clear, VIEW3D_OT_axismeld_control_select,
+           POSE_OT_axismeld_bone_invert, OBJECT_OT_axismeld_object_mesh_entry)

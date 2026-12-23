@@ -147,10 +147,10 @@ def run(context, command):
     if command == ASSIGN_MATERIAL:
         if context.mode == 'EDIT_MESH':
             presets = surface_shaders.supported(context.engine)
-            return bpy.ops.axismeld.face_assign_material(
+            return bpy.ops.mesh.axismeld_face_assign_material(
                 'INVOKE_DEFAULT', True, command=SURFACE if presets else NEW, include_default=presets)
         if surface_shaders.supported(context.engine):
-            return bpy.ops.axismeld.context_assign_material(
+            return bpy.ops.object.axismeld_context_assign_material(
                 'INVOKE_DEFAULT', True, command=SURFACE, include_default=True)
         command = NEW
     if command == ATTRIBUTES:
@@ -158,10 +158,10 @@ def run(context, command):
         token = dock._attribute_token(context)
         if not dock.menu_panel(context, 'ATTRIBUTE', show=True)[0]:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.attribute_tab('EXEC_DEFAULT', False, page='MATERIAL', token=token)
+        return bpy.ops.ui.axismeld_attribute_tab('EXEC_DEFAULT', False, page='MATERIAL', token=token)
     if command == MANAGE:
-        return bpy.ops.axismeld.material_favorites('INVOKE_DEFAULT', False)
-    return bpy.ops.axismeld.context_assign_material('INVOKE_DEFAULT', True, command=command)
+        return bpy.ops.material.axismeld_material_favorites('INVOKE_DEFAULT', False)
+    return bpy.ops.object.axismeld_context_assign_material('INVOKE_DEFAULT', True, command=command)
 
 
 def _indices(mesh):
@@ -258,8 +258,8 @@ def _owner(context):
                       if o.select_get(view_layer=context.view_layer)))
 
 
-class AXISMELD_OT_material_favorites(bpy.types.Operator):
-    bl_idname = 'axismeld.material_favorites'
+class MATERIAL_OT_axismeld_material_favorites(bpy.types.Operator):
+    bl_idname = 'material.axismeld_material_favorites'
     bl_label = 'Manage Session Favorites'
     bl_options = {'INTERNAL'}
 
@@ -319,8 +319,8 @@ class AXISMELD_OT_material_favorites(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_context_assign_material(bpy.types.Operator):
-    bl_idname = 'axismeld.context_assign_material'
+class OBJECT_OT_axismeld_context_assign_material(bpy.types.Operator):
+    bl_idname = 'object.axismeld_context_assign_material'
     bl_label = 'Assign Material'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -434,4 +434,4 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_material_favorites, AXISMELD_OT_context_assign_material)
+classes = (MATERIAL_OT_axismeld_material_favorites, OBJECT_OT_axismeld_context_assign_material)

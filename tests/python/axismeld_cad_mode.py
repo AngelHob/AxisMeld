@@ -88,12 +88,12 @@ def mode_matrix(mesh):
     ctx.collection.objects.link(poly)
     ctx.view_layer.update()
     assert len({o.type for o in unavailable + [mesh, curve, surface]}) == 16
-    mode = bpy.ops.axismeld.cad_mode
+    mode = bpy.ops.curve.axismeld_cad_mode
     for obj in unavailable + [mesh, group, camera, surface, camera, curve, bezier, poly]:
         ctx.view_layer.objects.active = obj
         supports = obj not in unavailable
         assert mode.poll() == supports, obj.name
-        assert menu(cad.VIEW3D_MT_axismeld_modes) == [native] + ['axismeld.cad_mode'] * supports
+        assert menu(cad.VIEW3D_MT_axismeld_modes) == [native] + ['curve.axismeld_cad_mode'] * supports
         assert not cad.active(ctx)
         if supports and obj in (mesh, surface):
             assert mode(enable=True, source=cad._source(ctx)) == OK and cad.active(ctx)
@@ -115,7 +115,7 @@ def mode_matrix(mesh):
 
 
 with ctx.temp_override(area=area, region=region):
-    mode = bpy.ops.axismeld.cad_mode
+    mode = bpy.ops.curve.axismeld_cad_mode
     assert not mode.poll() and not cad.active(ctx)
     preset = bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig')
     assert bpy.utils.keyconfig_set(preset)
@@ -123,7 +123,7 @@ with ctx.temp_override(area=area, region=region):
     assert bpy.ops.mesh.primitive_cube_add() == OK
     assert mode.poll()
     native = ('object.mode_set', 'mode')
-    assert menu(cad.VIEW3D_MT_axismeld_modes) == [native, 'axismeld.cad_mode']
+    assert menu(cad.VIEW3D_MT_axismeld_modes) == [native, 'curve.axismeld_cad_mode']
     obj = ctx.active_object
     ctx.view_layer.objects.active = None
     original = tuple(a.module for a in ctx.preferences.addons)
@@ -143,7 +143,7 @@ with ctx.temp_override(area=area, region=region):
     assert 'screen.userpref_show' not in entries
     if (cad_runtime._ROOT / '__init__.py').is_file():
         assert cad_runtime.available(), cad_runtime.error()
-        assert {'axismeld.dock_page', 'VIEW3D_MT_nproto_tools'} <= set(entries)
+        assert {'screen.axismeld_dock_page', 'VIEW3D_MT_nproto_tools'} <= set(entries)
         assert {'nproto.import_step', 'nproto.export_step', 'nproto.import_iges',
                 'nproto.export_iges'} == set(menu(cad.VIEW3D_MT_axismeld_cad_exchange))
         keys = [k for k in cad_commands.CURVES + cad_commands.SURFACES if k != '|']
@@ -157,7 +157,7 @@ with ctx.temp_override(area=area, region=region):
         assert not any(cad_commands.allowed(ctx, key) for key in ('cad_join', 'cad_rebuild_curve', 'cad_edit_cvs'))
         assert cad_commands.invoke(ctx, 'not_valid') == NO
     else:
-        assert cad_runtime.error() and 'axismeld.dock_page' not in entries
+        assert cad_runtime.error() and 'screen.axismeld_dock_page' not in entries
         assert 'VIEW3D_MT_nproto_tools' not in entries
     assert mode(source=source + 'stale', enable=False) == NO and cad.active(ctx)
     assert mode(source=source, enable=False) == OK and not cad.active(ctx)

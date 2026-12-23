@@ -156,7 +156,7 @@ def checks():
     def execute(key):
         token = bar.source_token(ctx)
         assert bar.available(ctx, 'command', key, token)[0], (key, bar.available(ctx, 'command', key, token))
-        result = bpy.ops.axismeld.menubar_execute('EXEC_DEFAULT', True, kind='command', key=key, token=token)
+        result = bpy.ops.wm.axismeld_menubar_execute('EXEC_DEFAULT', True, kind='command', key=key, token=token)
         assert result == {'FINISHED'}, (key, result)
 
     def read(key):

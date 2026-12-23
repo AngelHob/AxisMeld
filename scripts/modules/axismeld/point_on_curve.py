@@ -48,8 +48,8 @@ def _identity(context, obj):
             (tuple(row.points[-1].co), row.points[-1].weight))
 
 
-class AXISMELD_OT_point_on_curve(bpy.types.Operator):
-    bl_idname = 'axismeld.point_on_curve'
+class CURVE_OT_axismeld_point_on_curve(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_point_on_curve'
     bl_label = 'Curve Endpoint Hook'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -137,4 +137,4 @@ class AXISMELD_OT_point_on_curve(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_point_on_curve,)
+classes = (CURVE_OT_axismeld_point_on_curve,)

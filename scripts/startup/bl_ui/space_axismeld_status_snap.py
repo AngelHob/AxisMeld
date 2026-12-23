@@ -49,8 +49,8 @@ def _can_center(context, active):
                                   tool_snap.center_supported(bpy.types.SpaceView3D))
 
 
-class AXISMELD_OT_status_snap(Operator):
-    bl_idname = 'axismeld.status_snap'
+class VIEW3D_OT_axismeld_status_snap(Operator):
+    bl_idname = 'view3d.axismeld_status_snap'
     bl_label = 'Viewport Snapping'
     bl_options = {'INTERNAL'}
     target: StringProperty(options=_hidden)
@@ -102,7 +102,7 @@ def _button(layout, context, key, active, stamp, *, text=False):
     if key == 'CENTER':
         cell.enabled = _can_center(context, active)
     cell.context_string_set('axismeld_help', label)
-    op = cell.operator('axismeld.status_snap', text=label if text else '', translate=False,
+    op = cell.operator('view3d.axismeld_status_snap', text=label if text else '', translate=False,
                        icon=icon, depress=active == key)
     op.stamp, op.target = stamp, key
 
@@ -118,7 +118,7 @@ def _live_button(row, context, source):
     if item:
         label += ' · ' + item[2]
     cell.context_string_set('axismeld_help', label)
-    op = cell.operator('axismeld.status_live', text='', icon='MOD_SHRINKWRAP', depress=clear)
+    op = cell.operator('view3d.axismeld_status_live', text='', icon='MOD_SHRINKWRAP', depress=clear)
     if item:
         op.identity = item[0]
 
@@ -141,6 +141,28 @@ def draw_active(layout, context, source, active):
         _button(layout, context, active, active, _capture(context, source, active))
 
 
+def highlighted(context, source, active):
+    # The same startup scripts may be loaded by a previous build during an upgrade.
+    read_held = getattr(context.window, 'axismeld_held_snap_target', None)
+    held = read_held(source.area) if read_held else 'OFF'
+    return active if held == 'OFF' else held
+
+
+def draw_header(layout, context):
+    from .space_axismeld_layout import is_maya_panel
+    if not is_maya_panel(context):
+        return
+    source = menubar_runtime.resolve_source(context)
+    active = current(context, source)
+    if active is None or source.area != context.area:
+        return
+    stamp = _capture(context, source, active)
+    shown = highlighted(context, source, active)
+    row = layout.row(align=True)
+    for key in ('GRID', 'CURVE', 'VERTEX'):
+        _button(row, context, key, shown, stamp)
+
+
 def draw_choices(layout, context, *, compact=False):
     from .space_axismeld_layout import _t
     source = menubar_runtime.resolve_source(context)
@@ -150,14 +172,15 @@ def draw_choices(layout, context, *, compact=False):
     stamp = _capture(context, source, active)
     layout.label(text=_t(context, 'Snap in This View', '当前视图吸附'), translate=False)
     buttons = layout.row(align=True) if compact else layout
+    shown = highlighted(context, source, active)
     for key in _TARGETS:
-        _button(buttons, context, key, active, stamp, text=not compact)
+        _button(buttons, context, key, shown, stamp, text=not compact)
     layout.separator()
 
 
 def draw_mode(layout, context, hidden):
     from .space_axismeld_layout import _t
-    layout.operator('axismeld.status_button', text=_t(context, 'Blender Snap Buttons', 'Blender 吸附按钮'),
+    layout.operator('wm.axismeld_status_button', text=_t(context, 'Blender Snap Buttons', 'Blender 吸附按钮'),
                     translate=False, icon='CHECKBOX_DEHLT' if NATIVE in hidden else 'CHECKBOX_HLT').key = NATIVE
 
 
@@ -175,4 +198,4 @@ class AXISMELD_MT_snap_targets(Menu):
         _status_live_menu(layout, context)
 
 
-classes = (AXISMELD_OT_status_snap, AXISMELD_MT_snap_targets)
+classes = (VIEW3D_OT_axismeld_status_snap, AXISMELD_MT_snap_targets)

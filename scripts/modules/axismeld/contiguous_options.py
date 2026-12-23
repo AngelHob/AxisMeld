@@ -44,8 +44,8 @@ def _snapshot(context):
     return source, len(bm.verts), len(bm.edges), len(bm.faces), selected.digest()
 
 
-class AXISMELD_OT_contiguous_options(Operator):
-    bl_idname = 'axismeld.contiguous_options'
+class MESH_OT_axismeld_contiguous_options(Operator):
+    bl_idname = 'mesh.axismeld_contiguous_options'
     bl_label = 'Contiguous Edges Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -86,4 +86,4 @@ class AXISMELD_OT_contiguous_options(Operator):
             max_3d_angle=radians(self.spatial), edge_distance=self.distance)
 
 
-classes = (AXISMELD_OT_contiguous_options,)
+classes = (MESH_OT_axismeld_contiguous_options,)

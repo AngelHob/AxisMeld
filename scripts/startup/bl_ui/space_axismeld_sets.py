@@ -152,9 +152,9 @@ def _close(context, browser):
     area.tag_redraw()
 
 
-class AXISMELD_OT_set_editor(Operator):
+class OBJECT_OT_axismeld_set_editor(Operator):
     """Browse selection set membership in the source view"""
-    bl_idname = 'axismeld.set_editor'
+    bl_idname = 'object.axismeld_set_editor'
     bl_label = 'Sets'
     bl_options = {'INTERNAL'}
 
@@ -258,9 +258,9 @@ def _checked_row(view, token, member):
     raise set_management.SetError('MISSING')
 
 
-class AXISMELD_OT_remove_set_member(Operator):
+class OBJECT_OT_axismeld_remove_set_member(Operator):
     """Remove only the displayed row from its parent set"""
-    bl_idname = 'axismeld.remove_set_member'
+    bl_idname = 'object.axismeld_remove_set_member'
     bl_label = 'Remove from Set'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -350,7 +350,7 @@ class AXISMELD_OT_remove_set_member(Operator):
 
 
 def _button(row, source, action, icon, *, token='', owners='', text='', **kwargs):
-    op = row.operator('axismeld.set_editor', icon=icon, text=text, translate=False, **kwargs)
+    op = row.operator('object.axismeld_set_editor', icon=icon, text=text, translate=False, **kwargs)
     op.source, op.action, op.token, op.owners = source, action, token, owners
 
 
@@ -449,7 +449,7 @@ def _draw(layout, context, browser, source):
         remove = row.row(align=True)
         remove.enabled = len(entries) > 1 and editable and bool(key)
         remove.operator_context = 'INVOKE_DEFAULT'
-        op = remove.operator('axismeld.remove_set_member', text='', icon='X')
+        op = remove.operator('object.axismeld_remove_set_member', text='', icon='X')
         op.source, op.token, op.member = source, token, key
     _pages(box, source, browser.detail_page, len(entries), prefix='MEMBER_')
 
@@ -516,5 +516,5 @@ def unregister_props():
     del bpy.types.WindowManager.axismeld_set_browsers
 
 
-classes = (AXISMELD_PG_set_browser, AXISMELD_OT_set_editor, AXISMELD_OT_remove_set_member,
+classes = (AXISMELD_PG_set_browser, OBJECT_OT_axismeld_set_editor, OBJECT_OT_axismeld_remove_set_member,
            VIEW3D_PT_axismeld_sets)

@@ -178,7 +178,7 @@ def fake_search(ticket, token, *, count, pending=False):
             return getattr(C, key)
     op = NS(selected=False, report=lambda *x: print('REPORT', x))
     ctx = Context()
-    status = r.AXISMELD_OT_find_parents.invoke(op, ctx, None)
+    status = r.OBJECT_OT_axismeld_find_parents.invoke(op, ctx, None)
     if count == 1:
         assert status == {'FINISHED'} and not prompts
     elif count == 0:
@@ -189,13 +189,13 @@ def fake_search(ticket, token, *, count, pending=False):
         button = NS(request=op.request)
         with patch.object(q, '_candidates', side_effect=AssertionError('search rescan')):
             for _ in range(50):
-                entries = r.AXISMELD_OT_find_parents.items(button, None)
+                entries = r.OBJECT_OT_axismeld_find_parents.items(button, None)
                 assert len(entries) == count and any((e[0] == token for e in entries))
         if pending:
             return button, entries
         execution = NS(request=button.request, choice=token)
-        assert r.AXISMELD_OT_find_parents.execute(execution, ctx) == {'FINISHED'}
-        assert not r.AXISMELD_OT_find_parents.items(button, None)
+        assert r.OBJECT_OT_axismeld_find_parents.execute(execution, ctx) == {'FINISHED'}
+        assert not r.OBJECT_OT_axismeld_find_parents.items(button, None)
 
 
 def check_scenes(expected):
@@ -235,13 +235,13 @@ def search_checks(target):
     labels += ['器' * 78 + f'{i:02d}' for i in range(18)]
     labels += ['𠀀' * 79 + suffix for suffix in ('甲', '乙')]
     keys = [q.edit(bpy.data, scene, 'CREATE', name=name, members=[target]) for name in labels]
-    op = r.AXISMELD_OT_find_parents
+    op = r.OBJECT_OT_axismeld_find_parents
     with as_row(target):
         ticket = r.origin(C)
         old, _ = fake_search(ticket, keys[0], count=len(keys), pending=True)
         button, entries = fake_search(ticket, keys[-1], count=len(keys), pending=True)
         assert not op.items(old, None) and plain(r._searches[button.request])
-        prop = bpy.ops.axismeld.find_parents.get_rna_type().properties['choice']
+        prop = bpy.ops.object.axismeld_find_parents.get_rna_type().properties['choice']
         names = [bpy.app.translations.pgettext_iface(e[1], prop.translation_context) for e in entries]
         assert names[:4] == labels[:4], names[:4]
         assert len({name[:12] for name in names}) == len(labels)
@@ -257,7 +257,7 @@ def search_checks(target):
     keymap = layer.new(name='AxisMeld Temporary Search Test')
     try:
         # A real OperatorProperties pointer, as used by the native search button.
-        props = keymap.keymap_items.new('axismeld.find_parents', 'F16', 'PRESS').properties
+        props = keymap.keymap_items.new('object.axismeld_find_parents', 'F16', 'PRESS').properties
         props.request = button.request
         for key in (keys[0], keys[-1], keys[10]):
             props.choice = key
@@ -329,7 +329,7 @@ def case():
         assert len(layout.actions) == 200
         assert not layout.actions[0].selected and layout.actions[1].selected
         ticket = layout.axismeld_reverse_origin
-        assert all(action.name == 'axismeld.find_parents' for action in layout.actions)
+        assert all(action.name == 'object.axismeld_find_parents' for action in layout.actions)
         C.preferences.view.use_axismeld_blender_ui = True
         try:
             hidden = Layout()

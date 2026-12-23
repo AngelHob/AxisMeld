@@ -125,7 +125,7 @@ def run(context, suffix, *, cache=None):
     def open_dialog(ctx, _token):
         if ctx.window.modal_operators or target(ctx, stamp[0]) != stamp:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.ink_sharing('INVOKE_DEFAULT', True, suffix=stamp[0])
+        return bpy.ops.grease_pencil.axismeld_ink_sharing('INVOKE_DEFAULT', True, suffix=stamp[0])
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
@@ -195,8 +195,8 @@ def _apply(op, source, changes, protect):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_ink_sharing(bpy.types.Operator):
-    bl_idname = 'axismeld.ink_sharing'
+class GREASE_PENCIL_OT_axismeld_ink_sharing(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_ink_sharing'
     bl_label = 'Grease Pencil Material Sharing'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -270,4 +270,4 @@ class AXISMELD_OT_ink_sharing(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_ink_sharing,)
+classes = (GREASE_PENCIL_OT_axismeld_ink_sharing,)

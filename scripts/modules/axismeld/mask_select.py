@@ -24,8 +24,8 @@ def available(context):
     return True, 'Switch selection mode and clear selected components'
 
 
-class AXISMELD_OT_select_mask(bpy.types.Operator):
-    bl_idname = 'axismeld.select_mask'
+class VIEW3D_OT_axismeld_select_mask(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_select_mask'
     bl_label = 'Set Polygon Selection Mask'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -115,8 +115,8 @@ def _restore_vertices(mesh, selected):
         bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
 
 
-class AXISMELD_OT_mask_points(bpy.types.Operator):
-    bl_idname = 'axismeld.mask_points'
+class VIEW3D_OT_axismeld_mask_points(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_mask_points'
     bl_label = 'Points (Current Type)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -211,8 +211,8 @@ def _mesh_lines(mesh):
     return edges.tobytes()
 
 
-class AXISMELD_OT_mask_lines(bpy.types.Operator):
-    bl_idname = 'axismeld.mask_lines'
+class VIEW3D_OT_axismeld_mask_lines(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_mask_lines'
     bl_label = 'Mesh Edges (Keep Selection)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -267,4 +267,4 @@ class AXISMELD_OT_mask_lines(bpy.types.Operator):
                 bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='OBJECT')
 
 
-classes = (AXISMELD_OT_select_mask, AXISMELD_OT_mask_points, AXISMELD_OT_mask_lines)
+classes = (VIEW3D_OT_axismeld_select_mask, VIEW3D_OT_axismeld_mask_points, VIEW3D_OT_axismeld_mask_lines)

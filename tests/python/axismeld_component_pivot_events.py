@@ -38,7 +38,7 @@ def suite():
     yield from wait(12)
     assert C.window_manager.keyconfigs.active.name == PRESET
     if not win.workspace.get('axismeld_maya_layout'):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         yield from wait(24)
     assert win.workspace.get('axismeld_maya_layout')
     area, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)

@@ -28,7 +28,7 @@ with ctx.temp_override(area=area, region=region):
     assert not cad.active(ctx)
     for legacy, key in cad_catalog.REPLACEMENTS.items():
         call = modeling_adapter.resolve(ctx, legacy)
-        assert call.operator == 'axismeld.cad_replacement' and dict(call.kwargs)['command'] == legacy
+        assert call.operator == 'curve.axismeld_cad_replacement' and dict(call.kwargs)['command'] == legacy
         assert not modeling_adapter.available(ctx, legacy, invoke=False)[0]
         assert modeling_adapter.run(ctx, legacy, invoke=False) == NO
         if legacy + '.options' in modeling_adapter.SPECS:
@@ -61,7 +61,7 @@ with ctx.temp_override(area=area, region=region):
         assert commands.join_needs_confirmation(ctx, 'cad_join_curves')
         assert commands.join_needs_confirmation(ctx, 'cad_join')
         assert not commands.join_needs_confirmation(ctx, 'cad_loft')
-        assert bpy.ops.axismeld.cad_confirm_join('EXEC_DEFAULT', key='cad_join_curves') == NO
+        assert bpy.ops.curve.axismeld_cad_confirm_join('EXEC_DEFAULT', key='cad_join_curves') == NO
         assert bpy.ops.object.mode_set(mode='EDIT') == OK
         assert commands.invoke(ctx, 'cad_join_curves') == NO
         assert ctx.mode == 'EDIT_CURVE' and set(ctx.objects_in_mode) == set(guides)
@@ -78,7 +78,7 @@ with ctx.temp_override(area=area, region=region):
         assert commands.allowed(ctx, key)
     assert bpy.ops.object.mode_set(mode='OBJECT') == OK
     # An invocation with no active UI event cannot bypass the source capture.
-    assert bpy.ops.axismeld.cad_replacement('EXEC_DEFAULT', command='surface.loft_linear') == NO
+    assert bpy.ops.curve.axismeld_cad_replacement('EXEC_DEFAULT', command='surface.loft_linear') == NO
     assert modeling_adapter.available(ctx, 'surface.loft_linear')[0]
     inputs = json.dumps([[g.name, 'S0'] for g in guides])
     assert bpy.ops.nproto.loft(inputs=inputs) == OK
@@ -93,9 +93,9 @@ with ctx.temp_override(area=area, region=region):
     assert commands.invoke(ctx, 'cad_edit_cvs') == OK
     assert cad.active(ctx) and ctx.mode == 'EDIT_MESH' and 'nproto_cage_of' in ctx.active_object
     assert commands.invoke(ctx, 'cad_draw_line') == NO
-    assert bpy.ops.axismeld.cad_command(key='cvs_cancel', source=cad._source(ctx)) == OK
+    assert bpy.ops.curve.axismeld_cad_command(key='cvs_cancel', source=cad._source(ctx)) == OK
     assert cad.active(ctx) and ctx.mode == 'OBJECT' and ctx.active_object == surface
     checks['_geometry'](pkg, surface, 2, False)
-    assert bpy.ops.axismeld.cad_mode(enable=False, source=cad._source(ctx)) == OK
+    assert bpy.ops.curve.axismeld_cad_mode(enable=False, source=cad._source(ctx)) == OK
     assert not cad.active(ctx)
 print('AXISMELD_CAD_COMMANDS_PASS')

@@ -137,7 +137,7 @@ def click_aligned(bpy, shelf, win, root, stage):
         assert bpy.ops.curve.select_all(action='DESELECT') == OK
         middle = data.splines[0].bezier_points[1]
         middle.select_control_point = middle.select_left_handle = middle.select_right_handle = True
-        assert bpy.ops.axismeld.shelf_tab(tab=TAB) == OK
+        assert bpy.ops.wm.axismeld_shelf_tab(tab=TAB) == OK
     yield .5
 
     def handles():
@@ -187,18 +187,18 @@ def suite(bpy):
     win, = ctx.window_manager.windows
     assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
     yield .35
-    assert bpy.ops.axismeld.maya_layout() == OK
+    assert bpy.ops.workspace.axismeld_maya_layout() == OK
     yield .8
     if stage == 'seed':
         assert not file.exists() and TAB not in shelf.pages()
         assert ALIGNED in shelf._ALLOWED and shelf._COMMANDS[ALIGNED]['command'] == ROUTES[ALIGNED]
-        assert bpy.ops.axismeld.shelf_edit(action='new', name=TAB) == OK
-        assert bpy.ops.axismeld.shelf_drop(key=ALIGNED) == OK
-        assert bpy.ops.axismeld.shelf_edit(action='separator') == OK
+        assert bpy.ops.wm.axismeld_shelf_edit(action='new', name=TAB) == OK
+        assert bpy.ops.wm.axismeld_shelf_drop(key=ALIGNED) == OK
+        assert bpy.ops.wm.axismeld_shelf_edit(action='separator') == OK
         # Selection only accepts registered strings. Later legacy keys may not yet exist.
         extra = [key for key in ROUTES if key != ALIGNED and key in shelf._ALLOWED]
         for key in extra:
-            assert bpy.ops.axismeld.shelf_drop(key=key) == OK
+            assert bpy.ops.wm.axismeld_shelf_drop(key=key) == OK
         assert shelf.pages()[TAB] == [ALIGNED, '|', *extra]
         assert read(file)['shelves'] == shelf.pages() and not shelf._problem
         print('SHELF_SEED', shelf.pages()[TAB], flush=True)
@@ -233,7 +233,7 @@ def suite(bpy):
             # explicit candidate operation may alter the live disposable profile.
             expected = json.loads(data)['shelves']
             expected[TAB][0] = STYLE
-            assert bpy.ops.axismeld.shelf_appearance(
+            assert bpy.ops.wm.axismeld_shelf_appearance(
                 tab=TAB, revision=shelf._revision_token(), index=0, expected=ALIGNED,
                 caption=STYLE['label'], hint=STYLE['tip'], icon=STYLE['icon']) == OK
             assert list(shelf.pages().items()) == list(expected.items())

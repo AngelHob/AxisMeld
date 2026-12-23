@@ -122,8 +122,8 @@ class AXISMELD_UL_affected_layers(bpy.types.UIList):
         layout.label(text=item.name, icon='OUTLINER_COLLECTION', translate=False)
 
 
-class AXISMELD_OT_review_layers(bpy.types.Operator):
-    bl_idname = 'axismeld.review_layers'
+class OUTLINER_OT_axismeld_review_layers(bpy.types.Operator):
+    bl_idname = 'outliner.axismeld_review_layers'
     bl_label = 'Review Layer Changes'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -261,9 +261,9 @@ def draw(layout, context, *, layer=None, request=''):
         if layer:
             if action == 'EMPTY':
                 row.enabled = bool(layer.collection.objects)
-        op = row.operator('axismeld.review_layers', text=_t(context, en, zh), translate=False, icon=icon)
+        op = row.operator('outliner.axismeld_review_layers', text=_t(context, en, zh), translate=False, icon=icon)
         op.action, op.source = action, _source(context, action, token)
         op.token, op.request = token, request
 
 
-classes = (AXISMELD_PG_affected_layer, AXISMELD_UL_affected_layers, AXISMELD_OT_review_layers)
+classes = (AXISMELD_PG_affected_layer, AXISMELD_UL_affected_layers, OUTLINER_OT_axismeld_review_layers)

@@ -60,8 +60,8 @@ def _edit(action, options, api):
         before = _points(row)
         for i, p in enumerate(row.points):
             p.select = {'EXTEND': i == 4, 'CURVE': i < 3, 'SURFACE': i < 8}.get(action, True)
-    op = (bpy.ops.axismeld.curve_direction_options if '.' in action else
-          bpy.ops.axismeld.curve_endpoint_options)
+    op = (bpy.ops.curve.axismeld_curve_direction_options if '.' in action else
+          bpy.ops.curve.axismeld_curve_endpoint_options)
     yield from _confirm(api, op, action=action, **options)
     with api['view']():
         assert ctx.edit_object == obj, action
@@ -130,7 +130,7 @@ def _targets(remove, api):
                 obj.modifiers.new(name, 'CURVE').object = old
             ctx.view_layer.update()
             before = [(_points(o.data.splines[0]), o.matrix_world.copy()) for o in (old, new)]
-    yield from _confirm(api, bpy.ops.axismeld.target_choice_options, command=command)
+    yield from _confirm(api, bpy.ops.object.axismeld_target_choice_options, command=command)
     with api['view']():
         assert ctx.active_object == obj and ctx.mode == 'OBJECT'
         if remove:
@@ -141,7 +141,7 @@ def _targets(remove, api):
             assert plan and {item[1] for item in plan[-2]} == {'Drop', 'Other'}, plan
             op = SimpleNamespace(command=command, target='1', _plan=plan,
                                  _token=menubar_runtime.source_token(ctx), report=api['log'])
-            assert choice.AXISMELD_OT_target_choice_options.execute(op, ctx) == {'FINISHED'}
+            assert choice.OBJECT_OT_axismeld_target_choice_options.execute(op, ctx) == {'FINISHED'}
             assert snapshot() == before[:1] + before[2:] and obj.active_shape_key.name == 'Keep'
         else:
             assert [(m.name, m.object) for m in obj.modifiers] == [('Change', new), ('Unchanged', old)]

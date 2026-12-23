@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
-#include <unordered_set>
 
 #include "BKE_context.hh"
 #include "BLI_rect.hh"
@@ -145,17 +144,21 @@ const MenuNode *hotbox_find_node(const std::vector<MenuNode> &nodes, const std::
 
 void hotbox_measure(HotboxVisual &data)
 {
+  data.display.clear();
   data.label_widths.clear();
   const uiFontStyle &style = ui::style_get_dpi()->widget;
   ui::fontstyle_set(&style);
   const int font = style.uifont_id;
   const auto measure_label = [&](const MenuNode &node, const bool state_column) {
-    const std::string label = hotbox_display_label(node);
+    auto &display = data.display[node.id];
+    display = {hotbox_display_label(node), {}, node.command, node.kind, hotbox_display_icon(node),
+               menu_radio_icon(data.snapshot, node), node.enabled, state_column};
+    const std::string &label = display.label;
     const float icon_width =
         node.kind == MenuKind::Separator ?
             0.0f :
-            (hotbox_display_icon(node) != ICON_NONE ? 20.0f : 0.0f) +
-                (state_column || menu_radio_icon(data.snapshot, node) != ICON_NONE ? 20.0f : 0.0f);
+            (display.icon != ICON_NONE ? 20.0f : 0.0f) +
+                (state_column || display.state_icon != ICON_NONE ? 20.0f : 0.0f);
     data.label_widths[node.id] = BLF_width(font, label.data(), label.size()) / data.scale +
                                  icon_width;
     return icon_width;
@@ -165,7 +168,8 @@ void hotbox_measure(HotboxVisual &data)
       const bool view_label = node.id.starts_with("views.") && node.kind == MenuKind::Command;
       const float icon_width = measure_label(node, state_column);
       if (view_label) {
-        const std::string compact = hotbox_display_label(node, true);
+        auto &compact = data.display.at(node.id).compact;
+        compact = hotbox_display_label(node, true);
         data.label_widths["@compact:" + node.id] =
             BLF_width(font, compact.data(), compact.size()) / data.scale + icon_width;
       }
@@ -206,51 +210,7 @@ static void hotbox_layout_impl(HotboxVisual &data)
                                             data.tool_root,
                                             data.companion_path,
                                             data.radial_centers);
-  // A long companion can fit the viewport but move its marking ring far from
-  // the press. As in Maya, let it extend over e.g. the timeline in this window.
-  const auto displacement = [&](const MenuLayout &layout) {
-    if (layout.return_regions.empty()) {
-      return 0.0f;
-    }
-    /* A parent can fit even when the next ring is pushed sideways by a sidebar.
-     * Compare the visible ring to its own dwell point in region coordinates.
-     * Hidden ancestors and previously visited siblings must not move a list. */
-    const MenuRect &current = layout.return_regions.back();
-    const auto posted = data.radial_centers.find(current.id);
-    if (posted != data.radial_centers.end() && !data.open_path.empty() &&
-        current.id == data.open_path.back())
-    {
-      const float dx = current.x + current.width / 2 - posted->second[0];
-      const float dy = current.y + current.height / 2 - posted->second[1];
-      return dx * dx + dy * dy;
-    }
-    if (data.tool_root.empty()) {
-      return 0.0f;
-    }
-    const MenuRect &root = layout.return_regions.front();
-    const float dx = root.x + root.width / 2 - data.center[0];
-    const float dy = root.y + root.height / 2 - data.center[1];
-    return dx * dx + dy * dy;
-  };
-  const float shift = displacement(data.menu_layout);
-  const bool needs_space = !data.menu_layout.supported ||
-                          std::any_of(data.menu_layout.rects.begin(),
-                                      data.menu_layout.rects.end(),
-                                      [](const MenuRect &rect) { return rect.column > 0; });
-  if ((needs_space || shift > 1.0f) && data.overflow_bounds.xmax > data.overflow_bounds.xmin &&
-      data.overflow_bounds.ymax > data.overflow_bounds.ymin) {
-    MenuLayout expanded = layout_menu_in_bounds(data.snapshot,
-                                                data.overflow_bounds,
-                                                data.center[0], data.center[1],
-                                                data.open_path, data.scroll_offsets,
-                                                data.label_widths,
-                                                (data.marking || data.in_outer_zone()) ? &origin : nullptr,
-                                                data.tool_root, data.companion_path,
-                                                data.radial_centers);
-    if (expanded.supported && (needs_space || displacement(expanded) < shift)) {
-      data.menu_layout = std::move(expanded);
-    }
-  }
+
 }
 
 void hotbox_layout(HotboxVisual &data)
@@ -280,37 +240,28 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     int state_icon = ICON_NONE;
     bool state_column = false;
   };
-  std::unordered_set<std::string> state_columns;
-  const auto collect_columns = [&](auto &&self, const std::vector<MenuNode> &nodes) -> void {
-    for (const MenuNode &node : nodes) {
-      if (reserve_child_state_column(data.snapshot, node)) {
-        for (const MenuNode &child : node.children) {
-          if (child.kind != MenuKind::Separator) {
-            state_columns.insert(child.id);
-          }
-        }
-      }
-      self(self, node.children);
-    }
+  const auto lookup = [&](const std::string &id) -> const HotboxVisual::Display * {
+    const auto it = data.display.find(id);
+    return it == data.display.end() ? nullptr : &it->second;
   };
-  collect_columns(collect_columns, data.snapshot.menus);
   std::vector<Entry> entries;
+  entries.reserve(data.menu_layout.rects.size());
   bool hover_grip = false;
   {
     for (MenuRect rect : data.menu_layout.rects) {
       rect.x += offset_x / data.scale;
       rect.y += offset_y / data.scale;
       if (rect.tear_off) {
-        const MenuNode *owner = hotbox_find_node(data.snapshot.menus, rect.owner);
+        const auto *owner = lookup(rect.owner);
         const bool hovered = data.hover_id == rect.id && data.hover_depth == rect.depth;
         hover_grip |= hovered;
         entries.push_back({rect, "", hovered, !rect.interactive || !owner, false, false});
         continue;
       }
       const bool back = rect.id.starts_with("@back:");
-      const MenuNode *node = hotbox_find_node(data.snapshot.menus,
-                                              back ? rect.id.substr(6) : rect.id);
-      const std::string label = node ? hotbox_display_label(*node, rect.compact_label) :
+      const auto *node = back ? lookup(rect.id.substr(6)) : lookup(rect.id);
+      const std::string label = node ? (rect.compact_label && !node->compact.empty() ?
+                                            node->compact : node->label) :
                                 rect.id.ends_with(":previous") ? "<" :
                                                                  ">";
       bool selected = data.hover_id == rect.id && data.hover_depth == rect.depth;
@@ -323,9 +274,9 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
                          !rect.interactive,
                          node && node->kind == MenuKind::Separator,
                          node && node->kind == MenuKind::Disabled,
-                         back ? ICON_BACK : node ? hotbox_display_icon(*node) : ICON_NONE,
-                         !back && node ? menu_radio_icon(data.snapshot, *node) : ICON_NONE,
-                         !back && state_columns.contains(rect.id)});
+                         back ? ICON_BACK : node ? node->icon : ICON_NONE,
+                         !back && node ? node->state_icon : ICON_NONE,
+                         !back && node && node->state_column});
     }
   }
   const float scale = data.scale;
@@ -334,10 +285,15 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
   const int font = style.uifont_id;
   const ThemeUI &theme = ui::theme::theme_get()->tui;
   GPU_blend(GPU_BLEND_ALPHA);
-  if (const MenuRect *anchor = data.zone_anchor()) {
-    // Behind the row buttons and clipped to the invoking pane, even in a quad view.
+  const auto anchor = std::find_if(data.menu_layout.rects.begin(), data.menu_layout.rects.end(),
+                                   [](const MenuRect &r) { return r.depth == 0 && r.id == "views"; });
+  if (data.outer_zones && anchor != data.menu_layout.rects.end()) {
     const float cx = anchor->x + 0.5f * anchor->width, cy = anchor->y + 0.5f * anchor->height;
+    // Four equal strokes outside the title rows. Keep the logical lengths at all DPI.
     const MenuBounds &bounds = data.safe_bounds;
+    const float extent = std::min({cx - bounds.xmin, bounds.xmax - cx,
+                                   cy - bounds.ymin, bounds.ymax - cy});
+    const float start = std::max(0.0f, std::min(107.0f, extent - 27.0f));
     const uint pos = GPU_vertformat_attr_add(
         immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
     float viewport[4];
@@ -350,10 +306,9 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     immBegin(GPU_PRIM_LINES, 8);
     for (float sx : {-1.0f, 1.0f}) {
       for (float sy : {-1.0f, 1.0f}) {
-        const float d = std::min(sx > 0 ? bounds.xmax - cx : cx - bounds.xmin,
-                                 sy > 0 ? bounds.ymax - cy : cy - bounds.ymin);
-        immVertex2f(pos, cx * scale + offset_x, cy * scale + offset_y);
-        immVertex2f(pos, (cx + d * sx) * scale + offset_x, (cy + d * sy) * scale + offset_y);
+        for (float d : {start, start + 27.0f}) {
+          immVertex2f(pos, (cx + d * sx) * scale + offset_x, (cy + d * sy) * scale + offset_y);
+        }
       }
     }
     immEnd();
@@ -434,8 +389,7 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
         background[i] = std::clamp(channel + appearance.brightness, 0, 255) / 255.0f;
       }
     }
-    background[3] *= 1 - data.snapshot.transparency / 100.0f;
-    border[3] *= 1 - data.snapshot.transparency / 100.0f;
+    background[3] = border[3] = 1.0f;
     const rctf bounds = {
         r.x * scale, (r.x + r.width) * scale, r.y * scale, (r.y + r.height) * scale};
     ui::draw_roundbox_4fv_ex(
@@ -457,21 +411,7 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     const float state_width = entry.state_column || entry.state_icon != ICON_NONE ? 20 * scale : 0;
     const float icon_width = state_width + (entry.icon != ICON_NONE ? 20 * scale : 0);
     const float left = (r.x + r.width / 2) * scale - (text_width + icon_width) / 2;
-    // Occlude the label, not its padded button. Otherwise a few covered padding pixels
-    // erase an entirely visible parent label. Covered labels must not bleed through a
-    // translucent child and make its view name unreadable.
-    const float label_height = std::max(float(BLF_height_max(font)),
-                                        icon_width > 0 ? 16 * scale : 0.0f);
-    const float label_bottom = (r.y + r.height / 2) * scale - label_height / 2;
-    const bool occluded = std::any_of(entries.begin(), entries.end(), [&](const Entry &other) {
-      const MenuRect &s = other.rect;
-      return s.depth > r.depth && left < (s.x + s.width) * scale &&
-             left + text_width + icon_width > s.x * scale &&
-             label_bottom < (s.y + s.height) * scale && label_bottom + label_height > s.y * scale;
-    });
-    if (occluded) {
-      continue;
-    }
+    // Native foreground blocks paint over only the pixels they actually cover.
     uchar color[4];
     std::memcpy(color, entry.selected && !entry.disabled ? colors.text_sel : colors.text, 4);
     // Native menu items retain their theme foreground RGB and halve disabled text alpha.
@@ -533,7 +473,7 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
   for (const Entry &entry : entries) {
     const MenuRect &r = entry.rect;
     if (r.native_menu || r.depth > 0) {
-      const MenuNode *node = r.tear_off ? nullptr : hotbox_find_node(data.snapshot.menus, r.id);
+      const auto *node = r.tear_off ? nullptr : lookup(r.id);
       const bool submenu = (r.native_menu || r.direction_label) && node &&
                            node->kind == MenuKind::Menu && !r.id.starts_with("@back:");
       const int icon_only = r.tear_off ? ICON_NONE :

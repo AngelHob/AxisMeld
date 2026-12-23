@@ -107,7 +107,7 @@ def suite():
     def wrapper(layout, context, command, text='', icon='PREFERENCES', enabled=True):
         cell = layout.row(align=True)
         cell.enabled = enabled
-        op = cell.operator('axismeld.menubar_execute', text=text, icon=icon)
+        op = cell.operator('wm.axismeld_menubar_execute', text=text, icon=icon)
         op.kind = 'command'
         op.key = 'mesh.create_' + command
         op.token = ui.menubar_runtime.source_token(context)

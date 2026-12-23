@@ -74,7 +74,7 @@ def observed_radial_rectangles(pixels, scale, expected_directions):
         for south in boxes:
             ny=(north[1]+north[3])/2;sy=(south[1]+south[3])/2
             nx=(north[0]+north[2])/2;sx=(south[0]+south[2])/2
-            if not 70*scale<ny-sy<240*scale or abs(nx-sx)>20*scale: continue
+            if not 70*scale<ny-sy<=240*scale+1 or abs(nx-sx)>20*scale: continue
             cx=(nx+sx)/2;cy=(ny+sy)/2;found={};duplicate=False
             for rect in boxes:
                 rx=(rect[0]+rect[2])/2;ry=(rect[1]+rect[3])/2

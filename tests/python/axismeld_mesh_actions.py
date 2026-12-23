@@ -162,13 +162,13 @@ def wedge():
     for valid in (True, False):
         with fixture(cubes() if valid else strip(2), 'FACE', {int(valid)}):
             call = adapter.resolve(C, key)
-            require(call.operator == 'axismeld.wedge_face', key)
+            require(call.operator == 'mesh.axismeld_wedge_face_options', key)
             state = SimpleNamespace(_original=wedge_face._snapshot(C), hinge='0',
                                     angle=60., steps=2, report=print, **dict(call.kwargs))
             require(state._original and state.show_options, 'Missing hinge snapshot')
             hinge = {corner[2] for corner in state._original[3][:2]}
             bm = perform(key, (12, 22, 12) if valid else None, closed=True,
-                         execute=lambda: wedge_face.AXISMELD_OT_wedge_face.execute(state, C))
+                         execute=lambda: wedge_face.MESH_OT_axismeld_wedge_face_options.execute(state, C))
             if valid:
                 cap, = [f for f in bm.faces if f.select]
                 require(len(cap.verts) == 4 and hinge <= {tuple(v.co) for v in cap.verts} and
@@ -205,7 +205,7 @@ def crease():
             key = 'mesh.interactive_crease_' + kind + '.options'
             call = adapter.resolve(C, key)
             domain = dict(call.kwargs)['domain']
-            require(call.operator == 'axismeld.crease_components' and
+            require(call.operator == 'mesh.axismeld_crease_components' and
                     domain == ('POINT' if mode == 'VERT' else 'EDGE'), key)
             token = menubar_runtime.source_token(C)
             source = menubar_runtime._from_token(C, token, True)
@@ -220,7 +220,7 @@ def crease():
                                             domain=domain, report=print,
                                             weight=.625, relative=relative, delta=.75,
                                             _reject=lambda context: {'CANCELLED'})
-                    result = crease_tool.AXISMELD_OT_crease_components.execute(state, C)
+                    result = crease_tool.MESH_OT_axismeld_crease_components.execute(state, C)
                     require(result == {'FINISHED'}, result)
                 else:
                     # No UI region in some background builds. Only claim native layer I/O here.

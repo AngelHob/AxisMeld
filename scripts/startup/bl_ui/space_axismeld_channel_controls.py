@@ -113,8 +113,8 @@ def row_label(mode, name, axis, compact):
     return name + ' ' + axis, True
 
 
-class AXISMELD_OT_channel_names(Operator):
-    bl_idname = 'axismeld.channel_names'
+class UI_OT_axismeld_channel_names(Operator):
+    bl_idname = 'ui.axismeld_channel_names'
     bl_label = 'Channel Names'
     bl_options = {'INTERNAL'}
 
@@ -147,17 +147,17 @@ def draw_names(layout, context, source):
     for key, en, zh in _NAMES:
         if key == 'AUTO':
             layout.separator()
-        op = layout.operator('axismeld.channel_names', text=_t(context, en, zh), translate=False,
+        op = layout.operator('ui.axismeld_channel_names', text=_t(context, en, zh), translate=False,
                              icon='RADIOBUT_ON' if mode == key else 'RADIOBUT_OFF')
         op.mode, op.source = key, source
     layout.separator()
-    op = layout.operator('axismeld.channel_names', text=_t(context, 'Show Namespace', '显示命名空间'),
+    op = layout.operator('ui.axismeld_channel_names', text=_t(context, 'Show Namespace', '显示命名空间'),
                          translate=False, icon='CHECKBOX_HLT' if settings(context).show_namespace else 'CHECKBOX_DEHLT')
     op.mode, op.source = 'NAMESPACE', source
 
 
-class AXISMELD_OT_channel_controls(Operator):
-    bl_idname = 'axismeld.channel_controls'
+class UI_OT_axismeld_channel_controls(Operator):
+    bl_idname = 'ui.axismeld_channel_controls'
     bl_label = 'Channel Box Controls'
     bl_options = {'INTERNAL'}
 
@@ -230,12 +230,12 @@ _CHOICES = {key: (action, field, value) for action, (field, options) in _PRESETS
 
 def _valid_source(context, source):
     from .space_axismeld_dock import _current, _CHANNEL
-    return (source and AXISMELD_OT_channel_controls.poll(context) and
+    return (source and UI_OT_axismeld_channel_controls.poll(context) and
             _current(context.area) == _CHANNEL and source == _token(context))
 
 
-class AXISMELD_OT_channel_preset(Operator):
-    bl_idname = 'axismeld.channel_preset'
+class UI_OT_axismeld_channel_preset(Operator):
+    bl_idname = 'ui.axismeld_channel_preset'
     bl_label = 'Channel Box Controls'
     bl_options = {'INTERNAL'}
 
@@ -276,7 +276,7 @@ def draw_button_menu(layout, context):
     if action not in {'MODE', 'SPEED', 'CURVE'} or not _valid_source(context, source):
         return
     button = getattr(context, 'button_operator', None)
-    if button is not None and (button.bl_rna.identifier != 'AXISMELD_OT_channel_controls' or
+    if button is not None and (button.bl_rna.identifier != 'UI_OT_axismeld_channel_controls' or
                                button.action != action or button.source != source):
         return
     prefs = settings(context)
@@ -293,12 +293,12 @@ def draw_button_menu(layout, context):
             row = column.row()
             row.enabled = group not in {'SPEED', 'CURVE'} or prefs.mode != 'OFF'
             icon = 'RADIOBUT_ON' if getattr(prefs, field) == value else 'RADIOBUT_OFF'
-            op = row.operator('axismeld.channel_preset', text=_t(context, en, zh), icon=icon, translate=False)
+            op = row.operator('ui.axismeld_channel_preset', text=_t(context, en, zh), icon=icon, translate=False)
             op.choice, op.source = key, source
     column.separator()
     row = column.row()
     row.enabled = prefs != _DEFAULT
-    op = row.operator('axismeld.channel_preset', icon='LOOP_BACK', translate=False,
+    op = row.operator('ui.axismeld_channel_preset', icon='LOOP_BACK', translate=False,
                       text=_t(context, 'Reset Channel Box Settings (This View)', '恢复通道盒默认设置（当前视区）'))
     op.choice, op.source = 'RESET', source
 
@@ -354,7 +354,7 @@ def _draw_buttons(row, context, narrow):
         button.enabled = action == 'MODE' or prefs.mode != 'OFF'
         button.context_string_set('axismeld_control_action', action)
         button.context_string_set('axismeld_control_source', token)
-        op = button.operator('axismeld.channel_controls', text=text, icon=image,
+        op = button.operator('ui.axismeld_channel_controls', text=text, icon=image,
                              translate=False, depress=pressed, emboss=pressed)
         op.source, op.action = token, action
 
@@ -491,7 +491,7 @@ class AXISMELD_GGT_channel_axes(GizmoGroup):
         for slot in range(9):
             path, i = _TYPES[slot // 3], slot % 3
             gz = self.gizmos.new('GIZMO_GT_dial_3d' if path == 'rotation_euler' else 'GIZMO_GT_arrow_3d')
-            props = gz.target_set_operator('axismeld.channel_scrub')
+            props = gz.target_set_operator('anim.axismeld_channel_scrub')
             props.axis_slot = slot
             if path == 'scale':
                 gz.draw_style = 'BOX'
@@ -537,5 +537,5 @@ def unregister_props():
     reset()
 
 
-classes = (AXISMELD_OT_channel_controls, AXISMELD_OT_channel_preset,
-           AXISMELD_OT_channel_names, VIEW3D_MT_axismeld_channel_names)
+classes = (UI_OT_axismeld_channel_controls, UI_OT_axismeld_channel_preset,
+           UI_OT_axismeld_channel_names, VIEW3D_MT_axismeld_channel_names)

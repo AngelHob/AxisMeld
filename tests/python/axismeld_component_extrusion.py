@@ -146,7 +146,7 @@ def pick(parts):
 def call(verb, token='', name='', status='FINISHED'):
     source = menubar_runtime.source_token(C)
     assert source
-    result = bpy.ops.axismeld.component_set(action=verb, token=token, name=name, source=source)
+    result = bpy.ops.mesh.axismeld_component_set(action=verb, token=token, name=name, source=source)
     assert result == {status}, (verb, name, token, status, result)
 
 

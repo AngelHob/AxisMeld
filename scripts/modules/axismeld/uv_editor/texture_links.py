@@ -62,8 +62,8 @@ def _stamp(record):
                  source.as_pointer() if source else 0, source.uv_map if source else ''))
 
 
-class AXISMELD_OT_uv_link_texture(bpy.types.Operator):
-    bl_idname = 'axismeld.uv_link_texture'
+class UV_OT_axismeld_uv_link_texture(bpy.types.Operator):
+    bl_idname = 'uv.axismeld_uv_link_texture'
     bl_label = 'Link Texture to UV Set'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'UNDO'}
@@ -156,7 +156,7 @@ def draw(layout, context, *, textures=False):
         button(row, context, 'show_link', value=index, text=f'{mat.name}   ·   {name if textures else node.image.name}')
         if _editable(obj, mat, node, source) and obj.data.uv_layers.active:
             row.operator_context = 'INVOKE_REGION_WIN'
-            props = row.operator(AXISMELD_OT_uv_link_texture.bl_idname, text='', icon='LINKED')
+            props = row.operator(UV_OT_axismeld_uv_link_texture.bl_idname, text='', icon='LINKED')
             props.owner, props.material = obj.session_uid, mat.session_uid
             props.image, props.node = node.image.session_uid, node.name
         else:

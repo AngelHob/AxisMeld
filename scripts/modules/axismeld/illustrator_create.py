@@ -205,8 +205,8 @@ class _Import:
         context.view_layer.objects.active = self.objects[-1]
 
 
-class AXISMELD_OT_illustrator_object(bpy.types.Operator):
-    bl_idname = 'axismeld.illustrator_object'
+class CURVE_OT_axismeld_illustrator_object(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_illustrator_object'
     bl_label = 'Illustrator 8 Object'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -320,4 +320,4 @@ class AXISMELD_OT_illustrator_object(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: _allowed for key in ('object.create_illustrator', 'object.create_illustrator.options')}
-classes = (AXISMELD_OT_illustrator_object,)
+classes = (CURVE_OT_axismeld_illustrator_object,)

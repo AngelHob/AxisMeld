@@ -166,7 +166,7 @@ def compare(label, baseline):
 
 def action(verb, token='', name=''):
     source = menubar_runtime.source_token(C)
-    assert source and bpy.ops.axismeld.component_set(action=verb, token=token, name=name, source=source) == {'FINISHED'}
+    assert source and bpy.ops.mesh.axismeld_component_set(action=verb, token=token, name=name, source=source) == {'FINISHED'}
 
 
 def selection(domain, indices=None):

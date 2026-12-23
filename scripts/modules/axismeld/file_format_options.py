@@ -113,7 +113,7 @@ def available(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.file_format_options('INVOKE_DEFAULT', False, command=command)
+    return bpy.ops.wm.axismeld_file_format_options('INVOKE_DEFAULT', False, command=command)
 
 
 def _items(self, _context):
@@ -136,8 +136,8 @@ def _choice(name):
     return EnumProperty(name=name, items=_CHOICES, default='NATIVE', options={'SKIP_SAVE'})
 
 
-class AXISMELD_OT_file_format_options(bpy.types.Operator):
-    bl_idname = 'axismeld.file_format_options'
+class WM_OT_axismeld_file_format_options(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_file_format_options'
     bl_label = 'File Format Options'
     bl_options = {'INTERNAL'}
 
@@ -220,4 +220,4 @@ class AXISMELD_OT_file_format_options(bpy.types.Operator):
         return {'CANCELLED'} if 'CANCELLED' in result else {'FINISHED'}
 
 
-classes = (AXISMELD_OT_file_format_options,)
+classes = (WM_OT_axismeld_file_format_options,)

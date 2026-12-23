@@ -48,7 +48,7 @@ def suite():
 
     def switch(enabled):
         with override():
-            assert bpy.ops.axismeld.cad_mode(enable=enabled, source=cad._source(ctx)) == {'FINISHED'}
+            assert bpy.ops.curve.axismeld_cad_mode(enable=enabled, source=cad._source(ctx)) == {'FINISHED'}
             assert cad.active(ctx) == enabled and dock.nurbs_available()
         yield from wait(12)
 

@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Focused presentation and stale-dispatch checks. Actual window placement needs the GUI."""
 from contextlib import nullcontext
+from pathlib import Path
 import sys
 from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock, patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from axismeld_menubar_ui_test import Layout, ROOT, load_ui
 
 
@@ -20,7 +22,7 @@ class PaletteParity(unittest.TestCase):
                      window_manager=NS(keyconfigs=NS(active=NS(name=cls.bar.PRESET_NAME))))
         cls.palette = NS(root='common.windows', source='captured', revision=3)
         entries = (('FILE_BROWSER', 'File Browser', '', 'FILEBROWSER'), ('PROJECT', 'Project', '', 'FILE_BLEND'))
-        layout = NS(is_maya=lambda ctx: True, _t=lambda ctx, en, zh: en,
+        layout = NS(is_maya=lambda ctx: True, is_maya_panel=lambda ctx: True, _t=lambda ctx, en, zh: en,
                     _GROUPS=[None] * 4 + [('Files and Projects', '', entries)],
                     _TARGETS={key: (en, zh, icon) for key, en, zh, icon in entries},
                     window_editor_keys=lambda key: ('PROJECT',) if key.endswith('_editors') else (),
@@ -48,7 +50,7 @@ class PaletteParity(unittest.TestCase):
         self.assertEqual([item[3].side for item in palette[1:]], ['BODY', 'OPTIONS'])
         self.assertEqual([item[4] for item in palette[1:]], [True, False])
         self.assertEqual([(row[2], row[4]) for row in direct.log[1:]], [(row[2], row[4]) for row in palette[1:]])
-        self.assertTrue(all(row[1] == 'axismeld.palette_action' for row in palette[1:]))
+        self.assertTrue(all(row[1] == 'wm.axismeld_palette_action' for row in palette[1:]))
 
     def test_sections_and_unlabeled_separators_match_menu(self):
         for title in ('Scene Management', ''):
@@ -80,7 +82,7 @@ class PaletteParity(unittest.TestCase):
                 self.ui._draw(layout, self.ctx, self.palette.root, self.palette, popup=popup)
                 self.assertEqual(layout.log[0][1]['icon'], 'INFO')
                 self.assertEqual([row[1] for row in layout.log if row[0] == 'operator'],
-                                 [] if popup else ['axismeld.relink_menu'])
+                                 [] if popup else ['wm.axismeld_relink_menu'])
 
     def test_window_providers_and_separator(self):
         first = dict(kind='separator', label='')
@@ -98,7 +100,7 @@ class PaletteParity(unittest.TestCase):
         self.assertFalse(self.ui._menu_in_tree(self.bar, 'common.file', self.ui._FILES))
 
     def test_window_actions_recheck_owner_revision_and_entry(self):
-        op = self.ui.AXISMELD_OT_palette_action()
+        op = self.ui.WM_OT_axismeld_palette_action()
         op.identifier, op.revision, op.side, op.index = self.ui._FILES, 3, 'WINDOW', 1
         op.add_to_shelf = False
         op.stamp = self.ui._stamp(self.ui._window_entries(self.ctx, op.identifier)[1], self.ctx.mode)
@@ -107,7 +109,7 @@ class PaletteParity(unittest.TestCase):
               patch.dict(self.ui._windows, child=self.palette),
               patch.object(self.ui, '_source', return_value=True) as source,
               patch.object(self.ui.runtime, '_override', return_value=nullcontext(), create=True),
-              patch.object(self.ui.bpy, 'ops', NS(axismeld=NS(open_editor=execute)), create=True)):
+              patch.object(self.ui.bpy, 'ops', NS(screen=NS(axismeld_open_editor=execute)), create=True)):
             self.assertEqual(op.execute(self.ctx), {'FINISHED'})
             execute.assert_called_once_with('EXEC_DEFAULT', False, editor='PROJECT')
             op.index = 0

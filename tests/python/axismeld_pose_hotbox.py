@@ -294,7 +294,7 @@ def menu(command):
         assert area.spaces.active.show_region_ui and ui.width > 80 and ui.active_panel_category == 'Sets'
         assert before == snapshot()
         with override():
-            assert bpy.ops.axismeld.set_editor(source=menubar_runtime.source_token(C),
+            assert bpy.ops.object.axismeld_set_editor(source=menubar_runtime.source_token(C),
                                               action='CLOSE') == {'FINISHED'}
         yield from settle(18)
         assert not area.spaces.active.show_region_ui or ui.active_panel_category != 'Sets'
@@ -312,7 +312,7 @@ def binding(name):
         item, = [i for i in items if i.idname == 'screen.animation_play' and i.value == 'PRESS'
                  and not (i.any or i.shift or i.ctrl or i.alt or i.oskey) and i.type in {'SPACE', 'F20'}]
     else:
-        item, = [i for i in items if i.idname == 'axismeld.command' and i.properties.command == 'hotbox.open']
+        item, = [i for i in items if i.idname == 'wm.axismeld_command' and i.properties.command == 'hotbox.open']
     return item
 
 

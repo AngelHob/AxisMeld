@@ -133,8 +133,8 @@ def _spin(context, center):
     return bpy.ops.curve.spin('EXEC_DEFAULT', False, center=pivot, axis=axis)
 
 
-class AXISMELD_OT_curve_edit_options(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_edit_options'
+class CURVE_OT_axismeld_curve_edit_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_edit_options'
     bl_label = 'Control Point Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -231,4 +231,4 @@ COMMAND_POLLS = {
     'curve.smooth.options': lambda c: _target(c, 'SMOOTH') is not None,
     'surface.revolve.options': lambda c: _target(c, 'SPIN') is not None,
 }
-classes = (AXISMELD_OT_curve_edit_options,)
+classes = (CURVE_OT_axismeld_curve_edit_options,)

@@ -97,8 +97,8 @@ def _new_name(obj):
     return name
 
 
-class AXISMELD_OT_cache_paint(bpy.types.Operator):
-    bl_idname = 'axismeld.cache_paint'
+class OBJECT_OT_axismeld_cache_paint(bpy.types.Operator):
+    bl_idname = 'object.axismeld_cache_paint'
     bl_label = 'Paint Mesh Cache Weights'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -233,7 +233,7 @@ class AXISMELD_OT_cache_paint(bpy.types.Operator):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.cache_paint('INVOKE_DEFAULT', True, show_options=key == _OPTIONS)
+    return bpy.ops.object.axismeld_cache_paint('INVOKE_DEFAULT', True, show_options=key == _OPTIONS)
 
 
-classes = (AXISMELD_OT_cache_paint,)
+classes = (OBJECT_OT_axismeld_cache_paint,)

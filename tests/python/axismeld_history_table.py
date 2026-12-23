@@ -58,10 +58,10 @@ def scenario(root):
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(12)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(24)
     from axismeld import context_history_table as table, context_hotbox, hotbox_runtime
-    prop = bpy.ops.axismeld.modifier_table.get_rna_type().properties['modifier_rows']
+    prop = bpy.ops.object.axismeld_modifier_table.get_rna_type().properties['modifier_rows']
     assert prop.type == 'COLLECTION' and prop.fixed_type.identifier == table.AXISMELD_PG_history_item.bl_rna.identifier
     key = context_hotbox.COMPONENT_MENU_COMMANDS['context.component_menu.inputs.all']
     assert key == 'context.modifier_input_table'
@@ -98,9 +98,9 @@ def scenario(root):
     assert state() == initial
     win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
     yield from wait()
-    invoke = table.AXISMELD_OT_modifier_table.invoke.__code__
+    invoke = table.OBJECT_OT_axismeld_modifier_table.invoke.__code__
     draw = table.AXISMELD_UL_history_items.draw_item.__code__
-    execute = table.AXISMELD_OT_modifier_table.execute.__code__
+    execute = table.OBJECT_OT_axismeld_modifier_table.execute.__code__
     for label in ('cancel', 'confirm'):
         rendered, opened, commits = set(), [], []
 

@@ -651,7 +651,7 @@ def channel_edit(win, main):
 
     def execute(buttons, key):
         with ctx.temp_override(window=child, area=floating, region=region(floating, 'WINDOW')):
-            return bpy.ops.axismeld.channel_editor('EXEC_DEFAULT', False, **buttons[key][1])
+            return bpy.ops.ui.axismeld_channel_editor('EXEC_DEFAULT', False, **buttons[key][1])
 
     original = main.spaces.active.as_pointer()
     main.type = 'TEXT_EDITOR'
@@ -1149,7 +1149,7 @@ def suite():
     yield from wait(12)
     assert ctx.window_manager.keyconfigs.active.name == 'AxisMeld_Maya_2026'
     if not win.workspace.get('axismeld_maya_layout'):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         yield from wait(22)
     assert win.workspace.get('axismeld_maya_layout')
     win.workspace['axismeld_layout_locked'] = 0

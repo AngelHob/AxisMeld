@@ -206,8 +206,8 @@ class AXISMELD_UL_shape_mask_rows(bpy.types.UIList):
         row.prop(item, 'number', text='')
 
 
-class AXISMELD_OT_shape_mask_groups(bpy.types.Operator):
-    bl_idname = 'axismeld.shape_mask_groups'
+class OBJECT_OT_axismeld_shape_mask_groups(bpy.types.Operator):
+    bl_idname = 'object.axismeld_shape_mask_groups'
     bl_label = 'Shape Key Mask Groups'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -305,4 +305,4 @@ class AXISMELD_OT_shape_mask_groups(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_PG_shape_mask_row, AXISMELD_UL_shape_mask_rows, AXISMELD_OT_shape_mask_groups)
+classes = (AXISMELD_PG_shape_mask_row, AXISMELD_UL_shape_mask_rows, OBJECT_OT_axismeld_shape_mask_groups)

@@ -166,8 +166,8 @@ def _hook(context, offset, flags):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_hook_weight_options(bpy.types.Operator):
-    bl_idname = 'axismeld.hook_weight_options'
+class OBJECT_OT_axismeld_hook_weight_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_hook_weight_options'
     bl_label = 'Deform Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -221,4 +221,4 @@ class AXISMELD_OT_hook_weight_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: partial(_available, key) for key in OPTIONS}
-classes = (AXISMELD_OT_hook_weight_options,)
+classes = (OBJECT_OT_axismeld_hook_weight_options,)

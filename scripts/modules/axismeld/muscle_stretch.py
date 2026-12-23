@@ -280,8 +280,8 @@ def _create(ctx, items, op):
 
 
 
-class AXISMELD_OT_muscle_stretch(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_stretch'
+class OBJECT_OT_axismeld_muscle_stretch(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_stretch'
     bl_label = 'Stretch To Lattice Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -368,8 +368,8 @@ class AXISMELD_OT_muscle_stretch(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_stretch('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_stretch('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_muscle_stretch,)
+classes = (OBJECT_OT_axismeld_muscle_stretch,)

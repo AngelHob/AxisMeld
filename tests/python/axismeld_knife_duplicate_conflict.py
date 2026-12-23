@@ -81,7 +81,7 @@ def plain(i, key):
 
 
 def duplicate(i):
-    return i.active and i.idname == 'axismeld.command' and i.properties.command == 'edit.duplicate'
+    return i.active and i.idname == 'wm.axismeld_command' and i.properties.command == 'edit.duplicate'
 
 
 def setup():

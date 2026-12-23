@@ -60,8 +60,8 @@ def _state(context):
             data.resolution_u, data.render_resolution_u, curve_shape_options._stamp(context, 'TUBE'))
 
 
-class AXISMELD_OT_sweep_curve(bpy.types.Operator):
-    bl_idname = 'axismeld.sweep_curve'
+class CURVE_OT_axismeld_sweep_curve(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_sweep_curve'
     bl_label = 'Sweep Tube (Curve Copy)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -124,4 +124,4 @@ class AXISMELD_OT_sweep_curve(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'curve.sweep_copy': _allowed, 'curve.sweep_copy.options': _allowed}
-classes = (AXISMELD_OT_sweep_curve,)
+classes = (CURVE_OT_axismeld_sweep_curve,)

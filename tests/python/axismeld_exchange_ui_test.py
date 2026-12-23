@@ -90,13 +90,13 @@ class ExchangeUITest(unittest.TestCase):
                      'Updated in copy')):
                 ctx.preferences.view.language = language
                 native.load.return_value = summary
-                op = ui.AXISMELD_OT_import_max(filepath=str(source), transfer='NATIVE', trusted=True)
+                op = ui.IMPORT_SCENE_OT_axismeld_import_max(filepath=str(source), transfer='NATIVE', trusted=True)
                 self.assertEqual(op.execute(ctx), {'FINISHED'})
                 op.report.assert_called_once_with({'INFO'}, imported + '  4  ·  ' + label)
                 for method, data, expected in [('NATIVE', summary, exported + '  4'),
                                                ('PATCH', dict(summary, patched=0), updated)]:
                     native.save.return_value = data
-                    op = ui.AXISMELD_OT_export_max(filepath=str(self.folder / '副本.max'), transfer=method,
+                    op = ui.EXPORT_SCENE_OT_axismeld_export_max(filepath=str(self.folder / '副本.max'), transfer=method,
                                                    trusted=True, use_selection=True)
                     self.assertEqual(op.execute(ctx), {'FINISHED'})
                     op.report.assert_called_once_with({'INFO'}, expected + '  ·  ' + label)
@@ -104,7 +104,7 @@ class ExchangeUITest(unittest.TestCase):
             native.load.return_value = dict(summary, isolate_sets=1)
             maya = self.folder / '原件.mb'
             maya.write_bytes(b'mb')
-            op = ui.AXISMELD_OT_import_maya(filepath=str(maya), transfer='NATIVE', trusted=True)
+            op = ui.IMPORT_SCENE_OT_axismeld_import_maya(filepath=str(maya), transfer='NATIVE', trusted=True)
             self.assertEqual(op.execute(ctx), {'FINISHED'})
             op.report.assert_called_once_with(
                 {'INFO'}, 'Maya objects imported  4  ·  Quick sets  2  ·  Isolate Select bookmarks  1')
@@ -117,8 +117,8 @@ class ExchangeUITest(unittest.TestCase):
         source.write_bytes(b'mb')
         native = Mock()
         summary = dict(objects=5, quick_sets=3, isolate_sets=1, face_bookmarks=2)
-        self.assertIn('UNDO', ui.AXISMELD_OT_import_maya.bl_options)
-        self.assertIn('UNDO', ui.AXISMELD_OT_import_max.bl_options)
+        self.assertIn('UNDO', ui.IMPORT_SCENE_OT_axismeld_import_maya.bl_options)
+        self.assertIn('UNDO', ui.IMPORT_SCENE_OT_axismeld_import_max.bl_options)
         with patch.dict(sys.modules, {'axismeld.exchange': NS(native_scene=native)}):
             for language, counts, updated, copied in (
                     ('zh_HANS', '快速选择集  3  ·  物体书签  1  ·  面书签  2', '已更新副本', '已原样复制原件'),
@@ -126,7 +126,7 @@ class ExchangeUITest(unittest.TestCase):
                      'Updated in copy', 'Copied original.')):
                 ctx.preferences.view.language = language
                 native.load.return_value = summary
-                op = ui.AXISMELD_OT_import_maya(filepath=str(source), transfer='NATIVE', trusted=True)
+                op = ui.IMPORT_SCENE_OT_axismeld_import_maya(filepath=str(source), transfer='NATIVE', trusted=True)
                 self.assertEqual(op.execute(ctx), {'FINISHED'})
                 self.assertTrue(op.report.call_args.args[1].endswith('  5  ·  ' + counts))
                 label = counts.split('  ·  ')[-1]
@@ -136,7 +136,7 @@ class ExchangeUITest(unittest.TestCase):
                         ('PATCH', dict(patched=0, face_bookmarks=2), updated + '  ·  ' + label),
                         ('PATCH', dict(copied=True, patched=0, face_bookmarks=2), copied)):
                     native.save.return_value = value
-                    op = ui.AXISMELD_OT_export_maya(filepath=str(self.folder / 'B.ma'), transfer=mode,
+                    op = ui.EXPORT_SCENE_OT_axismeld_export_maya(filepath=str(self.folder / 'B.ma'), transfer=mode,
                                                     trusted=True, use_selection=True)
                     self.assertEqual(op.execute(ctx), {'FINISHED'})
                     op.report.assert_called_once()
@@ -182,7 +182,7 @@ class ExchangeUITest(unittest.TestCase):
                     self.assertIn(title, message)
                 wire = face + '  (FACE_BOOKMARK_DOMAIN)'
                 native.save.return_value = dict(copied=True, warnings=[wire, wire])
-                op = ui.AXISMELD_OT_export_maya(filepath=str(self.folder / 'C.mb'), transfer='PATCH',
+                op = ui.EXPORT_SCENE_OT_axismeld_export_maya(filepath=str(self.folder / 'C.mb'), transfer='PATCH',
                                                 trusted=True, use_selection=False)
                 self.assertEqual(op.execute(ctx), {'FINISHED'})
                 self.assertEqual(op.report.call_count, 2)
@@ -222,7 +222,7 @@ class ExchangeUITest(unittest.TestCase):
             ctx.preferences.view.language = lang
             for label, code, zh, en in cases:
                 with self.subTest(language=lang, code=code):
-                    op = ui.AXISMELD_OT_export_max()
+                    op = ui.EXPORT_SCENE_OT_axismeld_export_max()
                     wire = f'{label}  {title}  ({code})'
                     ui._warnings(op, ctx, {'warnings': [wire, wire]})
                     op.report.assert_called_once()
@@ -256,9 +256,9 @@ class ExchangeUITest(unittest.TestCase):
                         return entries[-1]
 
                     callbacks[-1](NS(layout=NS(operator=add)), self.context)
-                    self.assertEqual((entries[-1].name, entries[-1].text), ('axismeld.' + action + '_max', label))
+                    self.assertEqual((entries[-1].name, entries[-1].text), (action + '_scene.axismeld_' + action + '_max', label))
                     self.assertEqual([e.name for e in entries[:-1]],
-                                     ['axismeld.' + action + '_maya'] * (2 if action == 'export' else 1))
+                                     [action + '_scene.axismeld_' + action + '_maya'] * (2 if action == 'export' else 1))
                     if action == 'export':
                         self.assertEqual([e.format for e in entries[:-1]], ['MA', 'MB'])
             self.ui.unregister_props()
@@ -282,12 +282,12 @@ class ExchangeUITest(unittest.TestCase):
             self.assertTrue(cls.poll(self.context))
 
     def test_selector_extension_and_per_invocation_trust(self):
-        for op, ext in ((self.ui.AXISMELD_OT_export_max(), '.max'),
-                        (self.ui.AXISMELD_OT_export_maya(format='MB'), '.mb')):
+        for op, ext in ((self.ui.EXPORT_SCENE_OT_axismeld_export_max(), '.max'),
+                        (self.ui.EXPORT_SCENE_OT_axismeld_export_maya(format='MB'), '.mb')):
             self.assertEqual(op.invoke(self.context, None), {'RUNNING_MODAL'})
             self.assertEqual(Path(op.filepath), self.folder / ('原件' + ext))
             self.context.window_manager.fileselect_add.assert_called_with(op)
-        for cls, ext in ((self.ui.AXISMELD_OT_import_max, '.max'), (self.ui.AXISMELD_OT_import_maya, '.ma')):
+        for cls, ext in ((self.ui.IMPORT_SCENE_OT_axismeld_import_max, '.max'), (self.ui.IMPORT_SCENE_OT_axismeld_import_maya, '.ma')):
             source = self.folder / ('可信' + ext)
             source.write_bytes(b'existing')
             op = cls(filepath=str(source), trusted=True)
@@ -302,14 +302,14 @@ class ExchangeUITest(unittest.TestCase):
             source = self.folder / ('文件' + suffix)
             source.write_bytes(b'protected' if suffix != '.max' or kind == 'maya' else b'')
             before = source.read_bytes()
-            op = getattr(self.ui, 'AXISMELD_OT_import_' + kind)(filepath=str(source), trusted=True)
+            op = getattr(self.ui, 'IMPORT_SCENE_OT_axismeld_import_' + kind)(filepath=str(source), trusted=True)
             self.assertEqual(op.execute(self.context), {'CANCELLED'})
-            op = getattr(self.ui, 'AXISMELD_OT_export_' + kind)(filepath=str(source), use_selection=True)
+            op = getattr(self.ui, 'EXPORT_SCENE_OT_axismeld_export_' + kind)(filepath=str(source), use_selection=True)
             self.assertEqual(op.execute(self.context), {'CANCELLED'})
             self.assertEqual(source.read_bytes(), before)
-        op = self.ui.AXISMELD_OT_import_max(filepath=str(self.folder / 'missing.max'), trusted=True)
+        op = self.ui.IMPORT_SCENE_OT_axismeld_import_max(filepath=str(self.folder / 'missing.max'), trusted=True)
         self.assertEqual(op.execute(self.context), {'CANCELLED'})
-        op = self.ui.AXISMELD_OT_export_max(filepath=str(self.folder / 'empty.max'), use_selection=True)
+        op = self.ui.EXPORT_SCENE_OT_axismeld_export_max(filepath=str(self.folder / 'empty.max'), use_selection=True)
         self.assertEqual(op.execute(self.context), {'CANCELLED'})
         self.assertFalse((self.folder / 'empty.max').exists())
         self.converter.convert.assert_not_called()
@@ -353,7 +353,7 @@ class ExchangeUITest(unittest.TestCase):
         self.converter.convert.side_effect = convert
         for kind, name, selected in [('max', '仅选中', True), ('max', '全部.MAX', False), ('maya', '全部.mb', False)]:
             self.scene.frame_current = 9
-            op = getattr(self.ui, 'AXISMELD_OT_export_' + kind)(filepath=str(self.folder / name), use_selection=selected)
+            op = getattr(self.ui, 'EXPORT_SCENE_OT_axismeld_export_' + kind)(filepath=str(self.folder / name), use_selection=selected)
             self.assertEqual(op.execute(self.context), {'FINISHED'})
             options = self.operators.export_scene.fbx.call_args.kwargs
             self.assertEqual((options['use_selection'], options['bake_anim']), (selected, not selected))
@@ -364,7 +364,7 @@ class ExchangeUITest(unittest.TestCase):
             self.assertFalse(list(self.folder.glob('axm-*')))
         self.converter.convert.side_effect = RuntimeError('Conversion failed')
         failure = self.folder / 'failed.max'
-        op = self.ui.AXISMELD_OT_export_max(filepath=str(failure), use_selection=True)
+        op = self.ui.EXPORT_SCENE_OT_axismeld_export_max(filepath=str(failure), use_selection=True)
         self.assertEqual(op.execute(self.context), {'CANCELLED'})
         self.assertFalse(failure.exists())
 
@@ -389,7 +389,7 @@ class ExchangeUITest(unittest.TestCase):
 
         self.converter.convert.side_effect = convert
         self.operators.import_scene.fbx.side_effect = import_fbx
-        op = self.ui.AXISMELD_OT_import_max(filepath=str(source), trusted=True)
+        op = self.ui.IMPORT_SCENE_OT_axismeld_import_max(filepath=str(source), trusted=True)
         self.assertEqual(op.execute(self.context), {'FINISHED'})
         self.assertEqual(self.data.objects, [old, new])
         self.assertEqual(self.scene.render.fps, 24)
@@ -440,7 +440,7 @@ class ExchangeUITest(unittest.TestCase):
         self.context.view_layer.objects.active = current
         self.context.selected_objects = [current]
         self.data.objects.append(current)
-        op = self.ui.AXISMELD_OT_import_max(filepath=str(source), trusted=True)
+        op = self.ui.IMPORT_SCENE_OT_axismeld_import_max(filepath=str(source), trusted=True)
         self.converter.convert.side_effect = RuntimeError('Conversion failed')
         self.assertEqual(op.execute(self.context), {'CANCELLED'})
         self.operators.import_scene.fbx.assert_not_called()

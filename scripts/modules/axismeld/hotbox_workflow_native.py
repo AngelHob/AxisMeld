@@ -63,10 +63,10 @@ def _skin(context, node, options):
     if reason:
         return None, reason
     if operation == 'NORMALIZE':
-        return _operator('axismeld.skin_normalize_weights', invoke=options, show_options=options,
+        return _operator('object.axismeld_skin_normalize_weights', invoke=options, show_options=options,
                          lock_active=False)
     if operation == 'PRUNE':
-        return _operator('axismeld.skin_prune_weights', invoke=options, show_options=options,
+        return _operator('object.axismeld_skin_prune_weights', invoke=options, show_options=options,
                          threshold=.01, keep_strongest=True, normalize_after=True)
     return None, _UNAVAILABLE
 

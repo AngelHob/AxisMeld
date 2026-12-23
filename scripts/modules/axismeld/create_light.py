@@ -57,8 +57,8 @@ def _snapshot(context, kind):
             tuple(map(tuple, matrix)))
 
 
-class AXISMELD_OT_create_light_options(bpy.types.Operator):
-    bl_idname = 'axismeld.create_light_options'
+class OBJECT_OT_axismeld_create_light_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_create_light_options'
     bl_label = 'Create Light Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -203,4 +203,4 @@ class AXISMELD_OT_create_light_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'object.create_light_' + kind.lower() + '.options': allowed for kind in _KINDS}
-classes = (AXISMELD_OT_create_light_options,)
+classes = (OBJECT_OT_axismeld_create_light_options,)

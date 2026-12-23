@@ -41,8 +41,8 @@ def run(context, options=False):
     if not available(context)[0]:
         return {'CANCELLED'}
     if options:
-        return bpy.ops.axismeld.archive_scene_options('INVOKE_DEFAULT', False)
-    return bpy.ops.axismeld.archive_scene('INVOKE_DEFAULT', False)
+        return bpy.ops.wm.axismeld_archive_scene_options('INVOKE_DEFAULT', False)
+    return bpy.ops.wm.axismeld_archive_scene('INVOKE_DEFAULT', False)
 
 
 def _origin(context):
@@ -234,8 +234,8 @@ def _summary(context):
             _source(Path(bpy.data.filepath)), _inventory(summary=True))
 
 
-class AXISMELD_OT_archive_scene_options(_Archive, bpy.types.Operator):
-    bl_idname = 'axismeld.archive_scene_options'
+class WM_OT_axismeld_archive_scene_options(_Archive, bpy.types.Operator):
+    bl_idname = 'wm.axismeld_archive_scene_options'
     bl_label = 'Archive Scene Options'
     bl_description = HINT
     bl_options = {'INTERNAL'}
@@ -274,14 +274,14 @@ class AXISMELD_OT_archive_scene_options(_Archive, bpy.types.Operator):
             if not summary or not available(context)[0] or summary != _summary(context):
                 raise ValueError(_CHANGE)
             # The selector is a separate operator and owns all subsequent modal events.
-            result = bpy.ops.axismeld.archive_scene('INVOKE_DEFAULT', False, compress=self.compress)
+            result = bpy.ops.wm.axismeld_archive_scene('INVOKE_DEFAULT', False, compress=self.compress)
             return {'FINISHED'} if 'RUNNING_MODAL' in result else {'CANCELLED'}
         except Exception as exc:
             return self._failed(exc)
 
 
-class AXISMELD_OT_archive_scene(_Archive, bpy.types.Operator):
-    bl_idname = 'axismeld.archive_scene'
+class WM_OT_axismeld_archive_scene(_Archive, bpy.types.Operator):
+    bl_idname = 'wm.axismeld_archive_scene'
     bl_label = 'Archive Saved Scene and Relative Assets (.zip)'
     bl_description = HINT
     bl_options = {'INTERNAL'}
@@ -378,4 +378,4 @@ class AXISMELD_OT_archive_scene(_Archive, bpy.types.Operator):
             return self._failed(exc)
 
 
-classes = (AXISMELD_OT_archive_scene, AXISMELD_OT_archive_scene_options)
+classes = (WM_OT_axismeld_archive_scene, WM_OT_axismeld_archive_scene_options)

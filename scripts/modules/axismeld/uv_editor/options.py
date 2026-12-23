@@ -275,8 +275,8 @@ def _run(context, key, value):
     return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
-class AXISMELD_OT_uv_options(Operator):
-    bl_idname = 'axismeld.uv_options'
+class UV_OT_axismeld_uv_options(Operator):
+    bl_idname = 'uv.axismeld_uv_options'
     bl_label = 'UV Tool Options'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -341,7 +341,7 @@ class AXISMELD_OT_uv_options(Operator):
 for _name_id in LABELS:
     _definition = settings.AXISMELD_PG_uv_fields.__annotations__[_name_id]
     _args = {k: v for k, v in _definition.keywords.items() if k not in {'update', 'options'}}
-    AXISMELD_OT_uv_options.__annotations__[_name_id] = _definition.function(**_args, options={'SKIP_SAVE'})
+    UV_OT_axismeld_uv_options.__annotations__[_name_id] = _definition.function(**_args, options={'SKIP_SAVE'})
 
 
 MASK_MODIFIERS = {
@@ -353,8 +353,8 @@ MASK_MODIFIERS = {
 }
 
 
-class AXISMELD_OT_uv_button(Operator):
-    bl_idname = 'axismeld.uv_button'
+class UV_OT_axismeld_uv_button(Operator):
+    bl_idname = 'uv.axismeld_uv_button'
     bl_label = 'UV Toolkit'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -368,8 +368,8 @@ class AXISMELD_OT_uv_button(Operator):
 
     @classmethod
     def description(cls, context, properties):
-        from .actions import AXISMELD_OT_uv_command
-        label = AXISMELD_OT_uv_command.description(context, properties) or _name(context, properties.action)
+        from .actions import UV_OT_axismeld_uv_command
+        label = UV_OT_axismeld_uv_command.description(context, properties) or _name(context, properties.action)
         if properties.action in MASK_MODIFIERS:
             return label + t(context, '\nCtrl converts the selection. Ctrl Shift converts the perimeter',
                              '\nCtrl 转换选择，Ctrl Shift 转换周界')
@@ -388,7 +388,7 @@ class AXISMELD_OT_uv_button(Operator):
         if self.action not in VIEW_ACTIONS and not can_edit(context):
             return {'CANCELLED'}
         if self.action == 'image_range' or (event.shift and self.action in SPECS):
-            return bpy.ops.axismeld.uv_options('INVOKE_REGION_WIN', action=self.action, value=self.value)
+            return bpy.ops.uv.axismeld_uv_options('INVOKE_REGION_WIN', action=self.action, value=self.value)
         return _run(context, self.action, self.value)
 
 
@@ -398,11 +398,11 @@ def extra_options(self, context):
         from .presets import menu
         menu(self.layout, context)
         return
-    if op.bl_rna.identifier not in {'AXISMELD_OT_uv_button', 'AXISMELD_OT_uv_sets'} or not in_editor(context):
+    if op.bl_rna.identifier not in {'UV_OT_axismeld_uv_button', 'UV_OT_axismeld_uv_sets'} or not in_editor(context):
         return
     from .buttons import button
     layout = self.layout
-    if op.bl_rna.identifier == 'AXISMELD_OT_uv_sets':
+    if op.bl_rna.identifier == 'UV_OT_axismeld_uv_sets':
         obj = context.active_object
         if op.action == 'active_set' and obj and obj.type == 'MESH' and op.value == obj.data.uv_layers.active_index:
             layout.separator()
@@ -419,7 +419,7 @@ def extra_options(self, context):
         return
     layout.separator()
     layout.operator_context = 'INVOKE_REGION_WIN'
-    control = layout.operator(AXISMELD_OT_uv_options.bl_idname, text=AXISMELD_OT_uv_options.description(context, op),
+    control = layout.operator(UV_OT_axismeld_uv_options.bl_idname, text=UV_OT_axismeld_uv_options.description(context, op),
                               translate=False, icon='PREFERENCES')
     control.action, control.value = op.action, op.value
     if op.action in {'rotate_left', 'rotate_right'}:
@@ -438,9 +438,9 @@ def extra_options(self, context):
         button(layout, context, op.action, value=1, text=t(context, 'Use Move Step', '使用移动步长分布'))
 
 
-class AXISMELD_OT_uv_marking_selection(Operator):
+class UV_OT_axismeld_uv_marking_selection(Operator):
     """Select a component mask or convert the current selection in the originating viewport"""
-    bl_idname = 'axismeld.uv_marking_selection'
+    bl_idname = 'uv.axismeld_uv_marking_selection'
     bl_label = 'UV Component Selection'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -475,4 +475,4 @@ class AXISMELD_OT_uv_marking_selection(Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_uv_options, AXISMELD_OT_uv_button, AXISMELD_OT_uv_marking_selection)
+classes = (UV_OT_axismeld_uv_options, UV_OT_axismeld_uv_button, UV_OT_axismeld_uv_marking_selection)

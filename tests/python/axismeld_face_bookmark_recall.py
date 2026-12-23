@@ -132,8 +132,8 @@ def unchanged(snapshot):
 
 def suite():
     yield from panel.settle(12)
-    operations = bpy.ops.axismeld
-    save, recall = operations.isolation_bookmark, operations.isolation_recall
+    operations = bpy.ops.view3d
+    save, recall = operations.axismeld_isolation_bookmark, operations.axismeld_isolation_recall
     capabilities = {}
     for op in (save, recall):
         rna = op.get_rna_type()

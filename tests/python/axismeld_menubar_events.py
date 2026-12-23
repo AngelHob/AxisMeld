@@ -239,7 +239,7 @@ def suite():
         objects = tuple(sorted(o.name for o in bpy.data.objects))
         if not original_workspace.get('axismeld_maya_layout'):
             with bpy.context.temp_override(window=win):
-                assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+                assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
             yield from settle(26)
         assert win.workspace.get('axismeld_maya_layout') == 1
         original_windows = {w.as_pointer() for w in bpy.context.window_manager.windows}

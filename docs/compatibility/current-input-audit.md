@@ -158,23 +158,23 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | Ctrl+Alt+MMB / PRESS | view2d.axismeld_fast_pan | Outliner |
 | MMB / CLICK_DRAG | outliner.axismeld_hierarchy | Outliner |
 | Shift+LMB / CLICK | view3d.select | 3D View |
-| MMB / CLICK_DRAG | axismeld.channel_scrub | 3D View |
-| Alt+V / PRESS | axismeld.playback_fallback | 3D View |
-| I / PRESS | axismeld.graph_insert | Graph Editor |
-| Shift+S / PRESS | axismeld.key_mark_menu | Graph Editor |
-| K / PRESS | axismeld.editor_scrub | Graph Editor |
-| Ctrl+Left / PRESS | axismeld.previous_render_slot | Image |
-| Ctrl+Right / PRESS | axismeld.next_render_slot | Image |
-| 1 / PRESS | axismeld.node_collapse | Node Editor |
-| 2 / PRESS | axismeld.node_connected | Node Editor |
-| 3 / PRESS | axismeld.node_all | Node Editor |
-| , / PRESS | axismeld.node_upstream | Node Editor |
-| . / PRESS | axismeld.node_downstream | Node Editor |
-| SLASH / PRESS | axismeld.node_both | Node Editor |
-| EQUAL / PRESS | axismeld.node_zoom_in | Node Editor |
-| MINUS / PRESS | axismeld.node_zoom_out | Node Editor |
-| C / PRESS | axismeld.node_link | Node Editor |
-| K / PRESS | axismeld.editor_scrub | Dopesheet |
+| MMB / CLICK_DRAG | anim.axismeld_channel_scrub | 3D View |
+| Alt+V / PRESS | anim.axismeld_playback_fallback | 3D View |
+| I / PRESS | graph.axismeld_graph_insert | Graph Editor |
+| Shift+S / PRESS | anim.axismeld_key_mark_menu | Graph Editor |
+| K / PRESS | anim.axismeld_editor_scrub | Graph Editor |
+| Ctrl+Left / PRESS | render.axismeld_previous_render_slot | Image |
+| Ctrl+Right / PRESS | render.axismeld_next_render_slot | Image |
+| 1 / PRESS | node.axismeld_node_collapse | Node Editor |
+| 2 / PRESS | node.axismeld_node_connected | Node Editor |
+| 3 / PRESS | node.axismeld_node_all | Node Editor |
+| , / PRESS | node.axismeld_node_upstream | Node Editor |
+| . / PRESS | node.axismeld_node_downstream | Node Editor |
+| SLASH / PRESS | node.axismeld_node_both | Node Editor |
+| EQUAL / PRESS | node.axismeld_node_zoom_in | Node Editor |
+| MINUS / PRESS | node.axismeld_node_zoom_out | Node Editor |
+| C / PRESS | node.axismeld_node_link | Node Editor |
+| K / PRESS | anim.axismeld_editor_scrub | Dopesheet |
 | Alt+BACK_SLASH / PRESS | action.axismeld_reset_playback_range | Dopesheet |
 | , / PRESS | action.axismeld_time_navigation PREV_KEY | Dopesheet |
 | . / PRESS | action.axismeld_time_navigation NEXT_KEY | Dopesheet |
@@ -189,59 +189,59 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | Shift+BACK_SLASH / PRESS | action.axismeld_frame_bookmark | Dopesheet |
 | Shift+SEMI_COLON / PRESS | action.axismeld_frame_bookmark | Dopesheet |
 | Shift+QUOTE / PRESS | action.axismeld_frame_bookmark | Dopesheet |
-| Shift+S / PRESS | axismeld.key_mark_menu | Object Mode |
-| UP_ARROW / PRESS | axismeld.walk_control_up | Curve |
-| DOWN_ARROW / PRESS | axismeld.walk_control_down | Curve |
-| L / PRESS | axismeld.hold_hull_length | Curve |
-| Left / PRESS | axismeld.walk_control_left | Curve |
-| Right / PRESS | axismeld.walk_control_right | Curve |
-| Q / PRESS | axismeld.return_tool tool.select | Vertex Paint |
-| W / PRESS | axismeld.return_tool transform.move | Vertex Paint |
-| E / PRESS | axismeld.return_tool transform.rotate | Vertex Paint |
-| R / PRESS | axismeld.return_tool transform.scale | Vertex Paint |
-| W / PRESS | axismeld.return_tool transform.move | Weight Paint |
-| E / PRESS | axismeld.return_tool transform.rotate | Weight Paint |
-| R / PRESS | axismeld.return_tool transform.scale | Weight Paint |
-| Q / PRESS | axismeld.return_tool tool.select | Weight Paint |
-| Q / PRESS | axismeld.return_tool tool.select | Sculpt |
-| W / PRESS | axismeld.return_tool transform.move | Sculpt |
-| E / PRESS | axismeld.return_tool transform.rotate | Sculpt |
-| R / PRESS | axismeld.return_tool transform.scale | Sculpt |
-| UP_ARROW / PRESS | axismeld.pick_walk_loop | Mesh |
-| DOWN_ARROW / PRESS | axismeld.pick_walk_loop | Mesh |
-| RET / PRESS | axismeld.connect_tool_commit | Mesh |
-| NUMPAD_ENTER / PRESS | axismeld.connect_tool_commit | Mesh |
-| Left / PRESS | axismeld.pick_walk_loop | Mesh |
-| Right / PRESS | axismeld.pick_walk_loop | Mesh |
-| UP_ARROW / PRESS | axismeld.walk_control_up | Lattice |
-| DOWN_ARROW / PRESS | axismeld.walk_control_down | Lattice |
-| Left / PRESS | axismeld.walk_control_left | Lattice |
-| Right / PRESS | axismeld.walk_control_right | Lattice |
-| ACCENT_GRAVE / PRESS | axismeld.tweak_hold | Object Non-modal |
-| MMB / CLICK_DRAG | axismeld.tweak_move | Object Non-modal |
-| LMB / CLICK | axismeld.axis_select | Generic Gizmo Maybe Drag |
-| Shift+LMB / CLICK_DRAG | axismeld.shift_drag | Generic Gizmo Maybe Drag |
-| LMB / CLICK_DRAG | axismeld.move_surface_slide | Generic Gizmo Maybe Drag |
-| Ctrl+Shift+LMB / CLICK_DRAG | axismeld.move_surface_slide | Generic Gizmo Maybe Drag |
+| Shift+S / PRESS | anim.axismeld_key_mark_menu | Object Mode |
+| UP_ARROW / PRESS | view3d.axismeld_walk_control_up | Curve |
+| DOWN_ARROW / PRESS | view3d.axismeld_walk_control_down | Curve |
+| L / PRESS | transform.axismeld_hold_hull_length | Curve |
+| Left / PRESS | view3d.axismeld_walk_control_left | Curve |
+| Right / PRESS | view3d.axismeld_walk_control_right | Curve |
+| Q / PRESS | view3d.axismeld_return_tool tool.select | Vertex Paint |
+| W / PRESS | view3d.axismeld_return_tool transform.move | Vertex Paint |
+| E / PRESS | view3d.axismeld_return_tool transform.rotate | Vertex Paint |
+| R / PRESS | view3d.axismeld_return_tool transform.scale | Vertex Paint |
+| W / PRESS | view3d.axismeld_return_tool transform.move | Weight Paint |
+| E / PRESS | view3d.axismeld_return_tool transform.rotate | Weight Paint |
+| R / PRESS | view3d.axismeld_return_tool transform.scale | Weight Paint |
+| Q / PRESS | view3d.axismeld_return_tool tool.select | Weight Paint |
+| Q / PRESS | view3d.axismeld_return_tool tool.select | Sculpt |
+| W / PRESS | view3d.axismeld_return_tool transform.move | Sculpt |
+| E / PRESS | view3d.axismeld_return_tool transform.rotate | Sculpt |
+| R / PRESS | view3d.axismeld_return_tool transform.scale | Sculpt |
+| UP_ARROW / PRESS | mesh.axismeld_pick_walk_loop | Mesh |
+| DOWN_ARROW / PRESS | mesh.axismeld_pick_walk_loop | Mesh |
+| RET / PRESS | mesh.axismeld_connect_tool_commit | Mesh |
+| NUMPAD_ENTER / PRESS | mesh.axismeld_connect_tool_commit | Mesh |
+| Left / PRESS | mesh.axismeld_pick_walk_loop | Mesh |
+| Right / PRESS | mesh.axismeld_pick_walk_loop | Mesh |
+| UP_ARROW / PRESS | view3d.axismeld_walk_control_up | Lattice |
+| DOWN_ARROW / PRESS | view3d.axismeld_walk_control_down | Lattice |
+| Left / PRESS | view3d.axismeld_walk_control_left | Lattice |
+| Right / PRESS | view3d.axismeld_walk_control_right | Lattice |
+| ACCENT_GRAVE / PRESS | transform.axismeld_tweak_hold | Object Non-modal |
+| MMB / CLICK_DRAG | transform.axismeld_tweak_move | Object Non-modal |
+| LMB / CLICK | transform.axismeld_axis_select | Generic Gizmo Maybe Drag |
+| Shift+LMB / CLICK_DRAG | transform.axismeld_shift_drag | Generic Gizmo Maybe Drag |
+| LMB / CLICK_DRAG | transform.axismeld_move_surface_slide | Generic Gizmo Maybe Drag |
+| Ctrl+Shift+LMB / CLICK_DRAG | transform.axismeld_move_surface_slide | Generic Gizmo Maybe Drag |
 | LMB / PRESS | action.axismeld_clear_time_selection | Time Scrub |
 | Shift+LMB / PRESS | action.axismeld_select_time | Time Scrub |
 | Alt+Shift+LMB / PRESS | action.axismeld_select_time | Time Scrub |
-| R / PRESS | axismeld.return_tool transform.scale | Grease Pencil Draw Mode |
-| Q / PRESS | axismeld.return_tool tool.select | Grease Pencil Draw Mode |
-| W / PRESS | axismeld.return_tool transform.move | Grease Pencil Draw Mode |
-| E / PRESS | axismeld.return_tool transform.rotate | Grease Pencil Draw Mode |
-| MMB / CLICK_DRAG | axismeld.connect_drag | 3D View Tool: Select Box |
-| TAB / PRESS | axismeld.tab_stroke | 3D View Tool: Select Box |
-| TAB / PRESS | axismeld.tab_stroke | 3D View Tool: Select Box (fallback) |
-| MMB / PRESS | axismeld.axis_drag | 3D View Tool: Move |
-| Ctrl+Shift+MMB / PRESS | axismeld.edge_drag | 3D View Tool: Move |
-| ESC / PRESS | axismeld.axis_clear | 3D View Tool: Move |
-| MMB / PRESS | axismeld.axis_drag | 3D View Tool: Rotate |
-| Ctrl+Shift+MMB / PRESS | axismeld.edge_drag | 3D View Tool: Rotate |
-| ESC / PRESS | axismeld.axis_clear | 3D View Tool: Rotate |
-| MMB / PRESS | axismeld.axis_drag | 3D View Tool: Scale |
-| Ctrl+Shift+MMB / PRESS | axismeld.edge_drag | 3D View Tool: Scale |
-| ESC / PRESS | axismeld.axis_clear | 3D View Tool: Scale |
+| R / PRESS | view3d.axismeld_return_tool transform.scale | Grease Pencil Draw Mode |
+| Q / PRESS | view3d.axismeld_return_tool tool.select | Grease Pencil Draw Mode |
+| W / PRESS | view3d.axismeld_return_tool transform.move | Grease Pencil Draw Mode |
+| E / PRESS | view3d.axismeld_return_tool transform.rotate | Grease Pencil Draw Mode |
+| MMB / CLICK_DRAG | mesh.axismeld_connect_drag | 3D View Tool: Select Box |
+| TAB / PRESS | screen.axismeld_tab_stroke | 3D View Tool: Select Box |
+| TAB / PRESS | screen.axismeld_tab_stroke | 3D View Tool: Select Box (fallback) |
+| MMB / PRESS | transform.axismeld_axis_drag | 3D View Tool: Move |
+| Ctrl+Shift+MMB / PRESS | transform.axismeld_edge_drag | 3D View Tool: Move |
+| ESC / PRESS | transform.axismeld_axis_clear | 3D View Tool: Move |
+| MMB / PRESS | transform.axismeld_axis_drag | 3D View Tool: Rotate |
+| Ctrl+Shift+MMB / PRESS | transform.axismeld_edge_drag | 3D View Tool: Rotate |
+| ESC / PRESS | transform.axismeld_axis_clear | 3D View Tool: Rotate |
+| MMB / PRESS | transform.axismeld_axis_drag | 3D View Tool: Scale |
+| Ctrl+Shift+MMB / PRESS | transform.axismeld_edge_drag | 3D View Tool: Scale |
+| ESC / PRESS | transform.axismeld_axis_clear | 3D View Tool: Scale |
 | LMB / PRESS | mesh.loopcut | 3D View Tool: Edit Mesh, Loop Cut |
 | Shift+LMB / PRESS | mesh.loopcut | 3D View Tool: Edit Mesh, Loop Cut |
 | LMB / PRESS | mesh.loopcut | 3D View Tool: Edit Mesh, Offset Edge Loop Cut |
@@ -253,28 +253,28 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | Shift+LMB / CLICK_DRAG | mesh.knife_tool | 3D View Tool: Edit Mesh, Knife |
 | BACK_SPACE / PRESS | mesh.axismeld_knife_dissolve | 3D View Tool: Edit Mesh, Knife |
 | Delete / PRESS | mesh.axismeld_knife_dissolve | 3D View Tool: Edit Mesh, Knife |
-| LMB / CLICK_DRAG | axismeld.empty_tool_select | 3D View Tool: Edit Mesh, Bisect |
-| LMB / CLICK_DRAG | axismeld.empty_tool_lasso | 3D View Tool: Edit Mesh, Bisect |
+| LMB / CLICK_DRAG | mesh.axismeld_empty_tool_select | 3D View Tool: Edit Mesh, Bisect |
+| LMB / CLICK_DRAG | mesh.axismeld_empty_tool_lasso | 3D View Tool: Edit Mesh, Bisect |
 | LMB / CLICK_DRAG | mesh.axismeld_target_weld | 3D View Tool: Edit Mesh, Target Weld |
-| MMB / CLICK_DRAG | axismeld.crease_drag | 3D View Tool: Edit Mesh, Crease Tool |
-| LMB / PRESS | axismeld.append_polygon | 3D View Tool: Edit Mesh, Append to Polygon |
-| MOUSEMOVE / ANY | axismeld.append_hover | 3D View Tool: Edit Mesh, Append to Polygon |
-| LMB / PRESS | axismeld.quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
-| Shift+LMB / PRESS | axismeld.quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
-| Ctrl+LMB / PRESS | axismeld.quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
-| Ctrl+Shift+LMB / PRESS | axismeld.quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
-| MMB / PRESS | axismeld.quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
-| Shift+MMB / PRESS | axismeld.quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
-| Ctrl+MMB / PRESS | axismeld.quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
-| Ctrl+Shift+MMB / PRESS | axismeld.quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
-| TAB / PRESS | axismeld.quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
-| MOUSEMOVE / ANY | axismeld.quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
-| LEFT_SHIFT / ANY | axismeld.quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
-| RIGHT_SHIFT / ANY | axismeld.quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
-| LEFT_CTRL / ANY | axismeld.quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
-| RIGHT_CTRL / ANY | axismeld.quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
-| LEFT_ALT / ANY | axismeld.quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
-| RIGHT_ALT / ANY | axismeld.quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
+| MMB / CLICK_DRAG | mesh.axismeld_crease_drag | 3D View Tool: Edit Mesh, Crease Tool |
+| LMB / PRESS | mesh.axismeld_append_polygon | 3D View Tool: Edit Mesh, Append to Polygon |
+| MOUSEMOVE / ANY | mesh.axismeld_append_hover | 3D View Tool: Edit Mesh, Append to Polygon |
+| LMB / PRESS | mesh.axismeld_quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
+| Shift+LMB / PRESS | mesh.axismeld_quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
+| Ctrl+LMB / PRESS | mesh.axismeld_quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
+| Ctrl+Shift+LMB / PRESS | mesh.axismeld_quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
+| MMB / PRESS | mesh.axismeld_quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
+| Shift+MMB / PRESS | mesh.axismeld_quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
+| Ctrl+MMB / PRESS | mesh.axismeld_quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
+| Ctrl+Shift+MMB / PRESS | mesh.axismeld_quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
+| TAB / PRESS | mesh.axismeld_quad_draw | 3D View Tool: Edit Mesh, Quad Draw |
+| MOUSEMOVE / ANY | mesh.axismeld_quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
+| LEFT_SHIFT / ANY | mesh.axismeld_quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
+| RIGHT_SHIFT / ANY | mesh.axismeld_quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
+| LEFT_CTRL / ANY | mesh.axismeld_quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
+| RIGHT_CTRL / ANY | mesh.axismeld_quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
+| LEFT_ALT / ANY | mesh.axismeld_quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
+| RIGHT_ALT / ANY | mesh.axismeld_quad_hover | 3D View Tool: Edit Mesh, Quad Draw |
 
 ## 未启用的快捷键模板
 
@@ -289,16 +289,16 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | NONE | hotbox.personal_2 | 3D View |
 | NONE | hotbox.personal_3 | 3D View |
 | NONE | hotbox.personal_4 | 3D View |
-| Ctrl+Left | axismeld.previous_camera_cut | 3D View |
-| Ctrl+Right | axismeld.next_camera_cut | 3D View |
-| Ctrl+Left | axismeld.previous_camera_cut | Dopesheet |
-| Ctrl+Right | axismeld.next_camera_cut | Dopesheet |
+| Ctrl+Left | anim.axismeld_previous_camera_cut | 3D View |
+| Ctrl+Right | anim.axismeld_next_camera_cut | 3D View |
+| Ctrl+Left | anim.axismeld_previous_camera_cut | Dopesheet |
+| Ctrl+Right | anim.axismeld_next_camera_cut | Dopesheet |
 | Shift+LEFT_BRACKET | panel.previous_arrangement | Object Mode |
 | Shift+RIGHT_BRACKET | panel.next_arrangement | Object Mode |
 | NONE | view.cycle_through_cameras | Object Mode |
 | NONE | view.select_camera | Object Mode |
-| Ctrl+PAGE_UP | axismeld.walk_control_in | Lattice |
-| Ctrl+PAGE_DOWN | axismeld.walk_control_out | Lattice |
+| Ctrl+PAGE_UP | view3d.axismeld_walk_control_in | Lattice |
+| Ctrl+PAGE_DOWN | view3d.axismeld_walk_control_out | Lattice |
 
 ## 原生变换中的持键输入
 

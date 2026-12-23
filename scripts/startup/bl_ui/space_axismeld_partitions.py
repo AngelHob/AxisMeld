@@ -55,8 +55,8 @@ def _reset(self, context):
         row.checked = False
 
 
-class AXISMELD_OT_object_partition(Operator):
-    bl_idname = 'axismeld.object_partition'
+class OBJECT_OT_axismeld_object_partition(Operator):
+    bl_idname = 'object.axismeld_object_partition'
     bl_label = 'Object Set Partitions'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -161,4 +161,4 @@ class AXISMELD_OT_object_partition(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_PG_partition_row, AXISMELD_UL_partition_rows, AXISMELD_OT_object_partition)
+classes = (AXISMELD_PG_partition_row, AXISMELD_UL_partition_rows, OBJECT_OT_axismeld_object_partition)

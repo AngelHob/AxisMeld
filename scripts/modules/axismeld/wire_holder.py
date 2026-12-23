@@ -95,8 +95,8 @@ def _mask(obj, holder, steps, strength):
     return bins
 
 
-class AXISMELD_OT_wire_holder(bpy.types.Operator):
-    bl_idname = 'axismeld.wire_holder'
+class OBJECT_OT_axismeld_wire_holder(bpy.types.Operator):
+    bl_idname = 'object.axismeld_wire_holder'
     bl_label = 'Bake Static Curve Protection Mask'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -164,4 +164,4 @@ def _allowed(context):
 
 
 COMMAND_POLLS = {'deform.wire_holder': _allowed, 'deform.wire_holder.options': _allowed}
-classes = (AXISMELD_OT_wire_holder,)
+classes = (OBJECT_OT_axismeld_wire_holder,)

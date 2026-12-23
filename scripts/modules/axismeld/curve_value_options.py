@@ -52,8 +52,8 @@ def _capture(context, action):
             row.as_pointer(), row.type, records)
 
 
-class AXISMELD_OT_curve_value_options(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_value_options'
+class CURVE_OT_axismeld_curve_value_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_value_options'
     bl_label = 'Curve Point Value'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -104,4 +104,4 @@ class AXISMELD_OT_curve_value_options(bpy.types.Operator):
         return bpy.ops.curve.spline_weight_set('EXEC_DEFAULT', False, weight=value)
 
 
-classes = (AXISMELD_OT_curve_value_options,)
+classes = (CURVE_OT_axismeld_curve_value_options,)

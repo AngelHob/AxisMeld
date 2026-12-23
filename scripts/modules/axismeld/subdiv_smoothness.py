@@ -73,8 +73,8 @@ def _set_level(obj, mod, level):
         raise
 
 
-class AXISMELD_OT_subdiv_smoothness(bpy.types.Operator):
-    bl_idname = 'axismeld.subdiv_smoothness'
+class MESH_OT_axismeld_subdiv_smoothness(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_subdiv_smoothness'
     bl_label = 'Subdivision Preview Level'
     bl_options = {'INTERNAL', 'UNDO'}
 

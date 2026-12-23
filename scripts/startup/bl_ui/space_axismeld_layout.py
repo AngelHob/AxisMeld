@@ -69,15 +69,17 @@ def _next_interface_window():
     return .02 if _interface_pending else None
 
 
-def _open_maya_workspace(context):
+def _open_maya_workspace(context, *, fresh=False):
     # The native operator can also select a pre-existing project workspace.
     # Only the newly allocated layout needs initial display settings.
     from .space_outliner import init_maya_outliner
     existing = {w.session_uid for w in bpy.data.workspaces}
-    result = bpy.ops.workspace.axismeld_maya('EXEC_DEFAULT', False)
+    result = bpy.ops.workspace.axismeld_maya('EXEC_DEFAULT', False, fresh=fresh)
     if result == {'FINISHED'} and not context.preferences.view.use_axismeld_blender_ui:
         for workspace in bpy.data.workspaces:
             if workspace.session_uid not in existing and _tagged(workspace):
+                workspace['axismeld_layout_release'] = bpy.app.axismeld_version
+                workspace['axismeld_builtin'] = 'GENERAL'
                 for screen in workspace.screens:
                     for area in screen.areas:
                         init_maya_outliner(area.spaces.active)
@@ -175,8 +177,8 @@ def _retry_interface():
         print('AxisMeld: could not activate the requested workspace. Check window size and keymap.')
 
 
-class AXISMELD_OT_interface_mode(Operator):
-    bl_idname = 'axismeld.interface_mode'
+class WM_OT_axismeld_interface_mode(Operator):
+    bl_idname = 'wm.axismeld_interface_mode'
     bl_label = 'Interface'
     bl_options = {'INTERNAL'}
 
@@ -255,8 +257,8 @@ _GROUPS = (
 _TARGETS = {key: (en, zh, icon) for _, _, rows in _GROUPS for key, en, zh, icon in rows}
 
 
-class AXISMELD_OT_open_editor(Operator):
-    bl_idname = 'axismeld.open_editor'
+class SCREEN_OT_axismeld_open_editor(Operator):
+    bl_idname = 'screen.axismeld_open_editor'
     bl_label = 'Open Blender Editor'
     bl_options = {'INTERNAL'}
     editor: StringProperty(options={'SKIP_SAVE'})
@@ -334,7 +336,7 @@ def _editor(layout, context, key, *, icon_only=False, index=-1, appearance=None,
         caption = style.get('label') or _t(context, en, zh)
         if shelf_view == 'TEXT':
             icon = 'NONE'
-    op = layout.operator('axismeld.open_editor', text=caption,
+    op = layout.operator('screen.axismeld_open_editor', text=caption,
                          icon=icon, translate=False)
     op.editor, op.axismeld_shelf_index, op.axismeld_shelf_key = key, index, '@' + key
     if custom_tip:
@@ -389,7 +391,7 @@ class AXISMELD_MT_ui_elements(Menu):
             label = {'HIDE': ('Compact Interface', '精简界面'),
                      'RESTORE': ('Exit Compact Interface', '退出精简界面'),
                      'SHOW': ('Show All UI Elements', '显示全部界面元素')}[action]
-            op = self.layout.operator('axismeld.ui_elements', text=_t(context, *label), translate=False)
+            op = self.layout.operator('screen.axismeld_ui_elements', text=_t(context, *label), translate=False)
             op.action, op.compact_source = action, source
             self.layout.separator()
         if _top_menu_set(context) != 'BLENDER':
@@ -429,9 +431,9 @@ class AXISMELD_MT_native_ui(Menu):
         layout.operator('wm.search_menu', icon='VIEWZOOM')
 
 
-class AXISMELD_OT_rename_workspace(Operator):
+class WORKSPACE_OT_axismeld_rename_workspace(Operator):
     """Rename the workspace in this project, independently of saved layout profiles"""
-    bl_idname = 'axismeld.rename_workspace'
+    bl_idname = 'workspace.axismeld_rename_workspace'
     bl_label = 'Rename Workspace'
     bl_options = {'INTERNAL'}
 
@@ -459,7 +461,7 @@ def _workspace_menu(layout, context, *, extra=False):
     from .space_axismeld_workspaces import draw_menu
     draw_menu(layout, context, extra=extra)
     layout.operator('workspace.duplicate', icon='DUPLICATE', text=_t(context, 'Duplicate Workspace', '复制当前工作区'))
-    layout.operator('axismeld.rename_workspace', icon='GREASEPENCIL', translate=False,
+    layout.operator('workspace.axismeld_rename_workspace', icon='GREASEPENCIL', translate=False,
                     text=_t(context, 'Rename Workspace…', '重命名当前工作区…'))
 
 
@@ -477,8 +479,8 @@ class AXISMELD_MT_workspace_extras(Menu):
         _workspace_menu(self.layout, context, extra=True)
 
 
-class AXISMELD_OT_layout_lock(Operator):
-    bl_idname = 'axismeld.layout_lock'
+class WORKSPACE_OT_axismeld_layout_lock(Operator):
+    bl_idname = 'workspace.axismeld_layout_lock'
     bl_label = 'Lock Workspace Layout'
     bl_options = {'INTERNAL'}
 
@@ -503,8 +505,8 @@ class AXISMELD_OT_layout_lock(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_choose_workspace(Operator):
-    bl_idname = 'axismeld.choose_workspace'
+class WORKSPACE_OT_axismeld_choose_workspace(Operator):
+    bl_idname = 'workspace.axismeld_choose_workspace'
     bl_label = 'Switch Workspace'
     bl_options = {'INTERNAL'}
     name: StringProperty(options={'SKIP_SAVE'})
@@ -532,6 +534,14 @@ def _tool_route(source, key, index):
         with _view(source):
             ctx = bpy.context
             name = 'builtin.' + key
+            if index >= 0 and key == 'poly_build' and is_maya(ctx):
+                # Existing user shelves store the former Blender tool key for Quad Draw.
+                from axismeld import adapter, modeling_tool_entries
+                command = _SHELF_EDIT_TOOLS[key]
+                name = modeling_tool_entries.ENTRIES[command].tool
+                if ctx.mode == 'EDIT_MESH' and not adapter.available(
+                        ctx, command, cache=getattr(source, 'tool_cache', None))[0]:
+                    return None, ''
             item = paint_return.target(ctx, key) or item_from_id(ctx, 'VIEW_3D', name)
             if item or index < 0 or ctx.mode != 'OBJECT' or not is_maya(ctx):
                 return item, ''
@@ -672,8 +682,8 @@ def _double_click_hint(context, command):
     return _t(context, 'Double-click for Tool Settings', '双击显示工具设置')
 
 
-class AXISMELD_OT_shelf_action(Operator):
-    bl_idname = 'axismeld.shelf_action'
+class WM_OT_axismeld_shelf_action(Operator):
+    bl_idname = 'wm.axismeld_shelf_action'
     # description() already names the actual tool on these icon-only buttons.
     bl_label = ''
     bl_options = {'INTERNAL'}
@@ -758,7 +768,7 @@ class AXISMELD_OT_shelf_action(Operator):
             _, stamp = _toolbox_origin(context)
             if not stamp:
                 return {'CANCELLED'}
-            result = bpy.ops.axismeld.toolbox_search('INVOKE_DEFAULT', False, origin=stamp)
+            result = bpy.ops.wm.axismeld_toolbox_search('INVOKE_DEFAULT', False, origin=stamp)
             return {'FINISHED'} if 'INTERFACE' in result else result
         cad = key in cad_commands.ITEMS
         if cad and (self.axismeld_show_settings or self.recent or self.axismeld_placement_source):
@@ -837,12 +847,12 @@ class AXISMELD_OT_shelf_action(Operator):
                     if command_id:
                         from axismeld import adapter, shelf_mesh_entry
                         if command_id in shelf_mesh_entry.KEYS:
-                            return bpy.ops.axismeld.object_modeling_tool(
+                            return bpy.ops.object.axismeld_object_modeling_tool(
                                 'EXEC_DEFAULT', True, command=command_id, target_uid='')
                         return adapter.run(bpy.context, command_id)
                 if not self.recent and key in paint_return.KEYS and paint_return.active(bpy.context):
                     return paint_return.switch(bpy.context, paint_return.KEYS[key], self)
-                name = self.recent or 'builtin.' + key
+                name = self.recent or (item.idname if key == 'poly_build' else 'builtin.' + key)
                 if self.axismeld_show_settings and self.axismeld_toolbox_button:
                     active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
                     if active and active.idname == name:
@@ -899,7 +909,8 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
             icon = {'icon': _TOOLS[key][2]}
         if toolbox_items is None:
             active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
-            depressed = active is not None and active.idname == 'builtin.' + key
+            name = item.idname if item and key == 'poly_build' else 'builtin.' + key
+            depressed = active is not None and active.idname == name
         else:
             depressed = toolbox_active == 'builtin.' + key
         if depressed and key in paint_return.KEYS and source:
@@ -973,11 +984,11 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         icon = {}
     from axismeld.toolbox_tools import SELECT_KEYS
     if primary and key in SELECT_KEYS and toolbox_items is not None and toolbox_stamp:
-        op = cell.operator_menu_hold('axismeld.shelf_action', menu='AXISMELD_MT_toolbox_group',
+        op = cell.operator_menu_hold('wm.axismeld_shelf_action', menu='AXISMELD_MT_toolbox_group',
                                      text=caption, translate=False, depress=depressed, **icon)
         op.toolbox_source = toolbox_stamp
     else:
-        op = cell.operator('axismeld.shelf_action', text=caption, translate=False, depress=depressed, **icon)
+        op = cell.operator('wm.axismeld_shelf_action', text=caption, translate=False, depress=depressed, **icon)
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
     op.axismeld_toolbox_button = primary
     if unavailable:
@@ -1060,9 +1071,9 @@ def _mode_button(layout, item, active, stamp, *, grouped=False, menu=False):
             if item.icon else {'icon': 'TOOL_SETTINGS'})
     args = dict(text=caption if menu else '', translate=False, depress=name == active, **icon)
     if grouped:
-        op = cell.operator_menu_hold('axismeld.shelf_action', menu='AXISMELD_MT_toolbox_group', **args)
+        op = cell.operator_menu_hold('wm.axismeld_shelf_action', menu='AXISMELD_MT_toolbox_group', **args)
     else:
-        op = cell.operator('axismeld.shelf_action', **args)
+        op = cell.operator('wm.axismeld_shelf_action', **args)
     op.toolbox_id, op.toolbox_source, op.toolbox_label = name, stamp, caption
     op.axismeld_toolbox_button = True
     if not menu and key:
@@ -1175,8 +1186,8 @@ def _status_hidden(workspace):
     return set(value.split()) - {'pick_mask'} if isinstance(value, str) else _STATUS_DEFAULT_HIDDEN.copy()
 
 
-class AXISMELD_OT_status_button(Operator):
-    bl_idname = 'axismeld.status_button'
+class WM_OT_axismeld_status_button(Operator):
+    bl_idname = 'wm.axismeld_status_button'
     bl_label = 'Status Line Buttons'
     bl_options = {'INTERNAL'}
     key: StringProperty(options={'SKIP_SAVE'})
@@ -1260,8 +1271,8 @@ def _status_live_rows(context, source):
         return tuple((str((origin, registration, key)), key, name) for key, name in recent)
 
 
-class AXISMELD_OT_status_live(Operator):
-    bl_idname = 'axismeld.status_live'
+class VIEW3D_OT_axismeld_status_live(Operator):
+    bl_idname = 'view3d.axismeld_status_live'
     bl_label = 'Live Surface'
     bl_options = {'INTERNAL'}
     identity: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -1297,7 +1308,7 @@ def _status_live_menu(layout, context):
                 layout.label(text=_t(context, 'Recent Move Snap Targets', '最近的移动吸附目标'),
                              translate=False)
                 heading = False
-            layout.operator('axismeld.status_live', text=name, translate=False,
+            layout.operator('view3d.axismeld_status_live', text=name, translate=False,
                             icon='MESH_DATA').identity = identity
             continue
         clear = key[0] == 0
@@ -1308,7 +1319,7 @@ def _status_live_menu(layout, context):
         layout.label(text=label, translate=False, icon='MESH_DATA')
         text = (_t(context, 'Clear Live Surface', '取消激活参考曲面') if clear else
                 _t(context, 'Make Active Mesh Live', '激活当前网格作为参考曲面'))
-        layout.operator('axismeld.status_live', text=text, translate=False).identity = identity
+        layout.operator('view3d.axismeld_status_live', text=text, translate=False).identity = identity
 
 
 def _status_render_menu(layout, context):
@@ -1336,7 +1347,7 @@ def _status_options(layout, context, index):
         if status_snap.NATIVE in hidden:
             buttons = status_snap.BUTTONS
     for key, en, zh in buttons:
-        layout.operator('axismeld.status_button', text=_t(context, en, zh), translate=False,
+        layout.operator('wm.axismeld_status_button', text=_t(context, en, zh), translate=False,
                         icon='CHECKBOX_DEHLT' if key in hidden else 'CHECKBOX_HLT').key = key
     if index == 3:
         _status_live_menu(layout, context)
@@ -1361,9 +1372,9 @@ class AXISMELD_MT_status_buttons(Menu):
             self.layout.menu('AXISMELD_MT_status_buttons_' + str(index), text=_t(context, en, zh),
                              translate=False)
         self.layout.separator()
-        self.layout.operator('axismeld.status_button', text=_t(context, 'Show All Buttons', '显示全部按钮'),
+        self.layout.operator('wm.axismeld_status_button', text=_t(context, 'Show All Buttons', '显示全部按钮'),
                              icon='HIDE_OFF', translate=False).key = 'SHOW_ALL'
-        self.layout.operator('axismeld.status_button', text=_t(context, 'Reset to Compact Layout', '恢复精简布局'),
+        self.layout.operator('wm.axismeld_status_button', text=_t(context, 'Reset to Compact Layout', '恢复精简布局'),
                              icon='FILE_REFRESH', translate=False).key = 'RESET'
 
 
@@ -1400,8 +1411,8 @@ def _toolbox_catalog(ctx):
     return tuple(tools.items())
 
 
-class AXISMELD_OT_toolbox_search(Operator):
-    bl_idname = 'axismeld.toolbox_search'
+class WM_OT_axismeld_toolbox_search(Operator):
+    bl_idname = 'wm.axismeld_toolbox_search'
     bl_label = 'Search Tools in Current Mode'
     bl_options = {'INTERNAL'}
     bl_property = 'choice'
@@ -1482,8 +1493,8 @@ def _toolbox_settings(context, key, *, request=None):
         return identity if ok else ''
 
 
-class AXISMELD_OT_toolbox_settings(Operator):
-    bl_idname = 'axismeld.toolbox_settings'
+class WM_OT_axismeld_toolbox_settings(Operator):
+    bl_idname = 'wm.axismeld_toolbox_settings'
     bl_label = 'Show Tool Settings'
     bl_options = {'INTERNAL'}
     key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -1510,7 +1521,7 @@ def _status_context(self, context):
         row.enabled = bool(token)
         label = (_t(context, 'Show Tool Settings', '显示工具设置') if token else
                  _t(context, 'Tool Settings (Active Tool Only)', '工具设置（仅限当前工具）'))
-        op = row.operator('axismeld.toolbox_settings', text=label, translate=False, icon='TOOL_SETTINGS')
+        op = row.operator('wm.axismeld_toolbox_settings', text=label, translate=False, icon='TOOL_SETTINGS')
         op.key, op.source = key, token
     if is_maya(context):
         from . import space_axismeld_shelf as shelf
@@ -1537,12 +1548,12 @@ def _status_context(self, context):
             search = self.layout.row()
             search.enabled = bool(stamp)
             search.operator_context = 'INVOKE_DEFAULT'
-            search.operator('axismeld.toolbox_search', icon='VIEWZOOM', translate=False,
+            search.operator('wm.axismeld_toolbox_search', icon='VIEWZOOM', translate=False,
                             text=_t(context, 'Search Tools in Current Mode…', '查找当前模式工具…')).origin = stamp
         row = self.layout.row()
         row.enabled = not shelf._problem and len(shelf.pages()[tab]) < shelf.shelf_config.MAX_ITEMS
         label = _t(context, 'Add to Shelf', '添加到工具架') + ' · ' + shelf._title(context, tab)
-        op = row.operator('axismeld.shelf_drop', text=label, translate=False, icon='ADD')
+        op = row.operator('wm.axismeld_shelf_drop', text=label, translate=False, icon='ADD')
         op.key, op.route, op.destination = add_key, 'add', tab
         op.drag_token = shelf._drag_token(tab)
         shelf.shelf_marking.draw_toolbox(self.layout, context, add_key)
@@ -1562,8 +1573,8 @@ def _status_context(self, context):
                 break
 
 
-class AXISMELD_OT_status_group(Operator):
-    bl_idname = 'axismeld.status_group'
+class WM_OT_axismeld_status_group(Operator):
+    bl_idname = 'wm.axismeld_status_group'
     bl_label = 'Status Line'
     bl_options = {'INTERNAL'}
     index: bpy.props.IntProperty(options={'SKIP_SAVE'}, min=0, max=len(_STATUS_GROUPS) - 1)
@@ -1599,7 +1610,7 @@ def _status_group(row, context, index, visible):
     handle.ui_units_x = 0.85
     handle.context_string_set('axismeld_status_group', str(index))
     handle.context_string_set('axismeld_help', _t(context, *_STATUS_GROUPS[index]))
-    op = handle.operator('axismeld.status_group', text='', icon='TRIA_RIGHT' if closed else 'TRIA_DOWN')
+    op = handle.operator('wm.axismeld_status_group', text='', icon='TRIA_RIGHT' if closed else 'TRIA_DOWN')
     op.index = index
     return not closed
 
@@ -1628,8 +1639,8 @@ class AXISMELD_MT_menu_set(Menu):
 
 
 
-class AXISMELD_OT_maya_layout(Operator):
-    bl_idname = 'axismeld.maya_layout'
+class WORKSPACE_OT_axismeld_maya_layout(Operator):
+    bl_idname = 'workspace.axismeld_maya_layout'
     bl_label = 'Maya General'
     bl_description = 'Open the General workspace without changing your current layout'
 
@@ -1645,7 +1656,7 @@ class AXISMELD_OT_maya_layout(Operator):
 def draw_entry(layout, context, *, compact=False):
     if (not context.preferences.view.use_axismeld_blender_ui and bar.enabled(context) and
             context.window and not context.window.parent and not is_maya(context)):
-        layout.operator('axismeld.maya_layout', icon='WORKSPACE',
+        layout.operator('workspace.axismeld_maya_layout', icon='WORKSPACE',
                         text='Maya' if compact else _t(context, 'Maya General', 'Maya 常规工作区'))
 
 
@@ -1761,7 +1772,7 @@ def draw_topbar(layout, context):
         work.menu('AXISMELD_MT_general_workspace', text=_label(context, context.workspace),
                   translate=False)
         locked = context.workspace.get('axismeld_layout_locked') == 1
-        layout.operator('axismeld.layout_lock', text='', icon='LOCKED' if locked else 'UNLOCKED', depress=locked)
+        layout.operator('workspace.axismeld_layout_lock', text='', icon='LOCKED' if locked else 'UNLOCKED', depress=locked)
         return
     if slot == 0:
         layout.menu('AXISMELD_MT_native_ui', icon='MENU_PANEL', text='')
@@ -1796,8 +1807,8 @@ class VIEW3D_MT_axismeld_renderer(Menu):
         self.layout.menu('TOPBAR_MT_render')
 
 
-class AXISMELD_OT_status_search(Operator):
-    bl_idname = 'axismeld.status_search'
+class WM_OT_axismeld_status_search(Operator):
+    bl_idname = 'wm.axismeld_status_search'
     bl_label = 'Search Commands'
     bl_options = {'INTERNAL'}
 
@@ -1970,7 +1981,7 @@ def _control_setting(layout, context, action, en, zh):
     checked = bool(getattr(_setting_owner(context, owner), attribute, False))
     row = layout.row()
     row.enabled = _setting_available(context, action)
-    row.operator('axismeld.m3_setting', text=_t(context, en, zh), translate=False,
+    row.operator('object.axismeld_m3_setting', text=_t(context, en, zh), translate=False,
                  icon='CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT').action = action
     return checked
 
@@ -2009,9 +2020,9 @@ class AXISMELD_MT_control_points(Menu):
         choices = layout.column()
         choices.enabled = visible
         if domain == 'SURFACE':
-            choices.operator('axismeld.m3_surface_hull', text=_t(context, 'Hull Row / Column…', '选控制行或列…'),
+            choices.operator('view3d.axismeld_m3_surface_hull', text=_t(context, 'Hull Row / Column…', '选控制行或列…'),
                              translate=False)
-            choices.operator('axismeld.m3_surface_border', text=_t(context, 'Control Point Borders…', '选择控制点边界…'),
+            choices.operator('view3d.axismeld_m3_surface_border', text=_t(context, 'Control Point Borders…', '选择控制点边界…'),
                              translate=False).show_options = True
         choices.menu('VIEW3D_MT_select_edit_' + domain.lower(),
                      text=_t(context, 'Select Points', '选择控制点'), translate=False)
@@ -2071,11 +2082,11 @@ def unregister_props():
 
 classes = (
     AXISMELD_MT_control_points,
-    AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, *command.classes, AXISMELD_OT_rename_workspace,
-    AXISMELD_OT_toolbox_settings, AXISMELD_OT_toolbox_search, AXISMELD_OT_status_live,
-    *masks.classes, *status_snap.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
+    WM_OT_axismeld_interface_mode, WM_OT_axismeld_status_search, *command.classes, WORKSPACE_OT_axismeld_rename_workspace,
+    WM_OT_axismeld_toolbox_settings, WM_OT_axismeld_toolbox_search, VIEW3D_OT_axismeld_status_live,
+    *masks.classes, *status_snap.classes, WM_OT_axismeld_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
-    AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,
+    WM_OT_axismeld_status_group, WORKSPACE_OT_axismeld_layout_lock, SCREEN_OT_axismeld_open_editor, WORKSPACE_OT_axismeld_choose_workspace, WORKSPACE_OT_axismeld_maya_layout, WM_OT_axismeld_shelf_action,
     AXISMELD_MT_window_files,
     *(_group(i) for i in range(len(_GROUPS))),
     AXISMELD_MT_editors, AXISMELD_MT_ui_elements, AXISMELD_MT_native_ui, AXISMELD_MT_general_workspace, AXISMELD_MT_workspace_extras,

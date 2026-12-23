@@ -39,13 +39,13 @@ def draw_option(cell, context, target):
         return False
     cell.enabled = ws._route_allowed(context, 'PRESET')
     cell.operator_context = 'INVOKE_DEFAULT'
-    op = cell.operator('axismeld.workspace_menu_link', text='', icon='PREFERENCES')
+    op = cell.operator('workspace.axismeld_workspace_menu_link', text='', icon='PREFERENCES')
     op.target, op.source = target, _stamp(context, target)
     return True
 
 
-class AXISMELD_OT_workspace_menu_link(bpy.types.Operator):
-    bl_idname = 'axismeld.workspace_menu_link'
+class WORKSPACE_OT_axismeld_workspace_menu_link(bpy.types.Operator):
+    bl_idname = 'workspace.axismeld_workspace_menu_link'
     bl_label = 'Menu Set (This Session)'
     bl_options = {'INTERNAL'}
 
@@ -99,4 +99,4 @@ class AXISMELD_OT_workspace_menu_link(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_workspace_menu_link,)
+classes = (WORKSPACE_OT_axismeld_workspace_menu_link,)

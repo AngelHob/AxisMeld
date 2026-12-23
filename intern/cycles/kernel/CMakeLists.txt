@@ -464,3 +464,31 @@ if(NOT WITH_CYCLES_PARALLEL_DEVICE_KERNEL_BUILD)
   cycles_add_gpu_kernel_dependencies(cycles_kernel_oneapi)
   cycles_add_gpu_kernel_dependencies(cycles_kernel_cpu)
 endif()
+
+# AxisMeld may compile device-only kernels in a separate Windows SDK environment.
+# Enumerate every output so a missing binary fails cmake --install.
+if(AXISMELD_CYCLES_PREBUILT_DIR)
+  if(NOT WIN32 OR NOT WITH_CYCLES_DEVICE_CUDA OR NOT WITH_CYCLES_DEVICE_OPTIX OR
+     NOT WITH_CYCLES_DEVICE_HIP OR NOT WITH_CYCLES_DEVICE_ONEAPI OR NOT WITH_CYCLES_OSL OR
+     WITH_CYCLES_CUDA_BINARIES OR WITH_CYCLES_HIP_BINARIES)
+    message(FATAL_ERROR "Expected Windows CUDA, OptiX, HIP, oneAPI and OSL with external kernels")
+  endif()
+  set(_axis_files "")
+  foreach(_arch IN LISTS CYCLES_CUDA_BINARIES_ARCH)
+    if(_arch MATCHES "^compute_")
+      list(APPEND _axis_files "kernel_${_arch}.ptx.zst")
+    else()
+      list(APPEND _axis_files "kernel_${_arch}.cubin.zst")
+    endif()
+  endforeach()
+  foreach(_arch IN LISTS CYCLES_HIP_BINARIES_ARCH)
+    list(APPEND _axis_files "kernel_${_arch}.fatbin.zst")
+  endforeach()
+  foreach(_name optix optix_mnee optix_shader_raytrace optix_osl optix_osl_shader_raytrace
+          optix_osl_mnee optix_osl_shadow optix_osl_shadow_curve optix_osl_volume
+          optix_osl_camera optix_osl_services)
+    list(APPEND _axis_files "kernel_${_name}.ptx.zst")
+  endforeach()
+  delayed_install("${AXISMELD_CYCLES_PREBUILT_DIR}" "${_axis_files}" "${CYCLES_INSTALL_PATH}/lib")
+  unset(_axis_files)
+endif()

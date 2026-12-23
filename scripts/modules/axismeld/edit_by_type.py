@@ -244,7 +244,7 @@ def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
     import bpy
-    return bpy.ops.axismeld.edit_by_type('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_edit_by_type('INVOKE_DEFAULT', True, command=command)
 
 
 def hotbox(context, command):

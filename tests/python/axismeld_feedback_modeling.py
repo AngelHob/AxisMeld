@@ -20,7 +20,7 @@ NO = {'CANCELLED'}
 
 
 def smooth():
-    display = bpy.ops.axismeld.smooth_display
+    display = bpy.ops.view3d.axismeld_smooth_display
     bpy.ops.mesh.primitive_cube_add()
     obj = ctx.object
     user = obj.modifiers.new('AxisMeld Preview User', 'SUBSURF')
@@ -43,7 +43,7 @@ def smooth():
             assert mod.levels == level and not mod.show_render
         if edit:
             bpy.ops.object.mode_set(mode='OBJECT')
-    assert bpy.ops.axismeld.subdiv_smoothness(level=3) == OK
+    assert bpy.ops.mesh.axismeld_subdiv_smoothness(level=3) == OK
     assert display(mode='BASE') == OK
     mod.levels = 0
     assert display(mode='SMOOTH') == NO and not mod.show_viewport
@@ -138,7 +138,7 @@ def cylinder(indices, scale):
     op = SimpleNamespace(_source=source, **components._DEFAULTS)
     op.z = .25
     components._face_gizmo(ctx, len(faces))
-    assert components.AXISMELD_OT_transform_components.execute(op, ctx) == OK
+    assert components.TRANSFORM_OT_axismeld_transform_components.execute(op, ctx) == OK
     assert initial == state()
     assert topology == [tuple(f.verts) for f in bm.faces]
     for v, pos in before.items():
@@ -173,7 +173,7 @@ with ctx.temp_override(area=area, region=region):
         for selection in ((0,), (3,), (0, 6), (0, 1)):
             cylinder(selection, scaling)
     bpy.ops.mesh.primitive_cube_add()
-    assert bpy.ops.axismeld.smooth_display(mode='SMOOTH') == OK
+    assert bpy.ops.view3d.axismeld_smooth_display(mode='SMOOTH') == OK
     obj = ctx.object
     obj.modifiers[0].levels = 3
     assert preview._owns(obj, obj.modifiers[0])

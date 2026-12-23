@@ -135,7 +135,7 @@ def target(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.clear_collection_assets('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_clear_collection_assets('INVOKE_DEFAULT', True, command=command)
 
 
 def _clear(op, context, items):
@@ -161,8 +161,8 @@ def _clear(op, context, items):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_clear_collection_assets(bpy.types.Operator):
-    bl_idname = 'axismeld.clear_collection_assets'
+class OBJECT_OT_axismeld_clear_collection_assets(bpy.types.Operator):
+    bl_idname = 'object.axismeld_clear_collection_assets'
     bl_label = 'Clear Collection Asset Marks'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -229,4 +229,4 @@ class AXISMELD_OT_clear_collection_assets(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_clear_collection_assets,)
+classes = (OBJECT_OT_axismeld_clear_collection_assets,)

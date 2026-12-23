@@ -180,8 +180,8 @@ def _publish(context, target, curves, through, stamp):
                 bpy.data.meshes.remove(mesh, do_unlink=False)
 
 
-class AXISMELD_OT_split_projected_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.split_projected_copy'
+class CURVE_OT_axismeld_split_projected_copy(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_split_projected_copy'
     bl_label = 'Split Mesh with Projected Curve on Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -239,4 +239,4 @@ class AXISMELD_OT_split_projected_copy(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_split_projected_copy,)
+classes = (CURVE_OT_axismeld_split_projected_copy,)

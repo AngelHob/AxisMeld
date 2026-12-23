@@ -225,8 +225,8 @@ def _hooks():
             (handlers.undo_pre, _invalidate), (handlers.redo_pre, _invalidate))
 
 
-class AXISMELD_OT_surface_origin(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_origin'
+class CURVE_OT_axismeld_surface_origin(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_origin'
     bl_label = 'Surface Origin Curves'
     bl_options = {'INTERNAL'}
 
@@ -254,8 +254,8 @@ class AXISMELD_OT_surface_origin(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_surface_points(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_points'
+class CURVE_OT_axismeld_surface_points(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_points'
     bl_label = 'NURBS Surface Points'
     bl_options = {'INTERNAL'}
 
@@ -285,4 +285,4 @@ class AXISMELD_OT_surface_points(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_surface_origin, AXISMELD_OT_surface_points)
+classes = (CURVE_OT_axismeld_surface_origin, CURVE_OT_axismeld_surface_points)

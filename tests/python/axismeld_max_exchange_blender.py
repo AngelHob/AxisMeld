@@ -72,7 +72,7 @@ def call(op, path, *, reject=False, **options):
     result = op('EXEC_DEFAULT', filepath=str(path), transfer='FBX', **options)
     expected = {'CANCELLED'} if reject else {'FINISHED'}
     assert result == expected, (path, result, expected)
-    if reject or op.idname() == 'AXISMELD_OT_export_max':
+    if reject or op.idname() == 'EXPORT_SCENE_OT_axismeld_export_max':
         assert state() == before, (path, before, state())
 
 
@@ -155,8 +155,8 @@ def main():
     folder = Path(output).resolve()
     folder.mkdir(parents=True, exist_ok=False)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    export = bpy.ops.axismeld.export_max
-    load = bpy.ops.axismeld.import_max
+    export = bpy.ops.export_scene.axismeld_export_max
+    load = bpy.ops.import_scene.axismeld_import_max
     assert export.poll() and load.poll(), "Check AXISMELD_3DSMAX and Object Mode"
     make_scene()
     expected = sample_scene()

@@ -43,8 +43,8 @@ def _subject(context):
     return obj.session_uid, obj.data.session_uid, ('VERT', 'EDGE', 'FACE')[mode.index(True)]
 
 
-class AXISMELD_OT_cleanup_selection(Operator):
-    bl_idname = 'axismeld.cleanup_selection'
+class MESH_OT_axismeld_cleanup_selection(Operator):
+    bl_idname = 'mesh.axismeld_cleanup_selection'
     bl_label = 'Select Problem Components'
     bl_options = {'UNDO'}
 
@@ -114,4 +114,4 @@ class AXISMELD_OT_cleanup_selection(Operator):
         return result
 
 
-classes = (AXISMELD_OT_cleanup_selection,)
+classes = (MESH_OT_axismeld_cleanup_selection,)

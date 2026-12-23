@@ -394,8 +394,8 @@ def _publish(op, context, sources):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_surface_solid(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_solid'
+class CURVE_OT_axismeld_surface_solid(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_solid'
     bl_label = 'Surface Boolean as Mesh'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -463,4 +463,4 @@ def _can(context):
 
 COMMAND_POLLS = {'surface.boolean_' + action + suffix: _can
                  for action in ('union', 'difference', 'intersection') for suffix in ('', '.options')}
-classes = (AXISMELD_OT_surface_solid,)
+classes = (CURVE_OT_axismeld_surface_solid,)

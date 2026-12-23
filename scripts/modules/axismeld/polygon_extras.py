@@ -202,8 +202,8 @@ def _link(context, bm, name, *, guide=False, transform=None):
         raise
 
 
-class AXISMELD_OT_m3_polygon_extra(Operator):
-    bl_idname = 'axismeld.m3_polygon_extra'
+class MESH_OT_axismeld_m3_polygon_extra(Operator):
+    bl_idname = 'mesh.axismeld_m3_polygon_extra'
     bl_label = 'Create Polygon Primitive'
     bl_options = {'REGISTER', 'UNDO'}
 

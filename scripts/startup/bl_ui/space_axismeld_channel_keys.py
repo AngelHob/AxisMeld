@@ -62,7 +62,7 @@ class VIEW3D_MT_axismeld_channel_keys(bpy.types.Menu):
                 self.layout.separator()
             row = self.layout.row()
             row.enabled = action != 'PASTE' or keys.has_clip()
-            operator = 'axismeld.channel_key_copy' if action == 'COPY' else 'axismeld.channel_key_edit'
+            operator = 'anim.axismeld_channel_key_copy' if action == 'COPY' else 'anim.axismeld_channel_key_edit'
             op = row.operator(operator, text=text(context, en, zh), icon=icon, translate=False)
             op.mask, op.source = int(raw), source
             if action != 'COPY':
@@ -87,8 +87,8 @@ def _get(operator, context, operation, *, connect=True):
     return None
 
 
-class AXISMELD_OT_channel_key_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.channel_key_copy'
+class ANIM_OT_axismeld_channel_key_copy(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_channel_key_copy'
     bl_label = 'Copy Channel Keys'
     bl_options = {'INTERNAL'}
 
@@ -112,8 +112,8 @@ def _axis_name(context, field):
     return text(context, *names[path]) + ' ' + 'XYZ'[axis]
 
 
-class AXISMELD_OT_channel_key_edit(bpy.types.Operator):
-    bl_idname = 'axismeld.channel_key_edit'
+class ANIM_OT_axismeld_channel_key_edit(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_channel_key_edit'
     bl_label = 'Edit Channel Keys'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -193,4 +193,4 @@ class AXISMELD_OT_channel_key_edit(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_channel_key_copy, AXISMELD_OT_channel_key_edit, VIEW3D_MT_axismeld_channel_keys)
+classes = (ANIM_OT_axismeld_channel_key_copy, ANIM_OT_axismeld_channel_key_edit, VIEW3D_MT_axismeld_channel_keys)

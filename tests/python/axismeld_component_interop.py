@@ -108,10 +108,10 @@ def exercise(expected=None):
             item.select_set(True)
             bm.select_flush_mode()
             bmesh.update_edit_mesh(C.edit_object.data, destructive=False, loop_triangles=False)
-            assert bpy.ops.axismeld.component_set(action='CREATE', name=name, source=source) == {'FINISHED'}
+            assert bpy.ops.mesh.axismeld_component_set(action='CREATE', name=name, source=source) == {'FINISHED'}
         else:
             token, = [key for key, label, kind in expected if label == name and kind == domain]
-            assert bpy.ops.axismeld.component_set(action='SELECT', token=token, source=source) == {'FINISHED'}
+            assert bpy.ops.mesh.axismeld_component_set(action='SELECT', token=token, source=source) == {'FINISHED'}
             assert tuple(C.tool_settings.mesh_select_mode) == mask
             bm = bmesh.from_edit_mesh(C.edit_object.data)
             item, = [item for item in (bm.verts, bm.edges, bm.faces)[index] if item.select]

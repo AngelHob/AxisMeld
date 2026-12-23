@@ -39,5 +39,5 @@ def run(context, command):
         return {'CANCELLED'}
     import bpy
     if command == SET_PROJECT:
-        return bpy.ops.axismeld.set_project_folder('INVOKE_DEFAULT', False)
+        return bpy.ops.wm.axismeld_set_project_folder('INVOKE_DEFAULT', False)
     return bpy.ops.screen.project_settings_show('EXEC_DEFAULT', False)

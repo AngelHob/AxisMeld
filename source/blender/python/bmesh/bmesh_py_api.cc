@@ -12,6 +12,8 @@
 
 #include "bmesh.hh"
 
+#include "bmesh_py_axismeld_kernels.hh"
+#include "bmesh_py_axismeld_order.hh"
 #include "bmesh_py_types.hh"
 #include "bmesh_py_types_customdata.hh"
 #include "bmesh_py_types_meshdata.hh"
@@ -222,6 +224,10 @@ PyObject *BPyInit_bmesh()
   BPy_BM_init_types_meshdata();
 
   mod = PyModule_Create(&BPy_BM_module_def);
+  if (!mod || BPy_axismeld_add_kernels(mod) < 0 || BPy_axismeld_add_order_warp(mod) < 0) {
+    Py_XDECREF(mod);
+    return nullptr;
+  }
 
   /* bmesh.types */
   PyModule_AddObject(mod, "types", (submodule = BPyInit_bmesh_types()));

@@ -13,7 +13,7 @@ OPTIONS = {
 }
 
 SPECS = tuple(
-    op(key, label, 'Deform', 'axismeld.hook_weight_options', modes=modes,
+    op(key, label, 'Deform', 'object.axismeld_hook_weight_options', modes=modes,
        section=('Membership and Hooks',), kwargs={'command': key}, invoke=True, replayable=False,
        maya=(OPTIONS[key][2] + 'Options',), difference=hint,
        source='scripts/modules/axismeld/hook_weight_options.py')

@@ -125,7 +125,7 @@ def editor(kind):
 
 def apply(action, target='', name=''):
     with C.temp_override(window=main()):
-        result = bpy.ops.axismeld.workspace_profile('EXEC_DEFAULT', False, action=action,
+        result = bpy.ops.workspace.axismeld_workspace_profile('EXEC_DEFAULT', False, action=action,
                                                      target=target, name=name)
         assert result == {'FINISHED'}, (action, target, result)
     yield from wait()
@@ -227,7 +227,7 @@ def check_native():
     assert C.preferences.view.use_axismeld_blender_ui
     assert C.window_manager.keyconfigs.active.name == 'Blender'
     assert not ui._tagged(main().workspace) and len(C.window_manager.windows) == 1
-    assert not bpy.ops.axismeld.workspace_profile.poll()
+    assert not bpy.ops.workspace.axismeld_workspace_profile.poll()
 
 
 def failed_open():
@@ -330,7 +330,7 @@ def suite():
         yield from wait()
         prefs, = (w for w in C.window_manager.windows if w.screen.is_temporary)
         with C.temp_override(window=prefs, area=prefs.screen.areas[0]):
-            assert bpy.ops.axismeld.interface_mode(native=True) == {'FINISHED'}
+            assert bpy.ops.wm.axismeld_interface_mode(native=True) == {'FINISHED'}
         yield from wait()
         with C.temp_override(window=prefs):
             assert bpy.ops.wm.save_userpref() == {'FINISHED'}

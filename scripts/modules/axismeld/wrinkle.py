@@ -228,8 +228,8 @@ def _create(ctx, base, guide, size, coords, width, depth):
         raise
 
 
-class AXISMELD_OT_wrinkle(bpy.types.Operator):
-    bl_idname = 'axismeld.wrinkle'
+class OBJECT_OT_axismeld_wrinkle(bpy.types.Operator):
+    bl_idname = 'object.axismeld_wrinkle'
     bl_label = 'Create Wrinkle Copy Along Curve'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -305,4 +305,4 @@ class AXISMELD_OT_wrinkle(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in (KEY, OPTIONS)}
-classes = (AXISMELD_OT_wrinkle,)
+classes = (OBJECT_OT_axismeld_wrinkle,)

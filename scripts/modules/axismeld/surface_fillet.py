@@ -72,8 +72,8 @@ def _read(context):
     return sources, stamp, (width / factor), ((start, end), a, b, factor, weight, eps)
 
 
-class AXISMELD_OT_surface_circular_fillet(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_circular_fillet'
+class CURVE_OT_axismeld_surface_circular_fillet(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_circular_fillet'
     bl_label = 'Circular Fillet Between Rectangular Surfaces'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -148,4 +148,4 @@ class AXISMELD_OT_surface_circular_fillet(bpy.types.Operator):
                                        'Circular Fillet', v_order=2)
 
 
-classes = (AXISMELD_OT_surface_circular_fillet,)
+classes = (CURVE_OT_axismeld_surface_circular_fillet,)

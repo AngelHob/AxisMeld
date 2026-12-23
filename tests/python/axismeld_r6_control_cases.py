@@ -19,7 +19,7 @@ def _setup(api, row):
         assert obj and obj.type == 'MESH' and len(ctx.selected_objects) == 1
         assert bpy.ops.wm.tool_set_by_id(name='builtin.select_box') == {'FINISHED'}
         token = dock._channel_token(ctx)
-        assert bpy.ops.axismeld.select_channel('INVOKE_DEFAULT', False, token=token, row=row) == {'FINISHED'}
+        assert bpy.ops.ui.axismeld_select_channel('INVOKE_DEFAULT', False, token=token, row=row) == {'FINISHED'}
         assert dock._scrub_source(ctx) == token
         return obj, token
 

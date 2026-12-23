@@ -202,7 +202,7 @@ TEST(hotbox_model, SetLaunchersAreExactAndCloseBeforeDispatch)
     EXPECT_TRUE(hotbox_command_closes(command));
   }
   for (const char *command : {"sets", "sets.quick_select.group", "sets.quick_create.extra",
-                              "sets.editor.extra", "axismeld.set_editor", "pose.selection_set_select"}) {
+                              "sets.editor.extra", "object.axismeld_set_editor", "pose.selection_set_select"}) {
     out.generation = 99;
     EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf(command)), out, error)) << command;
     EXPECT_EQ(out.generation, 99);

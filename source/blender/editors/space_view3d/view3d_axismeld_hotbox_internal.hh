@@ -22,6 +22,15 @@ struct HotboxVisual {
   std::vector<std::string> companion_path;
   RadialCenters radial_centers;
   std::unordered_map<std::string, int> scroll_offsets;
+  // Immutable display values for this measured snapshot. Kept by value because
+  // menu roots can move when posting a popup or replacing a companion.
+  struct Display {
+    std::string label, compact, command;
+    MenuKind kind;
+    int icon, state_icon;
+    bool enabled, state_column;
+  };
+  std::unordered_map<std::string, Display> display;
   std::unordered_map<std::string, float> label_widths;
   std::unordered_map<std::string, std::string> command_shortcuts;
   MenuLayout menu_layout;
@@ -51,10 +60,7 @@ struct HotboxVisual {
   float press_position[2] = {0, 0};
   float pointer_position[2] = {0, 0};
   float scale = 1;
-  MenuBounds safe_bounds;
-  // Optional larger drawing surface, expressed in the same source-region coordinates.
-  // Input and command context always remain owned by that source region.
-  MenuBounds overflow_bounds = {0, 0, 0, 0};
+  MenuBounds safe_bounds;  // Window surface in logical coordinates of the source region.
 };
 /* An active native operation can own a minimal, visual-only background menu.
  * No nested handler and no command string leave this interface. */
@@ -84,7 +90,8 @@ std::string axismeld_hotbox_refresh(bContext *C,
                                      bool component_rmb = false,
                                      unsigned int control_uid = 0,
                                      const char *personal_menu = nullptr,
-                                     const char *modeling_menu = nullptr);
+                                     const char *modeling_menu = nullptr,
+                                     const char *requested_page = nullptr);
 /* A lookup only returns a candidate. Resolve it against the live title before dispatch. */
 bool axismeld_hotbox_history(bContext *C,
                              const char *title,

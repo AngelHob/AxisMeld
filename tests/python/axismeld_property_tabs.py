@@ -112,7 +112,7 @@ def click(win, index):
 def choose(win, page):
     with override(win):
         token = dock._attribute_token(ctx)
-        assert bpy.ops.axismeld.attribute_tab(page=page, token=token) == {'FINISHED'}
+        assert bpy.ops.ui.axismeld_attribute_tab(page=page, token=token) == {'FINISHED'}
     yield from settle()
 
 
@@ -201,7 +201,7 @@ def suite():
     yield from settle(8)
     assert not dock.is_maya(ctx)
     with ctx.temp_override(window=win):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(16)
     assert dock._current(view(win)) == 'Channel Box'
     yield from swap(win)
@@ -223,15 +223,15 @@ def suite():
     with override(win):
         cube = ctx.active_object
         stale = dock._attribute_token(ctx)
-        assert bpy.ops.axismeld.attribute_tab(page='BONE', token=stale) == {'CANCELLED'}
-        assert bpy.ops.axismeld.open_editor(editor='VIEW_3D') == {'FINISHED'}
+        assert bpy.ops.ui.axismeld_attribute_tab(page='BONE', token=stale) == {'CANCELLED'}
+        assert bpy.ops.screen.axismeld_open_editor(editor='VIEW_3D') == {'FINISHED'}
     yield from settle(12)
     other, = [w for w in ctx.window_manager.windows if w != win]
     with override(other, 'WINDOW'):
         assert dock.switch_panel(ctx, 'ATTRIBUTE')
     yield from settle(12)
     with override(other):
-        assert bpy.ops.axismeld.attribute_tab(page='OBJECT', token=stale) == {'CANCELLED'}
+        assert bpy.ops.ui.axismeld_attribute_tab(page='OBJECT', token=stale) == {'CANCELLED'}
     yield from choose(other, 'SHAPE')
     check(other, 'SHAPE', *roles)
     check(win, 'MATERIAL', *roles)
@@ -245,7 +245,7 @@ def suite():
     yield from activate(win, camera)
     check(win, 'DATA', 'OBJECT', 'DATA')
     with override(win):
-        assert bpy.ops.axismeld.attribute_tab(page='OBJECT', token=stale) == {'CANCELLED'}
+        assert bpy.ops.ui.axismeld_attribute_tab(page='OBJECT', token=stale) == {'CANCELLED'}
     shot(win, '04-camera')
     camera.data.type = 'ORTHO'
     yield from settle()
@@ -257,7 +257,7 @@ def suite():
     check(win, None)
     shot(win, '07-no-selection')
     with override(win):
-        assert bpy.ops.axismeld.properties_window('EXEC_DEFAULT', False) == {'FINISHED'}
+        assert bpy.ops.screen.axismeld_properties_window('EXEC_DEFAULT', False) == {'FINISHED'}
     yield from settle(12)
     window, = [w for w in ctx.window_manager.windows if w != win]
     assert window.screen.areas[0].type == 'PROPERTIES'

@@ -182,7 +182,7 @@ def suite():
                 assert bpy.ops.ed.undo_push(message='Marker '+case) == {'FINISHED'}
             pending = snapshot()
             route = 'EXEC_DEFAULT' if case == 'exec' else 'INVOKE_DEFAULT'
-            status = bpy.ops.axismeld.m3_delete_components(route, True)
+            status = bpy.ops.mesh.axismeld_m3_delete_components(route, True)
             record('invoke', case=case, route=route, status=sorted(status), target=target, state=pending)
         yield from panel.settle(12)
         with C.temp_override(window=win):

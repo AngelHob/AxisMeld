@@ -38,8 +38,8 @@ def _snapshot(context, row):
             row.point_count_u, row.point_count_v, row.order_u, row.order_v, points)
 
 
-class AXISMELD_OT_nurbs_point_weight(bpy.types.Operator):
-    bl_idname = 'axismeld.nurbs_point_weight'
+class CURVE_OT_axismeld_nurbs_point_weight(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_nurbs_point_weight'
     bl_label = 'Set NURBS Control Point Weight'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -99,4 +99,4 @@ class AXISMELD_OT_nurbs_point_weight(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_nurbs_point_weight,)
+classes = (CURVE_OT_axismeld_nurbs_point_weight,)

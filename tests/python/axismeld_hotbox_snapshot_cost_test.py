@@ -69,6 +69,30 @@ class SnapshotCost(unittest.TestCase):
             self.assertEqual(json.loads(runtime.snapshot('Two', **kwargs))['menus'][0]['label'], 'Two')
         self.assertEqual(runtime._settings, original)
 
+    def test_projected_tools_and_space(self):
+        for key in ('tools.select', 'tools.move', 'tools.rotate', 'tools.scale'):
+            data = json.loads(runtime.snapshot('key', direct_root=key, include_workflows=False))
+            groups = {g['id']: g['children'] for g in data['menus'] if g['children']}
+            self.assertEqual(set(groups), {'internal', 'center', key + '_menu', key + '.select_menu'} |
+                             ({'tools.move.snap_menu'} if key == 'tools.move' else set()))
+            self.assertEqual([m['id'] for m in groups['internal'][0]['children']], [key])
+        full = runtime.snapshot('space')
+        for page in ('@titles', 'common.file', 'modeling.mesh'):
+            payload = runtime.snapshot('space', space_page=page)
+            self.assertLess(len(payload), len(full) // 2)
+            rows = {node['id']: node['children'] for group in json.loads(payload)['menus'][:4]
+                    for node in group['children']}
+            self.assertTrue(rows['views'])
+            self.assertEqual(bool(rows['common.file']), page == 'common.file')
+
+    def test_other_direct_pages_use_only_their_own_tree(self):
+        for root in (runtime.CONVERSION_ROOT, runtime.HISTORY_ROOT, *runtime.mask_menu.TOOLS.values()):
+            with patch.object(runtime, '_catalog_with_recent', side_effect=AssertionError):
+                payload = runtime.snapshot('page', include_workflows=False, direct_root=root)
+            groups = {g['id']: g['children'] for g in json.loads(payload)['menus'] if g['children']}
+            self.assertEqual([r['id'] for r in groups['internal'][0]['children']], [root])
+            self.assertEqual(runtime.CONVERSION_MENU in groups, root == runtime.CONVERSION_ROOT)
+
     def test_component_snapshots_only_resolve_reachable_rows(self):
         for empty in (False, True):
             template = catalog.default_catalog(include_empty_rmb=empty)

@@ -27,4 +27,4 @@ def run(context, command):
         return {'CANCELLED'}
     if hotbox_runtime.current_settings()['style'] == 'rows':
         return {'FINISHED'}
-    return bpy.ops.axismeld.hotbox_setting('EXEC_DEFAULT', False, setting='style', value='rows')
+    return bpy.ops.wm.axismeld_hotbox_setting('EXEC_DEFAULT', False, setting='style', value='rows')

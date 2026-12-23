@@ -43,8 +43,8 @@ def _supported(path):
         return False
 
 
-class AXISMELD_OT_set_project_folder(bpy.types.Operator):
-    bl_idname = 'axismeld.set_project_folder'
+class WM_OT_axismeld_set_project_folder(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_set_project_folder'
     bl_label = 'Set Project Shortcut (This Session)'
     bl_description = file_projects.SET_REASON
     bl_options = {'INTERNAL'}
@@ -80,8 +80,8 @@ def _in_selector(context):
             and space.active_operator is not None and space.params is not None)
 
 
-class AXISMELD_OT_project_shortcut(bpy.types.Operator):
-    bl_idname = 'axismeld.project_shortcut'
+class WM_OT_axismeld_project_shortcut(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_project_shortcut'
     bl_label = 'Project Folder (This Session)'
     bl_options = {'INTERNAL'}
 
@@ -107,8 +107,8 @@ class AXISMELD_OT_project_shortcut(bpy.types.Operator):
 def draw_shortcut(self, context):
     if _in_selector(context):
         row = self.layout.row(align=True)
-        row.operator('axismeld.project_shortcut', icon='FILE_FOLDER').revision = _revision
-        clear = row.operator('axismeld.project_shortcut', text='', icon='X')
+        row.operator('wm.axismeld_project_shortcut', icon='FILE_FOLDER').revision = _revision
+        clear = row.operator('wm.axismeld_project_shortcut', text='', icon='X')
         clear.revision = _revision
         clear.clear = True
 
@@ -124,4 +124,4 @@ def unregister():
     _revision += 1
 
 
-classes = (AXISMELD_OT_set_project_folder, AXISMELD_OT_project_shortcut)
+classes = (WM_OT_axismeld_set_project_folder, WM_OT_axismeld_project_shortcut)

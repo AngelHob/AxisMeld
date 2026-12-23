@@ -36,8 +36,8 @@ REFERENCE = 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json'
 INPUT_REFERENCE = 'docs/reference/2026-10-11-input-reference.json'
 AUDIT_MAPS = {'Object Mode', 'Mesh', 'Armature', 'Pose', 'Curve', 'Lattice', 'Particle', 'Object Non-modal',
               '3D View', '3D View Generic', 'AxisMeld Hotbox', 'Window', 'Screen', 'Frames'}
-SEMANTIC_OPERATORS = {'axismeld.command', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
-                      'axismeld.select_all_bones', 'axismeld.panel_display', 'axismeld.bone_command',
+SEMANTIC_OPERATORS = {'wm.axismeld_command', 'wm.axismeld_menu_set', 'ui.axismeld_swap_attribute_channel',
+                      'pose.axismeld_select_all_bones', 'view3d.axismeld_panel_display', 'pose.axismeld_bone_command',
                       keymap.OBJECT_MESH_ENTRY, keymap.MASK_RETURN, keymap.BONE_INVERT,
                       keymap.CONTROL_CLEAR, keymap.CONTROL_SELECT}
 PIVOT_OPERATORS = {keymap.COMPONENT_PIVOT, keymap.HELD_GESTURES['transform.edit_pivot']}
@@ -106,8 +106,8 @@ def press(key, **modifiers):
 
 
 def camera_cuts():
-    return [('axismeld.previous_camera_cut', press('LEFT_ARROW', ctrl=True), {'active': False}),
-            ('axismeld.next_camera_cut', press('RIGHT_ARROW', ctrl=True), {'active': False})]
+    return [('anim.axismeld_previous_camera_cut', press('LEFT_ARROW', ctrl=True), {'active': False}),
+            ('anim.axismeld_next_camera_cut', press('RIGHT_ARROW', ctrl=True), {'active': False})]
 
 
 def inactive_commands():
@@ -134,7 +134,7 @@ def timeline_items(name, native, bindings):
     items = list(native)
     column = ('action.select_column', press('K'), {'properties': [('mode', 'KEYS')]})
     if column in items:
-        items.insert(items.index(column), ('axismeld.editor_scrub', bindings[keys.VIRTUAL_TIME], None))
+        items.insert(items.index(column), ('anim.axismeld_editor_scrub', bindings[keys.VIRTUAL_TIME], None))
     return [
         *items,
         ('action.axismeld_reset_playback_range', press('BACK_SLASH', alt=True), None),
@@ -165,18 +165,18 @@ def editor_items(name, native, bindings):
                 items[items.index(reveal)] = (*reveal[:2], {'properties': [('axismeld_reveal', True)]})
             items.append(('outliner.axismeld_hierarchy', {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}, None))
     elif name == 'Graph Editor':
-        items.extend([('axismeld.graph_insert', press('I'), None),
-                      ('axismeld.key_mark_menu', press('S', shift=True), None),
-                      ('axismeld.editor_scrub', bindings[keys.VIRTUAL_TIME], None)])
+        items.extend([('graph.axismeld_graph_insert', press('I'), None),
+                      ('anim.axismeld_key_mark_menu', press('S', shift=True), None),
+                      ('anim.axismeld_editor_scrub', bindings[keys.VIRTUAL_TIME], None)])
     elif name == 'Image':
-        items.extend([('axismeld.previous_render_slot', press('LEFT_ARROW', ctrl=True), None),
-                      ('axismeld.next_render_slot', press('RIGHT_ARROW', ctrl=True), None)])
+        items.extend([('render.axismeld_previous_render_slot', press('LEFT_ARROW', ctrl=True), None),
+                      ('render.axismeld_next_render_slot', press('RIGHT_ARROW', ctrl=True), None)])
     elif name == 'Node Editor':
         for operation, key in (('collapse', 'ONE'), ('connected', 'TWO'), ('all', 'THREE'),
                                ('upstream', 'COMMA'), ('downstream', 'PERIOD'), ('both', 'SLASH'),
                                ('zoom_in', 'EQUAL'), ('zoom_out', 'MINUS'), ('link', 'C')):
             event = press(key, repeat=True) if operation.startswith('zoom') else press(key)
-            items.append(('axismeld.node_' + operation, event, None))
+            items.append(('node.axismeld_node_' + operation, event, None))
     return items
 
 
@@ -193,7 +193,7 @@ def paint_items(name, native, bindings):
                       if event == press(key) and (op == 'wm.tool_set_by_id' or
                                                  (name == 'Grease Pencil Draw Mode' and op == 'transform.rotate'))),
                      len(items))
-        items.insert(index, ('axismeld.return_tool', bindings[command], {'properties': [('command', command)]}))
+        items.insert(index, ('view3d.axismeld_return_tool', bindings[command], {'properties': [('command', command)]}))
     return items
 
 
@@ -357,7 +357,7 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
                 inactive.append(record | {'status': 'inactive_template'})
                 if identifier:
                     default = expected_inactive.pop((name, identifier), None)
-                    if (item[0] != 'axismeld.command' or item[1] != default or
+                    if (item[0] != 'wm.axismeld_command' or item[1] != default or
                             properties != {'active': False, 'properties': [('command', identifier)]}):
                         errors.append(f'invalid inactive template: {identifier} / {name}')
                 continue
@@ -454,14 +454,14 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
             if current != dict(content, items=paint_items(name, content['items'], bindings)):
                 errors.append(f'protected paint map changed: {name}')
         elif name == 'Lattice':
-            templates = [(f'axismeld.walk_control_{direction}', press(key, ctrl=True, repeat=True), {'active': False})
+            templates = [(f'view3d.axismeld_walk_control_{direction}', press(key, ctrl=True, repeat=True), {'active': False})
                          for direction, key in (('in', 'PAGE_UP'), ('out', 'PAGE_DOWN'))]
             if current is None or [item for item in current['items'] if item[0] in {
-                    'axismeld.walk_control_in', 'axismeld.walk_control_out'}] != templates:
+                    'view3d.axismeld_walk_control_in', 'view3d.axismeld_walk_control_out'}] != templates:
                 errors.append('walk control templates changed: Lattice')
         elif name == '3D View':
             if current is None or [item for item in current['items'] if item[0] in {
-                    'axismeld.previous_camera_cut', 'axismeld.next_camera_cut'}] != camera_cuts():
+                    'anim.axismeld_previous_camera_cut', 'anim.axismeld_next_camera_cut'}] != camera_cuts():
                 errors.append('camera cut templates changed: 3D View')
         elif not allowed:
             protected += 1

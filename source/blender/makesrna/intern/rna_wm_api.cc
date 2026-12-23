@@ -977,6 +977,17 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
   return WM_event_add_simulate(win, &e);
 }
 
+static int rna_Window_axismeld_held_snap_target(wmWindow *win, ScrArea *area)
+{
+  const auto &hold = win->runtime->axismeld_snap_hold;
+  if (!area || area != hold.area || area->spacetype != SPACE_VIEW3D ||
+      area->spacedata.first() != hold.view)
+  {
+    return int(bke::AxisMeldSnapKey::None);
+  }
+  return int(hold.keys.active());
+}
+
 static bool rna_Window_axismeld_paint_session(wmWindow *win, bContext *C, const int action)
 {
   return ed::sculpt_paint::axismeld_paint_session(
@@ -1129,6 +1140,21 @@ void RNA_api_window(StructRNA *srna)
       {int(PaintAction::Clear), "CLEAR", 0, "Clear", "Forget the matching paint session"},
       {0, nullptr, 0, nullptr, nullptr},
   };
+  static const EnumPropertyItem held_targets[] = {
+      {0, "OFF", 0, "Off", ""},
+      {1, "GRID", 0, "Grid", ""},
+      {2, "VERTEX", 0, "Vertex", ""},
+      {3, "INCREMENT", 0, "Increment", ""},
+      {4, "CURVE", 0, "Curve", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  func = RNA_def_function(srna, "axismeld_held_snap_target", "rna_Window_axismeld_held_snap_target");
+  RNA_def_function_ui_description(func, "Read the held snap key without changing the pinned target");
+  parm = RNA_def_pointer(func, "area", "Area", "", "Viewport area");
+  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED);
+  parm = RNA_def_enum(func, "target", held_targets, 0, "Target", "Held snap target");
+  RNA_def_function_return(func, parm);
+
   func = RNA_def_function(srna, "axismeld_paint_session", "rna_Window_axismeld_paint_session");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Track the current AxisMeld paint tool handoff");

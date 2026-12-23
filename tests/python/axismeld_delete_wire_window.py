@@ -128,7 +128,7 @@ def suite():
         attrs = before['stable']['attrs']
         assert attrs['EDGE'].count(199) == attrs['POINT'].count(199) == 1
         assert bpy.ops.screen.screenshot(filepath=str(ROOT/'before.png')) == {'FINISHED'}
-        status = bpy.ops.axismeld.m3_delete_components('INVOKE_DEFAULT', True)
+        status = bpy.ops.mesh.axismeld_m3_delete_components('INVOKE_DEFAULT', True)
         record('invoke', status=sorted(status), before=before)
     yield from panel.settle(12)
     with context():

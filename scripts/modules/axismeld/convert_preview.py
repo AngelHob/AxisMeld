@@ -213,8 +213,8 @@ def _publish(context, obj, operator, stamp):
                 layer.objects.active = obj
 
 
-class AXISMELD_OT_convert_preview(bpy.types.Operator):
-    bl_idname = 'axismeld.convert_preview'
+class OBJECT_OT_axismeld_convert_preview(bpy.types.Operator):
+    bl_idname = 'object.axismeld_convert_preview'
     bl_label = 'Convert to Polygon Copy'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -311,4 +311,4 @@ COMMAND_POLLS = {
     'object.subdiv_to_polygons': _can_subdivide,
     'object.subdiv_to_polygons.options': _can_subdivide,
 }
-classes = (AXISMELD_OT_convert_preview,)
+classes = (OBJECT_OT_axismeld_convert_preview,)

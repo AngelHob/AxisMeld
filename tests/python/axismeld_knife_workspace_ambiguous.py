@@ -174,7 +174,7 @@ def suite():
     owner = stroke()
     assert owner and ws.layout() == origin and views() == [origin[2:]]
     ws.note('REQUEST_BLOCK', source=origin, target=destination, owner=owner)
-    choose = bpy.ops.axismeld.choose_workspace
+    choose = bpy.ops.workspace.axismeld_choose_workspace
     result = choose('EXEC_DEFAULT', False, name=other.name) if choose.poll() else {'POLL_BLOCKED'}
     ws.note('DISPATCH', result=sorted(result))
     assert result in ({'FINISHED'}, {'CANCELLED'}, {'POLL_BLOCKED'})

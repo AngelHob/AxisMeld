@@ -26,7 +26,7 @@ ENTRIES = {
                                (('insert_edge_loop', 'SplitEdgeRingTool', 'SplitEdgeRingToolOptions'),)),
     'tool.mesh_offset_loop': Entry('Offset Edge Loop', 'builtin.offset_edge_loop_cut', 'tool.object_mesh_offset_loop',
                                    (('offset_edge_loop', 'DuplicateEdges', 'DuplicateEdgesOptions'),)),
-    'tool.mesh_edge_slide': Entry('Slide Edge', 'builtin.edge_slide', '',
+    'tool.mesh_edge_slide': Entry('Slide Edge', 'builtin.edge_slide', 'shelf.mesh.edge_slide',
                                   (('slide_edge', 'SlideEdgeTool', 'SlideEdgeToolOptions'),)),
     'tool.mesh_target_weld': Entry('Target Weld', 'builtin.axismeld_target_weld', 'tool.mesh_target_weld',
                                    (('target_weld', 'MergeVertexTool', 'MergeVertexToolOptions'),)),

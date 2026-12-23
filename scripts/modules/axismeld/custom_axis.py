@@ -161,4 +161,4 @@ def run(context, command):
         context.window_manager.popup_menu(draw, title=title)
         return {'FINISHED'}
     import bpy
-    return bpy.ops.axismeld.custom_axis_name('INVOKE_DEFAULT', command=command)
+    return bpy.ops.transform.axismeld_custom_axis_name('INVOKE_DEFAULT', command=command)

@@ -35,6 +35,27 @@ class WorkspaceConfigTest(unittest.TestCase):
         self.assertEqual(config.load(self.root)['profiles'], {})
         self.assertFalse(self.root.exists())
 
+    def test_release_boundary_is_only_for_automatic_resume(self):
+        layout = dict(self.layout, shelf='My buttons')
+        config.put(self.state, 'Explicit', layout)
+        self.state['session'] = layout
+        self.save()
+        old = config.load(self.root)
+        self.assertFalse(config.may_resume(old['session'], '0.1.6'))
+        self.assertEqual(old['profiles']['Explicit'], layout)
+        self.assertEqual(old['session']['shelf'], 'My buttons')
+
+        old['session'] = config.session_for_release(layout, '0.1.6')
+        config.save(self.root, old)
+        saved = config.load(self.root)
+        self.assertTrue(config.may_resume(saved['session'], '0.1.6'))
+        self.assertFalse(config.may_resume(saved['session'], '0.1.7'))
+        self.assertEqual(config.session_layout(saved['session']), layout)
+        self.assertEqual(saved['profiles']['Explicit'], layout)
+        self.assertNotIn('layout_release', saved['profiles']['Explicit'])
+        self.assertFalse(config.may_resume(None, '0.1.6'))
+        self.assertFalse(config.may_resume(dict(layout, layout_release=True), '0.1.6'))
+
     def test_naming_order_and_session_survive_round_trip(self):
         self.state['session'] = self.layout
         self.assertEqual(config.put(self.state, ' 缩放 ', self.layout), '缩放')

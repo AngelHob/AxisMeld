@@ -29,7 +29,7 @@ def _request(ctx):
     owner = shape_swap._source(ctx, shape_swap._targets(ctx, choose_both=True))
     op = SimpleNamespace(_owner=owner, left='Left', right='Right', _chosen=('', ''),
                          report=lambda level, message: print(level, message))
-    assert shape_swap.AXISMELD_OT_shape_swap_options.check(op, ctx) and op._stamp
+    assert shape_swap.OBJECT_OT_axismeld_shape_swap_options.check(op, ctx) and op._stamp
     return op
 
 
@@ -66,7 +66,7 @@ def _swap(api):
     with api['view']():
         assert _geometry(obj) == before
         # Use the real check/execute callbacks for named choices, independent of popup pixel positions.
-        execute = shape_swap.AXISMELD_OT_shape_swap_options.execute
+        execute = shape_swap.OBJECT_OT_axismeld_shape_swap_options.execute
         stale = _request(ctx)
         left.points[1].co.z = 8
         changed = _geometry(obj)

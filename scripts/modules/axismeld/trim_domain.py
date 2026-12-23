@@ -83,8 +83,8 @@ def _boundary(bm, name):
     return None if neighbors else edges
 
 
-class AXISMELD_OT_select_trim_boundary(bpy.types.Operator):
-    bl_idname = 'axismeld.select_trim_boundary'
+class MESH_OT_axismeld_select_trim_boundary(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_select_trim_boundary'
     bl_label = 'Select Trim Copy Boundary'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -139,7 +139,7 @@ class AXISMELD_OT_select_trim_boundary(bpy.types.Operator):
 def run(context):
     if not _binding(context):
         return {'CANCELLED'}
-    return bpy.ops.axismeld.select_trim_boundary('EXEC_DEFAULT', True)
+    return bpy.ops.mesh.axismeld_select_trim_boundary('EXEC_DEFAULT', True)
 
 
-classes = (AXISMELD_OT_select_trim_boundary,)
+classes = (MESH_OT_axismeld_select_trim_boundary,)

@@ -266,8 +266,8 @@ def _fail(op, ctx, error):
     return pc2._fail(op, ctx, error)
 
 
-class AXISMELD_OT_muscle_cache(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_cache'
+class OBJECT_OT_axismeld_muscle_cache(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_cache'
     bl_label = 'Muscle Copy PC2'
     bl_options = {'INTERNAL'}
 
@@ -283,7 +283,7 @@ class AXISMELD_OT_muscle_cache(bpy.types.Operator):
         try:
             stamp = _capture(context, self.command)
             if self.command == UNLINK:
-                return pc2._dispatch(bpy.ops.axismeld.muscle_playback_review, (stamp, None, None), undo=True)
+                return pc2._dispatch(bpy.ops.object.axismeld_muscle_playback_review, (stamp, None, None), undo=True)
             self._stamp = stamp
             self.filepath = ''
             context.window_manager.fileselect_add(self)
@@ -312,15 +312,15 @@ class AXISMELD_OT_muscle_cache(bpy.types.Operator):
                 creating = self.command == CREATE
                 path = pc2._path(self.filepath, creating)
                 if creating:
-                    return pc2._dispatch(bpy.ops.axismeld.muscle_write_review, (stamp, path))
-                return pc2._dispatch(bpy.ops.axismeld.muscle_playback_review,
+                    return pc2._dispatch(bpy.ops.object.axismeld_muscle_write_review, (stamp, path))
+                return pc2._dispatch(bpy.ops.object.axismeld_muscle_playback_review,
                                      (stamp, path, _header(path, stamp[2][0])), undo=True)
         except Exception as exc:
             return _fail(self, context, exc)
 
 
-class AXISMELD_OT_muscle_playback_review(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_playback_review'
+class OBJECT_OT_axismeld_muscle_playback_review(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_playback_review'
     bl_label = 'Review PC2 Playback Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -412,8 +412,8 @@ class AXISMELD_OT_muscle_playback_review(bpy.types.Operator):
             return _fail(self, context, exc)
 
 
-class AXISMELD_OT_muscle_write_review(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_write_review'
+class OBJECT_OT_axismeld_muscle_write_review(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_write_review'
     bl_label = 'Cache Deformed Copy to PC2'
     bl_options = {'INTERNAL'}
     _create = True
@@ -457,21 +457,21 @@ class AXISMELD_OT_muscle_write_review(bpy.types.Operator):
                 if self.start > self.end or pc2._size(stamp, self.start, self.end) > pc2._LIMIT:
                     raise ValueError
                 path = pc2._path(self._path, True)
-                return pc2._dispatch(bpy.ops.axismeld.muscle_sample, (stamp, path, self.start, self.end))
+                return pc2._dispatch(bpy.ops.object.axismeld_muscle_sample, (stamp, path, self.start, self.end))
         except Exception as exc:
             return _fail(self, context, exc)
 
 
 
-class AXISMELD_OT_muscle_sample(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_sample'
+class OBJECT_OT_axismeld_muscle_sample(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_sample'
     bl_label = 'Write Deformed Copy PC2'
     bl_options = {'INTERNAL', 'BLOCKING'}
 
-    invoke = pc2.AXISMELD_OT_pc2_sample.invoke
-    modal = pc2.AXISMELD_OT_pc2_sample.modal
-    cancel = pc2.AXISMELD_OT_pc2_sample.cancel
-    _restore = pc2.AXISMELD_OT_pc2_sample._restore
+    invoke = pc2.OBJECT_OT_axismeld_pc2_sample.invoke
+    modal = pc2.OBJECT_OT_axismeld_pc2_sample.modal
+    cancel = pc2.OBJECT_OT_axismeld_pc2_sample.cancel
+    _restore = pc2.OBJECT_OT_axismeld_pc2_sample._restore
 
     def _step(self, context):
         source, _, topology, _ = self._stamp
@@ -512,9 +512,9 @@ class AXISMELD_OT_muscle_sample(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_cache('INVOKE_DEFAULT', False, command=command)
+    return bpy.ops.object.axismeld_muscle_cache('INVOKE_DEFAULT', False, command=command)
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_muscle_cache, AXISMELD_OT_muscle_playback_review,
-           AXISMELD_OT_muscle_write_review, AXISMELD_OT_muscle_sample)
+classes = (OBJECT_OT_axismeld_muscle_cache, OBJECT_OT_axismeld_muscle_playback_review,
+           OBJECT_OT_axismeld_muscle_write_review, OBJECT_OT_axismeld_muscle_sample)

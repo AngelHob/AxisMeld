@@ -26,7 +26,7 @@ def suite():
     override = dict(window=win, area=view, region=region)
     point = dict(x=region.x + region.width // 2, y=region.y + region.height // 2)
     obj = next(o for o in win.scene.objects if o.type == 'MESH')
-    run = bpy.ops.axismeld.application_subject
+    run = bpy.ops.wm.axismeld_application_subject
     key = 'context.assign_new_material'
 
     def snapshot():

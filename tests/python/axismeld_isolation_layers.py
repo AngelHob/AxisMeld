@@ -96,7 +96,7 @@ def enter(*objects):
 
 def save(name, *objects):
     enter(*objects)
-    assert bpy.ops.axismeld.isolation_bookmark(action='CREATE', name=name) == {'FINISHED'}
+    assert bpy.ops.view3d.axismeld_isolation_bookmark(action='CREATE', name=name) == {'FINISHED'}
     token, label, count = iso.bookmarks(C.scene)[-1]
     assert label == name and count == len(objects)
     toggle()
@@ -158,7 +158,7 @@ def suite():
         exclude(True)
         members(sentinel)
         assert not iso.has_previous(C)
-        assert bpy.ops.axismeld.isolation_recall() == {'CANCELLED'}
+        assert bpy.ops.view3d.axismeld_isolation_recall() == {'CANCELLED'}
         members(sentinel)
 
         before = selected(first), selected(second)
@@ -167,7 +167,7 @@ def suite():
             assert C.view_layer == second and C.window.view_layer == first
             assert b.name in C.view_layer.objects and b.name not in C.window.view_layer.objects
             print('OVERRIDE', C.view_layer.name, 'ACTIVE', C.window.view_layer.name, flush=True)
-            assert bpy.ops.axismeld.isolation_recall(token=many) == {'CANCELLED'}
+            assert bpy.ops.view3d.axismeld_isolation_recall(token=many) == {'CANCELLED'}
         members(sentinel)
         assert before == (selected(first), selected(second))
         assert not iso.has_previous(C)

@@ -309,7 +309,7 @@ def edit_controls(view, case, record, launch, wait):
                 assert abs(next(iter(bm.verts)).co.z - z - .25) < 1e-5
                 record('cv_preview', **state())
                 decision = 'cvs_done' if confirm else 'cvs_cancel'
-                assert bpy.ops.axismeld.cad_command('EXEC_DEFAULT', True, key=decision, source=cad._source(ctx)) == ok
+                assert bpy.ops.curve.axismeld_cad_command('EXEC_DEFAULT', True, key=decision, source=cad._source(ctx)) == ok
             yield from wait(5)
             with ctx.temp_override(**view):
                 record('apply' if confirm else 'cancel', **state())

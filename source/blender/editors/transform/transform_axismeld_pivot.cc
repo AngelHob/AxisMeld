@@ -253,9 +253,9 @@ void axismeld_pivot_finish(bContext *C, const AxisMeldPivotStart &start)
   item.serial = serial;
 }
 
-void AXISMELD_OT_reset_pivot(wmOperatorType *ot)
+void TRANSFORM_OT_axismeld_reset_pivot(wmOperatorType *ot)
 {
-  ot->idname = "AXISMELD_OT_reset_pivot";
+  ot->idname = "TRANSFORM_OT_axismeld_reset_pivot";
   ot->name = "Reset D Pivot Offset";
   ot->description = "Clear recorded D translations of a single unchanged mesh in this session";
   ot->poll = reset_poll;

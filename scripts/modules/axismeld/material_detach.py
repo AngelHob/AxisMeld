@@ -230,8 +230,8 @@ def _label(layout, label, name):
         layout.label(text=(label if not offset else '    ') + name[offset:offset + 27], translate=False)
 
 
-class AXISMELD_OT_material_detach(bpy.types.Operator):
-    bl_idname = 'axismeld.material_detach'
+class MATERIAL_OT_axismeld_material_detach(bpy.types.Operator):
+    bl_idname = 'material.axismeld_material_detach'
     bl_label = 'Detach Selected Mesh Materials'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -321,8 +321,8 @@ class AXISMELD_OT_material_detach(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.material_detach('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.material.axismeld_material_detach('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context, KEY)[0]}
-classes = (AXISMELD_OT_material_detach,)
+classes = (MATERIAL_OT_axismeld_material_detach,)

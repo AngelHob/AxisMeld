@@ -37,7 +37,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(10)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(16)
     area, = [a for a in win.screen.areas if a.type == 'VIEW_3D']
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -87,7 +87,7 @@ def suite():
         yield from wait(8)
         with override():
             components._LAST[2] = dict(components._DEFAULTS, z=.25)
-            result = bpy.ops.axismeld.transform_components('INVOKE_DEFAULT')
+            result = bpy.ops.transform.axismeld_transform_components('INVOKE_DEFAULT')
             assert result == {'RUNNING_MODAL'}, result
         yield from wait(12)
         if len(indices) == 1:

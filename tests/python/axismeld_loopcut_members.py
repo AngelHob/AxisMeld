@@ -145,7 +145,7 @@ def create():
     for name, (domain, ids) in SPECS.items():
         if module(name) is groups:
             seed(domain, targets[name])
-            assert bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='CREATE',
+            assert bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action='CREATE',
                                                   name=name, source=menubar_runtime.source_token(C)) == {'FINISHED'}
         else:
             fb.edit(C, 'CREATE', name=name, visible_faces=ids)
@@ -300,10 +300,10 @@ def suite():
                 row['errors'].append('menu exception')
             try:
                 if module(name) is groups:
-                    status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='SELECT',
+                    status = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action='SELECT',
                                                             token=token, source=menubar_runtime.source_token(C))
                 else:
-                    status = bpy.ops.axismeld.isolation_recall('EXEC_DEFAULT', kind='FACE_BOOKMARK',
+                    status = bpy.ops.view3d.axismeld_isolation_recall('EXEC_DEFAULT', kind='FACE_BOOKMARK',
                                                                token=token, toggle=False)
                 row['status'] = sorted(status)
             except Exception:

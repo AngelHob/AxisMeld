@@ -281,8 +281,8 @@ def _change(op, ctx, obj):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_ink_tubes(bpy.types.Operator):
-    bl_idname = 'axismeld.ink_tubes'
+class GREASE_PENCIL_OT_axismeld_ink_tubes(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_ink_tubes'
     bl_label = 'Stroke Tube Copies'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -385,11 +385,11 @@ def run(context, command, *, cache=None):
     def apply(ctx, _token):
         if target(ctx, key) != stamp:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.ink_tubes('INVOKE_DEFAULT', True, command=key)
+        return bpy.ops.grease_pencil.axismeld_ink_tubes('INVOKE_DEFAULT', True, command=key)
 
     return _after_hotbox_release(context, apply, defer=key != DISPLAY)
 
 
 COMMAND_POLLS = {key: (lambda context, k=key: available(context, k)[0])
                  for key in (DISPLAY, 'generate.' + _QUALITY, 'generate.' + _WRAP)}
-classes = (AXISMELD_OT_ink_tubes,)
+classes = (GREASE_PENCIL_OT_axismeld_ink_tubes,)

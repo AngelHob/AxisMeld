@@ -159,8 +159,8 @@ def switch(target, expected=None):
     if expected is not None:
         assert destination.session_uid == expected[0]
     note('REQUEST', source=layout(), target=target, create=expected is None)
-    assert bpy.ops.axismeld.workspace_profile.poll()
-    status = bpy.ops.axismeld.workspace_profile('INVOKE_DEFAULT', False, action='PRESET', target=target)
+    assert bpy.ops.workspace.axismeld_workspace_profile.poll()
+    status = bpy.ops.workspace.axismeld_workspace_profile('INVOKE_DEFAULT', False, action='PRESET', target=target)
     assert status == {'FINISHED'}, status
     identity = yield from stable(target)
     after = {w.session_uid for w in bpy.data.workspaces}
@@ -182,7 +182,7 @@ def suite():
     yield from panel.settle(12)
     assert C.window_manager.keyconfigs.active.name == preset
     if not ws.general.is_maya(C):
-        assert bpy.ops.axismeld.maya_layout('EXEC_DEFAULT', False) == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout('EXEC_DEFAULT', False) == {'FINISHED'}
     origin = yield from stable('GENERAL')
     source = C.workspace
     assert ws._instance('MODELING', C.window) is None

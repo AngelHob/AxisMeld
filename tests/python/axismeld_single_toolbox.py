@@ -198,7 +198,7 @@ def suite():
     yield from settle()
     check(window, 'without-left', [False, False])
     with C.temp_override(window=window, area=left, region=region(left, 'WINDOW')):
-        assert bpy.ops.axismeld.m3_modeling_toolbar('EXEC_DEFAULT', False) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_modeling_toolbar('EXEC_DEFAULT', False) == {'FINISHED'}
     yield from settle()
     assert not window.axismeld_toolbox_visible
     hidden = workspaces._capture_screen(C, window)
@@ -223,7 +223,7 @@ def suite():
     yield from settle()
     prefs, area = next((w, a) for w in C.window_manager.windows for a in w.screen.areas if a.type == 'PREFERENCES')
     with C.temp_override(window=prefs, area=area):
-        assert bpy.ops.axismeld.interface_mode(native=True) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_interface_mode(native=True) == {'FINISHED'}
     yield from settle()
     with C.temp_override(window=prefs, area=area):
         assert bpy.ops.wm.window_close() == {'FINISHED'}

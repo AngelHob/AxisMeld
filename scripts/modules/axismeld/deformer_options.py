@@ -26,7 +26,7 @@ OPTIONS = {
 }
 SINE_OPTION = ('deform.wave', 'maya.modeling.deform.nonlinear.sine', 'Sine')
 SPECS = tuple(
-    op('deform.' + key + '.options', label + ' Options', 'Deform', 'axismeld.m3_deform',
+    op('deform.' + key + '.options', label + ' Options', 'Deform', 'object.axismeld_m3_deform',
        kwargs={'kind': kind, 'show_options': True}, requires='mesh', invoke=True, replayable=False,
        section=('Targets and Binding',) if kind in {
            'CURVE', 'LATTICE', 'SHRINKWRAP', 'MESH_DEFORM', 'SURFACE_DEFORM'} else ('Nonlinear and Smooth',),

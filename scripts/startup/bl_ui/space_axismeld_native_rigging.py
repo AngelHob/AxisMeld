@@ -176,7 +176,7 @@ def draw_entry(layout, context, key):
     if errors:
         # Disabled menu rows may still preview their subtree. Native menu draws
         # expect their mode/object context, so do not create an unavailable host.
-        op = row.operator('axismeld.menubar_execute', text=entry['label'], icon=entry['icon'])
+        op = row.operator('wm.axismeld_menubar_execute', text=entry['label'], icon=entry['icon'])
         op.kind, op.key, op.token = 'disabled', '', ''
         op.reason = ' '.join(tip(error, 'Operator') for error in errors)
     elif host:

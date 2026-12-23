@@ -74,8 +74,8 @@ def _read(context, kind):
     return group, stamp, weights
 
 
-class AXISMELD_OT_prune_bound_weights(bpy.types.Operator):
-    bl_idname = 'axismeld.prune_bound_weights'
+class OBJECT_OT_axismeld_prune_bound_weights(bpy.types.Operator):
+    bl_idname = 'object.axismeld_prune_bound_weights'
     bl_label = 'Prune Deformer Weights'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -141,4 +141,4 @@ class AXISMELD_OT_prune_bound_weights(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, command=key: available(context, command)[0]) for key in TYPES}
-classes = (AXISMELD_OT_prune_bound_weights,)
+classes = (OBJECT_OT_axismeld_prune_bound_weights,)

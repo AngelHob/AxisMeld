@@ -8667,7 +8667,7 @@ static bool knife_dissolve_binding(bContext *C, const wmEvent &event)
       }
       const bool menu = STREQ(item.idname, "WM_OT_call_menu") &&
                         RNA_string_get(item.ptr, "name") == "VIEW3D_MT_edit_mesh_delete";
-      const bool direct = event.type == EVT_DELKEY && STREQ(item.idname, "AXISMELD_OT_command") &&
+      const bool direct = event.type == EVT_DELKEY && STREQ(item.idname, "WM_OT_axismeld_command") &&
                           RNA_string_get(item.ptr, "command") == "edit.delete";
       if (!menu && !direct) {
         return false;
@@ -8878,7 +8878,7 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
       },
       [](const wmOperator *step, const wmKeyMapItem &item) -> short {
         const auto *data = static_cast<const KnifeTool_OpData *>(step->customdata);
-        if (STREQ(item.idname, "AXISMELD_OT_command") &&
+        if (STREQ(item.idname, "WM_OT_axismeld_command") &&
             !ED_numinput_is_editing_expression(data->num))
         {
           const std::string command = RNA_string_get(item.ptr, "command");

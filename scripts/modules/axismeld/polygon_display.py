@@ -688,8 +688,8 @@ def toggle_object_edges(context, obj):
     commit(context, view)
 
 
-class AXISMELD_OT_polygon_guides(bpy.types.Operator):
-    bl_idname = 'axismeld.polygon_guides'
+class VIEW3D_OT_axismeld_polygon_guides(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_polygon_guides'
     bl_label = 'Polygon Display'
     bl_options = {'INTERNAL'}
     command: EnumProperty(items=[(key, key[8:].replace('_', ' ').title(), '') for key in sorted(POLYGON_COMMANDS)],

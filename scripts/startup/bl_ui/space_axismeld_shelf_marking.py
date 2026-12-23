@@ -119,10 +119,10 @@ def draw_panel(layout, context, menu, bar):
             return
     elif button is None:
         return
-    elif menu and button.bl_rna.identifier == 'AXISMELD_OT_m3_setting':
+    elif menu and button.bl_rna.identifier == 'OBJECT_OT_axismeld_m3_setting':
         if button.action != command:
             return
-    elif (button.bl_rna.identifier != 'AXISMELD_OT_menubar_execute' or button.kind != 'command' or
+    elif (button.bl_rna.identifier != 'WM_OT_axismeld_menubar_execute' or button.kind != 'command' or
           button.key != command or button.token != token or button.editor_subject or
           button.axismeld_shelf_key or button.axismeld_shelf_index != -1 or
           button.axismeld_toolkit_settings or button.axismeld_show_settings):
@@ -201,7 +201,7 @@ def _button(layout, context, tab, index, key):
     if source:
         row = layout.row()
         row.operator_context = 'INVOKE_DEFAULT'
-        op = row.operator('axismeld.shelf_to_marking', icon='ADD', translate=False,
+        op = row.operator('wm.axismeld_shelf_to_marking', icon='ADD', translate=False,
                           text=_t(context, 'Add to Personal Marking Menu…', '添加到个人标记菜单…'))
         op.tab, op.index, op.key, op.stamp = tab, index, key, source[1]
 
@@ -247,8 +247,8 @@ def _switch_menu(self, context):
     self.direction = 'EMPTY'
 
 
-class AXISMELD_OT_shelf_to_marking(bpy.types.Operator):
-    bl_idname = 'axismeld.shelf_to_marking'
+class WM_OT_axismeld_shelf_to_marking(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_shelf_to_marking'
     bl_label = 'Add to Personal Marking Menu'
     bl_options = {'INTERNAL'}
 
@@ -402,4 +402,4 @@ class AXISMELD_OT_shelf_to_marking(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_shelf_to_marking,)
+classes = (WM_OT_axismeld_shelf_to_marking,)

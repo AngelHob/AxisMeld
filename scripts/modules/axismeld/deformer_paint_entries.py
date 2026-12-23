@@ -26,7 +26,7 @@ OPTIONS = {
 SPECS = tuple(
     op('deform.paint_' + row + ('.options' if options else ''),
        'Paint ' + label + ' Weights' + (' Options' if options else ''),
-       'Deform', 'axismeld.deformer_paint', requires='mesh', section=('Paint Weights',),
+       'Deform', 'object.axismeld_deformer_paint', requires='mesh', section=('Paint Weights',),
        kwargs={'target': row, 'show_options': options}, invoke=True, replayable=False,
        maya=(rtc + ('Options' if options else ''),),
        difference='Paint one existing vertex group for ' + label + ' on a single local mesh' +

@@ -35,7 +35,7 @@ def suite():
         for name in ('GENERAL', 'UV', 'GENERAL'):
             if seen:
                 with C.temp_override(window=win):
-                    assert bpy.ops.axismeld.workspace_profile(
+                    assert bpy.ops.workspace.axismeld_workspace_profile(
                         'EXEC_DEFAULT', False, action='PRESET', target=name) == {'FINISHED'}
                 yield from range(22)
             area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')

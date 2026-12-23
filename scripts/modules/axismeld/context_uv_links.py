@@ -36,7 +36,7 @@ def available(context, command, *, cache=None):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.inspect_uv_links('INVOKE_DEFAULT', False)
+    return bpy.ops.uv.axismeld_inspect_uv_links('INVOKE_DEFAULT', False)
 
 
 def _coordinates(context, layers, name, node, source):
@@ -64,8 +64,8 @@ def _coordinates(context, layers, name, node, source):
     return _t(context, 'Default · Render UV', '默认 · 渲染 UV 集') + ' · ' + name
 
 
-class AXISMELD_OT_inspect_uv_links(bpy.types.Operator):
-    bl_idname = 'axismeld.inspect_uv_links'
+class UV_OT_axismeld_inspect_uv_links(bpy.types.Operator):
+    bl_idname = 'uv.axismeld_inspect_uv_links'
     bl_label = 'Inspect UV Links'
     bl_options = {'INTERNAL'}
 
@@ -125,4 +125,4 @@ class AXISMELD_OT_inspect_uv_links(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_inspect_uv_links,)
+classes = (UV_OT_axismeld_inspect_uv_links,)

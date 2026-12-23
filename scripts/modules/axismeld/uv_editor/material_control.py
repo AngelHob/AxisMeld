@@ -29,8 +29,8 @@ def _backdrop(x, y, u, v, r, color):
     draw('TRIS', triangles, color)
 
 
-class AXISMELD_OT_uv_id_menu(bpy.types.Operator):
-    bl_idname = 'axismeld.uv_id_menu'
+class UV_OT_axismeld_uv_id_menu(bpy.types.Operator):
+    bl_idname = 'uv.axismeld_uv_id_menu'
     bl_label = 'Filter by Material ID'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -107,7 +107,7 @@ class AXISMELD_GGT_uv_id_filter(GizmoGroup):
 
     def setup(self, context):
         gz = self.gizmos.new('AXISMELD_GT_uv_id_filter')
-        gz.target_set_operator('axismeld.uv_id_menu')
+        gz.target_set_operator('uv.axismeld_uv_id_menu')
 
 
-classes = (AXISMELD_OT_uv_id_menu, AXISMELD_GT_uv_id_filter, AXISMELD_GGT_uv_id_filter)
+classes = (UV_OT_axismeld_uv_id_menu, AXISMELD_GT_uv_id_filter, AXISMELD_GGT_uv_id_filter)

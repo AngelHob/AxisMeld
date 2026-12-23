@@ -75,8 +75,8 @@ def _restore(context, layer, workspace, active, tools, obj, mesh, collection):
         raise tool_error
 
 
-class AXISMELD_OT_empty_poly_build(bpy.types.Operator):
-    bl_idname = 'axismeld.empty_poly_build'
+class MESH_OT_axismeld_empty_poly_build(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_empty_poly_build'
     bl_label = 'Quad Draw on New Mesh'
     bl_description = 'Create an empty mesh at the 3D cursor and enter Edit Mode with Quad Draw'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -131,7 +131,7 @@ class AXISMELD_OT_empty_poly_build(bpy.types.Operator):
                 raise RuntimeError('The Quad Draw reference or selection changed')
 
             # The existing object tool transaction owns mode entry and both persistent tool slots.
-            result = bpy.ops.axismeld.object_modeling_tool(
+            result = bpy.ops.object.axismeld_object_modeling_tool(
                 'EXEC_DEFAULT', False, command=_ENTRY.object_command, target_uid='')
             if (result != {'FINISHED'} or context.mode != 'EDIT_MESH' or
                     context.edit_object != obj or tuple(context.objects_in_mode) != (obj,) or
@@ -161,4 +161,4 @@ class AXISMELD_OT_empty_poly_build(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_empty_poly_build,)
+classes = (MESH_OT_axismeld_empty_poly_build,)

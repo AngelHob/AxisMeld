@@ -80,8 +80,8 @@ def _items(context, labels):
     return [(key, text(context, *pair), '', index) for index, (key, pair) in enumerate(labels.items())]
 
 
-class AXISMELD_OT_vertex_bake_set(bpy.types.Operator):
-    bl_idname = 'axismeld.vertex_bake_set'
+class MESH_OT_axismeld_vertex_bake_set(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_vertex_bake_set'
     bl_label = 'Vertex Bake Set'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -236,4 +236,4 @@ class AXISMELD_OT_vertex_bake_set(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_vertex_bake_set,)
+classes = (MESH_OT_axismeld_vertex_bake_set,)

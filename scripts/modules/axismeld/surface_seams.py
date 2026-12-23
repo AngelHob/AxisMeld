@@ -349,8 +349,8 @@ def _publish(operator, context, objects):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_surface_seams(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_seams'
+class CURVE_OT_axismeld_surface_seams(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_seams'
     bl_label = 'Surface Copies'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -450,4 +450,4 @@ COMMAND_POLLS = {'surface.' + key + suffix: _can(action)
                                      ('stitch_edges', 'EDGE'), ('stitch_corners', 'CORNER'),
                                      ('global_stitch', 'BATCH'))
                  for suffix in ('', '.options')}
-classes = (AXISMELD_OT_surface_seams,)
+classes = (CURVE_OT_axismeld_surface_seams,)

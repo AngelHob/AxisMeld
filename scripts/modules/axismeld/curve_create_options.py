@@ -68,8 +68,8 @@ def _place(stamp, command, kwargs):
         return
 
 
-class AXISMELD_OT_curve_create_options(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_create_options'
+class CURVE_OT_axismeld_curve_create_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_create_options'
     bl_label = 'Curve Tool Settings'
     bl_options = {'INTERNAL'}
 
@@ -129,4 +129,4 @@ class AXISMELD_OT_curve_create_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: partial(_available, key) for key in CURVE_CREATE_OPTIONS}
-classes = (AXISMELD_OT_curve_create_options,)
+classes = (CURVE_OT_axismeld_curve_create_options,)

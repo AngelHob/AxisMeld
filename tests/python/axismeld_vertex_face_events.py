@@ -91,7 +91,7 @@ def suite():
     assert fc._session is None and geometry() == initial
     for key, count in (('ESC', 0), ('ONE', 1), ('TWO', 2), ('THREE', 1)):
         with override():
-            assert bpy.ops.axismeld.face_corners('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
+            assert bpy.ops.mesh.axismeld_face_corners('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
         yield .35
         s = fc._session
         assert s and not s.failed and len(s.visible) == 12, getattr(s, 'visible', None)

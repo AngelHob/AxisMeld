@@ -118,8 +118,15 @@ def _available(workspace, window):
                    for w in bpy.context.window_manager.windows)
 
 
+def _older_startup(workspace):
+    # An explicit project owns its UI. Old layouts in startup.blend remain accessible
+    # as project data, but must not supply the preset picked on a new release.
+    return (not bpy.data.filepath and not bpy.app.factory_startup and
+            workspace.get('axismeld_layout_release') != bpy.app.axismeld_version)
+
+
 def _instance(key, window):
-    candidates = [w for w in bpy.data.workspaces if general._tagged(w) and
+    candidates = [w for w in bpy.data.workspaces if general._tagged(w) and not _older_startup(w) and
                   _builtin(w) == key and not _current(w) and _available(w, window)]
     return next((w for w in candidates if w.session_uid == _presets.get((window.as_pointer(), key))),
                 candidates[0] if candidates else None)
@@ -375,6 +382,7 @@ def _restore(context, data, profile=''):
         workspace_outliners(screen, layout, default=layout is data['main'] and bool(key) and not profile)
     if key:
         workspace['axismeld_builtin'] = key
+    workspace['axismeld_layout_release'] = bpy.app.axismeld_version
     _settings(workspace, data.get('settings', {}))
     _schedule(window, workspace, data, profile)
     return workspace
@@ -386,6 +394,7 @@ def _enabled(context):
 
 
 def _same_startup(context, session):
+    session = config.session_layout(session)
     current = _capture(context, context.window)
     if current == session:
         return True
@@ -401,6 +410,17 @@ def _same_startup(context, session):
     return current == session
 
 
+def _fresh_startup(context, session):
+    # Always create the native screen. Replaying a serialized preset here can give
+    # different split sizes and visible panels than a first launch at the same scale.
+    before = {ws.session_uid for ws in bpy.data.workspaces}
+    if general._open_maya_workspace(context, fresh=True) != {'FINISHED'}:
+        raise config.WorkspaceError('Cannot create the current release layout')
+    workspace = next(ws for ws in bpy.data.workspaces if ws.session_uid not in before)
+    data = {'windows': [], 'menu': 'MAYA', 'shelf': (session or {}).get('shelf')}
+    _schedule(context.window, workspace, data, '')
+
+
 def restore_startup(context):
     if not _enabled(context) or _live:
         return False
@@ -408,14 +428,21 @@ def restore_startup(context):
         return False
     try:
         state = _read()
-        if state['session']:
-            # A customized startup.blend is still startup. Keep its layout if
-            # unchanged and bind the personal name without adding a duplicate.
-            if general._tagged(context.workspace) and _same_startup(context, state['session']):
-                _schedule(context.window, context.workspace, state['session'], state['last'])
-            else:
-                _restore(context, state['session'], state['last'])
-            return True
+        session = state['session']
+        if not config.may_resume(session, bpy.app.axismeld_version):
+            if not bpy.data.filepath and (session or any(
+                    general._tagged(w) and _older_startup(w) for w in bpy.data.workspaces)):
+                _fresh_startup(context, session)
+                return True
+            return False
+        # Keep a matching startup screen from this release. An older tagged
+        # workspace remains project data, even when it has the same dimensions.
+        if (general._tagged(context.workspace) and not _older_startup(context.workspace) and
+                _same_startup(context, session)):
+            _schedule(context.window, context.workspace, session, state['last'])
+        else:
+            _restore(context, session, state['last'])
+        return True
     except _errors as error:
         global _load_error
         _load_error = str(error)
@@ -432,7 +459,7 @@ def save_session(context):
         return
     try:
         state = _read()
-        data = _capture(context, window)
+        data = config.session_for_release(_capture(context, window), bpy.app.axismeld_version)
         profile = _current(window.workspace)
         if data != state['session'] or state['last'] != profile:
             state['session'] = data
@@ -623,10 +650,10 @@ def _apply(context, action, target, name):
             raise config.WorkspaceError('No previous layout')
         entry = _live.get(context.workspace.session_uid, {})
         if not entry.get('incomplete') and _current(context.workspace) == state['last']:
-            expected = session
+            expected = config.session_layout(session)
             restored = entry.get('restored')
             if restored and restored['source'] is session and restored['owner'] == context.window.as_pointer():
-                expected = restored['layout'] or session
+                expected = restored['layout'] or expected
             if _try_capture(context, context.window) == expected:
                 return
         _restore(context, session, state['last'])
@@ -644,7 +671,7 @@ def _apply(context, action, target, name):
     if action in {'SAVE', 'UPDATE'}:
         data = _capture(context, context.window)
         profile = config.put(state, target if action == 'UPDATE' else name, data, replace=action == 'UPDATE')
-        state['session'] = data
+        state['session'] = config.session_for_release(data, bpy.app.axismeld_version)
         _write(state)
         _live[context.workspace.session_uid] = dict(data=data, profile=profile,
                                                     owner=context.window.as_pointer())
@@ -700,8 +727,8 @@ def _stale_profile(operator, context):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_workspace_profile(Operator):
-    bl_idname = 'axismeld.workspace_profile'
+class WORKSPACE_OT_axismeld_workspace_profile(Operator):
+    bl_idname = 'workspace.axismeld_workspace_profile'
     bl_label = 'Workspace'
     bl_options = {'INTERNAL'}
 
@@ -796,7 +823,7 @@ class AXISMELD_OT_workspace_profile(Operator):
 
 
 def _button(layout, context, action, target='', label=None, icon='NONE'):
-    op = layout.operator('axismeld.workspace_profile', text=label or _t(context, *_actions[action]),
+    op = layout.operator('workspace.axismeld_workspace_profile', text=label or _t(context, *_actions[action]),
                          translate=False, icon=icon)
     op.action, op.target = action, target
 
@@ -827,8 +854,8 @@ def _layout_lock(context):
 
 
 def _route_allowed(context, action):
-    return (AXISMELD_OT_workspace_profile.poll(context) and bar.enabled(context) and
-            (action != 'LOCK' or (context.workspace.is_editable and bpy.ops.axismeld.layout_lock.poll())) and
+    return (WORKSPACE_OT_axismeld_workspace_profile.poll(context) and bar.enabled(context) and
+            (action != 'LOCK' or (context.workspace.is_editable and bpy.ops.workspace.axismeld_layout_lock.poll())) and
             (action != 'RESET' or bool(_builtin(context.workspace) and not _current(context.workspace))))
 
 
@@ -891,8 +918,8 @@ _REMOVE_STALE = ('Saved layout unavailable, read-only or changed. Reopen the men
                  '已保存的布局不可用、只读或已改变，请重新打开菜单。')
 
 
-class AXISMELD_OT_forget_current_layout(Operator):
-    bl_idname = 'axismeld.forget_current_layout'
+class WORKSPACE_OT_axismeld_forget_current_layout(Operator):
+    bl_idname = 'workspace.axismeld_forget_current_layout'
     bl_label = 'Delete Current Saved Layout Record'
     bl_options = {'INTERNAL'}
 
@@ -934,7 +961,7 @@ def _remove_after_release(context):
         current = _bound_record(ctx)
         if not current or current[0] is not source[0] or current[1:] != source[1:]:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.forget_current_layout('INVOKE_DEFAULT', False)
+        return bpy.ops.workspace.axismeld_forget_current_layout('INVOKE_DEFAULT', False)
 
     return space_axismeld_dock._after_hotbox_release(context, launch, defer=True)
 
@@ -945,7 +972,7 @@ def draw_window_item(row, context, node):
     row.operator_context = 'INVOKE_DEFAULT'
     if action == 'DELETE_CURRENT':
         row.enabled = bool(_bound_record(context))
-        row.operator('axismeld.forget_current_layout', text=_t(context, *_REMOVE_TITLE),
+        row.operator('workspace.axismeld_forget_current_layout', text=_t(context, *_REMOVE_TITLE),
                      icon='TRASH', translate=False)
         return True
     row.enabled = _route_allowed(context, action)
@@ -956,7 +983,7 @@ def draw_window_item(row, context, node):
         exchange.draw_action(row, context, target)
     elif action == 'LOCK':
         label, checked = _layout_lock(context)
-        row.operator('axismeld.layout_lock', text=label, translate=False,
+        row.operator('workspace.axismeld_layout_lock', text=label, translate=False,
                      icon='CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT')
     elif action == 'PRESET':
         state = row.row(align=True)
@@ -1043,8 +1070,8 @@ def dispatch_hotbox(context, command):
         from . import space_axismeld_workspace_exchange as exchange
         return exchange.run(context, target)
     if action == 'LOCK':
-        return bpy.ops.axismeld.layout_lock('EXEC_DEFAULT', False)
-    return bpy.ops.axismeld.workspace_profile('INVOKE_DEFAULT', False, action=action, target=target)
+        return bpy.ops.workspace.axismeld_layout_lock('EXEC_DEFAULT', False)
+    return bpy.ops.workspace.axismeld_workspace_profile('INVOKE_DEFAULT', False, action=action, target=target)
 
 
 def draw_menu(layout, context, *, extra=False):
@@ -1083,7 +1110,7 @@ def draw_menu(layout, context, *, extra=False):
         layout.separator()
         bar.section_row(layout, context).label(text=_t(context, 'Project Workspaces', '工程工作区'), translate=False)
         for workspace in copies:
-            op = layout.operator('axismeld.choose_workspace', text=workspace.name, translate=False,
+            op = layout.operator('workspace.axismeld_choose_workspace', text=workspace.name, translate=False,
                                  icon='CHECKMARK' if workspace == context.workspace else 'NONE')
             op.name = workspace.name
     layout.separator()
@@ -1115,5 +1142,5 @@ def draw_menu(layout, context, *, extra=False):
     layout.separator()
 
 
-classes = (AXISMELD_OT_workspace_profile, AXISMELD_OT_forget_current_layout, *menu_options.classes,
+classes = (WORKSPACE_OT_axismeld_workspace_profile, WORKSPACE_OT_axismeld_forget_current_layout, *menu_options.classes,
            *(_saved_menu(action) for action in ('OPEN', 'RENAME', 'DELETE')))

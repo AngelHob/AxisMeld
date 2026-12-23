@@ -29,7 +29,7 @@ def menu_modules():
 
 
 def load_shelf(path):
-    bar = SimpleNamespace(_NODES={}, _SHELF_OPTIONS={})
+    bar = SimpleNamespace(_NODES={}, _SHELF_OPTIONS={}, section_row=lambda layout, context: layout)
     layout = SimpleNamespace(
         _PRIMITIVES={}, _TOOLS={'move': ('Move', '移动')}, _TARGETS={},
         _SHELVES=(('Poly Modeling', '建模', '| move | | move |'),),
@@ -71,11 +71,11 @@ class SeparatorTest(unittest.TestCase):
         with menu_modules():
             self.shelf.AXISMELD_MT_shelf_button.draw(SimpleNamespace(layout=layout), self.ctx)
         return [(entry[2]['text'], entry[3], entry[4]) for entry in layout.log
-                if entry[:2] == ('operator', 'axismeld.shelf_edit')]
+                if entry[:2] == ('operator', 'wm.axismeld_shelf_edit')]
 
     def execute(self, op):
         op.report = lambda _level, message: self.warnings.append(message)
-        return self.shelf.AXISMELD_OT_shelf_edit.execute(op, self.ctx)
+        return self.shelf.WM_OT_axismeld_shelf_edit.execute(op, self.ctx)
 
     def verify(self, expected):
         self.assertEqual(list(self.shelf.pages().items()), list(expected.items()))
@@ -94,12 +94,12 @@ class SeparatorTest(unittest.TestCase):
 
     def drop(self, op):
         op.report = lambda level, message: self.warnings.append(message)
-        return self.shelf.AXISMELD_OT_shelf_drop.execute(op, self.ctx)
+        return self.shelf.WM_OT_axismeld_shelf_drop.execute(op, self.ctx)
 
     def test_drag_changed_page(self):
         drag = self.drag()
         other = SimpleNamespace(window_manager=self.ctx.window_manager, area=None)
-        self.assertEqual(self.shelf.AXISMELD_OT_shelf_tab.execute(
+        self.assertEqual(self.shelf.WM_OT_axismeld_shelf_tab.execute(
             SimpleNamespace(tab='Poly Modeling'), other), {'FINISHED'})
         before = self.file.read_bytes()
         self.assertEqual(self.drop(drag), {'CANCELLED'})

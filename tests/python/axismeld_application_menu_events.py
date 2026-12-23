@@ -53,7 +53,7 @@ def suite():
 
     # Only use a reversible operation on a disposable cube. No native file,
     # network or add-on operation executes during the coverage test.
-    call = bpy.ops.axismeld.application_native
+    call = bpy.ops.wm.axismeld_application_native
     with ctx.temp_override(**override):
         assert ctx.mode == 'OBJECT'
         topic = application_menu.TOPICS['mesh']

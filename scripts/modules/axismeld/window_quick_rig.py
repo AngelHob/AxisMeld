@@ -119,8 +119,8 @@ def _bind_menu(ctx, armature):
     return menu
 
 
-class AXISMELD_OT_quick_rig_action(bpy.types.Operator):
-    bl_idname = 'axismeld.quick_rig_action'
+class POSE_OT_axismeld_quick_rig_action(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_quick_rig_action'
     bl_label = 'Quick Rig Step'
     bl_options = {'INTERNAL'}
 
@@ -184,8 +184,8 @@ def _placement(ctx, action):
     return None
 
 
-class AXISMELD_OT_quick_rig(bpy.types.Operator):
-    bl_idname = 'axismeld.quick_rig'
+class POSE_OT_axismeld_quick_rig(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_quick_rig'
     bl_label = 'Quick Rig'
     bl_options = {'INTERNAL'}
 
@@ -214,7 +214,7 @@ class AXISMELD_OT_quick_rig(bpy.types.Operator):
         def step(layout, action, en, zh, icon, enabled=True):
             row = layout.row()
             row.enabled = enabled
-            op = row.operator('axismeld.quick_rig_action', text=_text(ctx, en, zh), icon=icon, translate=False)
+            op = row.operator('pose.axismeld_quick_rig_action', text=_text(ctx, en, zh), icon=icon, translate=False)
             op.source = self._source
             op.action = action
             op.stamp = repr((self._state, _placement(ctx, action)))
@@ -273,7 +273,7 @@ class AXISMELD_OT_quick_rig(bpy.types.Operator):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.quick_rig('INVOKE_DEFAULT', False)
+    return bpy.ops.pose.axismeld_quick_rig('INVOKE_DEFAULT', False)
 
 
-classes = (AXISMELD_OT_quick_rig_action, AXISMELD_OT_quick_rig)
+classes = (POSE_OT_axismeld_quick_rig_action, POSE_OT_axismeld_quick_rig)

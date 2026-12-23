@@ -32,6 +32,8 @@ class EngineTests(unittest.TestCase):
         self.ui, lazy = load_ui()
         self.enterContext(patch.dict(sys.modules, lazy))
         self.ui._CATALOG = self.catalog
+        # load_ui isolates the pre-projection renderer from application-owned menu sets.
+        self.ui._APPLICATION_SETS = self.catalog['sets']
         # Keep the compatibility aliases indexed by the actual UI module.
         self.ui._NODES.update(self.nodes)
         legacy = 'menubar.action.editor.shader'

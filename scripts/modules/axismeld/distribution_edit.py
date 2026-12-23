@@ -131,7 +131,7 @@ class VIEW3D_PT_axismeld_distribution(bpy.types.Panel):
             row = layout.row()
             row.enabled = available(context, OUTPUT)[0]
             row.operator_context = 'INVOKE_REGION_WIN'
-            row.operator('axismeld.distribution_edit', text=iface('Switch Distribution Output…'),
+            row.operator('object.axismeld_distribution_edit', text=iface('Switch Distribution Output…'),
                          icon='RESTRICT_INSTANCED_OFF', translate=False).pivot = False
         except _ERRORS:
             layout.label(text=iface(_SELECT), icon='INFO', translate=False)
@@ -192,8 +192,8 @@ def _pivot(ctx, obj, point):
         raise
 
 
-class AXISMELD_OT_distribution_edit(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_edit'
+class OBJECT_OT_axismeld_distribution_edit(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_edit'
     bl_label = 'Edit Instance Distribution'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -274,7 +274,7 @@ def run(context, key):
         result = bpy.ops.wm.call_panel('EXEC_DEFAULT', False,
                                        name=VIEW3D_PT_axismeld_distribution.__name__, keep_open=True)
         return {'FINISHED'} if 'INTERFACE' in result else result
-    return bpy.ops.axismeld.distribution_edit('INVOKE_DEFAULT', True, pivot=key == PIVOT)
+    return bpy.ops.object.axismeld_distribution_edit('INVOKE_DEFAULT', True, pivot=key == PIVOT)
 
 
-classes = (AXISMELD_OT_distribution_edit, VIEW3D_PT_axismeld_distribution)
+classes = (OBJECT_OT_axismeld_distribution_edit, VIEW3D_PT_axismeld_distribution)

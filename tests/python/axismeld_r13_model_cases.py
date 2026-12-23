@@ -43,7 +43,7 @@ def _case(api):
             value = 2.5 if key == 'radius' else 0.625
             args = dict(call.kwargs)
             args[key] = value
-            assert bpy.ops.axismeld.curve_value_options('INVOKE_DEFAULT', **args) == {'RUNNING_MODAL'}
+            assert bpy.ops.curve.axismeld_curve_value_options('INVOKE_DEFAULT', **args) == {'RUNNING_MODAL'}
         yield from api['wait'](5)
         yield from api['tap']('RET', count=6)
         with api['view']():

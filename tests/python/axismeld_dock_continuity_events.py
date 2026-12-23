@@ -131,13 +131,13 @@ def locked_group(out, view, timeline):
     assert out.width < 80 * C.preferences.system.ui_scale, layout()
     folded = layout()
     with C.temp_override(window=C.window, area=out):
-        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     yield from settle()
     yield from dock(out, 'TOGGLE', allowed=False)
     yield from click(out, 'LEFT', 115)
     assert out.spaces.active.display_mode == 'SCENES' and layout() == folded
     with C.temp_override(window=C.window, area=out):
-        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     yield from settle()
     yield from click(out, 'LEFT')
     assert out.spaces.active.display_mode == initial_mode and layout() == original, layout()
@@ -267,7 +267,7 @@ def suite():
                if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(cfg))
     yield from settle(10)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(16)
     editor('VIEW_3D').spaces.active.lens = 35
     save('initial.blend')

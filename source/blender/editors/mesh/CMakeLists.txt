@@ -36,6 +36,7 @@ set(SRC
   editmesh_axismeld_shift_region.cc
   editmesh_axismeld_weld.cc
   editmesh_axismeld_weld_path.cc
+  editmesh_axismeld_weld_plan.cc
   editmesh_axismeld_weld_preview.cc
   editmesh_axismeld_weld_uv.cc
   editmesh_axismeld_face_bevel.cc
@@ -58,6 +59,8 @@ set(SRC
   editmesh_polybuild.cc
   editmesh_preselect_edgering.cc
   editmesh_preselect_elem.cc
+  editmesh_axismeld_modeling.cc
+  editmesh_axismeld_modeling_ops.cc
   editmesh_relax_edge_loops.cc
   editmesh_rip.cc
   editmesh_rip_edge.cc
@@ -82,6 +85,7 @@ set(SRC
   editmesh_axismeld_loop_distance.hh
   editmesh_axismeld_loop_offset.hh
   editmesh_axismeld_loop_path.hh
+  editmesh_axismeld_modeling.hh
   editmesh_axismeld_partition.hh
   editmesh_axismeld_slice.hh
   mesh_axismeld_join.hh
@@ -89,6 +93,7 @@ set(SRC
   editmesh_axismeld_shift_border.hh
   editmesh_axismeld_shift_region.hh
   editmesh_axismeld_weld_path.hh
+  editmesh_axismeld_weld_plan.hh
   editmesh_axismeld_weld_preview.hh
   editmesh_axismeld_weld_uv.hh
   mesh_intern.hh

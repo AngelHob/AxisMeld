@@ -116,8 +116,8 @@ def _current(context):
     return Adjustment(view_transform=context.scene.view_settings.view_transform)
 
 
-class AXISMELD_OT_uv_colors(bpy.types.Operator):
-    bl_idname = 'axismeld.uv_colors'
+class UV_OT_axismeld_uv_colors(bpy.types.Operator):
+    bl_idname = 'uv.axismeld_uv_colors'
     bl_label = 'UV Image Display'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}

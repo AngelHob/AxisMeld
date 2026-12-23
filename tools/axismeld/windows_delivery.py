@@ -21,6 +21,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/axismeld'))
 import builtin_cad as cad
+import cycles_delivery as gpu
 import preview_version as preview
 
 sys.path.insert(0, str(ROOT / 'tools/utils'))
@@ -92,6 +93,7 @@ def check_source(args):
                      'locale', LIBRARY, 'COPYING', 'tools/utils/axismeld_native_preview_audit.py',
                      'tools/axismeld/windows_delivery.py', 'tools/axismeld/verify_windows_build.ps1',
                      'tools/axismeld/preview_version.py', 'tools/axismeld/builtin_cad.py',
+                     'tools/axismeld/cycles_delivery.py', 'tools/axismeld/cycles',
                      'tools/axismeld/prepare_nurbs_proto.py', cad.LOCK,
                      'tests/python/axismeld_hotbox_ui_runner.py', 'tests/python/axismeld_test_environment.py',
                      'tests/python/axismeld_scene_fixture.py'),
@@ -338,6 +340,9 @@ https://angelhob.github.io/AxisMeld/
     }
     if cad_bundle:
         manifest['cad'] = cad_bundle
+    if requires_gpu(args.project_version):
+        manifest['cycles'] = gpu.inventory(stage, version_directory(stage), PUBLIC_EXE)
+        need(manifest['cycles'] == args.cycles_inventory, 'GPU payload changed during staging')
     save(stage / MANIFEST, manifest)
 
 
@@ -419,8 +424,12 @@ def stage_package(args):
     build_record = read(args.build_receipt)
     build_step = next(step for step in build_record['steps'] if step['stage'] == 'build')
     args.build_flags = {key: value for key, value in build_record.get('flags', build_step.get('flags', {})).items()
-                        if key in BUILD_FLAGS and value in ('ON', 'OFF')}
+                        if (key in BUILD_FLAGS or key in gpu.FLAGS) and value in ('ON', 'OFF')}
     candidate = args.candidate
+    if requires_gpu(args.project_version):
+        need(gpu.FLAGS.items() <= args.build_flags.items(), 'Missing Cycles device build flags')
+        args.cycles_inventory = gpu.inventory(candidate, version_directory(candidate), NATIVE_EXE)
+        need(build_record.get('cycles') == args.cycles_inventory, 'GPU payload differs from build receipt')
     need(not (candidate / MANIFEST).exists() and not (candidate / README).exists(), 'Old package in candidate')
     selected = audit_install(args, candidate, 'candidate')
     check_candidate_version(args)
@@ -507,6 +516,10 @@ def deliver(args):
         args.project_version = committed_version(args.repo, args.source, historical=True)
     if args.project_version != preview.LEGACY_BINARY:
         preview.check_manifest(manifest, args.project_version)
+    if requires_gpu(args.project_version):
+        need(gpu.FLAGS.items() <= manifest['build']['flags'].items() and
+             manifest.get('cycles') == gpu.inventory(extracted, version_directory(extracted), PUBLIC_EXE),
+             'Archive Cycles payload differs from release inventory')
     if args.action == 'package':
         check_source(args)
         need(staged['manifest_sha256'] == result['manifest_sha256'] and
@@ -586,28 +599,50 @@ def cache_values(build_dir):
     return entries
 
 
+def requires_gpu(version):
+    return version != preview.LEGACY_BINARY and preview.version_key(version) >= (0, 1, 6)
+
+
 def build_flags(args):
     # The developer preset forces expensive assertions even for Release.
     # Keep that diagnostic build available without changing future packages.
     enabled = getattr(args, 'developer_asserts', False)
-    return {**BUILD_FLAGS, 'WITH_ASSERT_RELEASE': 'ON' if enabled else 'OFF'}
+    extra = gpu.FLAGS if getattr(args, 'cycles_kernels', None) else {}
+    return {**BUILD_FLAGS, **extra, 'WITH_ASSERT_RELEASE': 'ON' if enabled else 'OFF'}
 
 
 def configure_command(args, build_dir, release):
     presets = args.repo / 'build_files/cmake/config'
+    paths = []
+    if getattr(args, 'cycles_kernels', None):
+        paths = ['-DAXISMELD_CYCLES_PREBUILT_DIR:PATH=' + args.cycles_kernels.as_posix(),
+                 '-DOCLOC_INSTALL_DIR:PATH=' + args.ocloc_dir.as_posix(),
+                 '-DCYCLES_ONEAPI_INTEL_BINARIES_ARCH:STRING=' + ';'.join(gpu.INTEL),
+                 '-DCYCLES_ONEAPI_SYCL_TARGETS:STRING=spir64;spir64_gen',
+                 '-DSYCL_OFFLINE_COMPILER_PARALLEL_JOBS:STRING=1',
+                 '-DOPTIX_ROOT_DIR:PATH=' + args.optix_root.as_posix(),
+                 '-DOPTIX_INCLUDE_DIR:PATH=' + (args.optix_root / 'include').as_posix()]
     return [args.cmake, '-S', args.repo, '-B', build_dir, '-G', args.generator, '-A', 'x64',
             '-C', presets / 'blender_full.cmake', '-C', presets / 'blender_developer.cmake',
-            '-DCMAKE_INSTALL_PREFIX:PATH=' + release.as_posix(),
+            '-DCMAKE_INSTALL_PREFIX:PATH=' + release.as_posix(), *paths,
             *(f'-D{name}:BOOL={value}' for name, value in build_flags(args).items())]
 
 
-def check_build_cache(args, directory):
+def check_build_cache(args, directory, *, previous=False):
     cache = cache_values(directory)
     expected = {'CMAKE_HOME_DIRECTORY': args.repo, 'CMAKE_COMMAND': args.cmake,
                 'CMAKE_CACHEFILE_DIR': directory, 'CMAKE_INSTALL_PREFIX': directory / 'bin/Release'}
+    flags = build_flags(args)
+    if getattr(args, 'cycles_kernels', None):
+        if previous:
+            flags = {key: value for key, value in flags.items() if key not in gpu.FLAGS}
+        else:
+            expected.update(AXISMELD_CYCLES_PREBUILT_DIR=args.cycles_kernels,
+                            OCLOC_INSTALL_DIR=args.ocloc_dir,
+                            OPTIX_INCLUDE_DIR=args.optix_root / 'include')
     need(all(cache.get(key) and Path(cache[key]) == Path(value) for key, value in expected.items()) and
          cache.get('CMAKE_GENERATOR') == args.generator and cache.get('CMAKE_GENERATOR_PLATFORM') == 'x64' and
-         all(cache.get(key) == value for key, value in build_flags(args).items()),
+         all(cache.get(key) == value for key, value in flags.items()),
          'Unexpected generated CMake cache')
 
 
@@ -618,7 +653,7 @@ def build_directory(args):
     need(args.delivery_targets and not directory.is_relative_to(args.repo) and
          not args.repo.is_relative_to(directory) and not args.work.is_relative_to(directory) and
          not directory.is_relative_to(args.work), 'Use a separate --delivery-targets build cache')
-    check_build_cache(args, directory)
+    check_build_cache(args, directory, previous=True)
     return directory
 
 
@@ -672,7 +707,25 @@ def verify_native_tests(log):
          'Missing native test result')
 
 
+def compiler_environment(args, build_dir):
+    if not args.cycles_kernels:
+        return None
+    # DPC++ offload tools pass temporary file names through a narrow encoding.
+    for path in (args.repo, args.work, build_dir, args.cycles_kernels, args.optix_root, args.ocloc_dir):
+        need(str(path).isascii(), f'Cycles DPC++ 编译路径须使用 ASCII 字符，请换用英文目录: {path}')
+    temp = args.work / 'compiler-temp'
+    temp.mkdir(exist_ok=True)
+    return dict(os.environ, TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp))
+
+
 def build(args):
+    paths = (args.cycles_kernels, args.optix_root, args.ocloc_dir)
+    if requires_gpu(committed_version(args.repo, args.source)) or any(paths):
+        need(all(paths), 'Supply --cycles-kernels, --optix-root and --ocloc-dir')
+        args.cycles_kernels = args.cycles_kernels.resolve()
+        args.optix_root = args.optix_root.resolve(strict=True)
+        args.ocloc_dir = args.ocloc_dir.resolve(strict=True)
+        need((args.optix_root / 'include/optix.h').is_file(), 'Missing OptiX headers')
     need(args.jobs > 0, 'Expected positive build parallelism')
     lib = args.repo / LIBRARY
     need(git(lib, 'rev-parse', 'HEAD').decode().strip() == args.library and
@@ -686,6 +739,7 @@ def build(args):
     need(args.generator.encode() in help_text, 'CMake does not support the requested generator')
     print('Checking build assets and library LFS content', flush=True)
     build_dir = build_directory(args)
+    compiler_env = compiler_environment(args, build_dir)
     plan = build_plan(args, build_dir)
     # None of the selected native suites or UI scripts read the upstream
     # render/regression fixture collection under tests/files.
@@ -700,12 +754,18 @@ def build(args):
         return dict(status='PREFLIGHT_PASS', **identity)
     release = build_dir / 'bin/Release'
     candidate = args.work / 'candidate'
-    steps = [command(args, 'configure', configure_command(args, build_dir, release))]
+    steps = [command(args, 'configure', configure_command(args, build_dir, release), compiler_env)]
     check_build_cache(args, build_dir)
     identity.update(flags=build_flags(args), cacheSha256=digest(build_dir / 'CMakeCache.txt'))
     if args.stop_after == 'configure':
         return dict(status='CONFIGURE_PASS', steps=steps, **identity)
-    steps.append(command(args, 'build', plan['buildCommand']))
+    if args.cycles_kernels:
+        project = build_dir / 'intern/cycles/kernel/device/oneapi/cycles_kernel_oneapi.vcxproj'
+        config = project.read_text(encoding='utf-8-sig')
+        need('cycles_kernel_oneapi_aot.dll' in config and '-device ' + ','.join(gpu.INTEL) in config
+             and '-fsycl-targets=spir64,spir64_gen' in config, 'Missing Intel AOT architectures')
+        kernel_hashes = gpu.kernel_digests(args.cycles_kernels)
+    steps.append(command(args, 'build', plan['buildCommand'], compiler_env))
     if plan['mode'] == 'delivery-targets':
         need((release / NATIVE_EXE).is_file() and (release / NATIVE_LAUNCHER).is_file(),
              'Missing delivery executable or launcher')
@@ -723,6 +783,9 @@ def build(args):
     need(digest(release / 'blender.exe') == binary, 'Executable changed on install')
     check_source(args)
     verify_scripts(args, candidate)
+    if args.cycles_kernels:
+        identity['cycles'] = gpu.inventory(candidate, version_directory(candidate), NATIVE_EXE)
+        need(identity['cycles']['kernels'] == kernel_hashes, 'Installed Cycles kernels differ')
     if plan['mode'] == 'delivery-targets':
         verify_install_log(candidate, args.work / 'install.log')
         verify_delivery_libraries(build_dir, candidate)
@@ -744,6 +807,9 @@ def configure_parser():
             p.add_argument('--generator', choices=['Visual Studio 17 2022', 'Visual Studio 18 2026'],
                            default='Visual Studio 18 2026')
             p.add_argument('--jobs', type=int, default=2)
+            p.add_argument('--cycles-kernels', type=Path, help='Matching offline Cycles installation directory')
+            p.add_argument('--optix-root', type=Path, help='OptiX SDK root used by the kernel build')
+            p.add_argument('--ocloc-dir', type=Path, help='Directory containing Intel ocloc.exe and IGC')
             p.add_argument('--delivery-targets', action='store_true',
                            help='Build only delivery targets and required native suites with --parallel 1 '
                                 '(overrides --jobs)')

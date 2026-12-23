@@ -43,8 +43,8 @@ def _snapshot(context):
             view.camera.session_uid if view.camera else 0, panel_views._values(view, False))
 
 
-class AXISMELD_OT_look_through_options(bpy.types.Operator):
-    bl_idname = 'axismeld.look_through_options'
+class VIEW3D_OT_axismeld_look_through_options(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_look_through_options'
     bl_label = 'Look Through Selected Options'
     bl_description = 'Adjust viewport clipping for a selected light or object. Camera data stays unchanged'
     bl_options = {'INTERNAL'}
@@ -108,4 +108,4 @@ class AXISMELD_OT_look_through_options(bpy.types.Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_look_through_options,)
+classes = (VIEW3D_OT_axismeld_look_through_options,)

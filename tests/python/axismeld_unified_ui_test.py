@@ -40,13 +40,14 @@ class UnifiedMenuTest(unittest.TestCase):
             for mode in ('OBJECT', 'POSE', 'EDIT_MESH', 'EDIT_ARMATURE', 'SCULPT'):
                 self.ctx.mode = mode
                 nodes = self.ui._menu_nodes(self.ctx, key)
-                if mode in modes:
-                    native = nodes.pop(1)
-                    self.assertEqual(native['kind'], 'animation_native')
-                    self.assertEqual(self.ui._caption_context(native), '*')
-                    layout = Layout()
-                    self.ui._draw_item(layout, self.ctx, native)
-                    self.assertEqual(layout.log[0][:2], ('menu', host))
+                # Menu composition is stable while the host reflects its native mode poll.
+                native = nodes.pop(1)
+                self.assertEqual(native['kind'], 'animation_native')
+                self.assertEqual(self.ui._caption_context(native), '*')
+                layout = Layout()
+                self.ui._draw_item(layout, self.ctx, native)
+                self.assertEqual(layout.log[0][:2], ('menu', host))
+                self.assertEqual(layout.log[0][-1], mode in modes)
                 self.assertEqual(nodes, original)
                 self.assertEqual(self.ui._NODES[key]['children'], original)
 
@@ -73,7 +74,10 @@ class UnifiedMenuTest(unittest.TestCase):
         native_menu = ROOT / 'source/blender/editors/interface/interface_context_menu.cc'
         self.assertIn(f'CTX_IFACE_("{context}", "{sidebar}")', native_menu.read_text(encoding='utf8'))
         self.assertEqual(terms[sidebar], '跳转到侧栏页签…')
-        self.assertEqual(seen, set(terms) - {sidebar})
+        properties = ROOT / 'scripts/startup/bl_ui/space_properties.py'
+        self.assertIn('("show_properties_common", "Common",', properties.read_text(encoding='utf8'))
+        self.assertEqual(terms['Common'], '常用')
+        self.assertEqual(seen, set(terms) - {sidebar, 'Common'})
         for label, target in terms.items():
             self.assertEqual(translations.TRANSLATIONS['zh_HANS'][context, label], target)
             native = {'origin': 'blender_extension', 'kind': 'native', 'label': label}
@@ -113,7 +117,7 @@ class UnifiedMenuTest(unittest.TestCase):
                 self.assertEqual(props.reason, hints[key] if enabled else reason, node['id'])
 
     def test_tool_target_is_a_read_only_transient_query(self):
-        prop = self.ui.AXISMELD_OT_menubar_execute.__annotations__['axismeld_tool_target']
+        prop = self.ui.WM_OT_axismeld_menubar_execute.__annotations__['axismeld_tool_target']
         self.assertEqual(prop['options'], {'HIDDEN', 'SKIP_SAVE'})
         self.assertNotIn('set', prop)
         self.ui.menubar_runtime.is_tool_target = Mock(return_value=True)

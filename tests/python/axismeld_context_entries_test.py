@@ -80,7 +80,7 @@ class ContextEntriesTest(unittest.TestCase):
         self.assertTrue(originals.issubset({name for name, _, _ in generated}))
         for name, _, content in generated:
             commands = [dict(item[2]['properties'])['command'] for item in content['items']
-                        if item[0] == 'axismeld.command']
+                        if item[0] == 'wm.axismeld_command']
             self.assertEqual('context.conversion_hotbox' in commands, name in {'Object Mode', 'Mesh'})
             self.assertEqual('context.tool_hotbox' in commands, name in {'Object Mode', 'Mesh', 'Curve', 'Lattice'})
             if name in originals:
@@ -88,7 +88,7 @@ class ContextEntriesTest(unittest.TestCase):
         self.assertEqual(generate_keymaps(generated, bindings), generated)
 
     def test_tool_gestures_regenerate_without_displacing_custom_or_native_rows(self):
-        custom = ('axismeld.axis_drag', {'type': 'F', 'value': 'PRESS'}, {'active': False})
+        custom = ('transform.axismeld_axis_drag', {'type': 'F', 'value': 'PRESS'}, {'active': False})
         native = ('object.transfer_mode', {'type': 'ACCENT_GRAVE', 'value': 'PRESS'}, None)
         base = [('3D View Tool: ' + name, {'space_type': 'VIEW_3D'}, {'items': [custom]})
                 for name in ('Move', 'Rotate', 'Scale')]
@@ -98,13 +98,13 @@ class ContextEntriesTest(unittest.TestCase):
         for _, _, content in first[:3]:
             self.assertEqual(content['items'][-1], custom)
             self.assertEqual([item[0] for item in content['items'][:-1]],
-                             ['axismeld.axis_drag', 'axismeld.edge_drag', 'axismeld.axis_clear'])
+                             ['transform.axismeld_axis_drag', 'transform.axismeld_edge_drag', 'transform.axismeld_axis_clear'])
         self.assertEqual([item[0] for item in first[3][2]['items']],
-                         ['axismeld.axis_select', 'axismeld.shift_drag',
-                          'axismeld.move_surface_slide', 'axismeld.move_surface_slide'])
+                         ['transform.axismeld_axis_select', 'transform.axismeld_shift_drag',
+                          'transform.axismeld_move_surface_slide', 'transform.axismeld_move_surface_slide'])
         self.assertEqual(first[4][2]['items'][-1], native)
         self.assertEqual([item[0] for item in first[4][2]['items'][:-1]],
-                         ['axismeld.tweak_hold', 'axismeld.tweak_move'])
+                         ['transform.axismeld_tweak_hold', 'transform.axismeld_tweak_move'])
         self.assertEqual(generate_keymaps(first, baseline_bindings()), first)
 
     def test_non_modeling_paint_maps_are_preserved(self):

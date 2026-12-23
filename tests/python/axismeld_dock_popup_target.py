@@ -112,7 +112,7 @@ def suite():
     prefs.view.use_translate_interface = True
     prefs.view.ui_scale = 1.0
     yield from dock.preset('AxisMeld_Maya_2026')
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from dock.settle(20)
     area = dock.area_of(win, 'VIEW_3D')
     side = 'RIGHT' if CASE == 'right' else 'LEFT'

@@ -110,10 +110,10 @@ def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
     if command == MANAGE:
-        return bpy.ops.axismeld.material_favorites('INVOKE_DEFAULT', False)
+        return bpy.ops.material.axismeld_material_favorites('INVOKE_DEFAULT', False)
     if command == ATTRIBUTES:
-        return bpy.ops.axismeld.face_material_attributes('INVOKE_DEFAULT', False)
-    return bpy.ops.axismeld.face_assign_material('INVOKE_DEFAULT', True, command=command)
+        return bpy.ops.mesh.axismeld_face_material_attributes('INVOKE_DEFAULT', False)
+    return bpy.ops.mesh.axismeld_face_assign_material('INVOKE_DEFAULT', True, command=command)
 
 
 def _slots(obj):
@@ -231,8 +231,8 @@ class _PartialRestore(RuntimeError):
     pass
 
 
-class AXISMELD_OT_face_assign_material(bpy.types.Operator):
-    bl_idname = 'axismeld.face_assign_material'
+class MESH_OT_axismeld_face_assign_material(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_face_assign_material'
     bl_label = 'Assign Material to Selected Faces'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -352,8 +352,8 @@ class AXISMELD_OT_face_assign_material(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_face_material_attributes(bpy.types.Operator):
-    bl_idname = 'axismeld.face_material_attributes'
+class MESH_OT_axismeld_face_material_attributes(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_face_material_attributes'
     bl_label = 'Material Attributes for Selected Faces'
     bl_options = {'INTERNAL'}
     bl_property = 'choice'
@@ -400,4 +400,4 @@ class AXISMELD_OT_face_material_attributes(bpy.types.Operator):
         return self._open(context, selected) if selected else {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_face_assign_material, AXISMELD_OT_face_material_attributes)
+classes = (MESH_OT_axismeld_face_assign_material, MESH_OT_axismeld_face_material_attributes)

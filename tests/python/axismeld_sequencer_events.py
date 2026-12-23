@@ -90,7 +90,7 @@ def suite():
         assert main.workspace == new_workspace and not ws._pending
 
     with ctx.temp_override(window=main):
-        assert bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor='SEQUENCE_EDITOR') == {'FINISHED'}
+        assert bpy.ops.screen.axismeld_open_editor('EXEC_DEFAULT', False, editor='SEQUENCE_EDITOR') == {'FINISHED'}
     yield .7
     verify(child_area(), 'SEQUENCER_PREVIEW')
     data = ws._capture(ctx, main)
@@ -133,7 +133,7 @@ def suite():
     area.spaces.active.view_type = 'PREVIEW'
     yield .4
     with ctx.temp_override(window=main):
-        op = bpy.ops.axismeld.workspace_profile
+        op = bpy.ops.workspace.axismeld_workspace_profile
         assert op('EXEC_DEFAULT', False, action='SAVE', name='剪辑双窗') == {'FINISHED'}
         area.spaces.active.view_type = 'SEQUENCER'
         assert op('EXEC_DEFAULT', False, action='RESET', target='剪辑双窗') == {'FINISHED'}

@@ -35,8 +35,8 @@ def _snapshot(context):
 _DEGREES = (('1', '1', ''), ('3', '3', ''))
 
 
-class AXISMELD_OT_surface_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_copy'
+class CURVE_OT_axismeld_surface_copy_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_copy_options'
     bl_label = 'Fit or Extend Surface Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -110,8 +110,8 @@ class AXISMELD_OT_surface_copy(bpy.types.Operator):
             spans_u=self.spans_u, spans_v=self.spans_v, degree_u=int(self.degree_u), degree_v=int(self.degree_v))
 
 
-class AXISMELD_OT_duplicate_surface_curves(bpy.types.Operator):
-    bl_idname = 'axismeld.duplicate_surface_curves'
+class CURVE_OT_axismeld_duplicate_surface_curves(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_duplicate_surface_curves'
     bl_label = 'Duplicate Surface Curves'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -170,8 +170,8 @@ class AXISMELD_OT_duplicate_surface_curves(bpy.types.Operator):
                 fixed_v=self.fixed == 'V', parameter=self.parameter)
 
 
-classes = (AXISMELD_OT_surface_copy, AXISMELD_OT_duplicate_surface_curves)
-COMMAND_POLLS = {key + suffix: AXISMELD_OT_surface_copy.poll
+classes = (CURVE_OT_axismeld_surface_copy_options, CURVE_OT_axismeld_duplicate_surface_curves)
+COMMAND_POLLS = {key + suffix: CURVE_OT_axismeld_surface_copy_options.poll
                  for key in ('surface.extend', 'surface.rebuild') for suffix in ('', '.options')}
 for _suffix in ('', '.options'):
-    COMMAND_POLLS['curve.duplicate_surface_curves' + _suffix] = AXISMELD_OT_duplicate_surface_curves.poll
+    COMMAND_POLLS['curve.duplicate_surface_curves' + _suffix] = CURVE_OT_axismeld_duplicate_surface_curves.poll

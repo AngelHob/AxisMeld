@@ -61,7 +61,7 @@ def run(context, key):
     if key != KEY:
         return {'CANCELLED'}
     import bpy
-    return bpy.ops.axismeld.displacement_preview('EXEC_DEFAULT', True)
+    return bpy.ops.object.axismeld_displacement_preview('EXEC_DEFAULT', True)
 
 
 def _operators():
@@ -70,8 +70,8 @@ def _operators():
     except ImportError:
         return ()
 
-    class AXISMELD_OT_displacement_preview(Operator):
-        bl_idname = 'axismeld.displacement_preview'
+    class OBJECT_OT_axismeld_displacement_preview(Operator):
+        bl_idname = 'object.axismeld_displacement_preview'
         bl_label = 'Toggle Displace Modifiers in Viewports'
         bl_options = {'INTERNAL', 'UNDO'}
 
@@ -89,7 +89,7 @@ def _operators():
                                                        '无法切换位移修改器的视口显示'))
             return {'CANCELLED'}
 
-    return (AXISMELD_OT_displacement_preview,)
+    return (OBJECT_OT_axismeld_displacement_preview,)
 
 
 classes = _operators()

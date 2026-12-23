@@ -78,7 +78,7 @@ def picker_for(context, obj, *, validate=True):
     active = tool(context)
     if not active:
         raise ValueError('Quad Draw is no longer active')
-    props = active.operator_properties('axismeld.quad_draw')
+    props = active.operator_properties('mesh.axismeld_quad_draw')
     surface = QuadSurface(context, obj, validate=validate, surface_offset=props.surface_offset,
                           snap_to_backfaces=props.snap_to_backfaces)
     bm = bmesh.from_edit_mesh(obj.data)

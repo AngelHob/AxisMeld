@@ -93,7 +93,7 @@ def token(index):
 
 
 def panel(action, parent=''):
-    status = bpy.ops.axismeld.set_editor('EXEC_DEFAULT', source=source(), owners=pose_sets.signature(C),
+    status = bpy.ops.object.axismeld_set_editor('EXEC_DEFAULT', source=source(), owners=pose_sets.signature(C),
                                          action=action, token=parent)
     assert status == {'FINISHED'}, (action, status)
 
@@ -108,7 +108,7 @@ def entries(index):
 
 def edit(action, parent='', *, name='', member='', owners=None, expected='FINISHED'):
     before = snapshot()
-    status = bpy.ops.axismeld.pose_set('EXEC_DEFAULT', True, action=action, source=source(),
+    status = bpy.ops.pose.axismeld_pose_set('EXEC_DEFAULT', True, action=action, source=source(),
                                        token=parent, name=name, member=member,
                                        owners=owners if owners is not None else pose_sets.signature(C))
     assert status == {expected}, (action, status, expected)
@@ -254,7 +254,7 @@ def hidden_row(cancel):
         expected[1] = ('Hands', ('Bone', 'Locked'), False)
         assert after == ((tuple(expected), before[0][1]), before[1]), after
         assert token(1) != old and len(entries(1)) == 2
-        status = bpy.ops.axismeld.remove_set_member('INVOKE_DEFAULT', source=source(), token=old, member=member)
+        status = bpy.ops.object.axismeld_remove_set_member('INVOKE_DEFAULT', source=source(), token=old, member=member)
         assert status == {'CANCELLED'} and snapshot() == after
     for op, expected in ((bpy.ops.ed.undo, before), (bpy.ops.ed.redo, after)):
         with override():

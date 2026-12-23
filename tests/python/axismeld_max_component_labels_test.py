@@ -38,7 +38,7 @@ class Labels(unittest.TestCase):
                     ('zh_HANS', '命名选择集', '本地组件集', '隐藏或冻结'),
                     ('en_US', 'Named Selection Sets', 'Local component sets', 'hidden or frozen')):
                 self.context.preferences.view.language = language
-                op = self.ui.AXISMELD_OT_import_max(filepath=str(source), transfer='NATIVE', trusted=True)
+                op = self.ui.IMPORT_SCENE_OT_axismeld_import_max(filepath=str(source), transfer='NATIVE', trusted=True)
                 self.assertEqual(op.execute(self.context), {'FINISHED'})
                 skipped, done = op.report.call_args_list
                 self.assertEqual(skipped.args[0], {'WARNING'})
@@ -57,7 +57,7 @@ class Labels(unittest.TestCase):
         native = Mock()
         native.save.return_value = summary
         with patch.dict(sys.modules, {'axismeld.exchange': NS(native_scene=native)}):
-            op = self.ui.AXISMELD_OT_export_max(filepath=str(self.folder / 'copy.max'), transfer=method,
+            op = self.ui.EXPORT_SCENE_OT_axismeld_export_max(filepath=str(self.folder / 'copy.max'), transfer=method,
                                                trusted=True, use_selection=False)
             self.assertEqual(op.execute(self.context), {'FINISHED'})
             return [call.args for call in op.report.call_args_list]

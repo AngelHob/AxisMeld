@@ -34,8 +34,8 @@ def _snapshot(context, operation):
             context.view_layer.active_layer_collection.as_pointer(), inputs)
 
 
-class AXISMELD_OT_boolean_copy_options(bpy.types.Operator):
-    bl_idname = 'axismeld.boolean_copy_options'
+class OBJECT_OT_axismeld_boolean_copy_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_boolean_copy_options'
     bl_label = 'Boolean Copy Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -86,4 +86,4 @@ class AXISMELD_OT_boolean_copy_options(bpy.types.Operator):
 
 COMMAND_POLLS = {'mesh.boolean_' + key + '.options': allowed
                  for key in ('slice', 'hole_punch', 'cut_out', 'split_edges')}
-classes = (AXISMELD_OT_boolean_copy_options,)
+classes = (OBJECT_OT_axismeld_boolean_copy_options,)

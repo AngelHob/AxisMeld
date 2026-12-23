@@ -34,7 +34,10 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(10)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    # Keep the same probe usable in the 0.1.5 comparison build.
+    modern = 'axismeld_maya_layout' in dir(bpy.ops.workspace)
+    layout = bpy.ops.workspace.axismeld_maya_layout if modern else getattr(bpy.ops, 'axismeld').maya_layout
+    assert layout() == {'FINISHED'}
     yield from wait(16)
     area, = [a for a in win.screen.areas if a.type == 'VIEW_3D']
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -89,6 +92,7 @@ def suite():
         assert owners() == [HOTBOX], (case, owners())
         timings.setdefault(case, []).append(next(t for t in draws if t >= after))
 
+    delay = int(os.environ.get('AXISMELD_DWELL_MS', '80' if modern else '140'))
     hotbox_runtime.snapshot = observe
     handle = bpy.types.SpaceView3D.draw_handler_add(draw, (), 'WINDOW', 'POST_PIXEL')
     try:
@@ -120,7 +124,7 @@ def suite():
                         yield from measure('motion', 'NOTHING', x + dx, y + dy)
                 # A redraw after the nominal dwell is a proxy. Independently check the
                 # posted branch with a southward release and the UV island selection.
-                yield from measure('post_dwell_draw', 'NOTHING', ex, ey, after=140)
+                yield from measure('post_dwell_draw', 'NOTHING', ex, ey, after=delay)
                 yield from wait(20)
                 yield from measure('child_motion', 'NOTHING', ex, ey - 56)
                 event('RELEASE', ex, ey - 56)
@@ -134,7 +138,7 @@ def suite():
         bpy.types.SpaceView3D.draw_handler_remove(handle, 'WINDOW')
         hotbox_runtime.snapshot = original
     report = {'build': bpy.app.build_hash.decode(), 'ui_scale': scale, 'region': [region.width, region.height],
-              'snapshot': snapshots, 'nominal_dwell_ms': 140, 'uv_shell': True, 'offset': [dx, dy],
+              'snapshot': snapshots, 'nominal_dwell_ms': delay, 'uv_shell': True, 'offset': [dx, dy],
               'enqueue_to_draw_ms': {k: {'samples': v, 'median': median(v), 'max': max(v)}
                                      for k, v in timings.items()}}
     (ART / 'component-latency.json').write_text(json.dumps(report, indent=2), 'utf8')

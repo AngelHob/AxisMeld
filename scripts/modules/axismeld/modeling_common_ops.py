@@ -6,16 +6,16 @@ from bpy.props import EnumProperty, FloatProperty, FloatVectorProperty, IntPrope
 from bpy.types import Operator
 from mathutils import Matrix, Vector
 
-from .duplicate_special import AXISMELD_OT_m3_duplicate_special
-from .object_annotation import AXISMELD_OT_m3_object_annotation
+from .duplicate_special import OBJECT_OT_axismeld_m3_duplicate_special
+from .object_annotation import VIEW3D_OT_axismeld_m3_object_annotation
 from . import camera_cuts, plugin_vr_shapes
 from . import parameter_pick, position_markers
 from .construction_visibility import (
-    AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility,
+    VIEW3D_OT_axismeld_m3_construction_visibility, VIEW3D_OT_axismeld_m3_control_visibility, VIEW3D_OT_axismeld_m3_wrap_visibility,
 )
 from . import cluster_curve, contiguous_options, euler_order, face_corners, similar_options
 from . import transform_options
-from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
+from .euler_order import OBJECT_OT_axismeld_m3_reorder_rotation, OBJECT_OT_axismeld_m3_rotation_order
 from . import custom_axis_ops
 from . import group_options, joint_size, manual_lods, model_lods, parent_options
 from . import jiggle_cache, jiggle, pose_correction, pose_interpolator, scene_assembly, transfer_attribute_options, view_target_filters
@@ -67,12 +67,12 @@ from . import match_options, node_evaluation, selection_by_type_ui
 from . import surface_border, surface_cv_visibility, surface_hull
 from . import object_picking
 from . import default_manipulator
-from .match_pivots import AXISMELD_OT_m3_match_pivots
-from .bake_pivot import AXISMELD_OT_m3_bake_pivot
-from .polygon_extras import AXISMELD_OT_m3_polygon_extra
+from .match_pivots import TRANSFORM_OT_axismeld_m3_match_pivots
+from .bake_pivot import TRANSFORM_OT_axismeld_m3_bake_pivot
+from .polygon_extras import MESH_OT_axismeld_m3_polygon_extra
 from . import nurbs_primitives
 from .point_to_point import (
-    AXISMELD_OT_m3_point_to_point, AXISMELD_OT_m3_two_points, AXISMELD_OT_m3_three_points,
+    TRANSFORM_OT_axismeld_m3_point_to_point, TRANSFORM_OT_axismeld_m3_two_points, TRANSFORM_OT_axismeld_m3_three_points,
 )
 from . import window_elements
 from .viewport_roles import supported_mask as supported_role_mask
@@ -129,8 +129,8 @@ def _plain_parentable(objects):
                for obj in objects)
 
 
-class AXISMELD_OT_m3_group(Operator):
-    bl_idname = 'axismeld.m3_group'
+class OBJECT_OT_axismeld_m3_group(Operator):
+    bl_idname = 'object.axismeld_m3_group'
     bl_label = 'Group Objects'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -214,8 +214,8 @@ def _ungroup_matrices_supported(groups):
     return True
 
 
-class AXISMELD_OT_m3_ungroup(Operator):
-    bl_idname = 'axismeld.m3_ungroup'
+class OBJECT_OT_axismeld_m3_ungroup(Operator):
+    bl_idname = 'object.axismeld_m3_ungroup'
     bl_label = 'Ungroup Empty Parents'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -255,8 +255,8 @@ class AXISMELD_OT_m3_ungroup(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_match(Operator):
-    bl_idname = 'axismeld.m3_match'
+class TRANSFORM_OT_axismeld_m3_match(Operator):
+    bl_idname = 'transform.axismeld_m3_match'
     bl_label = 'Match or Reset Transforms'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -348,8 +348,8 @@ def _copy_objects():
     return bpy.ops.view3d.copybuffer('EXEC_DEFAULT', False)
 
 
-class AXISMELD_OT_m3_cut(Operator):
-    bl_idname = 'axismeld.m3_cut'
+class MESH_OT_axismeld_m3_cut(Operator):
+    bl_idname = 'mesh.axismeld_m3_cut'
     bl_label = 'Cut Objects'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -370,8 +370,8 @@ def _last_duplicate(context):
         'OBJECT_OT_duplicate_move', 'MESH_OT_duplicate_move', 'CURVE_OT_duplicate_move'})
 
 
-class AXISMELD_OT_m3_duplicate_repeat(Operator):
-    bl_idname = 'axismeld.m3_duplicate_repeat'
+class OBJECT_OT_axismeld_m3_duplicate_repeat(Operator):
+    bl_idname = 'object.axismeld_m3_duplicate_repeat'
     bl_label = 'Repeat Duplicate Transform'
     bl_options = {'INTERNAL'}
 
@@ -384,8 +384,8 @@ class AXISMELD_OT_m3_duplicate_repeat(Operator):
         return bpy.ops.screen.repeat_last('INVOKE_DEFAULT', True)
 
 
-class AXISMELD_OT_m3_delete_components(Operator):
-    bl_idname = 'axismeld.m3_delete_components'
+class MESH_OT_axismeld_m3_delete_components(Operator):
+    bl_idname = 'mesh.axismeld_m3_delete_components'
     bl_label = 'Delete Components'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -504,8 +504,8 @@ def _select_controller_targets(operator, context, action):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_select(Operator):
-    bl_idname = 'axismeld.m3_select'
+class OBJECT_OT_axismeld_m3_select(Operator):
+    bl_idname = 'object.axismeld_m3_select'
     bl_label = 'Select Object Collection'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -617,8 +617,8 @@ def _setting_for_mode(context, identifier):
     return SETTINGS[identifier]
 
 
-class AXISMELD_OT_proportional_options(Operator):
-    bl_idname = 'axismeld.proportional_options'
+class TRANSFORM_OT_axismeld_proportional_options(Operator):
+    bl_idname = 'transform.axismeld_proportional_options'
     bl_label = 'Proportional Modification Options'
     bl_options = {'INTERNAL'}
 
@@ -829,8 +829,8 @@ def viewport_filter_checked(view, action, context=None):
     return all(getattr(view, prop) == (action != 'NONE') for prop in _FILTER_GROUPS[action])
 
 
-class AXISMELD_OT_viewport_filter(Operator):
-    bl_idname = 'axismeld.viewport_filter'
+class VIEW3D_OT_axismeld_viewport_filter(Operator):
+    bl_idname = 'view3d.axismeld_viewport_filter'
     bl_label = 'Viewport'
     bl_options = {'INTERNAL'}
 
@@ -933,7 +933,7 @@ def command_state(context, identifier):
         return 'checkbox', not (type(hidden) is int and hidden & bit)
     if identifier.startswith('display.viewport_'):
         action = identifier.removeprefix('display.viewport_').upper()
-        if action in VIEWPORT_FILTERS and AXISMELD_OT_viewport_filter.poll(context):
+        if action in VIEWPORT_FILTERS and VIEW3D_OT_axismeld_viewport_filter.poll(context):
             indicator = 'checkbox' if action in ADAPTED_VIEWPORT_FILTERS else 'radio'
             return indicator, viewport_filter_checked(context.space_data, action, context)
     if identifier == 'display.isolate':
@@ -951,8 +951,8 @@ def command_state(context, identifier):
     return (kind, bool(current) if value is None else current == expected)
 
 
-class AXISMELD_OT_m3_setting(Operator):
-    bl_idname = 'axismeld.m3_setting'
+class OBJECT_OT_axismeld_m3_setting(Operator):
+    bl_idname = 'object.axismeld_m3_setting'
     bl_label = 'Modeling Viewport Setting'
     bl_options = {'INTERNAL'}
 
@@ -1040,8 +1040,8 @@ def _primitive_distance(name, default, *, torus=False):
                          soft_max=100.0, options={'SKIP_SAVE'})
 
 
-class AXISMELD_OT_m3_create(Operator):
-    bl_idname = 'axismeld.m3_create'
+class OBJECT_OT_axismeld_m3_create(Operator):
+    bl_idname = 'object.axismeld_m3_create'
     bl_label = 'Create Blender Primitive'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -1196,8 +1196,8 @@ def _display_batch(context, action):
     return tuple(obj for obj in geometry if any(mod.type in deformers and mod.show_viewport for mod in obj.modifiers))
 
 
-class AXISMELD_OT_m3_object_display(Operator):
-    bl_idname = 'axismeld.m3_object_display'
+class VIEW3D_OT_axismeld_m3_object_display(Operator):
+    bl_idname = 'view3d.axismeld_m3_object_display'
     bl_label = 'Object Display'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -1333,8 +1333,8 @@ def _component_boundary(operator, context):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_selection_convert(Operator):
-    bl_idname = 'axismeld.m3_selection_convert'
+class MESH_OT_axismeld_m3_selection_convert(Operator):
+    bl_idname = 'mesh.axismeld_m3_selection_convert'
     bl_label = 'Convert Mesh Selection'
     bl_options = {'REGISTER', 'UNDO'}
     action: EnumProperty(items=[(key, key.replace('_', ' ').title(), '') for key in (
@@ -1417,8 +1417,8 @@ class AXISMELD_OT_m3_selection_convert(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_wire_color(Operator):
-    bl_idname = 'axismeld.m3_wire_color'
+class VIEW3D_OT_axismeld_m3_wire_color(Operator):
+    bl_idname = 'view3d.axismeld_m3_wire_color'
     bl_label = 'Set Object Wireframe Color'
     bl_options = {'REGISTER', 'UNDO'}
     color: FloatVectorProperty(name='Color', subtype='COLOR', size=4, min=0.0, max=1.0,
@@ -1522,8 +1522,8 @@ def _custom_property_update(self, context):
         _custom_load_draft(self, context)
 
 
-class AXISMELD_OT_m3_custom_property(Operator):
-    bl_idname = 'axismeld.m3_custom_property'
+class OBJECT_OT_axismeld_m3_custom_property(Operator):
+    bl_idname = 'object.axismeld_m3_custom_property'
     bl_label = 'Object Custom Property'
     bl_options = {'REGISTER', 'UNDO'}
     action: EnumProperty(items=[(key, key.title(), '') for key in ('ADD', 'EDIT', 'DELETE')])
@@ -1618,8 +1618,8 @@ def _bounds_poll(context):
     return bounds_options.direct_allowed(context)
 
 
-class AXISMELD_OT_m3_bounds(Operator):
-    bl_idname = 'axismeld.m3_bounds'
+class VIEW3D_OT_axismeld_m3_bounds(Operator):
+    bl_idname = 'view3d.axismeld_m3_bounds'
     bl_label = 'Geometry to Bounding Box'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -1804,8 +1804,8 @@ def _remove_modifier(obj, modifier):
     obj.modifiers.remove(modifier)
 
 
-class AXISMELD_OT_m3_bake_history(Operator):
-    bl_idname = 'axismeld.m3_bake_history'
+class OBJECT_OT_axismeld_m3_bake_history(Operator):
+    bl_idname = 'object.axismeld_m3_bake_history'
     bl_label = 'Bake Mesh Modifier History'
     bl_options = {'REGISTER', 'UNDO'}
     action: EnumProperty(items=[(key, key.replace('_', ' ').title(), '') for key in (
@@ -1999,8 +1999,8 @@ def _path_has_length(source):
     return len(positions) > 1 and any((point - positions[0]).length > 1e-8 for point in positions[1:])
 
 
-class AXISMELD_OT_m3_relationship(Operator):
-    bl_idname = 'axismeld.m3_relationship'
+class OBJECT_OT_axismeld_m3_relationship(Operator):
+    bl_idname = 'object.axismeld_m3_relationship'
     bl_label = 'Modeling Object Relationship'
     bl_options = {'REGISTER', 'UNDO'}
     action: EnumProperty(items=[(key, key.replace('_', ' ').title(), '')
@@ -2122,8 +2122,8 @@ def _frame_targets(context):
                 yield area, region, False
 
 
-class AXISMELD_OT_m3_frame_all(Operator):
-    bl_idname = 'axismeld.m3_frame_all'
+class VIEW3D_OT_axismeld_m3_frame_all(Operator):
+    bl_idname = 'view3d.axismeld_m3_frame_all'
     bl_label = 'Frame All in All Panes'
     bl_options = {'INTERNAL'}
 
@@ -2182,8 +2182,8 @@ def _prefix_targets(context):
     return tuple(targets), (frozenset(obj.session_uid for obj in roots), frozenset(targets.values()))
 
 
-class AXISMELD_OT_m3_prefix_hierarchy_names(Operator):
-    bl_idname = 'axismeld.m3_prefix_hierarchy_names'
+class OBJECT_OT_axismeld_m3_prefix_hierarchy_names(Operator):
+    bl_idname = 'object.axismeld_m3_prefix_hierarchy_names'
     bl_label = 'Prefix Hierarchy Names...'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -2353,9 +2353,9 @@ COMMAND_POLLS = {
     **dict.fromkeys(WINDOW_UI_COMMANDS, _workspace_bars_editable),
     camera_cuts.KEY: camera_cuts.available,
     'display.restore_ui': lambda context: _workspace_bars_editable(context) and window_elements.can_restore(context),
-    'edit.group': lambda context: AXISMELD_OT_m3_group.poll(context),
+    'edit.group': lambda context: OBJECT_OT_axismeld_m3_group.poll(context),
     'edit.ungroup': _ungroupable,
-    'edit.cut_objects': lambda context: AXISMELD_OT_m3_cut.poll(context),
+    'edit.cut_objects': lambda context: MESH_OT_axismeld_m3_cut.poll(context),
     'edit.duplicate_repeat_transform': _last_duplicate,
     'selection.hierarchy': lambda context: bool(_selected(context)),
     'modify.search_replace_names': lambda context: not bpy.app.background and any(
@@ -2383,9 +2383,9 @@ for identifier in ('display.nurbs_hull', 'display.nurbs_rough', 'display.nurbs_m
 for spec in SPECS:
     call = spec.calls[0]
     values = dict(call.kwargs)
-    if call.operator == 'axismeld.nurbs_primitive':
+    if call.operator == 'curve.axismeld_nurbs_primitive':
         COMMAND_POLLS[spec.id] = lambda context, kind=values['kind']: nurbs_primitives.available(context, kind)
-    elif call.operator == 'axismeld.m3_create':
+    elif call.operator == 'object.axismeld_m3_create':
         COMMAND_POLLS[spec.id] = lambda context, kind=values['kind']: _creation_poll(context, kind)
     elif spec.id == 'display.toggle_visibility':
         COMMAND_POLLS[spec.id] = lambda context: (
@@ -2395,13 +2395,13 @@ for spec in SPECS:
         COMMAND_POLLS[spec.id] = lambda context: (
             bpy.ops.view3d.axismeld_surface_cage_clear.poll() if context.mode == 'EDIT_SURFACE' else
             _display_poll(context, 'SOLID'))
-    elif call.operator == 'axismeld.m3_object_display':
+    elif call.operator == 'view3d.axismeld_m3_object_display':
         COMMAND_POLLS[spec.id] = lambda context, action=values['action']: _display_poll(context, action)
-    elif call.operator == 'axismeld.m3_match' and values['action'] != 'RESET':
+    elif call.operator == 'transform.axismeld_m3_match' and values['action'] != 'RESET':
         COMMAND_POLLS[spec.id] = lambda context, action=values['action']: _match_poll(context, action)
-    elif call.operator == 'axismeld.m3_bake_history':
+    elif call.operator == 'object.axismeld_m3_bake_history':
         COMMAND_POLLS[spec.id] = lambda context, action=values['action']: _bake_poll(context, action)
-    elif call.operator == 'axismeld.m3_relationship':
+    elif call.operator == 'object.axismeld_m3_relationship':
         COMMAND_POLLS[spec.id] = lambda context, action=values['action']: _relationship_poll(context, action)
     elif call.operator == 'mesh.select_similar':
         kind = values['type']
@@ -2455,7 +2455,7 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *hair_mesh.classes, *point_mesh.classes, *liquid_mesh.classes,
            *joint_mask.classes, *mask_return.classes, *particle_mask.classes,
            *stroke_convert.classes, *stroke_nurbs.classes, *texture_to_geometry.classes, *illustrator_create.classes,
-           AXISMELD_OT_proportional_options,
+           TRANSFORM_OT_axismeld_proportional_options,
            *component_visibility.classes, *nurbs_display_options.classes, *visibility_options.classes,
            *node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,
            *face_corners.classes, *similar_options.classes, *transform_options.classes,
@@ -2468,20 +2468,20 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *parameter_pick.classes, *group_options.classes, *parent_options.classes, *transfer_attribute_options.classes,
            *jiggle_cache.classes, *jiggle.classes, *pose_correction.classes, *pose_interpolator.classes, *scene_assembly.classes, *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
            *surface_cv_visibility.classes,
-           position_markers.AXISMELD_OT_position_markers,
-           AXISMELD_OT_m3_construction_visibility,
-           AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
-           AXISMELD_OT_m3_object_annotation,
-           object_picking.AXISMELD_OT_m3_object_picking,
-           nurbs_primitives.AXISMELD_OT_nurbs_workflow,
-           default_manipulator.AXISMELD_OT_m3_default_manipulator,
-           AXISMELD_OT_m3_polygon_extra, nurbs_primitives.AXISMELD_OT_nurbs_primitive,
-           AXISMELD_OT_m3_two_points, AXISMELD_OT_m3_three_points,
-           AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_match_pivots,
-           AXISMELD_OT_m3_bake_pivot, AXISMELD_OT_m3_cut,
-           AXISMELD_OT_m3_duplicate_special, AXISMELD_OT_m3_duplicate_repeat, AXISMELD_OT_m3_delete_components, AXISMELD_OT_m3_select,
-           AXISMELD_OT_viewport_filter, AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
-           AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_reorder_rotation,
-           AXISMELD_OT_m3_custom_property,
-           AXISMELD_OT_m3_bounds, AXISMELD_OT_m3_wire_color, AXISMELD_OT_m3_bake_history,
-           AXISMELD_OT_m3_prefix_hierarchy_names, AXISMELD_OT_m3_relationship)
+           position_markers.VIEW3D_OT_axismeld_position_markers,
+           VIEW3D_OT_axismeld_m3_construction_visibility,
+           VIEW3D_OT_axismeld_m3_control_visibility, VIEW3D_OT_axismeld_m3_wrap_visibility, *custom_axis_ops.classes, window_elements.SCREEN_OT_axismeld_ui_elements, TRANSFORM_OT_axismeld_m3_point_to_point,
+           VIEW3D_OT_axismeld_m3_object_annotation,
+           object_picking.VIEW3D_OT_axismeld_m3_object_picking,
+           nurbs_primitives.CURVE_OT_axismeld_nurbs_workflow,
+           default_manipulator.VIEW3D_OT_axismeld_m3_default_manipulator,
+           MESH_OT_axismeld_m3_polygon_extra, nurbs_primitives.CURVE_OT_axismeld_nurbs_primitive,
+           TRANSFORM_OT_axismeld_m3_two_points, TRANSFORM_OT_axismeld_m3_three_points,
+           OBJECT_OT_axismeld_m3_group, OBJECT_OT_axismeld_m3_ungroup, TRANSFORM_OT_axismeld_m3_match, TRANSFORM_OT_axismeld_m3_match_pivots,
+           TRANSFORM_OT_axismeld_m3_bake_pivot, MESH_OT_axismeld_m3_cut,
+           OBJECT_OT_axismeld_m3_duplicate_special, OBJECT_OT_axismeld_m3_duplicate_repeat, MESH_OT_axismeld_m3_delete_components, OBJECT_OT_axismeld_m3_select,
+           VIEW3D_OT_axismeld_viewport_filter, OBJECT_OT_axismeld_m3_setting, OBJECT_OT_axismeld_m3_create, VIEW3D_OT_axismeld_m3_object_display, VIEW3D_OT_axismeld_m3_frame_all,
+           MESH_OT_axismeld_m3_selection_convert, OBJECT_OT_axismeld_m3_rotation_order, OBJECT_OT_axismeld_m3_reorder_rotation,
+           OBJECT_OT_axismeld_m3_custom_property,
+           VIEW3D_OT_axismeld_m3_bounds, VIEW3D_OT_axismeld_m3_wire_color, OBJECT_OT_axismeld_m3_bake_history,
+           OBJECT_OT_axismeld_m3_prefix_hierarchy_names, OBJECT_OT_axismeld_m3_relationship)

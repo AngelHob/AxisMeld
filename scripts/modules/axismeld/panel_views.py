@@ -146,8 +146,8 @@ def _drag_values(start, frame, dx, dy, zooming):
     return max(-1, min(1, x)), max(-1, min(1, y)), zoom
 
 
-class AXISMELD_OT_camera_frame_drag(Operator):
-    bl_idname = 'axismeld.camera_frame_drag'
+class ANIM_OT_axismeld_camera_frame_drag(Operator):
+    bl_idname = 'anim.axismeld_camera_frame_drag'
     bl_label = '2D Pan/Zoom Tool'
     bl_options = {'INTERNAL', 'BLOCKING'}
 
@@ -276,8 +276,8 @@ class AXISMELD_OT_camera_frame_drag(Operator):
         return False if release else None
 
 
-class AXISMELD_OT_panel_view_values(Operator):
-    bl_idname = 'axismeld.panel_view_values'
+class VIEW3D_OT_axismeld_panel_view_values(Operator):
+    bl_idname = 'view3d.axismeld_panel_view_values'
     bl_label = 'Viewport Settings'
     bl_options = {'INTERNAL'}
 

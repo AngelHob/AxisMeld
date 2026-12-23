@@ -51,8 +51,8 @@ def _run(action, options, api):
                 point.select = i < 2 if action == 'CURVE' else i == 1
     yield from api['wait'](6)
     with api['view']():
-        ops = bpy.ops.axismeld
-        op = ops.curve_edit_options if edit else ops.curve_shape_options
+        ops = bpy.ops.curve
+        op = ops.axismeld_curve_edit_options if edit else ops.axismeld_curve_shape_options
         status = op('INVOKE_DEFAULT', action=action, **options)
         assert status == {'RUNNING_MODAL'}, (action, status)
     yield from api['wait'](6)
@@ -102,7 +102,7 @@ def _stroke(command, count, handoff, api):
     before = {ob.session_uid for ob in ctx.scene.objects}
     with api['view']():
         settings = {} if ep else dict(resolution_u=23, minimum_spans=6)
-        result = bpy.ops.axismeld.curve_create_options('INVOKE_DEFAULT', command=command, **settings)
+        result = bpy.ops.curve.axismeld_curve_create_options('INVOKE_DEFAULT', command=command, **settings)
         assert 'RUNNING_MODAL' in result, result
     yield from api['wait'](6)
     yield from api['tap']('RET', count=10)

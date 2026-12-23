@@ -60,14 +60,14 @@ def _draft(api):
             assert win.width / scale < 1100 and not wm.axismeld_command_query
             draft = command._state(ctx)
             assert draft and not draft.token and draft.text == text
-            assert bpy.ops.axismeld.status_query(token=old) == {'CANCELLED'}
+            assert bpy.ops.wm.axismeld_status_query(token=old) == {'CANCELLED'}
         _width(win, original)
         yield from wait(12)
         with api['view']():
             assert win.width == original and wm.axismeld_command_query == text
             fresh = command._state(ctx).token
             assert fresh and fresh != old
-            assert bpy.ops.axismeld.status_query(token=old, discard=True) == {'CANCELLED'}
+            assert bpy.ops.wm.axismeld_status_query(token=old, discard=True) == {'CANCELLED'}
             assert wm.axismeld_command_query == text
             workspace[lock] = 0
             assert bpy.ops.screen.axismeld_bar(element='COMMAND') == {'FINISHED'}
@@ -87,7 +87,7 @@ def _draft(api):
             reopened = command._state(ctx).token
             assert reopened and reopened != fresh and not wm.axismeld_command_query
             wm.axismeld_command_query = text
-            assert bpy.ops.axismeld.status_query(token=reopened, discard=True) == {'FINISHED'}
+            assert bpy.ops.wm.axismeld_status_query(token=reopened, discard=True) == {'FINISHED'}
             assert not wm.axismeld_command_query
             api['log']('R17_STATUS_DRAFT', original, scale)
     finally:

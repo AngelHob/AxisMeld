@@ -42,11 +42,11 @@ def available(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.file_save_options('INVOKE_DEFAULT', False, command=command)
+    return bpy.ops.wm.axismeld_file_save_options('INVOKE_DEFAULT', False, command=command)
 
 
-class AXISMELD_OT_file_save_options(bpy.types.Operator):
-    bl_idname = 'axismeld.file_save_options'
+class WM_OT_axismeld_file_save_options(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_file_save_options'
     bl_label = 'Save Scene Options'
     bl_options = {'INTERNAL'}
 
@@ -108,4 +108,4 @@ class AXISMELD_OT_file_save_options(bpy.types.Operator):
         return {'CANCELLED'} if 'CANCELLED' in result else {'FINISHED'}
 
 
-classes = (AXISMELD_OT_file_save_options,)
+classes = (WM_OT_axismeld_file_save_options,)

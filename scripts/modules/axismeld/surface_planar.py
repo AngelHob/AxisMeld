@@ -116,8 +116,8 @@ def _triangles(coords, controls):
     return triangles
 
 
-class AXISMELD_OT_surface_planar_polygon(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_planar_polygon'
+class CURVE_OT_axismeld_surface_planar_polygon(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_planar_polygon'
     bl_label = 'Planar Polygon from Closed Curve'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -175,5 +175,5 @@ class AXISMELD_OT_surface_planar_polygon(bpy.types.Operator):
         return {'FINISHED'}
 
 
-COMMAND_POLLS = {'surface.planar_polygon': AXISMELD_OT_surface_planar_polygon.poll}
-classes = (AXISMELD_OT_surface_planar_polygon,)
+COMMAND_POLLS = {'surface.planar_polygon': CURVE_OT_axismeld_surface_planar_polygon.poll}
+classes = (CURVE_OT_axismeld_surface_planar_polygon,)

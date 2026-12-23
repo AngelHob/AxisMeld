@@ -82,7 +82,7 @@ def old_routes():
     cube = bpy.data.objects['Cube']
     assert C.selected_objects == [cube]
     source = menubar_runtime.source_token(C)
-    quick = bpy.ops.axismeld.quick_set
+    quick = bpy.ops.object.axismeld_quick_set
     assert quick(action='CREATE', name='objects', source=source) == {'FINISHED'}
     token = qs.rows(C.scene)[0][0]
     cube.select_set(False)
@@ -149,7 +149,7 @@ def roof(face):
 
 
 def action(verb, token='', *, name='', expected='FINISHED'):
-    actual = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action=verb, token=token, name=name,
+    actual = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action=verb, token=token, name=name,
                                            source=menubar_runtime.source_token(C))
     assert actual == {expected}, (verb, expected, actual)
 
@@ -592,7 +592,7 @@ def repair_dialog(override, key):
         before = point_state()
     for event in ('ESC', 'RET'):
         with override():
-            assert bpy.ops.axismeld.component_set(
+            assert bpy.ops.mesh.axismeld_component_set(
                 'INVOKE_DEFAULT', True, action='RENAME', token=broken, source=menubar_runtime.source_token(C),
                 owners=component_sets.signature(C)) == {'RUNNING_MODAL'}
         yield from settle()

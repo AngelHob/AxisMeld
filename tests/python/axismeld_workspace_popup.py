@@ -148,7 +148,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(8)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(15)
     manager = ctx.window_manager
     scale = prefs.system.ui_scale
@@ -186,11 +186,11 @@ def suite():
                 with ctx.temp_override(window=win):
                     items = inspect_menu(ui.AXISMELD_MT_general_workspace, ctx)
                     presets = [op for op in items.operators
-                               if op.identifier == 'axismeld.workspace_profile' and op.action == 'PRESET']
+                               if op.identifier == 'workspace.axismeld_workspace_profile' and op.action == 'PRESET']
                     assert [op.target for op in presets] == list(ws.PRESETS)
                     assert len({op.text for op in presets}) == len(presets)
                     assert ws._label(ctx, workspace) == presets[0].text
-                    links = [op.target for op in items.operators if op.identifier == 'axismeld.workspace_menu_link']
+                    links = [op.target for op in items.operators if op.identifier == 'workspace.axismeld_workspace_menu_link']
                     assert set(links) == ws.menu_options.TARGETS and len(links) == len(set(links))
                 yield from click(-75, 10)
                 name = 'picker-' + lang + '-' + str(scale)
@@ -210,7 +210,7 @@ def suite():
         win.workspace.name = label
         with ctx.temp_override(window=win):
             rows = inspect_menu(ui.AXISMELD_MT_general_workspace, ctx).operators
-            assert any(op.identifier == 'axismeld.choose_workspace' and op.name == label for op in rows)
+            assert any(op.identifier == 'workspace.axismeld_choose_workspace' and op.name == label for op in rows)
         yield from click(-75, 10)
         shot('project-long')
         check_picker_width(ART / 'project-long.png', scale, long_name=True)
@@ -236,13 +236,13 @@ def suite():
         with ctx.temp_override(window=win):
             items = inspect_menu(ui.AXISMELD_MT_general_workspace, ctx)
             ids = [op.identifier for op in items.operators]
-            assert ids.count('workspace.duplicate') == ids.count('axismeld.rename_workspace') == 1
-            profiles = [op for op in items.operators if op.identifier == 'axismeld.workspace_profile']
+            assert ids.count('workspace.duplicate') == ids.count('workspace.axismeld_rename_workspace') == 1
+            profiles = [op for op in items.operators if op.identifier == 'workspace.axismeld_workspace_profile']
             assert [op.target for op in profiles if op.action == 'PRESET'] == list(ws.PRESETS)
             assert {'SAVE', 'RESET'} <= {op.action for op in profiles}
-            links = [op.target for op in items.operators if op.identifier == 'axismeld.workspace_menu_link']
+            links = [op.target for op in items.operators if op.identifier == 'workspace.axismeld_workspace_menu_link']
             assert links == [key for key in ws.PRESETS if key in ws.menu_options.TARGETS]
-            assert ids[-1] == 'axismeld.rename_workspace'
+            assert ids[-1] == 'workspace.axismeld_rename_workspace'
         yield from click(-75, 10)
         shot('workspace-' + language)
         if language == 'zh_HANS':
@@ -273,7 +273,7 @@ def suite():
     manager.axismeld_viewport_menus = 'MAYA'
     check_sets('ANIMATION')
     with ctx.temp_override(window=win):
-        op = bpy.ops.axismeld.rename_workspace
+        op = bpy.ops.workspace.axismeld_rename_workspace
         assert op('INVOKE_DEFAULT', False) == {'RUNNING_MODAL'}
     yield from wait()
     shot('rename')
@@ -294,7 +294,7 @@ def suite():
     with ctx.temp_override(window=win):
         assert win.workspace.name == 'Maya.003' and win.workspace.session_uid != identity
         items = inspect_menu(ui.AXISMELD_MT_general_workspace, ctx)
-        projects = [op.name for op in items.operators if op.identifier == 'axismeld.choose_workspace']
+        projects = [op.name for op in items.operators if op.identifier == 'workspace.axismeld_choose_workspace']
         assert len(projects) == 3, projects
         print('PROJECTS', projects, flush=True)
     yield from click(-75, 10)

@@ -29,7 +29,7 @@ class Layout:
 
     def operator(self, identifier, **kwargs):
         op = NS()
-        if identifier == 'axismeld.channel_action':
+        if identifier == 'ui.axismeld_channel_action':
             self.ops.append(op)
         return op
 
@@ -72,6 +72,8 @@ class MenuTargets(unittest.TestCase):
         package = ModuleType('axismeld')
         package.__path__ = [str(SOURCE / 'scripts/modules/axismeld')]
         package.channel_actions = channels
+        package.normal_toolkit = NS(classes=(), GROUPS=())
+        package.normal_transfer = NS(classes=())
         package.transform_options = NS(channel_source=lambda ctx: '')
         modules = {'bpy': bpy, 'bpy.props': NS(BoolProperty=lambda **kw: kw.get('default', False),
                                               IntProperty=lambda **kw: kw.get('default', 0),
@@ -111,7 +113,7 @@ class MenuTargets(unittest.TestCase):
         return {op.operation: op for op in ui.ops}
 
     def execute(self, item):
-        op = self.dock.AXISMELD_OT_channel_action()
+        op = self.dock.UI_OT_axismeld_channel_action()
         op.report = lambda levels, text: self.assertEqual(levels, {'WARNING'})
         for field, default in type(op).__annotations__.items():
             setattr(op, field, getattr(item, field, default))

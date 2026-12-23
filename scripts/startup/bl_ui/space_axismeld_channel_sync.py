@@ -145,8 +145,8 @@ def _sync_graph(context, token, mask):
         return
 
 
-class AXISMELD_OT_channel_graph_sync(bpy.types.Operator):
-    bl_idname = 'axismeld.channel_graph_sync'
+class ANIM_OT_axismeld_channel_graph_sync(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_channel_graph_sync'
     bl_label = 'Sync Active Action Transform Curve Selection'
     bl_options = {'INTERNAL'}
 
@@ -194,10 +194,10 @@ def draw(layout, context, token):
         text += _t(context, ' (Paused)', '（暂停）')
     row = layout.row()
     row.enabled = active or bool(graph)
-    op = row.operator(AXISMELD_OT_channel_graph_sync.bl_idname, text=text, translate=False,
+    op = row.operator(ANIM_OT_axismeld_channel_graph_sync.bl_idname, text=text, translate=False,
                       icon='CHECKBOX_HLT' if active else 'CHECKBOX_DEHLT')
     op.source, op.enable = repr((token, graph and graph[2])), not active
     ticks.draw(layout, context, token)
 
 
-classes = (AXISMELD_OT_channel_graph_sync, *ticks.classes)
+classes = (ANIM_OT_axismeld_channel_graph_sync, *ticks.classes)

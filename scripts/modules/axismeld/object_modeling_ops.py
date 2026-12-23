@@ -164,8 +164,8 @@ def _activate_weld(context):
         raise
 
 
-class AXISMELD_OT_edit_target_weld(Operator):
-    bl_idname = 'axismeld.edit_target_weld'
+class MESH_OT_axismeld_edit_target_weld(Operator):
+    bl_idname = 'mesh.axismeld_edit_target_weld'
     bl_label = 'Target Weld'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -183,8 +183,8 @@ class AXISMELD_OT_edit_target_weld(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_object_modeling_tool(Operator):
-    bl_idname = 'axismeld.object_modeling_tool'
+class OBJECT_OT_axismeld_object_modeling_tool(Operator):
+    bl_idname = 'object.axismeld_object_modeling_tool'
     bl_label = 'Object Modeling Tool'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -214,8 +214,8 @@ class AXISMELD_OT_object_modeling_tool(Operator):
                 self.report({'WARNING'}, reason)
                 return {'CANCELLED'}
             if reference is not None:
-                from .empty_poly_build import AXISMELD_OT_empty_poly_build
-                return AXISMELD_OT_empty_poly_build.start(context, self, reference=reference)
+                from .empty_poly_build import MESH_OT_axismeld_empty_poly_build
+                return MESH_OT_axismeld_empty_poly_build.start(context, self, reference=reference)
         if not targets or (special and not self.target_uid and targets != (context.active_object,)):
             self.report({'WARNING'}, 'Object modeling targets changed or are not eligible')
             return {'CANCELLED'}
@@ -330,18 +330,17 @@ def _action_signature(context, target_uid):
 
 
 def surface_available(context, command, targets):
+    body = command.removesuffix('_options')
+    if body in OBJECT_SHADING:
+        from . import object_shading
+        return object_shading.available(targets)
     if len(targets) != 1:
         return False, 'Use one selected mesh or point to a single mesh with nothing selected'
     obj = targets[0]
-    body = command.removesuffix('_options')
     if body == EDGE_DISPLAY:
         from . import polygon_display
         valid = polygon_display.in_maya(context) and polygon_display.can_draw(context)
         return (True, '') if valid else (False, 'Enable overlays outside Local View')
-    if body in OBJECT_SHADING:
-        from . import object_shading
-        return (True, '') if object_shading.allowed(obj) else (
-            False, 'Use a single local mesh without custom normals')
     if body in {'object.modeling_triangulate', 'object.modeling_quadrangulate'}:
         from . import object_polygons
         return (True, '') if object_polygons.allowed(obj) else (
@@ -357,8 +356,8 @@ def surface_available(context, command, targets):
     return False, 'Unknown AxisMeld command'
 
 
-class AXISMELD_OT_object_edge_display(Operator):
-    bl_idname = 'axismeld.object_edge_display'
+class VIEW3D_OT_axismeld_object_edge_display(Operator):
+    bl_idname = 'view3d.axismeld_object_edge_display'
     bl_label = 'Toggle Soft Edge Display'
     bl_options = {'INTERNAL'}
 
@@ -374,8 +373,8 @@ class AXISMELD_OT_object_edge_display(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_object_modeling_action(Operator):
-    bl_idname = 'axismeld.object_modeling_action'
+class OBJECT_OT_axismeld_object_modeling_action(Operator):
+    bl_idname = 'object.axismeld_object_modeling_action'
     bl_label = 'Object Modeling Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -402,7 +401,7 @@ class AXISMELD_OT_object_modeling_action(Operator):
 
     @classmethod
     def poll(cls, context):
-        return AXISMELD_OT_object_modeling_tool.poll(context)
+        return OBJECT_OT_axismeld_object_modeling_tool.poll(context)
 
     def invoke(self, context, _event):
         if self.command not in OBJECT_ACTION_COMMANDS:
@@ -443,7 +442,9 @@ class AXISMELD_OT_object_modeling_action(Operator):
             return
         if self.command == 'object.modeling_edge_angle_options':
             from bl_ui.space_axismeld_layout import _t
-            self.layout.label(text=active.name if active else '', icon='MESH_DATA', translate=False)
+            subject = (active.name if len(targets) == 1 and active else
+                       _t(context, '{} selected meshes', '已选 {} 个网格').format(len(targets)))
+            self.layout.label(text=subject, icon='MESH_DATA', translate=False)
             self.layout.prop(self, 'edge_angle')
             self.layout.label(text=_t(context, 'Replace sharp edges on the whole mesh',
                                       '重新计算整个网格的锐边'), translate=False)
@@ -479,7 +480,7 @@ class AXISMELD_OT_object_modeling_action(Operator):
             body = self.command.removesuffix('_options')
             if body in OBJECT_SHADING:
                 from . import object_shading
-                return object_shading.run(context, target, self, OBJECT_SHADING[body], self.edge_angle)
+                return object_shading.run(context, targets, self, OBJECT_SHADING[body], self.edge_angle)
             if body in {'object.modeling_triangulate', 'object.modeling_quadrangulate'}:
                 from . import object_polygons
                 return object_polygons.run(context, targets[0], self, triangulate=body == 'object.modeling_triangulate',
@@ -547,5 +548,5 @@ class AXISMELD_OT_object_modeling_action(Operator):
 
 from . import modeling_tool_settings
 
-classes = (*modeling_tool_settings.classes, AXISMELD_OT_object_modeling_tool, AXISMELD_OT_object_modeling_action,
-           AXISMELD_OT_object_edge_display, AXISMELD_OT_edit_target_weld)
+classes = (*modeling_tool_settings.classes, OBJECT_OT_axismeld_object_modeling_tool, OBJECT_OT_axismeld_object_modeling_action,
+           VIEW3D_OT_axismeld_object_edge_display, MESH_OT_axismeld_edit_target_weld)

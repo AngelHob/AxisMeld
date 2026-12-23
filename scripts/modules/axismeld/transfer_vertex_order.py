@@ -11,7 +11,7 @@ import bpy
 from bpy.props import FloatProperty, IntVectorProperty
 
 from .make_hole_copy import _text
-from .reorder_vertices import _Issue, _copy, _local, _order
+from .reorder_vertices import _Issue, _copy, _local, _native_order
 
 
 class _Snapshot(NamedTuple):
@@ -93,48 +93,13 @@ def _read(ctx):
     return (ctx.scene.session_uid, ctx.view_layer.as_pointer(), ctx.collection.session_uid), a, b
 
 
-def _rings(faces, mapping):
-    """Return unrooted face identities and winding, rejecting coincident duplicates."""
-    result = {}
-    for face in faces:
-        ring = tuple(mapping[i] for i in face)
-        if len(set(ring)) != len(ring):
-            raise _Issue('Face repeats a vertex', '同一面上存在重复顶点')
-        start = ring.index(min(ring))
-        ring = ring[start:] + ring[:start]
-        reverse = ring[:1] + ring[:0:-1]
-        key = min(ring, reverse)
-        if key in result:
-            raise _Issue('Overlapping duplicate faces are ambiguous', '重复面无法唯一对应')
-        result[key] = ring == key
-    return result
-
-
 def _transfer(count, ref_faces, target_faces, ref_seed, target_seed):
-    for seed in (ref_seed, target_seed):
-        if len(set(seed)) != 3 or not all(0 <= i < count for i in seed):
-            raise _Issue('Enter three distinct vertex numbers on each mesh',
-                         '请为两个网格分别输入三个有效且互不相同的顶点编号')
-    ref = _order(count, ref_faces, ref_seed, allow_identity=True)
-    target = _order(count, target_faces, target_seed, allow_identity=True)
-    inverse = [0] * count
-    for i, rank in enumerate(ref):
-        inverse[rank] = i
-    mapping = [inverse[rank] for rank in target]
-    if len(set(mapping)) != count or tuple(mapping[i] for i in target_seed) != ref_seed:
-        raise _Issue('No unique vertex correspondence', '无法建立一一对应的顶点映射')
-    original = _rings(ref_faces, range(count))
-    mapped = _rings(target_faces, mapping)
-    if original.keys() != mapped.keys() or len({original[k] == mapped[k] for k in original}) != 1:
-        raise _Issue('The selected triples do not match the full face topology',
-                     '按这两组三点无法匹配全部面的拓扑')
-    if all(i == new for i, new in enumerate(mapping)):
-        raise _Issue('Target vertices already match the reference order', '目标顶点已经与参考编号一致')
-    return mapping
+    return _native_order(bmesh.axismeld_transfer_vertex_order, count, ref_faces, target_faces,
+                         ref_seed, target_seed)
 
 
-class AXISMELD_OT_transfer_vertex_order(bpy.types.Operator):
-    bl_idname = 'axismeld.transfer_vertex_order'
+class MESH_OT_axismeld_transfer_vertex_order(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_transfer_vertex_order'
     bl_label = 'Transfer Vertex Order to Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 

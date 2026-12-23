@@ -57,7 +57,7 @@ def available(context):
 def run(context):
     if not available(context)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.window_channel_control('INVOKE_DEFAULT', True)
+    return bpy.ops.screen.axismeld_window_channel_control('INVOKE_DEFAULT', True)
 
 
 def _values(obj, fields):
@@ -94,8 +94,8 @@ def _write(obj, fields, desired):
     return _values(obj, fields) == desired
 
 
-class AXISMELD_OT_window_channel_control(bpy.types.Operator):
-    bl_idname = 'axismeld.window_channel_control'
+class SCREEN_OT_axismeld_window_channel_control(bpy.types.Operator):
+    bl_idname = 'screen.axismeld_window_channel_control'
     bl_label = 'Channel Control'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -173,4 +173,4 @@ class AXISMELD_OT_window_channel_control(bpy.types.Operator):
             return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_window_channel_control,)
+classes = (SCREEN_OT_axismeld_window_channel_control,)

@@ -195,7 +195,7 @@ def suite():
     maya = 'AxisMeld_Maya_2026'
     yield from preset(maya)
     yield from dock(win, area_of(win, 'VIEW_3D'), 'DUPLICATE', allowed=False)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(16)
     assert win.workspace.get('axismeld_maya_layout') == 1
     yield from categories(win)
@@ -237,7 +237,7 @@ def suite():
     yield from dock(win, view, 'SELECT', 2)
     assert view.spaces.active.lens == 35
     with bpy.context.temp_override(window=win, area=view):
-        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     yield from settle()
     locked = layout(win)
     for action in ('FLOAT', 'MERGE', 'DUPLICATE', 'CLOSE', 'ALIGN_LEFT', 'TOGGLE'):
@@ -247,7 +247,7 @@ def suite():
     yield from pointer(win, strip(view))
     assert view.spaces.active.lens == 77
     with bpy.context.temp_override(window=win, area=view):
-        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     yield from settle()
     yield from dock(win, view, 'CLOSE', 1)
     assert view.spaces.active.lens == 35 and len(view.spaces) == 1

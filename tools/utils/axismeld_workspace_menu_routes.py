@@ -74,12 +74,12 @@ def maya_panel_binding(identifier, is_option, path):
     action = VIEWPORT_ACTIONS.get(suffix)
     if not identifier.startswith('maya.modeling.uv.') or not action:
         raise ValueError('Unexpected unbound Modeling row: ' + identifier)
-    operator = 'axismeld.uv_viewport'
+    operator = 'uv.axismeld_uv_viewport'
     if not is_option:
         if action == 'preview':
-            operator = 'axismeld.uv_preview'
+            operator = 'uv.axismeld_uv_preview'
         elif action in {'surface_cut', 'surface_grab'}:
-            operator = 'axismeld.uv_surface'
+            operator = 'uv.axismeld_uv_surface'
     labels = list(path)
     if action in UV_TITLES:
         labels[-2 if is_option else -1] = UV_TITLES[action]

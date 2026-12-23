@@ -16,8 +16,8 @@ def _issue(signature, grid):
     return issue
 
 
-class AXISMELD_OT_edit_keys(bpy.types.Operator):
-    bl_idname = 'axismeld.edit_keys'
+class ANIM_OT_axismeld_edit_keys(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_edit_keys'
     bl_label = 'Edit Selected Keyframes'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -159,4 +159,4 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_edit_keys,)
+classes = (ANIM_OT_axismeld_edit_keys,)

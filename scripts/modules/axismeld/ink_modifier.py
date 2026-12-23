@@ -152,8 +152,8 @@ def _bind(op, context, obj, control, layer, center):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_ink_modifier(bpy.types.Operator):
-    bl_idname = 'axismeld.ink_modifier'
+class GREASE_PENCIL_OT_axismeld_ink_modifier(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_ink_modifier'
     bl_label = 'Create Grease Pencil Hook'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -216,9 +216,9 @@ def run(context, suffix, *, cache=None):
     def open_dialog(ctx, _token):
         if target(ctx, suffix) != stamp:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.ink_modifier('INVOKE_DEFAULT')
+        return bpy.ops.grease_pencil.axismeld_ink_modifier('INVOKE_DEFAULT')
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
 
-classes = (AXISMELD_OT_ink_modifier,)
+classes = (GREASE_PENCIL_OT_axismeld_ink_modifier,)

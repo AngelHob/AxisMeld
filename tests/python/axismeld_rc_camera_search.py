@@ -18,7 +18,7 @@ def _search(api, stale):
         assert timeline
         enabled = camera_cuts.checked(ctx)
         if not enabled:
-            assert bpy.ops.axismeld.cut_slider() == {'FINISHED'}
+            assert bpy.ops.anim.axismeld_cut_slider() == {'FINISHED'}
     region = next(r for r in timeline.regions if r.type == 'WINDOW')
     point = region.x + region.width // 2, region.y + region.height // 2
     data = bpy.data.cameras.new('RC Cut')
@@ -31,7 +31,7 @@ def _search(api, stale):
         put('MOUSEMOVE', 'NOTHING', point)
         yield from wait(6)
         with ctx.temp_override(window=win, area=timeline, region=region):
-            result = bpy.ops.axismeld.camera_cut_jump('INVOKE_DEFAULT', False, from_view=False, step=0)
+            result = bpy.ops.anim.axismeld_camera_cut_jump('INVOKE_DEFAULT', False, from_view=False, step=0)
             assert result == {'INTERFACE'}, result
         yield from wait(8)
         api['grab']('camera-cut-stale' if stale else 'camera-cut-search')
@@ -39,7 +39,7 @@ def _search(api, stale):
             marker.frame = 48
             yield from wait(4)
         assert scene.frame_current == 63 and scene.camera == camera
-        execute = camera_cuts.AXISMELD_OT_camera_cut_jump.execute.__code__
+        execute = camera_cuts.ANIM_OT_axismeld_camera_cut_jump.execute.__code__
         take = popup_choices.take_search.__code__
         selected, results = [], []
 
@@ -73,7 +73,7 @@ def _search(api, stale):
             bpy.data.cameras.remove(data)
         with api['view']():
             if not enabled and camera_cuts.checked(ctx):
-                assert bpy.ops.axismeld.cut_slider() == {'FINISHED'}
+                assert bpy.ops.anim.axismeld_cut_slider() == {'FINISHED'}
 
 
 def cases():

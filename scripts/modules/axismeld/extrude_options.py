@@ -87,8 +87,8 @@ def _snapshot(context):
     return stamp, axes, scale
 
 
-class AXISMELD_OT_extrude_options(bpy.types.Operator):
-    bl_idname = 'axismeld.extrude_options'
+class MESH_OT_axismeld_extrude_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_extrude_options'
     bl_label = 'Extrude Options'
     # The chosen native extrusion must own both undo and the adjustable last operation.
     bl_options = {'INTERNAL'}
@@ -190,4 +190,4 @@ class AXISMELD_OT_extrude_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'mesh.extrude_region.options': _available}
-classes = (AXISMELD_OT_extrude_options,)
+classes = (MESH_OT_axismeld_extrude_options,)

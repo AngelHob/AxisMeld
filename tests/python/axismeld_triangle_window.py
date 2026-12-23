@@ -382,7 +382,7 @@ def merge(k, reverse):
 
 def recall(label, accepted):
     token, = [t for t, name, _ in component_sets.rows(C) if name == label]
-    status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', False, action='SELECT', token=token,
+    status = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', False, action='SELECT', token=token,
                                            owners=component_sets.signature(C), source=menubar_runtime.source_token(C))
     assert status == ({'FINISHED'} if accepted else {'CANCELLED'}), (label, status)
 

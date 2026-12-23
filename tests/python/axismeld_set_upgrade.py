@@ -206,10 +206,10 @@ def exercise(count, create_from=None):
                     item.select_set(True)
             mesh.select_flush_mode()
             bmesh.update_edit_mesh(C.edit_object.data, destructive=False, loop_triangles=False)
-            assert bpy.ops.axismeld.component_set(action='CREATE', name=name, source=source) == {'FINISHED'}
+            assert bpy.ops.mesh.axismeld_component_set(action='CREATE', name=name, source=source) == {'FINISHED'}
         token, = [key for key, label, kind in component_sets.rows(C) if label == name and kind == domain]
         assert bpy.ops.mesh.select_all(action='DESELECT') == {'FINISHED'}
-        assert bpy.ops.axismeld.component_set(action='SELECT', token=token, source=source) == {'FINISHED'}
+        assert bpy.ops.mesh.axismeld_component_set(action='SELECT', token=token, source=source) == {'FINISHED'}
         assert tuple(C.tool_settings.mesh_select_mode) == mask
         mesh = bmesh.from_edit_mesh(C.edit_object.data)
         points, edges, faces = contents(parts)

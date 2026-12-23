@@ -57,7 +57,7 @@ class ShelfExchange(unittest.TestCase):
             digest = config.read_page(page, shelf._ALLOWED)[2]
             op = SimpleNamespace(action='import_page', source_path=str(page), expected=digest,
                                  report=lambda *args: None, tab=wm.axismeld_shelf, revision=shelf._revision_token())
-            execute = shelf.AXISMELD_OT_shelf_edit.execute
+            execute = shelf.WM_OT_axismeld_shelf_edit.execute
             before = shelf.path().read_bytes()
             for op.name in ('建模', 'e\u0301', 'POLY MODELING'):
                 self.assertEqual(execute(op, ctx), {'CANCELLED'})

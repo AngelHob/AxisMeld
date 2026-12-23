@@ -63,8 +63,8 @@ def available(context, axes: bool):
         return False, 'Source window is unavailable'
 
 
-class AXISMELD_OT_joint_mask(bpy.types.Operator):
-    bl_idname = 'axismeld.joint_mask'
+class POSE_OT_axismeld_joint_mask(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_joint_mask'
     bl_label = 'Edit Bone Endpoints or Show Local Axes'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -141,7 +141,7 @@ class AXISMELD_OT_joint_mask(bpy.types.Operator):
 def run(context, axes: bool):
     if type(axes) is not bool or not available(context, axes)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.joint_mask('EXEC_DEFAULT', True, axes=axes)
+    return bpy.ops.pose.axismeld_joint_mask('EXEC_DEFAULT', True, axes=axes)
 
 
-classes = (AXISMELD_OT_joint_mask,)
+classes = (POSE_OT_axismeld_joint_mask,)

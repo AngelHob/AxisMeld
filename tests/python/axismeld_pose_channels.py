@@ -296,7 +296,7 @@ def suite():
 
     def action(operation, mask=0, *, source=None, expected='FINISHED'):
         with override():
-            result = bpy.ops.axismeld.channel_action('EXEC_DEFAULT', True, operation=operation,
+            result = bpy.ops.ui.axismeld_channel_action('EXEC_DEFAULT', True, operation=operation,
                                                      token=source or token(), mask=mask)
         assert result == {expected}, (operation, result, expected)
 

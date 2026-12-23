@@ -103,8 +103,8 @@ def _restore(context, obj, active, selected, display, old_display, started):
             (not display or getattr(view, display) == old_display))
 
 
-class AXISMELD_OT_control_target(bpy.types.Operator):
-    bl_idname = 'axismeld.control_target'
+class VIEW3D_OT_axismeld_control_target(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_control_target'
     bl_label = 'Edit Control Points Under Pointer'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -134,7 +134,7 @@ class AXISMELD_OT_control_target(bpy.types.Operator):
             layer.objects.active = obj
             if layer.objects.active == obj and check(context)[0]:
                 started = True
-                status = bpy.ops.axismeld.mask_points('EXEC_DEFAULT', False, show_lattice=lattice)
+                status = bpy.ops.view3d.axismeld_mask_points('EXEC_DEFAULT', False, show_lattice=lattice)
                 if (status == {'FINISHED'} and context.mode == 'EDIT_' + obj.type and
                         context.edit_object == obj and tuple(context.objects_in_mode) == (obj,)):
                     if display and not getattr(view, display):
@@ -156,7 +156,7 @@ class AXISMELD_OT_control_target(bpy.types.Operator):
 def run(context, uid, command):
     if command not in ('control.cv', 'control.lattice') or not isinstance(uid, str):
         return {'CANCELLED'}
-    return bpy.ops.axismeld.control_target('EXEC_DEFAULT', True, uid=uid, command=command)
+    return bpy.ops.view3d.axismeld_control_target('EXEC_DEFAULT', True, uid=uid, command=command)
 
 
-classes = (AXISMELD_OT_control_target,)
+classes = (VIEW3D_OT_axismeld_control_target,)

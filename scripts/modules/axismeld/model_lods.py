@@ -117,8 +117,8 @@ def _generate(operator, context, source, targets):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_generate_lods(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_generate_lods'
+class OBJECT_OT_axismeld_m3_generate_lods(bpy.types.Operator):
+    bl_idname = 'object.axismeld_m3_generate_lods'
     bl_label = 'Generate Static LOD Copies'
     bl_description = 'Create independent reduced meshes in a hidden collection without automatic switching'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -173,4 +173,4 @@ class AXISMELD_OT_m3_generate_lods(bpy.types.Operator):
         return _generate(self, context, source, targets)
 
 
-classes = (AXISMELD_OT_m3_generate_lods,)
+classes = (OBJECT_OT_axismeld_m3_generate_lods,)

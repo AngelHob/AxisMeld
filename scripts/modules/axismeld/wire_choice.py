@@ -59,8 +59,8 @@ def _plan(context, action):
     return action, context.active_object.session_uid, tuple(o.session_uid for o in selected), states
 
 
-class AXISMELD_OT_wire_choice(bpy.types.Operator):
-    bl_idname = 'axismeld.wire_choice'
+class OBJECT_OT_axismeld_wire_choice(bpy.types.Operator):
+    bl_idname = 'object.axismeld_wire_choice'
     bl_label = 'Choose Wire Binding'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -126,4 +126,4 @@ COMMAND_POLLS = {
     'deform.wire_reset.options': partial(_available, 'RESET'),
     'deform.wire_detach.options': partial(_available, 'REMOVE'),
 }
-classes = (AXISMELD_OT_wire_choice,)
+classes = (OBJECT_OT_axismeld_wire_choice,)

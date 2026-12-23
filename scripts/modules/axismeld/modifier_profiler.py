@@ -121,7 +121,7 @@ def _show(context, page=0, previous=''):
         buttons.operator_context = 'EXEC_DEFAULT'
 
         def button(label, icon, dest):
-            op = buttons.operator('axismeld.modifier_timings', text=label, icon=icon, translate=False)
+            op = buttons.operator('object.axismeld_modifier_timings', text=label, icon=icon, translate=False)
             op.source, op.view = token, view
             if dest is not None:
                 op.page, op.previous = dest, stamp
@@ -147,8 +147,8 @@ def run(context, key=KEY):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_modifier_timings(bpy.types.Operator):
-    bl_idname = 'axismeld.modifier_timings'
+class OBJECT_OT_axismeld_modifier_timings(bpy.types.Operator):
+    bl_idname = 'object.axismeld_modifier_timings'
     bl_label = 'Refresh Modifier Timings'
     bl_options = {'INTERNAL'}
 
@@ -172,4 +172,4 @@ class AXISMELD_OT_modifier_timings(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_modifier_timings,)
+classes = (OBJECT_OT_axismeld_modifier_timings,)

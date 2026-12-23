@@ -66,58 +66,30 @@ def _read(ctx):
             tuple(index[v] for v in history))
 
 
+_ORDER_ERRORS = {
+    'Ambiguous mesh winding': '网格绕向不唯一',
+    'Invalid vertex or face count': '顶点、面或面角数量超出范围',
+    'Invalid vertex number': '顶点编号无效',
+    'Enter three distinct vertex numbers on each mesh': '请为每个网格指定三个互不相同的有效顶点编号',
+    'Face repeats a vertex': '同一面上存在重复顶点',
+    'Pick consecutive vertices along exactly one face': '请沿唯一一个面的边界依次选取三个相邻顶点',
+    'Use one connected mesh shell': '网格必须只有一个连通外壳',
+    'Vertices already have this order': '顶点已是该顺序',
+    'The selected triples do not match the full face topology': '按这两组三点无法匹配全部面的拓扑',
+    'Target vertices already match the reference order': '目标顶点已经与参考编号一致',
+}
+
+
+def _native_order(function, *args):
+    try:
+        return function(*args)
+    except (ValueError, OverflowError, TypeError) as exc:
+        reason = str(exc)
+        raise _Issue(reason, _ORDER_ERRORS.get(reason, reason)) from exc
+
+
 def _order(count, faces, seed, *, allow_identity=False):
-    # Map directed sides to their face and corner. Reversed traversal uses
-    # the inverse lookup globally, so winding never depends on element indices.
-    sides = {}
-    for fi, ring in enumerate(faces):
-        for i, a in enumerate(ring):
-            edge = a, ring[(i + 1) % len(ring)]
-            if edge in sides:
-                raise _Issue('Ambiguous mesh winding', '网格绕向不唯一')
-            sides[edge] = fi, i
-    a, b, c = seed
-    starts = []
-    for sign in (1, -1):
-        hit = sides.get((a, b) if sign == 1 else (b, a))
-        if hit:
-            fi, i = hit
-            base = i if sign == 1 else i + 1
-            if faces[fi][(base + 2 * sign) % len(faces[fi])] == c:
-                starts.append((fi, base, sign))
-    if len(starts) != 1:
-        raise _Issue('Pick consecutive vertices along exactly one face',
-                     '请沿唯一一个面的边界依次选取三个相邻顶点')
-    start, corner, sign = starts[0]
-    stack = [(start, corner)]
-    visited = set()
-    rank = [-1] * count
-    next_rank = 0
-    while stack:
-        fi, corner = stack.pop()
-        if fi in visited:
-            continue
-        visited.add(fi)
-        ring = faces[fi]
-        n = len(ring)
-        for step in range(n):
-            v = ring[(corner + sign * step) % n]
-            if rank[v] == -1:
-                rank[v] = next_rank
-                next_rank += 1
-        # Reverse push order preserves recursive depth-first order. Cross
-        # from u -> v to v -> u on the neighbor without reversing the mesh.
-        for step in reversed(range(n)):
-            i = (corner + sign * step) % n
-            u, v = ring[i], ring[(i + sign) % n]
-            hit = sides.get((v, u) if sign == 1 else (u, v))
-            if hit and hit[0] not in visited:
-                stack.append((hit[0], hit[1] if sign == 1 else hit[1] + 1))
-    if len(visited) != len(faces) or next_rank != count:
-        raise _Issue('Use one connected mesh shell', '网格必须只有一个连通外壳')
-    if not allow_identity and all(i == new for i, new in enumerate(rank)):
-        raise _Issue('Vertices already have this order', '顶点已是该顺序')
-    return rank
+    return _native_order(bmesh.axismeld_reorder_vertices, count, faces, seed, allow_identity)
 
 
 def _copy(ctx, rank, offset, *, target=None):
@@ -186,8 +158,8 @@ def _copy(ctx, rank, offset, *, target=None):
         bm.free()
 
 
-class AXISMELD_OT_reorder_vertices(bpy.types.Operator):
-    bl_idname = 'axismeld.reorder_vertices'
+class MESH_OT_axismeld_reorder_vertices(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_reorder_vertices'
     bl_label = 'Reorder Vertices on Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 

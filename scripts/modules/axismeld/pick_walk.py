@@ -24,7 +24,7 @@ def _free_key(context, event):
                 continue
             if not item.any and (item.hyper == 1 or any(getattr(item, m) == 1 for m in keymap.MODIFIERS)):
                 continue
-            if item.idname == 'axismeld.pick_walk_loop' and km.name == 'Mesh':
+            if item.idname == 'mesh.axismeld_pick_walk_loop' and km.name == 'Mesh':
                 continue
             if (not fallback or km.name != 'Mesh' or item.idname != fallback or item.value != 'PRESS' or
                     item.key_modifier != 'NONE' or item.is_user_defined or item.is_user_modified or item.id <= 0):
@@ -42,65 +42,8 @@ def _regular(v, degree, boundary):
             all(not e.hide and (e.is_boundary or e.is_contiguous) for e in v.link_edges))
 
 
-def _chain(edges):
-    """Return vertices in walking order, repeating the first for a closed cycle."""
-    incident = {}
-    boundary = edges[0].is_boundary
-    for edge in edges:
-        if edge.is_boundary != boundary:
-            return None
-        for v in edge.verts:
-            incident.setdefault(v, []).append(edge)
-    if any(len(group) > 2 or not _regular(v, len(group), boundary)
-           for v, group in incident.items()):
-        return None
-    ends = [v for v, group in incident.items() if len(group) == 1]
-    if len(ends) not in {0, 2}:
-        return None
-    vertices = [ends[0] if ends else edges[0].verts[0]]
-    previous = None
-    for _ in edges:
-        v = vertices[-1]
-        edge = next((e for e in incident[v] if e != previous), None)
-        if edge is None:
-            return None
-        vertices.append(edge.other_vert(v))
-        if vertices[-1] == vertices[0] and len(vertices) <= len(edges):
-            return None
-        previous = edge
-    return vertices
-
-
 def _adjacent(bm, edges, right):
-    vertices = _chain(edges)
-    if not vertices:
-        return None
-    # Use the last adjacent pair for direction, including across the seam.
-    history = list(bm.select_history)
-    if len(history) >= 2 and history[-1] in edges and history[-2] in edges:
-        previous, last = history[-2:]
-        joint = next((v for v in last.verts if v in tuple(previous.verts)), None)
-        if joint is not None:
-            index = vertices.index(joint)
-            if vertices[index + 1] != last.other_vert(joint):
-                vertices.reverse()
-    target = []
-    mapped = {}
-    for a, b in zip(vertices, vertices[1:]):
-        edge = bm.edges.get((a, b))
-        loop = next((l for l in edge.link_loops if (l.vert == a) == right), None)
-        if loop is None:
-            return None
-        opposite = loop.link_loop_next.link_loop_next
-        for source, dest in ((loop.vert, loop.link_loop_prev.vert),
-                             (loop.link_loop_next.vert, opposite.vert)):
-            if mapped.setdefault(source, dest) != dest:
-                return None
-        target.append(opposite.edge)
-    if (len(set(mapped.values())) != len(mapped) or not set(mapped).isdisjoint(mapped.values()) or
-            len(set(target)) != len(edges) or not _chain(target)):
-        return None
-    return target
+    return bmesh.axismeld_pick_walk_loop(bm, tuple(edges), right)
 
 
 def _has_selection(obj):
@@ -221,8 +164,8 @@ def _commit(operator, plans, face_mode, ring):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_pick_walk_loop(bpy.types.Operator):
-    bl_idname = 'axismeld.pick_walk_loop'
+class MESH_OT_axismeld_pick_walk_loop(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_pick_walk_loop'
     bl_label = 'Walk Mesh Components'
     bl_description = 'Step to visible vertices, adjacent edge loops or rings, or parallel face loops'
     bl_options = {'INTERNAL', 'UNDO'}

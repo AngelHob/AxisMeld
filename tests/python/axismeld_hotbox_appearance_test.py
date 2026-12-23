@@ -27,6 +27,25 @@ class AppearanceTest(unittest.TestCase):
     def tearDown(self):
         runtime.reload_settings(context(), session=layer())
 
+    def test_legacy_opacity_is_retained_but_not_actionable(self):
+        import axismeld
+        from axismeld.hotbox_catalog import default_catalog
+        pending = list(default_catalog())
+        while pending:
+            node = pending.pop()
+            if node['id'] == 'center.controls.transparency':
+                break
+            pending.extend(node['children'])
+        else:
+            self.fail('Missing legacy controls')
+        with patch.object(axismeld, 'adapter', SimpleNamespace(), create=True), \
+                patch.object(runtime, 'projection_targets', return_value=()):
+            runtime._apply_runtime_capabilities(context(), [node])
+        self.assertEqual([item['value'] for item in node['children']], ['0', '25', '50', '75', '100'])
+        for item in (node, *node['children']):
+            self.assertFalse(item['enabled'])
+            self.assertIn('opaque', item['reason'])
+
     def test_legacy_files_gain_defaults_without_rewrite(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / 'hotbox_user.json'

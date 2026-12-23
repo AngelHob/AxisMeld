@@ -85,7 +85,7 @@ def popup(window, area, shot, token='', *, menu='VIEW3D_MT_axismeld_view_bookmar
     yield from settle()
     with override(window, area):
         if token:
-            assert bpy.ops.axismeld.view_bookmark('INVOKE_DEFAULT', token=token) == {'RUNNING_MODAL'}
+            assert bpy.ops.view3d.axismeld_view_bookmark('INVOKE_DEFAULT', token=token) == {'RUNNING_MODAL'}
         else:
             result = bpy.ops.wm.call_menu(name=menu)
             assert result in ({'FINISHED'}, {'INTERFACE'})
@@ -98,11 +98,11 @@ def popup(window, area, shot, token='', *, menu='VIEW3D_MT_axismeld_view_bookmar
 
 
 def edit(action, token='', name=''):
-    assert bpy.ops.axismeld.view_bookmark(action=action, token=token, name=name) == {'FINISHED'}
+    assert bpy.ops.view3d.axismeld_view_bookmark(action=action, token=token, name=name) == {'FINISHED'}
 
 
 def restore(token):
-    assert bpy.ops.axismeld.view_recall(token=token) == {'FINISHED'}
+    assert bpy.ops.view3d.axismeld_view_recall(token=token) == {'FINISHED'}
 
 
 def linked_cameras():
@@ -216,7 +216,7 @@ def suite():
         assert [row.title for row in rows] == ['透视', 'Orthographic', '取景']
         first, second, third = [item.token for item in rows]
         assert bpy.ops.ed.undo_push(message='Bookmark fixture') == {'FINISHED'}
-        assert bpy.ops.axismeld.view_bookmark('EXEC_DEFAULT', True, action='DELETE', token=third) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_bookmark('EXEC_DEFAULT', True, action='DELETE', token=third) == {'FINISHED'}
         assert len(getattr(C.scene, views.BOOKMARKS)) == 2
         assert bpy.ops.ed.undo() == {'FINISHED'}
     yield from settle()
@@ -234,8 +234,8 @@ def suite():
         assert region.view_perspective == 'PERSP' and space.lens == 65 and region.view_distance == 12
         assert tuple(region.view_location) == (1, 2, 3)
         space.lock_camera = True
-        assert not bpy.ops.axismeld.view_recall.poll()
-        assert bpy.ops.axismeld.view_bookmark(action='UPDATE', token=third) == {'CANCELLED'}
+        assert not bpy.ops.view3d.axismeld_view_recall.poll()
+        assert bpy.ops.view3d.axismeld_view_bookmark(action='UPDATE', token=third) == {'CANCELLED'}
         space.lock_camera = False
         region.view_camera_zoom = 0
         region.view_camera_offset = (0, 0)
@@ -252,7 +252,7 @@ def suite():
         C.scene.collection.objects.link(replacement)
         C.view_layer.update()
         assert rows[2].camera is None
-        assert bpy.ops.axismeld.view_recall(token=third) == {'CANCELLED'}
+        assert bpy.ops.view3d.axismeld_view_recall(token=third) == {'CANCELLED'}
         assert region.view_perspective == 'PERSP' and space.camera == C.scene.camera == original
         assert not space.use_local_camera
         edit('DELETE', third)
@@ -273,7 +273,7 @@ def suite():
         mesh.verts[0].select_set(True)
         bmesh.update_edit_mesh(cube.data, loop_triangles=False, destructive=False)
         assert bpy.ops.ed.undo_push(message='Bookmark edit selection') == {'FINISHED'}
-        assert bpy.ops.axismeld.view_bookmark('EXEC_DEFAULT', True, action='DELETE', token=first) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_bookmark('EXEC_DEFAULT', True, action='DELETE', token=first) == {'FINISHED'}
         assert [item.token for item in getattr(C.scene, views.BOOKMARKS)] == [second]
         assert bpy.ops.ed.undo() == {'FINISHED'}
     yield from settle()

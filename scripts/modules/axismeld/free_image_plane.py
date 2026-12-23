@@ -75,8 +75,8 @@ def _origin(context):
             tuple(tuple(row) for row in context.scene.cursor.matrix))
 
 
-class AXISMELD_OT_free_image_plane_options(bpy.types.Operator):
-    bl_idname = 'axismeld.free_image_plane_options'
+class OBJECT_OT_axismeld_free_image_plane_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_free_image_plane_options'
     bl_label = 'Free Image Plane Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -173,4 +173,4 @@ class AXISMELD_OT_free_image_plane_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'object.create_reference_image.options': allowed}
-classes = (AXISMELD_OT_free_image_plane_options,)
+classes = (OBJECT_OT_axismeld_free_image_plane_options,)

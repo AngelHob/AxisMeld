@@ -101,7 +101,7 @@ def run(context, key, stamp):
             return {'CANCELLED'}
         _, _, tab, query = ITEMS[key]
         if tab == 'WINDOW':
-            return bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor=query)
+            return bpy.ops.screen.axismeld_open_editor('EXEC_DEFAULT', False, editor=query)
         return navigation._set_tab(*plan, tab, search=iface(query) if query else '')
     except _ERRORS:
         logging.getLogger(__name__).exception('Cannot execute FX navigation for %s', key)
@@ -128,7 +128,7 @@ def draw(layout, context, key, label, *, cache=None):
         hint = _t(context, 'Show native settings in Properties. Clear the search to see all controls.',
                   '在属性编辑器中显示原生设置。清空搜索即可查看全部控件。')
     row.context_string_set('axismeld_help', hint)
-    op = row.operator('axismeld.application_fx', text=title, translate=False)
+    op = row.operator('wm.axismeld_application_fx', text=title, translate=False)
     op.key, op.stamp, op.hint = key, stamp, hint
 
 
@@ -136,8 +136,8 @@ def operator_classes():
     import bpy
     from bpy.props import StringProperty
 
-    class AXISMELD_OT_application_fx(bpy.types.Operator):
-        bl_idname = 'axismeld.application_fx'
+    class WM_OT_axismeld_application_fx(bpy.types.Operator):
+        bl_idname = 'wm.axismeld_application_fx'
         bl_label = ''
         bl_options = {'INTERNAL'}
         key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -151,4 +151,4 @@ def operator_classes():
         def execute(self, context):
             return run(context, self.key, self.stamp)
 
-    return (AXISMELD_OT_application_fx,)
+    return (WM_OT_axismeld_application_fx,)

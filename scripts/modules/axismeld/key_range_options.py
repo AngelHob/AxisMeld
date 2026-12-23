@@ -30,8 +30,8 @@ def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
     if command == OPTIONS[edit_keys.COPY]:
-        return bpy.ops.axismeld.copy_key_range('INVOKE_DEFAULT', False, command=command)
-    return bpy.ops.axismeld.remove_key_range('INVOKE_DEFAULT', True, command=command)
+        return bpy.ops.anim.axismeld_copy_key_range('INVOKE_DEFAULT', False, command=command)
+    return bpy.ops.anim.axismeld_remove_key_range('INVOKE_DEFAULT', True, command=command)
 
 
 def _curves(context, signature):
@@ -240,18 +240,18 @@ class _RangeDialog:
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_copy_key_range(_RangeDialog, bpy.types.Operator):
-    bl_idname = 'axismeld.copy_key_range'
+class ANIM_OT_axismeld_copy_key_range(_RangeDialog, bpy.types.Operator):
+    bl_idname = 'anim.axismeld_copy_key_range'
     bl_label = 'Copy Keys'
     bl_options = {'INTERNAL'}
     allowed = {edit_keys.COPY}
 
 
-class AXISMELD_OT_remove_key_range(_RangeDialog, bpy.types.Operator):
-    bl_idname = 'axismeld.remove_key_range'
+class ANIM_OT_axismeld_remove_key_range(_RangeDialog, bpy.types.Operator):
+    bl_idname = 'anim.axismeld_remove_key_range'
     bl_label = 'Edit Selected Keyframes'
     bl_options = {'INTERNAL', 'UNDO'}
     allowed = {edit_keys.CUT, edit_keys.DELETE}
 
 
-classes = (AXISMELD_OT_copy_key_range, AXISMELD_OT_remove_key_range)
+classes = (ANIM_OT_axismeld_copy_key_range, ANIM_OT_axismeld_remove_key_range)

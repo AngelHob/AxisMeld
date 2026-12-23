@@ -44,8 +44,8 @@ def _targets(context):
     return obj.session_uid, obj.data.session_uid, len(bm.faces), sha256(selected).digest()
 
 
-class AXISMELD_OT_set_vertex_normal(Operator):
-    bl_idname = 'axismeld.set_vertex_normal'
+class MESH_OT_axismeld_set_vertex_normal(Operator):
+    bl_idname = 'mesh.axismeld_set_vertex_normal'
     bl_label = 'Set Vertex Normal'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -133,8 +133,8 @@ def _world_to_local(rows, direction):
                        for j in range(3)), 1e-12)
 
 
-class AXISMELD_OT_set_vertex_normal_options(Operator):
-    bl_idname = 'axismeld.set_vertex_normal_options'
+class MESH_OT_axismeld_set_vertex_normal_options(Operator):
+    bl_idname = 'mesh.axismeld_set_vertex_normal_options'
     bl_label = 'Set Vertex Normal Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -146,7 +146,7 @@ class AXISMELD_OT_set_vertex_normal_options(Operator):
 
     @classmethod
     def poll(cls, context):
-        return (AXISMELD_OT_set_vertex_normal.poll(context) and
+        return (MESH_OT_axismeld_set_vertex_normal.poll(context) and
                 context.edit_object.data.total_vert_sel > 0)
 
     def invoke(self, context, event):
@@ -193,10 +193,10 @@ class AXISMELD_OT_set_vertex_normal_options(Operator):
                             self.report({'WARNING'}, _text(context, 'Singular or unstable world transform',
                                                            '世界变换不可逆或数值不稳定'))
                             return {'CANCELLED'}
-                    return bpy.ops.axismeld.set_vertex_normal('EXEC_DEFAULT', False, direction=unit)
+                    return bpy.ops.mesh.axismeld_set_vertex_normal('EXEC_DEFAULT', False, direction=unit)
         self.report({'WARNING'}, _text(context, 'View, selection or transform changed. Confirm again.',
                                        '视图、选择或变换已变化，请重新确认。'))
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_set_vertex_normal, AXISMELD_OT_set_vertex_normal_options)
+classes = (MESH_OT_axismeld_set_vertex_normal, MESH_OT_axismeld_set_vertex_normal_options)

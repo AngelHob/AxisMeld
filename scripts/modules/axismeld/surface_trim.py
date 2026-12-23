@@ -158,8 +158,8 @@ def _create(operator, context, surface, line, uv):
     return path.publish(operator, context, surface, line, label, build, finalize)
 
 
-class AXISMELD_OT_surface_trim(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_trim'
+class CURVE_OT_axismeld_surface_trim(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_trim'
     bl_label = 'Surface Trim Preview'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -254,7 +254,7 @@ class AXISMELD_OT_surface_trim(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_surface_trim,)
+classes = (CURVE_OT_axismeld_surface_trim,)
 COMMAND_POLLS = {key + suffix: poll for key, poll in (('surface.trim', _can_trim),
                                                        ('surface.untrim', _can_pause))
                  for suffix in ('', '.options')}

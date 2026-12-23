@@ -48,8 +48,8 @@ def _snapshot(context, smooth):
                   for p in row.points))
 
 
-class AXISMELD_OT_surface_tangent_edit(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_tangent_edit'
+class CURVE_OT_axismeld_surface_tangent_edit_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_tangent_edit_options'
     bl_label = 'Cubic Surface Midpoint Tangent Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -96,4 +96,4 @@ COMMAND_POLLS = {
     'surface.break_tangent': lambda c: bool(_axes(c, False)),
     'surface.smooth_tangent': lambda c: bool(_axes(c, True)),
 }
-classes = (AXISMELD_OT_surface_tangent_edit,)
+classes = (CURVE_OT_axismeld_surface_tangent_edit_options,)

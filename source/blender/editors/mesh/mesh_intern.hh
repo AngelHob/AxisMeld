@@ -173,6 +173,14 @@ void MESH_OT_fit_edge_loops_to_annotation(wmOperatorType *ot);
 
 void MESH_OT_flatten(wmOperatorType *ot);
 
+/* *** `editmesh_axismeld_modeling_ops.cc` *** */
+
+void MESH_OT_axismeld_edge_smooth(wmOperatorType *ot);
+void MESH_OT_axismeld_straighten_vertices(wmOperatorType *ot);
+void MESH_OT_axismeld_circle_vertices(wmOperatorType *ot);
+void MESH_OT_axismeld_select_loop_ring(wmOperatorType *ot);
+void MESH_OT_axismeld_modeling_capture(wmOperatorType *ot);
+
 /* *** `editmesh_relax_edge_loops.cc` *** */
 
 void MESH_OT_relax_edge_loops(wmOperatorType *ot);

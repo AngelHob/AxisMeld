@@ -85,8 +85,8 @@ def _targets(context, family, show):
     return _reachable(layer, targets) if show else targets
 
 
-class AXISMELD_OT_visibility_family(_LayerVisibility, bpy.types.Operator):
-    bl_idname = 'axismeld.visibility_family'
+class VIEW3D_OT_axismeld_visibility_family(_LayerVisibility, bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_visibility_family'
     bl_label = 'Object Visibility in Current View Layer'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -146,4 +146,4 @@ COMMAND_POLLS = {
     'display.' + verb + '_' + row[0]: partial(_allowed, family)
     for family, row in FAMILIES.items() for verb in ('hide', 'show')
 }
-classes = (AXISMELD_OT_visibility_family,)
+classes = (VIEW3D_OT_axismeld_visibility_family,)

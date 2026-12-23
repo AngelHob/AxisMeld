@@ -713,7 +713,7 @@ def _group_context_errors(context, metadata):
 
 
 def _disabled_button(layout, label, icon, reason):
-    op = layout.operator('axismeld.menubar_execute', text=label, icon=icon)
+    op = layout.operator('wm.axismeld_menubar_execute', text=label, icon=icon)
     op.kind, op.key, op.token = 'disabled', '', ''
     op.reason = tip(reason, 'Operator')
 

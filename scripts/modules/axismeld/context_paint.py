@@ -76,8 +76,8 @@ def _active(colors):
     return layer.name if layer is not None else ''
 
 
-class AXISMELD_OT_paint_color_attribute(bpy.types.Operator):
-    bl_idname = 'axismeld.paint_color_attribute'
+class MESH_OT_axismeld_paint_color_attribute(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_paint_color_attribute'
     bl_label = 'Vertex Paint Color Attribute'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -223,4 +223,4 @@ class AXISMELD_OT_paint_color_attribute(bpy.types.Operator):
             return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_paint_color_attribute,)
+classes = (MESH_OT_axismeld_paint_color_attribute,)

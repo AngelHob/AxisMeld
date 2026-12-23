@@ -155,7 +155,7 @@ static float face_corner_scale(const DRWContext &ctx)
     const auto &handler = reinterpret_cast<const wmEventHandler_Op &>(base);
     const wmOperator *op = handler.op;
     if (handler.context.region == ctx.region && op && op->ptr &&
-        STREQ(op->type->idname, "AXISMELD_OT_face_corners") &&
+        STREQ(op->type->idname, "MESH_OT_axismeld_face_corners") &&
         uint(RNA_int_get(op->ptr, "display_uid")) == DEG_get_original(ctx.object_edit)->id.session_uid)
     {
       const float scale = RNA_float_get(op->ptr, "display_scale");

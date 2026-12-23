@@ -75,14 +75,14 @@ for kind in ('BEND', 'TWIST', 'TAPER', 'STRETCH', 'WAVE', 'LATTICE',
              'CORRECTIVE_SMOOTH', 'SMOOTH', 'LAPLACIANSMOOTH', 'CAST', 'DISPLACE', 'SOLIDIFY'):
     obj = mesh_fixture()
     before = evaluated(obj)
-    assert bpy.ops.axismeld.m3_deform(kind=kind) == {'FINISHED'}, kind
+    assert bpy.ops.object.axismeld_m3_deform(kind=kind) == {'FINISHED'}, kind
     assert changed(before, evaluated(obj)), ('no evaluated effect', kind)
     print('M3_SHAPES_GEOMETRY', kind, flush=True)
 
 obj = mesh_fixture()
 original = evaluated(obj)
 for kind in ('SHRINKWRAP', 'SURFACE_DEFORM', 'MESH_DEFORM', 'CURVE', 'WARP', 'LAPLACIANDEFORM'):
-    assert bpy.ops.axismeld.m3_deform(kind=kind) == {'CANCELLED'}, kind
+    assert bpy.ops.object.axismeld_m3_deform(kind=kind) == {'CANCELLED'}, kind
     assert len(obj.modifiers) == 0 and evaluated(obj) == original
 
 for kind in ('SHRINKWRAP', 'SURFACE_DEFORM', 'MESH_DEFORM'):
@@ -92,7 +92,7 @@ for kind in ('SHRINKWRAP', 'SURFACE_DEFORM', 'MESH_DEFORM'):
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     before = evaluated(obj)
-    assert bpy.ops.axismeld.m3_deform(kind=kind) == {'FINISHED'}, kind
+    assert bpy.ops.object.axismeld_m3_deform(kind=kind) == {'FINISHED'}, kind
     if kind != 'SHRINKWRAP':
         assert not changed(before, evaluated(obj)), (kind, 'binding should keep rest shape')
         for vertex in target.data.vertices:
@@ -108,7 +108,7 @@ target = bpy.context.object
 target.data.splines[0].bezier_points[1].co.z += 2
 obj.select_set(True)
 bpy.context.view_layer.objects.active = obj
-assert bpy.ops.axismeld.m3_deform(kind='CURVE', axis='X') == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_deform(kind='CURVE', axis='X') == {'FINISHED'}
 assert changed(before, evaluated(obj))
 
 obj = mesh_fixture()
@@ -121,14 +121,14 @@ for empty in bpy.data.objects:
         empty.select_set(True)
 obj.select_set(True)
 bpy.context.view_layer.objects.active = obj
-assert bpy.ops.axismeld.m3_deform(kind='WARP') == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_deform(kind='WARP') == {'FINISHED'}
 assert changed(before, evaluated(obj))
 
 obj = mesh_fixture()
 before = evaluated(obj)
 for vertex in obj.data.vertices:
     vertex.select = vertex.index < 8
-assert bpy.ops.axismeld.m3_deform(kind='LAPLACIANDEFORM') == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_deform(kind='LAPLACIANDEFORM') == {'FINISHED'}
 assert changed(before, evaluated(obj))
 
 obj = mesh_fixture()
@@ -138,13 +138,13 @@ target.data = obj.data.copy()
 bpy.context.collection.objects.link(target)
 target.location.z += 0.4
 target.select_set(True)
-assert bpy.ops.axismeld.m3_shape_targets() == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_shape_targets() == {'FINISHED'}
 assert len(obj.data.shape_keys.key_blocks) == 2
 assert changed(before, evaluated(obj))
 
 obj = mesh_fixture()
 bpy.ops.object.mode_set(mode='EDIT')
-assert bpy.ops.axismeld.m3_hook() == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_hook() == {'FINISHED'}
 bpy.ops.object.mode_set(mode='OBJECT')
 assert any(m.type == 'HOOK' and m.object for m in obj.modifiers)
 assert changed(tuple(tuple(v.co) for v in obj.data.vertices), evaluated(obj))
@@ -180,7 +180,7 @@ low = Vector(tuple(min(v[i] for v in obj.bound_box) for i in range(3)))
 high = Vector(tuple(max(v[i] for v in obj.bound_box) for i in range(3)))
 expected = obj.matrix_world @ Matrix.Translation((low + high) * .5) @ Matrix.Diagonal(
     tuple(max(high[i] - low[i], .01) * 1.05 for i in range(3)) + (1.,))
-assert bpy.ops.axismeld.m3_deform(kind='LATTICE') == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_deform(kind='LATTICE') == {'FINISHED'}
 cage = obj.modifiers[-1].object
 assert all(abs(cage.matrix_world[i][j] - expected[i][j]) < 1e-5 for i in range(4) for j in range(4)), 'parent shear cage placement'
 clean()
@@ -196,22 +196,22 @@ for kind in ('SURFACE_DEFORM', 'MESH_DEFORM'):
     bpy.ops.mesh.primitive_cube_add(size=6)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    assert bpy.ops.axismeld.m3_deform(kind=kind) == {'FINISHED'}
-    assert bpy.ops.axismeld.m3_deform_manage(kind=kind, action='UNBIND') == {'FINISHED'}
+    assert bpy.ops.object.axismeld_m3_deform(kind=kind) == {'FINISHED'}
+    assert bpy.ops.object.axismeld_m3_deform_manage(kind=kind, action='UNBIND') == {'FINISHED'}
     assert not obj.modifiers[-1].is_bound
-    assert bpy.ops.axismeld.m3_deform_manage(kind=kind, action='BIND') == {'FINISHED'}
+    assert bpy.ops.object.axismeld_m3_deform_manage(kind=kind, action='BIND') == {'FINISHED'}
     assert obj.modifiers[-1].is_bound
 obj = mesh_fixture()
 bpy.ops.mesh.primitive_plane_add(size=6)
 target = bpy.context.object
 obj.select_set(True)
 bpy.context.view_layer.objects.active = obj
-assert bpy.ops.axismeld.m3_deform(kind='MESH_DEFORM') == {'CANCELLED'}
+assert bpy.ops.object.axismeld_m3_deform(kind='MESH_DEFORM') == {'CANCELLED'}
 assert not obj.modifiers
-assert bpy.ops.axismeld.m3_deform(kind='SHRINKWRAP') == {'FINISHED'}
-assert bpy.ops.axismeld.m3_deform_manage(kind='SHRINKWRAP', action='CLEAR_TARGET') == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_deform(kind='SHRINKWRAP') == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_deform_manage(kind='SHRINKWRAP', action='CLEAR_TARGET') == {'FINISHED'}
 assert obj.modifiers[-1].target is None
-assert bpy.ops.axismeld.m3_deform_manage(kind='SHRINKWRAP', action='SET_TARGET') == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_deform_manage(kind='SHRINKWRAP', action='SET_TARGET') == {'FINISHED'}
 assert obj.modifiers[-1].target == target
 clean()
 bpy.ops.curve.primitive_bezier_curve_add()
@@ -220,7 +220,7 @@ bpy.ops.curve.primitive_bezier_circle_add(radius=.15)
 profile = bpy.context.object
 path.select_set(True)
 bpy.context.view_layer.objects.active = path
-assert bpy.ops.axismeld.m3_curve_geometry(kind='PROFILE') == {'FINISHED'}
+assert bpy.ops.curve.axismeld_m3_curve_geometry(kind='PROFILE') == {'FINISHED'}
 assert path.data.bevel_object == profile
 assert len(evaluated(path)) > 0
 print('M3_SHAPES_BIND_MANAGEMENT_PASS', flush=True)
@@ -257,7 +257,7 @@ bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.subdivide(number_cuts=3)
 bpy.ops.object.mode_set(mode='OBJECT')
 before = evaluated(obj)
-assert bpy.ops.axismeld.m3_deform(kind='DISPLACE') == {'FINISHED'}
+assert bpy.ops.object.axismeld_m3_deform(kind='DISPLACE') == {'FINISHED'}
 assert changed(before, evaluated(obj)), 'regular .5-unit Cube grid must not sample only neutral noise'
 assert obj.modifiers[-1].texture_coords == 'GLOBAL'
 assert abs(obj.modifiers[-1].texture.noise_scale - .37) < 1e-6

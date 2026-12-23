@@ -83,7 +83,7 @@ def draw_options(context, layout, tool):
     row.use_property_split = False
     row.prop(box, 'mode', text='', expand=True, icon_only=True)
 
-    props = tool.operator_properties('axismeld.connect_tool_commit')
+    props = tool.operator_properties('mesh.axismeld_connect_tool_commit')
     cuts = 1
     if domain == 'VERT':
         row = layout.row(align=True)
@@ -98,7 +98,7 @@ def draw_options(context, layout, tool):
     row = layout.row(align=True)
     row.operator_context = 'EXEC_DEFAULT'
     row.enabled = bool(source and target and domain)
-    button = row.operator('axismeld.connect_tool_commit', text=_text(context, 'Connect', '连接'),
+    button = row.operator('mesh.axismeld_connect_tool_commit', text=_text(context, 'Connect', '连接'),
                           icon='EDGESEL', translate=False)
     button.source = source
     button.target = target
@@ -186,9 +186,9 @@ def _commit(context, domain, cuts, method='PATH', *, slide=0.5, pinch=0.0):
     elif (domain == 'EDGE' and cuts > 1 and
           'tool_strip' not in bpy.ops.mesh.axismeld_connect_components.get_rna_type().properties):
         if (cuts > 32 or slide != 0.5 or pinch != 0.0 or not _multi_safe(bm, cuts)
-                or not bpy.ops.axismeld.connect_edges.poll()):
+                or not bpy.ops.mesh.axismeld_connect_edges.poll()):
             return {'CANCELLED'}
-        return bpy.ops.axismeld.connect_edges('EXEC_DEFAULT', False, cuts=cuts)
+        return bpy.ops.mesh.axismeld_connect_edges('EXEC_DEFAULT', False, cuts=cuts)
     else:
         op = bpy.ops.mesh.axismeld_connect_components
         if not op.poll():
@@ -201,8 +201,8 @@ def _commit(context, domain, cuts, method='PATH', *, slide=0.5, pinch=0.0):
     return op('EXEC_DEFAULT', False) if op.poll() else {'CANCELLED'}
 
 
-class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
-    bl_idname = 'axismeld.connect_tool_commit'
+class MESH_OT_axismeld_connect_tool_commit(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_connect_tool_commit'
     bl_label = 'Connect'
     bl_description = 'Connect a vertex path, diagonals within quads, opposite edges or adjacent faces'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -270,8 +270,8 @@ class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
             return result
 
 
-class AXISMELD_OT_complete_connect(bpy.types.Operator):
-    bl_idname = 'axismeld.complete_connect'
+class MESH_OT_axismeld_complete_connect(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_complete_connect'
     bl_label = 'Complete Tool'
     bl_description = 'Connect the current selection and return to the Select Tool'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -299,7 +299,7 @@ class AXISMELD_OT_complete_connect(bpy.types.Operator):
         if (bm.select_mode != {'VERT'} or obj.data.total_vert_sel < 2 or
                 any(item.hide for items in (bm.verts, bm.edges, bm.faces) for item in items)):
             return False
-        props = tool.operator_properties('axismeld.connect_tool_commit')
+        props = tool.operator_properties('mesh.axismeld_connect_tool_commit')
         op = _vertex_operation(context, bm, props.method)
         return bool(op and op.poll())
 
@@ -307,7 +307,7 @@ class AXISMELD_OT_complete_connect(bpy.types.Operator):
         if not self.poll(context):
             return {'CANCELLED'}
         tool = context.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
-        props = tool.operator_properties('axismeld.connect_tool_commit')
+        props = tool.operator_properties('mesh.axismeld_connect_tool_commit')
         result = _commit(context, _domain(context), props.cuts, props.method,
                          slide=props.slide, pinch=props.pinch)
         if 'FINISHED' not in result:
@@ -321,4 +321,4 @@ class AXISMELD_OT_complete_connect(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_connect_tool_commit, AXISMELD_OT_complete_connect, *connect_drag.classes)
+classes = (MESH_OT_axismeld_connect_tool_commit, MESH_OT_axismeld_complete_connect, *connect_drag.classes)

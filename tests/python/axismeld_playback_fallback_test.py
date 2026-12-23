@@ -53,7 +53,7 @@ class PlaybackTest(unittest.TestCase):
                     for op, _, data in second[1][2]['items']))
 
     def setUp(self):
-        self.primary = entry('axismeld.command')
+        self.primary = entry('wm.axismeld_command')
         self.event = NS(type='V', ctrl=False, alt=True, shift=False, oskey=False, hyper=False)
         self.maps = [effective('3D View', self.primary, entry(km.PLAYBACK_FALLBACK))]
         self.configs = NS(active=NS(name=km.PRESET_NAME), user=NS(keymaps=self.maps))

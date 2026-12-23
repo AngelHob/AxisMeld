@@ -17,6 +17,7 @@ set(SRC
   curve_fit_bspline.cc
   curve_surface_copy.cc
   curve_axismeld_arc.cc
+  curve_axismeld_fit.cc
   curve_ops.cc
   editcurve.cc
   editcurve_add.cc
@@ -28,6 +29,7 @@ set(SRC
   editfont.cc
   editfont_undo.cc
 
+  curve_axismeld_fit.hh
   curve_intern.hh
 )
 

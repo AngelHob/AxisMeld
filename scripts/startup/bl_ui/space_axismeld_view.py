@@ -27,8 +27,8 @@ def compact(context):
     return is_maya_panel(context)
 
 
-class AXISMELD_OT_view_header(Operator):
-    bl_idname = 'axismeld.view_header'
+class VIEW3D_OT_axismeld_view_header(Operator):
+    bl_idname = 'view3d.axismeld_view_header'
     bl_label = 'Restore Maya Viewport Bars'
     bl_options = {'INTERNAL'}
 
@@ -60,7 +60,7 @@ def header_choice(layout, context):
         view = source.area.spaces.active
         if not view.show_region_header or not view.show_region_tool_header:
             label = _t(context, 'Restore Maya Viewport Bars', '恢复 Maya 视图栏')
-            layout.operator('axismeld.view_header', text=label, icon='WORKSPACE',
+            layout.operator('view3d.axismeld_view_header', text=label, icon='WORKSPACE',
                             translate=False).token = _panel_token(context, source.area)
 
 
@@ -175,8 +175,8 @@ def _change_isolation(operator, context, action, token=''):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_isolate_members(Operator):
-    bl_idname = 'axismeld.isolate_members'
+class VIEW3D_OT_axismeld_isolate_members(Operator):
+    bl_idname = 'view3d.axismeld_isolate_members'
     bl_label = 'Isolate Select'
     bl_options = {'INTERNAL'}
     source: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -191,8 +191,8 @@ class AXISMELD_OT_isolate_members(Operator):
         return _change_isolation(self, context, self.action)
 
 
-class AXISMELD_OT_isolation_recall(Operator):
-    bl_idname = 'axismeld.isolation_recall'
+class VIEW3D_OT_axismeld_isolation_recall(Operator):
+    bl_idname = 'view3d.axismeld_isolation_recall'
     bl_label = 'Recall Isolated Objects'
     bl_options = {'INTERNAL'}
     kind: _bookmark_kind()
@@ -244,8 +244,8 @@ def _creation_members(context, faces, objects=()):
     return face_isolation.visible(context) if faces else frozenset(obj.session_uid for obj in objects)
 
 
-class AXISMELD_OT_isolation_bookmark(Operator):
-    bl_idname = 'axismeld.isolation_bookmark'
+class VIEW3D_OT_axismeld_isolation_bookmark(Operator):
+    bl_idname = 'view3d.axismeld_isolation_bookmark'
     bl_label = 'Isolate Select Bookmark'
     bl_options = {'INTERNAL', 'UNDO'}
     kind: _bookmark_kind()
@@ -371,8 +371,8 @@ def _isolation_manual():
     paragraph = page + '__GUID-5C4AFBBE-8393-4A8F-A44D-0988BA112EDD'
     prefix = f'https://help.autodesk.com/cloudhelp/2026/{language}/Maya-Basics/files/'
     target = f'{page}.htm#{paragraph}'
-    return prefix, (('bpy.ops.axismeld.isolation_bookmark', target),
-                    ('bpy.ops.axismeld.isolation_recall', target))
+    return prefix, (('bpy.ops.view3d.axismeld_isolation_bookmark', target),
+                    ('bpy.ops.view3d.axismeld_isolation_recall', target))
 
 
 def register_props():
@@ -439,8 +439,8 @@ def _view_origin(context):
             f'{context.scene.session_uid}:{context.view_layer.as_pointer()}')
 
 
-class AXISMELD_OT_view_recall(Operator):
-    bl_idname = 'axismeld.view_recall'
+class VIEW3D_OT_axismeld_view_recall(Operator):
+    bl_idname = 'view3d.axismeld_view_recall'
     bl_label = 'Restore View Bookmark'
     bl_options = {'INTERNAL'}
 
@@ -475,8 +475,8 @@ def _view_signature(row):
     return row.title, row.payload, row.camera.session_uid if row.camera else None
 
 
-class AXISMELD_OT_find_view_bookmark(Operator):
-    bl_idname = 'axismeld.find_view_bookmark'
+class VIEW3D_OT_axismeld_find_view_bookmark(Operator):
+    bl_idname = 'view3d.axismeld_find_view_bookmark'
     bl_label = 'Find View Bookmark'
     bl_options = {'INTERNAL'}
     bl_property = 'choice'
@@ -536,7 +536,7 @@ class AXISMELD_OT_find_view_bookmark(Operator):
                 return _view_error(self, context, 'MISSING')
         except (ReferenceError, RuntimeError, AttributeError, TypeError, ValueError) as error:
             return _view_error(self, context, error)
-        return bpy.ops.axismeld.view_recall('EXEC_DEFAULT', source=self.source, token=token)
+        return bpy.ops.view3d.axismeld_view_recall('EXEC_DEFAULT', source=self.source, token=token)
 
 
 class AXISMELD_UL_view_bookmark_order(bpy.types.UIList):
@@ -551,8 +551,8 @@ class AXISMELD_UL_view_bookmark_order(bpy.types.UIList):
             layout.label(text=item.camera.name, icon='CAMERA_DATA', translate=False)
 
 
-class AXISMELD_OT_order_view_bookmarks(Operator):
-    bl_idname = 'axismeld.order_view_bookmarks'
+class VIEW3D_OT_axismeld_order_view_bookmarks(Operator):
+    bl_idname = 'view3d.axismeld_order_view_bookmarks'
     bl_label = 'Order View Bookmarks'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -617,8 +617,8 @@ class AXISMELD_OT_order_view_bookmarks(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_view_bookmark(Operator):
-    bl_idname = 'axismeld.view_bookmark'
+class VIEW3D_OT_axismeld_view_bookmark(Operator):
+    bl_idname = 'view3d.axismeld_view_bookmark'
     bl_label = 'View Bookmark'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -705,7 +705,7 @@ def _draw_views(layout, context, source, *, hotbox=False):
     def save():
         add = layout.row()
         add.enabled = available and views.writable(context.scene)
-        add.operator('axismeld.view_bookmark', text=_t(context, 'Bookmark Current View', '保存当前视图'),
+        add.operator('view3d.axismeld_view_bookmark', text=_t(context, 'Bookmark Current View', '保存当前视图'),
                      translate=False, icon='ADD').source = source
 
     if not hotbox:
@@ -718,13 +718,13 @@ def _draw_views(layout, context, source, *, hotbox=False):
         layout.label(text=_t(context, 'No saved bookmarks', '暂无已保存的书签'), translate=False, icon='INFO')
 
     if len(rows) >= 10:
-        search = layout.operator('axismeld.find_view_bookmark',
+        search = layout.operator('view3d.axismeld_find_view_bookmark',
                                  text=_t(context, 'Find View Bookmark...', '查找视图书签…'),
                                  translate=False, icon='VIEWZOOM')
         search.source = source
     reorder = len(rows) >= 2 and views.writable(context.scene)
     if reorder:
-        order = layout.operator('axismeld.order_view_bookmarks',
+        order = layout.operator('view3d.axismeld_order_view_bookmarks',
                                 text=_t(context, 'Order View Bookmarks...', '排列视图书签…'),
                                 translate=False, icon='SORT_ASC')
         order.source = source
@@ -734,9 +734,9 @@ def _draw_views(layout, context, source, *, hotbox=False):
     # The native menu measures an aligned text/gear pair as a single row.
     for item in rows:
         row = layout.row(align=True)
-        op = row.operator('axismeld.view_recall', text=item.title, translate=False)
+        op = row.operator('view3d.axismeld_view_recall', text=item.title, translate=False)
         op.token, op.source = item.token, source
-        edit = row.operator('axismeld.view_bookmark', text='', icon='PREFERENCES')
+        edit = row.operator('view3d.axismeld_view_bookmark', text='', icon='PREFERENCES')
         edit.token, edit.source = item.token, source
     if hotbox:
         layout.separator()
@@ -760,7 +760,7 @@ def _isolation_choice(layout, panel, tag, name, state, *, label=None):
     checked, proofs = state
     button = layout.row(align=True)
     button.enabled = tag in proofs
-    op = button.operator('axismeld.isolation_recall', text=label or name, translate=False,
+    op = button.operator('view3d.axismeld_isolation_recall', text=label or name, translate=False,
                          icon='CHECKBOX_HLT' if tag in checked else 'CHECKBOX_DEHLT')
     op.token, op.toggle = tag, True
     op.source = _isolation_source(panel, tag, name)
@@ -788,7 +788,7 @@ def _draw_isolation_bookmarks(layout, context, panel, *, hotbox=False):
                      _t(context, 'Bookmark Current Objects', '为当前对象建立书签'))
             for automatic in (True, False):
                 button = _panel_row(add.row(align=True), context, viewport_actions.BOOKMARK) if automatic else add
-                op = button.operator('axismeld.isolation_bookmark', text=label if automatic else '',
+                op = button.operator('view3d.axismeld_isolation_bookmark', text=label if automatic else '',
                                      translate=False, icon='ADD' if automatic else 'PREFERENCES')
                 op.kind = face_isolation.KIND if faces else 'ISOLATE'
                 op.action, op.auto_name = 'CREATE', automatic
@@ -812,7 +812,7 @@ def _draw_isolation_bookmarks(layout, context, panel, *, hotbox=False):
             button = row.row(align=True)
             button.enabled = valid
             icon = 'CHECKBOX_HLT' if entry.token in current else 'FACESEL'
-            recall = button.operator('axismeld.isolation_recall', text=entry.label, translate=False, icon=icon)
+            recall = button.operator('view3d.axismeld_isolation_recall', text=entry.label, translate=False, icon=icon)
             recall.kind, recall.token, recall.toggle = entry.kind, entry.token, True
             recall.source = _isolation_source(panel, entry.token, entry.name)
         else:
@@ -820,7 +820,7 @@ def _draw_isolation_bookmarks(layout, context, panel, *, hotbox=False):
             _isolation_choice(row, panel, entry.token, entry.name, state, label=entry.label)
         gear = row.row(align=True)
         gear.enabled = valid and entry.editable
-        op = gear.operator('axismeld.isolation_bookmark', text='', icon='PREFERENCES')
+        op = gear.operator('view3d.axismeld_isolation_bookmark', text='', icon='PREFERENCES')
         op.kind, op.token = entry.kind, entry.token
         op.source = _isolation_source(panel, entry.token, entry.name)
 
@@ -880,13 +880,13 @@ class VIEW3D_MT_axismeld_isolate(Menu):
         source = _isolation_source(_isolation_panel(context))
         for action, (command, label) in ISOLATE_ACTIONS.items():
             row = _panel_row(self.layout.row(), context, command)
-            op = row.operator('axismeld.isolate_members', text=label)
+            op = row.operator('view3d.axismeld_isolate_members', text=label)
             op.action, op.source = action, source
         self.layout.separator()
         previous = self.layout.row()
         previous.enabled = isolation.has_previous(context)
         _panel_row(previous, context, viewport_actions.ISOLATION_PREVIOUS)
-        previous.operator('axismeld.isolation_recall', text=_t(context, 'Previous Isolated Objects',
+        previous.operator('view3d.axismeld_isolation_recall', text=_t(context, 'Previous Isolated Objects',
                           '上一组隔离对象'), icon='LOOP_BACK', translate=False).source = source
         self.layout.menu('VIEW3D_MT_axismeld_isolation_bookmarks', text=_t(context, 'Bookmarks', '书签'),
                          translate=False)
@@ -918,9 +918,9 @@ def _filter_item(layout, context, action):
         icon = 'RADIOBUT_ON' if checked else 'RADIOBUT_OFF'
     if action in ADAPTED_VIEWPORT_FILTERS:
         label = _t(context, label, ADAPTED_VIEWPORT_FILTERS[action][2])
-        layout.operator('axismeld.viewport_filter', text=label, translate=False, icon=icon).action = action
+        layout.operator('view3d.axismeld_viewport_filter', text=label, translate=False, icon=icon).action = action
     else:
-        layout.operator('axismeld.viewport_filter', text=label, icon=icon).action = action
+        layout.operator('view3d.axismeld_viewport_filter', text=label, icon=icon).action = action
 
 
 class VIEW3D_MT_axismeld_viewport(Menu):
@@ -952,7 +952,7 @@ class VIEW3D_MT_axismeld_viewport(Menu):
                     row.enabled = state is not None
                     _panel_row(row, context, command)
                     repeat.mark(row, context, repeat.SHOW, command, source)
-                    row.operator('axismeld.m3_setting', text=_t(context, en, zh), translate=False,
+                    row.operator('object.axismeld_m3_setting', text=_t(context, en, zh), translate=False,
                                  icon='CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT').action = command
                 else:
                     row = layout.row()
@@ -1022,7 +1022,7 @@ def panel_action(context, action, *, execute=False):
             if not execute:
                 return True
             kind = face_isolation.KIND if faces else 'ISOLATE'
-            return bpy.ops.axismeld.isolation_bookmark('INVOKE_DEFAULT', True, action='CREATE', kind=kind,
+            return bpy.ops.view3d.axismeld_isolation_bookmark('INVOKE_DEFAULT', True, action='CREATE', kind=kind,
                                                        auto_name=action == 'BOOKMARK', source=_isolation_source(panel))
         if action not in {'SAVE', 'RESET', 'DELETE'}:
             return unavailable
@@ -1038,7 +1038,7 @@ def panel_action(context, action, *, execute=False):
             return unavailable
         if not execute:
             return True
-        return bpy.ops.axismeld.viewport_preset('INVOKE_DEFAULT', action=action,
+        return bpy.ops.view3d.axismeld_viewport_preset('INVOKE_DEFAULT', action=action,
                                                 name='' if action == 'SAVE' else active, revision=revision)
     except (OSError, ReferenceError, RuntimeError, AttributeError, TypeError, ValueError):
         return unavailable
@@ -1054,8 +1054,8 @@ _PRESET_ERRORS = {
 }
 
 
-class AXISMELD_OT_viewport_preset(Operator):
-    bl_idname = 'axismeld.viewport_preset'
+class VIEW3D_OT_axismeld_viewport_preset(Operator):
+    bl_idname = 'view3d.axismeld_viewport_preset'
     bl_label = 'Viewport Presets'
     bl_options = {'INTERNAL'}
 
@@ -1174,7 +1174,7 @@ def _draw_presets(layout, context, *, recall_only=False):
             label += ' · ' + _t(context, 'Types only', '仅类型')
         row = layout.row()
         row.enabled = saved.keys() <= flags.keys()
-        op = row.operator('axismeld.viewport_preset', text=label, icon=icon, translate=False)
+        op = row.operator('view3d.axismeld_viewport_preset', text=label, icon=icon, translate=False)
         op.action, op.name, op.revision = 'APPLY', name, revision
     if recall_only:
         if not profiles:
@@ -1188,12 +1188,12 @@ def _draw_presets(layout, context, *, recall_only=False):
             row.enabled = _preset_enabled(action, flags, profiles, active)
             text = _t(context, en, zh) + ' · ' + active
             _panel_row(row, context, 'display.preset_' + action.lower())
-            op = row.operator('axismeld.viewport_preset', text=text, translate=False)
+            op = row.operator('view3d.axismeld_viewport_preset', text=text, translate=False)
             op.action, op.name, op.revision = action, active, revision
     row = layout.row()
     row.enabled = _preset_enabled('SAVE', flags, profiles, active)
     _panel_row(row, context, 'display.preset_save')
-    op = row.operator('axismeld.viewport_preset', text=_t(context, 'Save Current Selection…', '保存当前选区…'),
+    op = row.operator('view3d.axismeld_viewport_preset', text=_t(context, 'Save Current Selection…', '保存当前选区…'),
                       icon='ADD', translate=False)
     op.action, op.revision = 'SAVE', revision
 
@@ -1219,7 +1219,7 @@ class VIEW3D_MT_axismeld_playblast_display(Menu):
             icon = 'NONE' if check is None else ('CHECKBOX_HLT' if check else 'CHECKBOX_DEHLT')
             _panel_row(row, context, key)
             _shortcut_context(row, source)
-            op = row.operator('axismeld.menubar_execute', text=_t(context, en, zh), translate=False, icon=icon)
+            op = row.operator('wm.axismeld_menubar_execute', text=_t(context, en, zh), translate=False, icon=icon)
             op.kind, op.key, op.token, op.reason = 'command', key, token, hint
 
 
@@ -1313,7 +1313,7 @@ class VIEW3D_MT_axismeld_shading(Menu):
             entry.enabled = bool(source and ready)
             _panel_row(entry, context, key)
             repeat.mark(entry, context, repeat.SHADING, key, source)
-            toggle = entry.operator('axismeld.menubar_execute', text=iface(viewport_actions.BOUNDS_LABEL, MENU_CONTEXT),
+            toggle = entry.operator('wm.axismeld_menubar_execute', text=iface(viewport_actions.BOUNDS_LABEL, MENU_CONTEXT),
                                     icon='RADIOBUT_ON' if boxed else 'RADIOBUT_OFF', translate=False)
             toggle.kind, toggle.key, toggle.token = 'command', key, source
             toggle.reason = reason or viewport_actions.COMMANDS[key][2]
@@ -1325,7 +1325,7 @@ class VIEW3D_MT_axismeld_shading(Menu):
                 ready, reason = menubar_runtime.available(context, 'command', key, source)
                 entry.enabled = bool(source and ready)
                 _panel_row(entry, context, key)
-                op = entry.operator('axismeld.menubar_execute', text=iface(label, MENU_CONTEXT),
+                op = entry.operator('wm.axismeld_menubar_execute', text=iface(label, MENU_CONTEXT),
                                     translate=False, icon='RADIOBUT_OFF')
                 op.kind, op.key, op.token = 'command', key, source
                 op.reason = reason or viewport_actions.COMMANDS[key][2]
@@ -1367,7 +1367,7 @@ class VIEW3D_MT_axismeld_shading(Menu):
                     row = self.layout.row()
                     row.enabled = bool(token and menubar_runtime.available(context, 'command', key, token)[0])
                     _panel_row(row, context, key)
-                    op = row.operator('axismeld.menubar_execute', text=iface('Cycle Bone Display', MENU_CONTEXT),
+                    op = row.operator('wm.axismeld_menubar_execute', text=iface('Cycle Bone Display', MENU_CONTEXT),
                                       translate=False, icon='ARMATURE_DATA')
                     op.kind, op.key, op.token, op.reason = 'command', key, token, viewport_actions.COMMANDS[key][2]
                 continue
@@ -1394,7 +1394,7 @@ class VIEW3D_MT_axismeld_shading(Menu):
             row.enabled = bool(token and not blocked and (apply or state) and
                                menubar_runtime.available(context, 'command', key, token)[0])
             icon = 'DUPLICATE' if apply else ('CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT')
-            op = row.operator('axismeld.menubar_execute', text=iface(label, MENU_CONTEXT),
+            op = row.operator('wm.axismeld_menubar_execute', text=iface(label, MENU_CONTEXT),
                               translate=False, icon=icon)
             op.kind, op.key, op.token, op.reason = 'command', key, token, blocked or hint
             if pair is not None:
@@ -1403,7 +1403,7 @@ class VIEW3D_MT_axismeld_shading(Menu):
                 ready, reason = menubar_runtime.available(context, 'command', option, token)
                 gear.enabled = bool(token and ready)
                 gear.operator_context = 'INVOKE_REGION_WIN'
-                edit = gear.operator('axismeld.menubar_execute', text='', icon='PREFERENCES')
+                edit = gear.operator('wm.axismeld_menubar_execute', text='', icon='PREFERENCES')
                 edit.kind, edit.key, edit.token = 'command', option, token
                 edit.reason = reason or viewport_actions.COMMANDS[option][2]
         self.layout.separator()
@@ -1437,7 +1437,7 @@ class VIEW3D_MT_axismeld_lighting(Menu):
             toggle.enabled = bool(token and ready and state)
             _panel_row(toggle, context, key)
             repeat.mark(toggle, context, repeat.LIGHTING, key, token)
-            op = toggle.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
+            op = toggle.operator('wm.axismeld_menubar_execute', text=iface(path[-1], MENU_CONTEXT),
                                  translate=False, icon='CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT')
             op.kind, op.key, op.token, op.reason = 'command', key, token, reason or hint
             key = 'view.shadows'
@@ -1450,7 +1450,7 @@ class VIEW3D_MT_axismeld_lighting(Menu):
             row.enabled = enabled
             _panel_row(row, context, key)
             repeat.mark(row, context, repeat.LIGHTING, key, token)
-            op = row.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
+            op = row.operator('wm.axismeld_menubar_execute', text=iface(path[-1], MENU_CONTEXT),
                               translate=False, icon='CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT')
             op.kind, op.key, op.token, op.reason = 'command', key, token, hint
             row = self.layout.row()
@@ -1477,7 +1477,7 @@ class VIEW3D_MT_axismeld_lighting(Menu):
                         repeat.mark(row, context, repeat.LIGHTING, shading.type + '.' + previous, source)
                     row.enabled = bool(token and state and menubar_runtime.available(context, 'command', key, token)[0])
                     icon = 'RADIOBUT_ON' if state and state[1] else 'RADIOBUT_OFF'
-                    op = row.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
+                    op = row.operator('wm.axismeld_menubar_execute', text=iface(path[-1], MENU_CONTEXT),
                                       translate=False, icon=icon)
                     op.kind, op.key, op.token, op.reason = 'command', key, token, hint
                 self.layout.separator()
@@ -1676,8 +1676,8 @@ def draw_buttons(layout, context):
     VIEW3D_HT_header.draw_viewport_controls(layout, context, slots=controls, panel_bar=bar)
 
 
-class AXISMELD_OT_camera_from_view(Operator):
-    bl_idname = 'axismeld.camera_from_view'
+class VIEW3D_OT_axismeld_camera_from_view(Operator):
+    bl_idname = 'view3d.axismeld_camera_from_view'
     bl_label = 'Create Camera From View'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -1721,12 +1721,12 @@ class VIEW3D_PT_axismeld_mesh_mirror(bpy.types.Panel):
         symmetry.draw_options(context, self.layout)
 
 
-classes = (*cad.classes, *panel_bar.classes, *viewport_fog.classes, VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
-           AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_find_view_bookmark,
-           AXISMELD_UL_view_bookmark_order, AXISMELD_OT_order_view_bookmarks,
-           AXISMELD_OT_view_bookmark,
-           VIEW3D_MT_axismeld_view_bookmarks, AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, AXISMELD_OT_isolation_recall,
-           AXISMELD_OT_isolation_bookmark, VIEW3D_MT_axismeld_isolation_bookmarks, VIEW3D_MT_axismeld_isolate,
-           AXISMELD_OT_viewport_preset, VIEW3D_MT_axismeld_viewport,
+classes = (*cad.classes, *panel_bar.classes, *viewport_fog.classes, VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, VIEW3D_OT_axismeld_camera_from_view,
+           AXISMELD_PG_view_bookmark, VIEW3D_OT_axismeld_view_recall, VIEW3D_OT_axismeld_find_view_bookmark,
+           AXISMELD_UL_view_bookmark_order, VIEW3D_OT_axismeld_order_view_bookmarks,
+           VIEW3D_OT_axismeld_view_bookmark,
+           VIEW3D_MT_axismeld_view_bookmarks, VIEW3D_OT_axismeld_view_header, VIEW3D_OT_axismeld_isolate_members, VIEW3D_OT_axismeld_isolation_recall,
+           VIEW3D_OT_axismeld_isolation_bookmark, VIEW3D_MT_axismeld_isolation_bookmarks, VIEW3D_MT_axismeld_isolate,
+           VIEW3D_OT_axismeld_viewport_preset, VIEW3D_MT_axismeld_viewport,
            VIEW3D_MT_axismeld_playblast_display, VIEW3D_MT_axismeld_show,
            VIEW3D_MT_axismeld_shading, VIEW3D_MT_axismeld_lighting)

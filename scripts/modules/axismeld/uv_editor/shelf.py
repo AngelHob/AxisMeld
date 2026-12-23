@@ -54,8 +54,8 @@ def update(context, action, value, operation='TOGGLE'):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_uv_shelf(bpy.types.Operator):
-    bl_idname = 'axismeld.uv_shelf'
+class UV_OT_axismeld_uv_shelf(bpy.types.Operator):
+    bl_idname = 'uv.axismeld_uv_shelf'
     bl_label = 'Custom Shelf'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -80,7 +80,7 @@ def context_menu(layout, context, props):
     pinned = key in entries
 
     def item(op, icon, en, zh):
-        control = layout.operator(AXISMELD_OT_uv_shelf.bl_idname, text=t(context, en, zh),
+        control = layout.operator(UV_OT_axismeld_uv_shelf.bl_idname, text=t(context, en, zh),
                                   translate=False, icon=icon)
         control.action, control.value, control.operation = *key, op
 

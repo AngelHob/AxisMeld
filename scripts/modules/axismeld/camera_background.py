@@ -40,7 +40,7 @@ class AXISMELD_MT_image_plane(Menu):
                 valid = actions.available(context, key)[0]
                 row.enabled = valid
                 attributes = key == actions.IMAGE_ATTRIBUTES
-                operator = 'axismeld.image_plane_attributes' if attributes else 'axismeld.camera_background'
+                operator = 'object.axismeld_image_plane_attributes' if attributes else 'object.axismeld_camera_background'
                 op = row.operator(operator, text=iface(label, MENU_CONTEXT), translate=False)
                 if not attributes:
                     op.movie = key == 'view.import_movie'
@@ -74,8 +74,8 @@ def _attributes_origin(context):
                 context.workspace.session_uid, context.space_data.as_pointer())
 
 
-class AXISMELD_OT_image_plane_attributes(Operator):
-    bl_idname = 'axismeld.image_plane_attributes'
+class OBJECT_OT_axismeld_image_plane_attributes(Operator):
+    bl_idname = 'object.axismeld_image_plane_attributes'
     bl_label = 'Image Plane Attributes'
     bl_options = {'INTERNAL'}
 
@@ -99,7 +99,7 @@ class AXISMELD_OT_image_plane_attributes(Operator):
                     return
                 menu.layout.operator_context = 'INVOKE_REGION_WIN'
                 for index, bg in enumerate(context.space_data.camera.data.background_images):
-                    op = menu.layout.operator('axismeld.image_plane_attributes',
+                    op = menu.layout.operator('object.axismeld_image_plane_attributes',
                                               text=_slot_label(index, bg), translate=False)
                     op.camera_token, op.source = origin[:2]
                     op.slot = _slot_key(origin, index, bg)
@@ -151,8 +151,8 @@ class AXISMELD_OT_image_plane_attributes(Operator):
         row.prop(bg, 'use_flip_y')
 
 
-class AXISMELD_OT_camera_background(Operator):
-    bl_idname = 'axismeld.camera_background'
+class OBJECT_OT_axismeld_camera_background(Operator):
+    bl_idname = 'object.axismeld_camera_background'
     bl_label = 'Image Plane'
     bl_options = {'INTERNAL', 'UNDO'}
 

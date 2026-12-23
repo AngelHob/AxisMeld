@@ -173,8 +173,8 @@ def _snapshot(context, span):
             len(points), start, stop, tuple((tuple(points[i].co), points[i].weight) for i in range(start, stop)))
 
 
-class AXISMELD_OT_curve_span(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_span'
+class CURVE_OT_axismeld_curve_span(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_span'
     bl_label = 'Edit Curve Control Points'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -271,4 +271,4 @@ COMMAND_POLLS = {
                         ('bend', 'BEND'), ('curl', 'CURL'), ('scale_curvature', 'CURVATURE'))
     for suffix in ('', '.options')
 }
-classes = (AXISMELD_OT_curve_span,)
+classes = (CURVE_OT_axismeld_curve_span,)

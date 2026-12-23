@@ -83,8 +83,8 @@ class AXISMELD_UL_transfer_scalars(bpy.types.UIList):
         row.label(text=iface('New on {count}').format(count=item.missing), translate=False)
 
 
-class AXISMELD_OT_transfer_attribute_options(bpy.types.Operator):
-    bl_idname = 'axismeld.transfer_attribute_options'
+class MESH_OT_axismeld_transfer_attribute_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_transfer_attribute_options'
     bl_label = 'Transfer Selected Custom Property Values'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -173,4 +173,4 @@ class AXISMELD_OT_transfer_attribute_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {COMMAND: available}
-classes = (AXISMELD_PG_transfer_scalar, AXISMELD_UL_transfer_scalars, AXISMELD_OT_transfer_attribute_options)
+classes = (AXISMELD_PG_transfer_scalar, AXISMELD_UL_transfer_scalars, MESH_OT_axismeld_transfer_attribute_options)

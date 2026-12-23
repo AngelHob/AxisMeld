@@ -66,8 +66,8 @@ def target(context, command, *, cache=None):
         return None
 
 
-class AXISMELD_OT_revert_gp_brush(bpy.types.Operator):
-    bl_idname = 'axismeld.revert_gp_brush'
+class PAINT_OT_axismeld_revert_gp_brush(bpy.types.Operator):
+    bl_idname = 'paint.axismeld_revert_gp_brush'
     bl_label = 'Revert Grease Pencil Brush'
     bl_options = {'INTERNAL'}
 
@@ -122,9 +122,9 @@ def run(context, command, *, cache=None):
         if source[0] == SAVE:
             # Even without an external user library, the native dialog can save a local copy.
             return bpy.ops.brush.asset_save_as('INVOKE_DEFAULT', False, asset_library_reference='LOCAL')
-        return bpy.ops.axismeld.revert_gp_brush('INVOKE_DEFAULT', False)
+        return bpy.ops.paint.axismeld_revert_gp_brush('INVOKE_DEFAULT', False)
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
 
-classes = (AXISMELD_OT_revert_gp_brush,)
+classes = (PAINT_OT_axismeld_revert_gp_brush,)

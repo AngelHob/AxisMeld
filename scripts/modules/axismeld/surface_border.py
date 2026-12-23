@@ -29,8 +29,8 @@ def _patch(context, *, allow_closed=False, allow_hidden=False):
             row.point_count_u, row.point_count_v, row.use_cyclic_u, row.use_cyclic_v)
 
 
-class AXISMELD_OT_m3_surface_border(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_surface_border'
+class VIEW3D_OT_axismeld_m3_surface_border(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_m3_surface_border'
     bl_label = 'Surface Border'
     bl_description = 'Select visible control points along open NURBS surface borders'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -81,4 +81,4 @@ class AXISMELD_OT_m3_surface_border(bpy.types.Operator):
                 first_v=self.first_v, last_v=self.last_v)
 
 
-classes = (AXISMELD_OT_m3_surface_border,)
+classes = (VIEW3D_OT_axismeld_m3_surface_border,)

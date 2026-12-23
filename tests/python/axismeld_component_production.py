@@ -278,7 +278,7 @@ def pick(domain, *items):
 
 
 def act(verb, token='', name=''):
-    return bpy.ops.axismeld.component_set(action=verb, name=name, token=token, source=menubar_runtime.source_token(C))
+    return bpy.ops.mesh.axismeld_component_set(action=verb, name=name, token=token, source=menubar_runtime.source_token(C))
 
 
 def tokens():

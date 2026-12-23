@@ -48,8 +48,8 @@ def _apply(context, targets, preset):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_polygon_display_preferences(bpy.types.Operator):
-    bl_idname = 'axismeld.polygon_display_preferences'
+class VIEW3D_OT_axismeld_polygon_display_preferences(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_polygon_display_preferences'
     bl_label = 'Custom Polygon Display'
     bl_options = {'INTERNAL'}
 

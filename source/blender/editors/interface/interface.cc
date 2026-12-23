@@ -845,11 +845,11 @@ bool button_rna_equals_ex(const Button *but,
 bool button_is_axismeld_set_action(const Button *but)
 {
   return but->optype && STR_ELEM(but->optype->idname,
-                                 "AXISMELD_OT_set_editor",
-                                 "AXISMELD_OT_quick_set",
-                                 "AXISMELD_OT_component_set",
-                                 "AXISMELD_OT_pose_set",
-                                 "AXISMELD_OT_remove_set_member");
+                                 "OBJECT_OT_axismeld_set_editor",
+                                 "OBJECT_OT_axismeld_quick_set",
+                                 "MESH_OT_axismeld_component_set",
+                                 "POSE_OT_axismeld_pose_set",
+                                 "OBJECT_OT_axismeld_remove_set_member");
 }
 
 /* NOTE: if `but->poin` is allocated memory for every `uiDefBut*`, things fail. */
@@ -924,8 +924,8 @@ static bool but_equals_old(const Button *but, const Button *oldbut)
   /* An active button retains its operator properties across redraws. A shelf edit
    * can put a different action (or a different copy of it) at the same position. */
   if (but->optype && but->opptr && oldbut->opptr &&
-      STR_ELEM(but->optype->idname, "AXISMELD_OT_shelf_action",
-               "AXISMELD_OT_open_editor", "AXISMELD_OT_menubar_execute"))
+      STR_ELEM(but->optype->idname, "WM_OT_axismeld_shelf_action",
+               "SCREEN_OT_axismeld_open_editor", "WM_OT_axismeld_menubar_execute"))
   {
     const auto tab = button_context_string_get(but, "axismeld_shelf_tab");
     const auto old_tab = button_context_string_get(oldbut, "axismeld_shelf_tab");
@@ -1585,13 +1585,13 @@ static std::optional<std::string> but_event_operator_string_from_axismeld_menu(c
     return std::nullopt;
   }
   std::string command;
-  if (STREQ(but->optype->idname, "AXISMELD_OT_menubar_execute")) {
+  if (STREQ(but->optype->idname, "WM_OT_axismeld_menubar_execute")) {
     if (RNA_string_get(but->opptr, "kind") != "command") {
       return std::nullopt;
     }
     command = RNA_string_get(but->opptr, "key");
   }
-  else if (STREQ(but->optype->idname, "AXISMELD_OT_shelf_action")) {
+  else if (STREQ(but->optype->idname, "WM_OT_axismeld_shelf_action")) {
     /* The toolbox recall slot has its own command, independent of the tool it holds.
      * Never interpret a label, recent tool ID, or shelf payload as a command. */
     const std::string key = RNA_string_get(but->opptr, "key");
@@ -1664,7 +1664,7 @@ static std::optional<std::string> but_event_operator_string_from_axismeld_menu(c
   BLI_SCOPED_DEFER([&]() { CTX_py_state_pop(source_context, &py_state); });
   CTX_wm_area_set(source_context, area);
   CTX_wm_region_set(source_context, region);
-  if (STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") &&
+  if (STREQ(but->optype->idname, "WM_OT_axismeld_shelf_action") &&
       (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
        !ELEM(CTX_data_mode_enum(source_context),
              CTX_MODE_OBJECT,
@@ -1685,7 +1685,7 @@ static std::optional<std::string> but_event_operator_string_from_axismeld_menu(c
 static const char *axismeld_shortcut_operator(const bContext *C, const std::string &command)
 {
   if (ELEM(command, "view.maximize_panel", "view.focus_panel")) {
-    return "AXISMELD_OT_panel_display";
+    return "VIEW3D_OT_axismeld_panel_display";
   }
   if (ELEM(command,
            "view.menu_set_modeling",
@@ -1694,38 +1694,38 @@ static const char *axismeld_shortcut_operator(const bContext *C, const std::stri
            "view.menu_set_fx",
            "view.menu_set_rendering"))
   {
-    return "AXISMELD_OT_menu_set";
+    return "WM_OT_axismeld_menu_set";
   }
   if (command == "view.swap_attribute_channel") {
-    return "AXISMELD_OT_swap_attribute_channel";
+    return "UI_OT_axismeld_swap_attribute_channel";
   }
 
   const eContextObjectMode mode = CTX_data_mode_enum(C);
   if (mode == CTX_MODE_OBJECT && ELEM(command, "tool.mesh_poly_build", "tool.mesh_knife")) {
-    return "AXISMELD_OT_object_mesh_entry";
+    return "OBJECT_OT_axismeld_object_mesh_entry";
   }
   const bool control = ELEM(mode, CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE);
   if (command == "selection.toggle_component" &&
       (control || ELEM(mode, CTX_MODE_EDIT_ARMATURE, CTX_MODE_PARTICLE)))
   {
-    return "AXISMELD_OT_mask_return";
+    return "VIEW3D_OT_axismeld_mask_return";
   }
   if (control) {
     if (command == "selection.clear") {
-      return "AXISMELD_OT_control_clear";
+      return "VIEW3D_OT_axismeld_control_clear";
     }
     if (command == "selection.select_all" ||
         (mode != CTX_MODE_EDIT_LATTICE && ELEM(command, "selection.grow", "selection.shrink")))
     {
-      return "AXISMELD_OT_control_select";
+      return "VIEW3D_OT_axismeld_control_select";
     }
   }
   if (ELEM(mode, CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE)) {
     if (command == "selection.select_all") {
-      return "AXISMELD_OT_select_all_bones";
+      return "POSE_OT_axismeld_select_all_bones";
     }
     if (command == "selection.invert") {
-      return "AXISMELD_OT_bone_invert";
+      return "POSE_OT_axismeld_bone_invert";
     }
     if (ELEM(command, "view.cycle_rig_display", "selection.visible_bones", "display.bone_names") ||
         (mode == CTX_MODE_POSE && ELEM(command,
@@ -1738,10 +1738,10 @@ static const char *axismeld_shortcut_operator(const bContext *C, const std::stri
                                       "view.orientations_pie",
                                       "view.pivot_pie")))
     {
-      return "AXISMELD_OT_bone_command";
+      return "POSE_OT_axismeld_bone_command";
     }
   }
-  return "AXISMELD_OT_command";
+  return "WM_OT_axismeld_command";
 }
 
 std::optional<std::string> axismeld_command_shortcut(const bContext *C, const std::string &command)
@@ -1782,12 +1782,12 @@ std::optional<std::string> axismeld_command_shortcut(const bContext *C, const st
 static std::optional<std::string> but_event_operator_string(const bContext *C, Button *but)
 {
   if (but->optype != nullptr) {
-    if (STREQ(but->optype->idname, "AXISMELD_OT_menubar_execute")) {
+    if (STREQ(but->optype->idname, "WM_OT_axismeld_menubar_execute")) {
       return but_event_operator_string_from_axismeld_menu(C, but);
     }
     if (but->context &&
         STR_ELEM(but->optype->idname,
-                 "AXISMELD_OT_shelf_action",
+                 "WM_OT_axismeld_shelf_action",
                  "VIEW3D_OT_view_selected",
                  "VIEW3D_OT_view_all",
                  "VIEW3D_OT_view_persportho") &&
@@ -2483,8 +2483,8 @@ void block_end_ex(const bContext *C,
       /* The native icon overlay is four UTF-8 bytes plus NUL. Keep presentation
        * local to shelf items, never to shared toolbox or menu operators. */
       if (but.context &&
-          STR_ELEM(ot->idname, "AXISMELD_OT_shelf_action", "AXISMELD_OT_open_editor",
-                   "AXISMELD_OT_menubar_execute") &&
+          STR_ELEM(ot->idname, "WM_OT_axismeld_shelf_action", "SCREEN_OT_axismeld_open_editor",
+                   "WM_OT_axismeld_menubar_execute") &&
           button_context_string_get(&but, "axismeld_shelf_tab"))
       {
         if (const auto badge = button_context_string_get(&but, "axismeld_shelf_badge")) {

@@ -233,7 +233,7 @@ def window_controls(win, cases):
             return win.view_layer.objects.active
 
         def mode(index):
-            assert bpy.ops.axismeld.quick_mode(index=index) == {'FINISHED'}
+            assert bpy.ops.view3d.axismeld_quick_mode(index=index) == {'FINISHED'}
             yield from wait(5)
             assert quick._index(ctx) == index and quick._state(ctx)
 
@@ -286,7 +286,7 @@ def window_controls(win, cases):
             obj = bpy.data.objects['d']
             obj.select_set(True)
             ctx.view_layer.objects.active = obj
-            assert bpy.ops.axismeld.quick_input(token=stale, field='axismeld_quick_text',
+            assert bpy.ops.ui.axismeld_quick_input(token=stale, field='axismeld_quick_text',
                                                 text='Stale') == {'CANCELLED'}
             assert active().name == 'd' and 'Light' in ctx.scene.objects
             assert not quick_names.apply(ctx, 'RENAME', 'Camera')[0]
@@ -329,21 +329,21 @@ def window_controls(win, cases):
         for value in ('PRESS', 'RELEASE'):
             win.event_simulate(type='ESC', value=value, x=825, y=win.height-40)
             yield from wait(3)
-        assert bpy.ops.axismeld.quick_mode(index=3) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_quick_mode(index=3) == {'FINISHED'}
         yield from wait()
         draft = quick._state(ctx)
-        assert bpy.ops.axismeld.quick_input(token=draft.token, field='axismeld_quick_text',
+        assert bpy.ops.ui.axismeld_quick_input(token=draft.token, field='axismeld_quick_text',
                                             text='Cube') == {'CANCELLED'}
         yield from wait()
         assert not ctx.window_manager.axismeld_quick_text and quick._state(ctx).token != draft.token
         ctx.window_manager.axismeld_quick_text = 'draft'
-        assert bpy.ops.axismeld.status_group(index=6) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_status_group(index=6) == {'FINISHED'}
         yield from wait()
         assert quick._state(ctx) is None and not ctx.window_manager.axismeld_quick_text
-        assert bpy.ops.axismeld.status_group(index=6) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_status_group(index=6) == {'FINISHED'}
         yield from wait()
         assert quick._index(ctx) == 3 and not ctx.window_manager.axismeld_quick_text
-        assert bpy.ops.axismeld.quick_mode(index=0) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_quick_mode(index=0) == {'FINISHED'}
         print('QUICK_PICK_OK', flush=True)
 
     if 'arrange' in cases:
@@ -783,7 +783,7 @@ def window_controls(win, cases):
         cmd = 'display.vertex_size'
         initial = theme.vertex_size
         with ctx.temp_override(window=win, area=area, region=region):
-            assert bpy.ops.axismeld.m3_vertex_size('EXEC_DEFAULT', size=initial+1) == {'CANCELLED'}
+            assert bpy.ops.view3d.axismeld_m3_vertex_size('EXEC_DEFAULT', size=initial+1) == {'CANCELLED'}
         x, y = region.x+region.width//2, region.y+region.height//2
         win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
         yield from wait(3)
@@ -828,7 +828,7 @@ def window_controls(win, cases):
             objects, snapshot = _prefix_targets(ctx)
             assert {o.name for o in objects} == labels and len(objects) == 3
             assert not quick_names.rename_batch(ctx, [(root, root.name, 'Camera')])[0]
-            assert bpy.ops.axismeld.m3_prefix_hierarchy_names('EXEC_DEFAULT') == {'CANCELLED'}
+            assert bpy.ops.object.axismeld_m3_prefix_hierarchy_names('EXEC_DEFAULT') == {'CANCELLED'}
             bpy.ops.ed.undo_push(message='Prefix baseline')
         cmd = 'modify.prefix_hierarchy_names'
         assert 'RUNNING_MODAL' in invoke(cmd, hot=True)
@@ -1066,7 +1066,7 @@ def window_controls(win, cases):
                 bounds = boundary(obj.data)
                 assert bool(bounds) == opened and obj.data.uv_layers
                 assert bpy.ops.mesh.axismeld_uniform_copy.poll()
-                assert bpy.ops.axismeld.m3_remesh_surface('EXEC_DEFAULT') == {'CANCELLED'}
+                assert bpy.ops.mesh.axismeld_m3_remesh_surface('EXEC_DEFAULT') == {'CANCELLED'}
                 if not opened:
                     assert bpy.ops.mesh.axismeld_uniform_copy(target_length=1e-6) == {'CANCELLED'}
                 assert set(ctx.scene.objects.keys()) == names and len(bpy.data.meshes) == meshes
@@ -1519,7 +1519,7 @@ def window_controls(win, cases):
                     if route == 'hotbox':
                         result = runtime.dispatch(ctx, 'editor.outliner')
                     elif route == 'shelf':
-                        result = bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor='OUTLINER')
+                        result = bpy.ops.screen.axismeld_open_editor('EXEC_DEFAULT', False, editor='OUTLINER')
                     elif route == 'shortcut':
                         result = bpy.ops.screen.space_type_set_or_cycle(space_type='OUTLINER')
                     elif route == 'type-menu':
@@ -1791,7 +1791,7 @@ def window_controls(win, cases):
                 assert ws._layout_lock(ctx)[1] is current
                 if current:
                     assert runtime.dispatch(ctx, 'panel.outliner') == {'CANCELLED'}
-                    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+                    assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
                 else:
                     assert runtime.dispatch(ctx, command) == {'FINISHED'}
             yield from wait()
@@ -1888,7 +1888,7 @@ def window_controls(win, cases):
             assert runtime.dispatch(ctx, 'view.look_through_selected') == {'CANCELLED'}
             view.lock_camera = False
             token = dock._panel_token(ctx, area)
-            assert bpy.ops.axismeld.look_through_selected(
+            assert bpy.ops.view3d.axismeld_look_through_selected(
                 token=token, camera_uid=str(original.session_uid)) == {'CANCELLED'}
         assert not view.use_local_camera and ctx.scene.camera == original
         assert invoke('view.look_through_selected', hot=True) == {'FINISHED'}
@@ -1910,7 +1910,7 @@ def window_controls(win, cases):
             assert area.ui_type == editor and dock._has_view(area), (editor, area.ui_type)
             assert tuple(a.as_pointer() for a in win.screen.areas) == spaces
             with ctx.temp_override(window=win, area=area):
-                assert bpy.ops.axismeld.change_panel(
+                assert bpy.ops.screen.axismeld_change_panel(
                     editor='VIEW_3D', token=dock._panel_token(ctx, area)) == {'FINISHED'}
             yield from wait()
             assert area.type == 'VIEW_3D' and area.spaces.active.as_pointer() == original
@@ -2028,7 +2028,7 @@ def test():
                   if (Path(p)/'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(12)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(26)
     view, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)
     props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
@@ -2058,7 +2058,7 @@ def test():
             yield from event(key, state, center)
 
     if os.getenv('AXM_MENU_ONLY'):
-        assert bpy.ops.axismeld.workspace_profile(action='PRESET', target='MODELING') == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_workspace_profile(action='PRESET', target='MODELING') == {'FINISHED'}
     else:
         yield from event('MOUSEMOVE', 'NOTHING', center)
         yield from event('SPACE', 'PRESS', center)

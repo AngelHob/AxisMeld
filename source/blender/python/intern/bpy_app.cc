@@ -37,6 +37,7 @@
 #include "bpy_app_icons.hh"
 #include "bpy_app_timers.hh"
 
+#include "AXM_identity.hh"
 #include "BLI_utildefines.hh"
 
 #include "BKE_appdir.hh"
@@ -586,6 +587,12 @@ static int bpy_app_binary_path_set(PyObject * /*self*/, PyObject *value, void * 
   return 0;
 }
 
+static PyObject *bpy_app_axismeld_version_get(PyObject * /*self*/, void * /*closure*/)
+{
+  const std::string_view version = axismeld::project_version();
+  return PyUnicode_FromStringAndSize(version.data(), Py_ssize_t(version.size()));
+}
+
 static PyObject *bpy_app_axismeld_face_bookmarks_get(PyObject * /*self*/, void * /*closure*/)
 {
   Py_RETURN_TRUE;
@@ -619,6 +626,11 @@ static PyGetSetDef bpy_app_getsets[] = {
      bpy_app_axismeld_exact_boolean_get,
      nullptr,
      "Native exact mesh Boolean solver is available (read-only).",
+     nullptr},
+    {"axismeld_version",
+     bpy_app_axismeld_version_get,
+     nullptr,
+     "Version of the current AxisMeld release, independent of the Blender version (read-only).",
      nullptr},
     {"axismeld_face_bookmarks",
      bpy_app_axismeld_face_bookmarks_get,

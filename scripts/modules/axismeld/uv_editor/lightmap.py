@@ -58,8 +58,8 @@ def _packed(context, op):
             bpy.data.meshes.remove(tmp)
 
 
-class AXISMELD_OT_uv_lightmap(Operator):
-    bl_idname = 'axismeld.uv_lightmap'
+class UV_OT_axismeld_uv_lightmap(Operator):
+    bl_idname = 'uv.axismeld_uv_lightmap'
     bl_label = 'Lightmap Pack'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'UNDO'}

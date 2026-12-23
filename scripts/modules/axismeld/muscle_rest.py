@@ -203,8 +203,8 @@ def _create(ctx, command, skin, driver, coords, falloff):
         raise ValueError(str(exc) if isinstance(exc, ValueError) else bind._FAILED) from exc
 
 
-class AXISMELD_OT_muscle_rest(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_rest'
+class OBJECT_OT_axismeld_muscle_rest(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_rest'
     bl_label = 'Surface Rest and Bind Copies'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -285,8 +285,8 @@ class AXISMELD_OT_muscle_rest(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_rest('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_rest('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {key: (lambda ctx, command=key: available(ctx, command)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_muscle_rest,)
+classes = (OBJECT_OT_axismeld_muscle_rest,)

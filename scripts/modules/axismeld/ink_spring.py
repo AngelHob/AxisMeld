@@ -291,8 +291,8 @@ def _bake(op, ctx, ctrl, action):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_ink_spring(bpy.types.Operator):
-    bl_idname = 'axismeld.ink_spring'
+class GREASE_PENCIL_OT_axismeld_ink_spring(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_ink_spring'
     bl_label = 'Stroke Hook Animation'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -418,9 +418,9 @@ def run(context, suffix, *, cache=None):
     def open_dialog(ctx, _token):
         if target(ctx, key) != stamp:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.ink_spring('INVOKE_DEFAULT', True, command=key)
+        return bpy.ops.grease_pencil.axismeld_ink_spring('INVOKE_DEFAULT', True, command=key)
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
 
-classes = (AXISMELD_OT_ink_spring,)
+classes = (GREASE_PENCIL_OT_axismeld_ink_spring,)

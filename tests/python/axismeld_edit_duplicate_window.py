@@ -111,7 +111,7 @@ def choose(points):
 
 
 def operator(action, token='', name='', expected='FINISHED'):
-    status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action=action, token=token, name=name,
+    status = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action=action, token=token, name=name,
                                            source=menubar_runtime.source_token(C), owners=sets.signature(C))
     print('OP', action, status, flush=True)
     assert status == {expected}, (action, status)
@@ -238,7 +238,7 @@ def suite():
     before = read('initial', tracked)
     assert before['selected'] == (4, 5, 6, 7)
     original_id, = [item[0] for item in sets.rows(C)]
-    assert bpy.ops.axismeld.command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
     yield from settle(10)
     duplicate = read('mesh.duplicate_components', tracked)
     assert duplicate['size'] == (12, 16, 7)
@@ -339,7 +339,7 @@ def suite():
         return item, data
 
     base = single_check('one-owner')
-    assert bpy.ops.axismeld.command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
     yield from settle(10)
     more = single_check('one-owner-copy', True)
     yield from tap('Z', ctrl=True)

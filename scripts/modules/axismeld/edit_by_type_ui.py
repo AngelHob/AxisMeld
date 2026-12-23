@@ -34,8 +34,8 @@ def _targets(context, command):
     return signature, affected
 
 
-class AXISMELD_OT_edit_by_type(bpy.types.Operator):
-    bl_idname = 'axismeld.edit_by_type'
+class OBJECT_OT_axismeld_edit_by_type(bpy.types.Operator):
+    bl_idname = 'object.axismeld_edit_by_type'
     bl_label = 'Clear Selected Object Data'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -127,4 +127,4 @@ class AXISMELD_OT_edit_by_type(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_edit_by_type,)
+classes = (OBJECT_OT_axismeld_edit_by_type,)

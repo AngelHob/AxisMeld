@@ -95,7 +95,7 @@ def target(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.key_bake('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.anim.axismeld_key_bake('INVOKE_DEFAULT', True, command=command)
 
 
 def _bake(op, context, state, start, end, step):
@@ -144,8 +144,8 @@ def _bake(op, context, state, start, end, step):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_key_bake(bpy.types.Operator):
-    bl_idname = 'axismeld.key_bake'
+class ANIM_OT_axismeld_key_bake(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_key_bake'
     bl_label = 'Bake Selected Visual Transforms'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -213,4 +213,4 @@ class AXISMELD_OT_key_bake(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_key_bake,)
+classes = (ANIM_OT_axismeld_key_bake,)

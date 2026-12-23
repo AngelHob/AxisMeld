@@ -46,8 +46,8 @@ def _snapshot(context):
     return patch, coords.tobytes(), bytes(bits)
 
 
-class AXISMELD_OT_m3_surface_hull(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_surface_hull'
+class VIEW3D_OT_axismeld_m3_surface_hull(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_m3_surface_hull'
     bl_label = 'Surface Hull (CV Row/Column)'
     bl_description = 'Extend the active NURBS control point along one control row or column'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -132,4 +132,4 @@ class AXISMELD_OT_m3_surface_hull(bpy.types.Operator):
         return result
 
 
-classes = (AXISMELD_OT_m3_surface_hull,)
+classes = (VIEW3D_OT_axismeld_m3_surface_hull,)

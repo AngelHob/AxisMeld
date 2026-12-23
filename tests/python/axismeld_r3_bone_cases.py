@@ -62,7 +62,7 @@ def _bones(api):
             assert arm.show_names and bones['Hidden'].hide and bones['Locked'].bone.hide_select
             assert {b.name for b in bones if b.select} == {'Root', 'Other'}
             assert [(o, o.hide_get(), o.select_get(), tuple(o.location)) for o in (rig, *targets)] == objects
-            assert bpy.ops.axismeld.select_visible_bones.poll() == expected[0]
+            assert bpy.ops.pose.axismeld_select_visible_bones.poll() == expected[0]
 
     with api['view']():
         status = modeling_adapter.run(ctx, 'display.bone_names')

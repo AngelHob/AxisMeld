@@ -109,8 +109,8 @@ def _delta(context, objects, direction):
     return world
 
 
-class AXISMELD_OT_pixel_move(bpy.types.Operator):
-    bl_idname = 'axismeld.pixel_move'
+class TRANSFORM_OT_axismeld_pixel_move(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_pixel_move'
     bl_label = 'Move One Pixel'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -135,4 +135,4 @@ class AXISMELD_OT_pixel_move(bpy.types.Operator):
 
 
 COMMAND_POLLS = {spec.id: _allowed for spec in SPECS}
-classes = (AXISMELD_OT_pixel_move,)
+classes = (TRANSFORM_OT_axismeld_pixel_move,)

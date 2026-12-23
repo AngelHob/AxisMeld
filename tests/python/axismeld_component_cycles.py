@@ -139,7 +139,7 @@ def snapshot():
 def step(verb, token='', name=''):
     before = snapshot()
     assert bpy.ops.ed.undo_push(message='Before ' + verb) == {'FINISHED'}
-    result = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, source=menubar_runtime.source_token(C),
+    result = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, source=menubar_runtime.source_token(C),
                                            action=verb, token=token, name=name)
     assert result == {'FINISHED'}, (verb, result)
     after = snapshot()

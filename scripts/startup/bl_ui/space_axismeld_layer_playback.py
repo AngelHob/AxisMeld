@@ -24,8 +24,8 @@ def _origin(context):
     return repr((_source(context), context.workspace.session_uid))
 
 
-class AXISMELD_OT_layer_playback(Operator):
-    bl_idname = 'axismeld.layer_playback'
+class OUTLINER_OT_axismeld_layer_playback(Operator):
+    bl_idname = 'outliner.axismeld_layer_playback'
     bl_label = 'Layer Playback Display'
     bl_options = {'INTERNAL'}
 
@@ -81,7 +81,7 @@ def draw_button(row, context, layer):
     button = row.row(align=True)
     button.ui_units_x = 1.1
     button.operator_context = 'EXEC_DEFAULT'
-    op = button.operator('axismeld.layer_playback', text='–' if hidden else 'P',
+    op = button.operator('outliner.axismeld_layer_playback', text='–' if hidden else 'P',
                          translate=False, depress=not hidden)
     op.source, op.token, op.title = _origin(context), _identity(layer), layer.name
     op.hidden, op.reset = hidden, False
@@ -92,7 +92,7 @@ def draw_reset(layout, context):
         return
     row = layout.row()
     row.operator_context = 'EXEC_DEFAULT'
-    op = row.operator('axismeld.layer_playback', icon='LOOP_BACK', translate=False,
+    op = row.operator('outliner.axismeld_layer_playback', icon='LOOP_BACK', translate=False,
                       text=_t(context, 'Restore All P Switches (Playback)', '恢复全部 P（播放显示）'))
     op.source, op.reset = _origin(context), True
 
@@ -194,8 +194,8 @@ def _apply(context, changes):
         raise ValueError(_t(context, 'Playback switches unchanged', '未更改播放开关')) from None
 
 
-class AXISMELD_OT_layer_playback_batch(Operator):
-    bl_idname = 'axismeld.layer_playback_batch'
+class OUTLINER_OT_axismeld_layer_playback_batch(Operator):
+    bl_idname = 'outliner.axismeld_layer_playback_batch'
     bl_label = 'Layer Playback Display'
     bl_options = {'INTERNAL'}
 
@@ -250,7 +250,7 @@ class VIEW3D_MT_axismeld_layer_playback(Menu):
         for key, (en, zh, icon) in _ACTIONS.items():
             row = layout.row()
             row.enabled = key in plans
-            op = row.operator('axismeld.layer_playback_batch', text=_t(context, en, zh),
+            op = row.operator('outliner.axismeld_layer_playback_batch', text=_t(context, en, zh),
                               translate=False, icon=icon)
             op.action, op.source = key, plans[key][0] if key in plans else ''
         layout.separator()
@@ -265,4 +265,4 @@ def draw_menu(layout, context, state):
                  translate=False)
 
 
-classes = (AXISMELD_OT_layer_playback, AXISMELD_OT_layer_playback_batch, VIEW3D_MT_axismeld_layer_playback)
+classes = (OUTLINER_OT_axismeld_layer_playback, OUTLINER_OT_axismeld_layer_playback_batch, VIEW3D_MT_axismeld_layer_playback)

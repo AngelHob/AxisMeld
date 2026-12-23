@@ -9,8 +9,8 @@ from bpy.props import BoolProperty, EnumProperty, IntProperty
 from .make_hole_copy import _text
 
 
-class AXISMELD_OT_create_polygon_options(bpy.types.Operator):
-    bl_idname = 'axismeld.create_polygon_options'
+class MESH_OT_axismeld_create_polygon_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_create_polygon_options'
     bl_label = 'Create Polygon Options'
     bl_options = {'INTERNAL'}
 
@@ -99,4 +99,4 @@ class AXISMELD_OT_create_polygon_options(bpy.types.Operator):
             return {'FINISHED'} if 'RUNNING_MODAL' in status else status
 
 
-classes = (AXISMELD_OT_create_polygon_options,)
+classes = (MESH_OT_axismeld_create_polygon_options,)

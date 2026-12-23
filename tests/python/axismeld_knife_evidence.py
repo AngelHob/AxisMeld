@@ -271,12 +271,12 @@ def receipts(key, r, hashes, exe, log):
             ctrl = button in ('X', 'Z', 'D', 'Y', 'ONE') and not (key == 'move' and index in (1, 2))
             need(event[2:4] == [str(ctrl), str(button == 'X')], 'key modifiers')
     if key in HANDOFF:
-        need('CTRL_D_BINDING Mesh axismeld.command edit.duplicate True' in log, 'invalid Ctrl+D target')
+        need('CTRL_D_BINDING Mesh wm.axismeld_command edit.duplicate True' in log, 'invalid Ctrl+D target')
     if key in {'modal', 'remap'}:
         pattern = r'^MODAL_CTRL_D CANCEL -?\d+ '+('True' if key == 'modal' else 'False')+' True$'
         need(re.search(pattern, log, re.M), 'modal mapping')
     if key in {'empty', 'move', 'override', 'remap', 'modal'}:
-        binding = ('mesh.select_all', '', None) if key == 'override' else ('axismeld.command', 'edit.duplicate', key != 'empty')
+        binding = ('mesh.select_all', '', None) if key == 'override' else ('wm.axismeld_command', 'edit.duplicate', key != 'empty')
         need('MESH_CTRL_D '+str([binding]) in log, 'active mesh keymap')
 
 
@@ -284,7 +284,7 @@ def scope_check(key, result, read, lines):
     b = read('bindings.json')
     scoped = key.startswith('scope-')
     need(b['key'] == ('D' if scoped else 'A' if key == 'occupied' else 'F18') and b['ctrl'] is scoped
-         and b['operator'] == 'axismeld.command' and b['command'] == 'edit.duplicate' and b['target'] is True,
+         and b['operator'] == 'wm.axismeld_command' and b['command'] == 'edit.duplicate' and b['target'] is True,
          'ownership binding')
     if key == 'occupied':
         item, = b['modal']

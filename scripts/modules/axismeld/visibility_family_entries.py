@@ -39,7 +39,7 @@ FAMILIES = {
 
 SPECS = tuple(
     op('display.' + verb.lower() + '_' + suffix, verb + ' ' + label, 'Display',
-       'axismeld.visibility_family', section=('Object Visibility',),
+       'view3d.axismeld_visibility_family', section=('Object Visibility',),
        kwargs={'family': family, 'show': verb == 'Show'}, maya=(verb + rtc,),
        invoke=verb == 'Show', replayable=False,
        difference='Current view layer only. ' + scope + (

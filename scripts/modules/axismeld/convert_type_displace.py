@@ -220,8 +220,8 @@ def _publish(context, obj, stamp, right):
                 layer.objects.active = obj
 
 
-class AXISMELD_OT_convert_type_displace(bpy.types.Operator):
-    bl_idname = 'axismeld.convert_type_displace'
+class OBJECT_OT_axismeld_convert_type_displace(bpy.types.Operator):
+    bl_idname = 'object.axismeld_convert_type_displace'
     bl_label = 'Convert to Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -298,4 +298,4 @@ def _allowed(context, *, action):
 
 
 COMMAND_POLLS = {row[0]: partial(_allowed, action=action) for action, row in _ACTIONS.items()}
-classes = (AXISMELD_OT_convert_type_displace,)
+classes = (OBJECT_OT_axismeld_convert_type_displace,)

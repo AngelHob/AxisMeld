@@ -97,12 +97,12 @@ def floating_views(main, first, second):
     assert not first.spaces.active.show_region_tool_header and not second.spaces.active.show_region_header
     with C.temp_override(window=main, area=second):
         assert panel.compact(C)
-        assert bpy.ops.axismeld.view_header() == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_header() == {'FINISHED'}
     yield from check_headers(main, second, maya=True)
     assert not first.spaces.active.show_region_tool_header
     assert first.spaces.active.show_region_header
     with C.temp_override(window=main, area=second):
-        assert bpy.ops.axismeld.change_panel(editor='UV', token=dock._panel_token(C, second)) == {'FINISHED'}
+        assert bpy.ops.screen.axismeld_change_panel(editor='UV', token=dock._panel_token(C, second)) == {'FINISHED'}
     yield from wait()
     assert second.ui_type == 'UV' and dock._has_view(second)
     with C.temp_override(window=main, area=second):
@@ -116,14 +116,14 @@ def floating_views(main, first, second):
     assert target.ui_type == 'UV' and dock._has_view(target)
     with C.temp_override(window=child, area=target):
         assert dock._panel_enabled(C)
-        assert bpy.ops.axismeld.change_panel(editor='VIEW_3D', token=stale) == {'CANCELLED'}
+        assert bpy.ops.screen.axismeld_change_panel(editor='VIEW_3D', token=stale) == {'CANCELLED'}
     with C.temp_override(window=main):
-        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     with C.temp_override(window=child, area=target):
-        assert bpy.ops.axismeld.change_panel(editor='VIEW_3D', token=dock._panel_token(C, target)) == {'CANCELLED'}
+        assert bpy.ops.screen.axismeld_change_panel(editor='VIEW_3D', token=dock._panel_token(C, target)) == {'CANCELLED'}
     assert target.ui_type == 'UV'
     with C.temp_override(window=main):
-        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     yield from wait()
     # Click the actual return button, not just the operator behind it.
     header = next(r for r in target.regions if r.type == 'HEADER')
@@ -136,14 +136,14 @@ def floating_views(main, first, second):
     yield from check_headers(child, target, maya=True)
     for editor, subtype in (('GRAPH_EDITOR', 'FCURVES'), ('VIEW_3D', 'VIEW_3D')):
         with C.temp_override(window=child, area=target):
-            assert bpy.ops.axismeld.change_panel(editor=editor, token=dock._panel_token(C, target)) == {'FINISHED'}
+            assert bpy.ops.screen.axismeld_change_panel(editor=editor, token=dock._panel_token(C, target)) == {'FINISHED'}
         yield from wait()
         assert target.ui_type == subtype
     assert target.spaces.active.lens == 77 and first.spaces.active.lens == 35
     target.spaces.active.show_region_tool_header = False
     yield from wait()
     with C.temp_override(window=main, area=first):
-        assert bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor='VIEW_3D') == {'FINISHED'}
+        assert bpy.ops.screen.axismeld_open_editor('EXEC_DEFAULT', False, editor='VIEW_3D') == {'FINISHED'}
     yield from wait(12)
     new, = (w for w in C.window_manager.windows if w not in (main, child))
     fresh, = new.screen.areas
@@ -151,9 +151,9 @@ def floating_views(main, first, second):
     yield from check_headers(new, fresh, maya=True)
     assert not target.spaces.active.show_region_tool_header
     with C.temp_override(window=child, area=target):
-        assert bpy.ops.axismeld.view_header(token=stale) == {'CANCELLED'}
+        assert bpy.ops.view3d.axismeld_view_header(token=stale) == {'CANCELLED'}
         assert not target.spaces.active.show_region_tool_header
-        assert bpy.ops.axismeld.view_header() == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_header() == {'FINISHED'}
     yield from check_headers(child, target, maya=True)
     assert not first.spaces.active.show_region_tool_header
     assert target.spaces.active.lens == 77 and first.spaces.active.lens == 35
@@ -174,7 +174,7 @@ def suite():
                if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(cfg))
     yield from wait(9)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(18)
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -230,15 +230,15 @@ def suite():
     with C.temp_override(window=win, area=area, region=region):
         obj.select_set(False)
         light.select_set(True)
-        assert bpy.ops.axismeld.isolate_members(action='ADD') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolate_members(action='ADD') == {'FINISHED'}
     yield from wait()
     check({obj.name, light.name})
     with C.temp_override(window=win, area=area, region=region):
-        assert bpy.ops.axismeld.isolate_members(action='LOAD') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolate_members(action='LOAD') == {'FINISHED'}
     yield from wait()
     check({light.name})
     with C.temp_override(window=win, area=area, region=region):
-        assert bpy.ops.axismeld.isolate_members(action='REMOVE') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolate_members(action='REMOVE') == {'FINISHED'}
     yield from wait()
     check(set())
     yield from click(262, 33)

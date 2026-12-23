@@ -58,8 +58,8 @@ def available(context, key=KEY):
         return False, 'Source window is unavailable'
 
 
-class AXISMELD_OT_hair_curves_mode(bpy.types.Operator):
-    bl_idname = 'axismeld.hair_curves_mode'
+class OBJECT_OT_axismeld_hair_curves_mode(bpy.types.Operator):
+    bl_idname = 'object.axismeld_hair_curves_mode'
     bl_label = 'Switch Hair Curves Mode'
     bl_options = {'INTERNAL'}
 
@@ -176,7 +176,7 @@ class VIEW3D_PT_axismeld_hair_curves(bpy.types.Panel):
         modes = (('EDIT', 'Edit Mode'), (_SCULPT, 'Sculpt Mode')) if editable else (
             ('OBJECT', 'Return to Object Mode'),)
         for mode, text in modes:
-            op = row.operator('axismeld.hair_curves_mode', text=iface(text), translate=False)
+            op = row.operator('object.axismeld_hair_curves_mode', text=iface(text), translate=False)
             op.mode = mode
             op.source = repr(source)
 
@@ -198,4 +198,4 @@ def run(context, key=KEY):
     return {'FINISHED'} if 'INTERFACE' in result else result
 
 
-classes = (AXISMELD_OT_hair_curves_mode, AXISMELD_UL_hair_slots, VIEW3D_PT_axismeld_hair_curves)
+classes = (OBJECT_OT_axismeld_hair_curves_mode, AXISMELD_UL_hair_slots, VIEW3D_PT_axismeld_hair_curves)

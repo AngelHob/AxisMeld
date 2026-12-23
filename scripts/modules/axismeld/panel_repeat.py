@@ -198,9 +198,9 @@ def run(context, menu, action):
                 action = view.NO_GATE if space.overlay.show_camera_guides else view.RESOLUTION_GATE
             return runtime.run(context, 'command', action, token(context))
         if menu == SHOW and action in _FILTERS:
-            return bpy.ops.axismeld.viewport_filter('EXEC_DEFAULT', False, action=action)
+            return bpy.ops.view3d.axismeld_viewport_filter('EXEC_DEFAULT', False, action=action)
         if menu == SHOW and action in _SETTINGS:
-            return bpy.ops.axismeld.m3_setting('EXEC_DEFAULT', False, action=action)
+            return bpy.ops.object.axismeld_m3_setting('EXEC_DEFAULT', False, action=action)
         if action in _OVERLAYS or action in _PREVIEW or action in _FLAT:
             owner = space.overlay if action in _OVERLAYS else shading if action in _PREVIEW else space
             prop, value = action, not getattr(owner, action)

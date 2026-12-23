@@ -33,7 +33,7 @@ def available(context):
 def run(context):
     if not available(context)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.light_editor('INVOKE_DEFAULT', False)
+    return bpy.ops.object.axismeld_light_editor('INVOKE_DEFAULT', False)
 
 
 def _source(context, token):
@@ -49,8 +49,8 @@ def _identity(obj):
     return obj.session_uid, obj.name_full, obj.data.session_uid, obj.data.name_full
 
 
-class AXISMELD_OT_select_light_row(bpy.types.Operator):
-    bl_idname = 'axismeld.select_light_row'
+class OBJECT_OT_axismeld_select_light_row(bpy.types.Operator):
+    bl_idname = 'object.axismeld_select_light_row'
     bl_label = 'Select Light in View'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -135,7 +135,7 @@ def _draw_light(layout, source, token, row, compact):
     name, color, energy, note = _columns(layout, compact)
     pick = name.row(align=True)
     pick.enabled = visible and view.show_object_select_light and not obj.hide_select
-    button = pick.operator('axismeld.select_light_row', text='', icon='RESTRICT_SELECT_OFF',
+    button = pick.operator('object.axismeld_select_light_row', text='', icon='RESTRICT_SELECT_OFF',
                            depress=layer.objects.active == obj)
     button.source, button.target = token, repr(identity)
     name.label(text=obj.name_full, icon='LIGHT_' + light.type, translate=False)
@@ -152,8 +152,8 @@ def _draw_light(layout, source, token, row, compact):
         note.label(text=unit, translate=False)
 
 
-class AXISMELD_OT_light_editor(bpy.types.Operator):
-    bl_idname = 'axismeld.light_editor'
+class OBJECT_OT_axismeld_light_editor(bpy.types.Operator):
+    bl_idname = 'object.axismeld_light_editor'
     bl_label = 'Light Editor'
     bl_options = {'INTERNAL'}
 
@@ -245,4 +245,4 @@ class AXISMELD_OT_light_editor(bpy.types.Operator):
         layout.label(text='Cell edits apply immediately. Closing keeps committed changes.', icon='INFO')
 
 
-classes = (AXISMELD_OT_select_light_row, AXISMELD_OT_light_editor)
+classes = (OBJECT_OT_axismeld_select_light_row, OBJECT_OT_axismeld_light_editor)

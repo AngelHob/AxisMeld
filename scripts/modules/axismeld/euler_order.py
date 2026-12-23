@@ -158,8 +158,8 @@ def _apply(op, context, dialog):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_rotation_order(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_rotation_order'
+class OBJECT_OT_axismeld_m3_rotation_order(bpy.types.Operator):
+    bl_idname = 'object.axismeld_m3_rotation_order'
     bl_label = 'Set Rotation Order'
     bl_options = {'REGISTER', 'UNDO'}
     order: EnumProperty(items=_ITEMS)
@@ -172,8 +172,8 @@ class AXISMELD_OT_m3_rotation_order(bpy.types.Operator):
         return _apply(self, context, False)
 
 
-class AXISMELD_OT_m3_reorder_rotation(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_reorder_rotation'
+class OBJECT_OT_axismeld_m3_reorder_rotation(bpy.types.Operator):
+    bl_idname = 'object.axismeld_m3_reorder_rotation'
     bl_label = 'Reorder Rotation'
     bl_options = {'INTERNAL', 'UNDO'}
     order: EnumProperty(items=_ITEMS, options={'SKIP_SAVE'})

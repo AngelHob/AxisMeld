@@ -63,7 +63,7 @@ def state():
 
 def combine():
     a, b = pair()
-    cls = combine_options.AXISMELD_OT_combine_options
+    cls = combine_options.MESH_OT_axismeld_combine_options
     op = dialog(cls)
     require(op.target == str(a.session_uid) and len(op._choices) == 2, 'Bad default survivor')
     b['Artist'] = 37
@@ -105,7 +105,7 @@ def strip(mode):
 
 
 def extrude():
-    cls = extrude_options.AXISMELD_OT_extrude_options
+    cls = extrude_options.MESH_OT_axismeld_extrude_options
     C.tool_settings.use_mesh_automerge = False
     result = {}
     for method, distance, count in [('REGION', .5, 6), ('INDIVIDUAL', -.25, 8)]:
@@ -128,7 +128,7 @@ def extrude():
 
 def boolean():
     a, b = pair()
-    cls = boolean_copy_options.AXISMELD_OT_boolean_copy_options
+    cls = boolean_copy_options.OBJECT_OT_axismeld_boolean_copy_options
     options = dict(operation='CUT_OUT', reverse=True, solid_display=True)
     stale = dialog(cls, **options)
     b.location.x += .05
@@ -172,7 +172,7 @@ def color():
                 for f in bm.faces for loop in f.loops]
 
     before = samples()
-    cls = color_set_options.AXISMELD_OT_apply_color_options
+    cls = color_set_options.MATERIAL_OT_axismeld_apply_color_options
     op = dialog(cls, channels=(False, True, False, False), color=(1., 1., 0., 0.))
     require(op.execute(C) == {'FINISHED'}, 'Color assignment failed')
     require(sum(s for s, _ in before) == 4 and samples() ==

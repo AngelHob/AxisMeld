@@ -30,7 +30,7 @@ def run(context, command):
 
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.collection_instances('INVOKE_REGION_WIN', True)
+    return bpy.ops.object.axismeld_collection_instances('INVOKE_REGION_WIN', True)
 
 
 def _capture(context):
@@ -84,8 +84,8 @@ def _classes():
             row.label(text=item.name, icon='EMPTY_DATA', translate=False)
             row.label(text=item.source_collection, icon='OUTLINER_COLLECTION', translate=False)
 
-    class AXISMELD_OT_collection_instances(bpy.types.Operator):
-        bl_idname = 'axismeld.collection_instances'
+    class OBJECT_OT_axismeld_collection_instances(bpy.types.Operator):
+        bl_idname = 'object.axismeld_collection_instances'
         bl_label = 'Select Collection Instances'
         bl_options = {'INTERNAL', 'UNDO'}
 
@@ -156,7 +156,7 @@ def _classes():
                                            '来源、选择或实例已变化，请重新打开列表。'))
             return {'CANCELLED'}
 
-    return AXISMELD_PG_instance_row, AXISMELD_UL_collection_instances, AXISMELD_OT_collection_instances
+    return AXISMELD_PG_instance_row, AXISMELD_UL_collection_instances, OBJECT_OT_axismeld_collection_instances
 
 
 classes = _classes()

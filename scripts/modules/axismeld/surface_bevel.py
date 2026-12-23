@@ -114,8 +114,8 @@ def _walls(bm, obj, op):
             bm.normal_update()
 
 
-class AXISMELD_OT_surface_bevel(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_bevel'
+class CURVE_OT_axismeld_surface_bevel(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_bevel'
     bl_label = 'Bevel Surface from Closed Curve'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -209,6 +209,6 @@ class AXISMELD_OT_surface_bevel(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_surface_bevel,)
-COMMAND_POLLS = {key: AXISMELD_OT_surface_bevel.poll
+classes = (CURVE_OT_axismeld_surface_bevel,)
+COMMAND_POLLS = {key: CURVE_OT_axismeld_surface_bevel.poll
                  for key in ('surface.bevel', 'surface.bevel.options', 'surface.bevel_plus', 'surface.bevel_plus.options')}

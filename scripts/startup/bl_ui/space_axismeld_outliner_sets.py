@@ -193,9 +193,9 @@ def _search_items(context, matches):
     return tuple(items)
 
 
-class AXISMELD_OT_find_parents(bpy.types.Operator):
+class OBJECT_OT_axismeld_find_parents(bpy.types.Operator):
     """Show the quick select sets containing an object without changing selection"""
-    bl_idname = 'axismeld.find_parents'
+    bl_idname = 'object.axismeld_find_parents'
     bl_label = 'Find Quick Select Sets'
     bl_options = {'INTERNAL'}
     bl_property = 'choice'
@@ -254,8 +254,8 @@ class AXISMELD_OT_find_parents(bpy.types.Operator):
             return self._error(context, exc)
 
 
-class AXISMELD_OT_outliner_frame_selected(bpy.types.Operator):
-    bl_idname = 'axismeld.outliner_frame_selected'
+class OUTLINER_OT_axismeld_outliner_frame_selected(bpy.types.Operator):
+    bl_idname = 'outliner.axismeld_outliner_frame_selected'
     bl_label = 'Frame Selection in 3D View'
     bl_options = {'INTERNAL'}
 
@@ -295,13 +295,13 @@ def draw(self, context):
     col.separator()
     col.context_string_set('axismeld_reverse_origin', ticket)
     col.operator_context = 'INVOKE_REGION_WIN'
-    col.operator('axismeld.find_parents', text=_t(context, 'Quick Sets of This Object',
+    col.operator('object.axismeld_find_parents', text=_t(context, 'Quick Sets of This Object',
                                                 '所属快速选择集'), translate=False).selected = False
-    col.operator('axismeld.find_parents', text=_t(context, 'Quick Sets of Any Viewport Selection',
+    col.operator('object.axismeld_find_parents', text=_t(context, 'Quick Sets of Any Viewport Selection',
                                                 '查找视口所选对象的快速集（任一）'), translate=False).selected = True
     row = col.row()
     row.enabled = context.space_data.use_sync_select
-    row.operator('axismeld.outliner_frame_selected', icon='ZOOM_SELECTED', translate=False,
+    row.operator('outliner.axismeld_outliner_frame_selected', icon='ZOOM_SELECTED', translate=False,
                  text=_t(context, 'Frame Selection in 3D View', '在 3D 视窗框显选中对象'))
 
 
@@ -324,4 +324,4 @@ def unregister_props():
     bpy.types.OUTLINER_MT_object.remove(draw)
 
 
-classes = (AXISMELD_OT_find_parents, AXISMELD_OT_outliner_frame_selected)
+classes = (OBJECT_OT_axismeld_find_parents, OUTLINER_OT_axismeld_outliner_frame_selected)

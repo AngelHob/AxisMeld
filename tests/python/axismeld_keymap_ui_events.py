@@ -64,7 +64,7 @@ def suite():
     # window; exercise it here instead of in the background RNA regression.
     for keymap in bpy.context.window_manager.keyconfigs.user.keymaps:
         for item in keymap.keymap_items:
-            if item.idname == 'axismeld.command' and item.properties.command == 'transform.move':
+            if item.idname == 'wm.axismeld_command' and item.properties.command == 'transform.move':
                 item.show_expanded = True
     window = bpy.context.window
     area = next(area for area in window.screen.areas if area.type == 'VIEW_3D')
@@ -92,7 +92,7 @@ def suite():
         for filter_type, query, required_command, screenshot in (
                 ('NAME', 'Move Tool', 'transform.move', 'move-tool'),
                 ('NAME', 'Rotate Tool', 'transform.rotate', 'rotate-tool'),
-                ('NAME', 'axismeld.command', 'transform.move', 'operator-identifier'),
+                ('NAME', 'wm.axismeld_command', 'transform.move', 'operator-identifier'),
                 ('KEY', 'ctrl shift rmb', CURRENT_TOOL_HOTBOX, 'key-binding')):
             space.filter_type = filter_type
             space.filter_text = query
@@ -106,9 +106,9 @@ def suite():
             assert all(expected_label in row['labels'] for row in matching), matching
             if query == 'Move Tool':
                 assert all(row['expanded'] for row in matching), 'Expanded binding was not drawn'
-            if filter_type == 'NAME' and query != 'axismeld.command':
+            if filter_type == 'NAME' and query != 'wm.axismeld_command':
                 assert all(query in row['labels'] for row in rows), rows
-            if query == 'axismeld.command':
+            if query == 'wm.axismeld_command':
                 assert all('AxisMeld Workflow Command' not in row['labels'] for row in rows), rows
             path = ARTIFACTS / (screenshot + '.png')
             with bpy.context.temp_override(window=window):

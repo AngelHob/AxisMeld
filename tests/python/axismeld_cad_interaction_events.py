@@ -28,6 +28,12 @@ log = (out / 'cad.jsonl').open('x', encoding='utf8')
 stacks = (out / 'stacks.txt').open('x', encoding='utf8')
 start = perf_counter()
 click = os.environ.get('AM_CAD_CLICK') == '1'
+latency = os.environ.get('AM_CAD_LATENCY') == '1'
+modern = 'axismeld_maya_layout' in dir(bpy.ops.workspace)
+legacy = getattr(bpy.ops, 'axismeld')
+shelf_action = bpy.ops.wm.axismeld_shelf_action if modern else legacy.shelf_action
+maya_layout = bpy.ops.workspace.axismeld_maya_layout if modern else legacy.maya_layout
+cad_mode = bpy.ops.curve.axismeld_cad_mode if modern else legacy.cad_mode
 extra = int(os.environ.get('AM_CAD_MESHES', '0'))
 assert 0 <= extra <= 2500
 case = dict(meshes=1 + extra)
@@ -54,16 +60,16 @@ def launch(route, key, page):
     token = menubar_runtime.source_token(ctx)
     assert token
     if route == 'menu':
-        return bpy.ops.axismeld.application_cad('INVOKE_DEFAULT', True, key=key, token=token)
+        return bpy.ops.wm.axismeld_application_cad('INVOKE_DEFAULT', True, key=key, token=token)
     assert shelf.active(ctx) == page
     index = [shelf_config.action(item) for item in shelf.pages()[page]].index(key)
     if key not in cad_commands.ITEMS:
         from bl_ui import space_axismeld_layout as layout
         placement = layout._placement_command(ctx, key, index)
-        return bpy.ops.axismeld.shelf_action(
+        return shelf_action(
             'INVOKE_DEFAULT', True, key=key, axismeld_shelf_key=key, axismeld_shelf_index=index,
             axismeld_shelf_revision=shelf._drag_token(page), axismeld_placement_source=token if placement else '')
-    return bpy.ops.axismeld.shelf_action(
+    return shelf_action(
         'INVOKE_DEFAULT', True, key=key, axismeld_shelf_key=key, axismeld_shelf_index=index,
         axismeld_shelf_revision=shelf._drag_token(page), axismeld_handoff_source=token)
 
@@ -95,6 +101,12 @@ def arc(view):
     dx, dy = min(145, region.width // 5), min(103, region.height // 5)
     original_draw = hints.draw
     drawn = []
+    motion = []
+    moving = False
+
+    def post():
+        if moving and not motion and ctx.area == view['area'] and ctx.region == region:
+            motion.append(perf_counter())
 
     def observe(*args, **kwargs):
         t = perf_counter()
@@ -104,13 +116,18 @@ def arc(view):
             record('hint_drawn', draw_ms=(drawn[0] - t) * 1000)
 
     hints.draw = observe
+    handle = bpy.types.SpaceView3D.draw_handler_add(post, (), 'WINDOW', 'POST_PIXEL') if latency else None
     try:
-        for route in ('shelf', 'menu'):
-            for repeat in range(2):
+        for route in (('shelf',) if latency else ('shelf', 'menu')):
+            for repeat in range(6 if latency else 2):
                 case.update(route=route, repeat=repeat, key='cad_draw_arc')
                 send('MOUSEMOVE', x, y)
                 yield from wait(2)
                 point = (yield from click_target(ctx.window, route, repeat)) if click else None
+                if latency and point:
+                    ctx.window.event_simulate(type='LEFTMOUSE', value='PRESS', x=point[0], y=point[1])
+                    yield from wait(3)
+                    assert all(o.bl_idname != 'NPROTO_OT_draw_arc' for o in ctx.window.modal_operators)
                 drawn.clear()
                 gaps.clear()
                 with ctx.temp_override(**view):
@@ -118,17 +135,26 @@ def arc(view):
                     record('dispatch')
                     t = perf_counter()
                     if point:
-                        send('LEFTMOUSE', *point)
-                        record('clicked', point=point)
+                        if latency:
+                            ctx.window.event_simulate(type='LEFTMOUSE', value='RELEASE', x=point[0], y=point[1])
+                        else:
+                            send('LEFTMOUSE', *point)
+                            record('clicked', point=point)
                     else:
                         result = launch(route, case['key'], 'Curves')
-                        record('return', result=sorted(result), invoke_ms=(perf_counter() - t) * 1000)
+                        returned = perf_counter()
+                        if not latency:
+                            record('return', result=sorted(result), invoke_ms=(returned - t) * 1000)
                         assert result == {'FINISHED'}
                 for _ in range(100):
                     if drawn:
                         break
                     yield
                 assert drawn and any(o.bl_idname == 'NPROTO_OT_draw_arc' for o in ctx.window.modal_operators)
+                if latency:
+                    record('arc_launch', clicked=bool(point), dispatch_hint_ms=(drawn[0] - t) * 1000,
+                           invoke_ms=None if point else (returned - t) * 1000,
+                           after_return_ms=None if point else (drawn[0] - returned) * 1000)
                 record('move')
                 send('MOUSEMOVE', x - dx, y)
                 yield
@@ -145,10 +171,23 @@ def arc(view):
                 send('LEFTMOUSE', x + dx, y)
                 yield
                 assert len(ov['cvs']) == 2
+                samples = []
                 for j in range(1, 9):
+                    moving = latency
+                    motion.clear()
+                    before = perf_counter()
                     send('MOUSEMOVE', x, y + dy * j // 8)
                     yield
-                    record('preview', vertices=sum(map(len, ov['curves'])))
+                    if latency:
+                        while not motion:
+                            assert perf_counter() - before < 3
+                            yield
+                        moving = False
+                        samples.append((motion[0] - before) * 1000)
+                    else:
+                        record('preview', vertices=sum(map(len, ov['curves'])))
+                if latency:
+                    record('arc_motion', samples=samples, vertices=sum(map(len, ov['curves'])))
                 assert ov['curves']
                 send('LEFTMOUSE' if repeat else 'ESC', x, y + dy)
                 yield from wait(3)
@@ -169,13 +208,15 @@ def arc(view):
                     record('restored')
     finally:
         hints.draw = original_draw
+        if handle is not None:
+            bpy.types.SpaceView3D.draw_handler_remove(handle, 'WINDOW')
 
 
 def suite():
     record('start', version=bpy.app.version_string)
     assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
     yield from wait(10)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert maya_layout() == {'FINISHED'}
     yield from wait(12)
     win = ctx.window
     area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
@@ -202,7 +243,7 @@ def suite():
             shelf._redraw(ctx)
         record('enter', width=region.width, height=region.height)
         def enter():
-            return bpy.ops.axismeld.cad_mode(source=cad._source(ctx), enable=True)
+            return cad_mode(source=cad._source(ctx), enable=True)
 
         follow = os.environ.get('AM_CAD_GESTURE')
         if follow:
@@ -210,7 +251,10 @@ def suite():
             from axismeld_cad_gestures import profile, exercise
             profile(enter, record)
         else:
+            before = perf_counter()
             assert enter() == {'FINISHED'}
+            if latency:
+                record('cad_mode', invoke_ms=(perf_counter() - before)*1000)
         assert cad_runtime.available(), cad_runtime.error()
         record('registered')
         assert bpy.ops.ed.undo_push(message='CAD Cube') == {'FINISHED'}

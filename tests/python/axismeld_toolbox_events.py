@@ -122,7 +122,7 @@ def suite():
     assert bpy.utils.keyconfig_set(str(preset))
     yield from settle(10)
     with context.temp_override(window=win):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(20)
     assert layout.is_maya(context) and win.workspace != original
     area, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)
@@ -245,7 +245,7 @@ def suite():
         def activate_from_menu(name):
             command = mode_rows()[name]
             with override():
-                assert bpy.ops.axismeld.hotbox_dispatch('EXEC_DEFAULT', False, command=command) == {'FINISHED'}
+                assert bpy.ops.wm.axismeld_hotbox_dispatch('EXEC_DEFAULT', False, command=command) == {'FINISHED'}
             yield from settle(8)
             assert active() == recent() == name, (active(), recent(), name)
             return command
@@ -443,7 +443,7 @@ def suite():
         assert 'builtin.breakdowner' not in edit
         assert {'builtin.axismeld_connect', 'builtin.rip_region', 'builtin.measure', 'builtin.bevel'} <= edit.keys()
         with override():
-            assert bpy.ops.axismeld.hotbox_dispatch(
+            assert bpy.ops.wm.axismeld_hotbox_dispatch(
                 'EXEC_DEFAULT', False, command=buttons['builtin.annotate']) == {'CANCELLED'}
         yield from activate_from_menu('builtin.bevel')
         shot('mode-edit')
@@ -569,10 +569,10 @@ def suite():
     assert recent() == 'builtin.cursor'
     with override():
         for invalid in ('builtin.measure', 'object.delete', 'builtin.invalid'):
-            assert bpy.ops.axismeld.shelf_action('EXEC_DEFAULT', False, recent=invalid) == {'CANCELLED'}
+            assert bpy.ops.wm.axismeld_shelf_action('EXEC_DEFAULT', False, recent=invalid) == {'CANCELLED'}
         assert active() == 'builtin.move' and geometry() == initial
     with override():
-        assert bpy.ops.axismeld.shelf_action('EXEC_DEFAULT', False, recent='builtin.cursor') == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_shelf_action('EXEC_DEFAULT', False, recent='builtin.cursor') == {'FINISHED'}
     yield from settle()
     assert active() == 'builtin.cursor'
     assert channel_visible() and dock._current(area) is None
@@ -587,7 +587,7 @@ def suite():
     assert recent() == 'builtin.knife'
     yield from click(0)
     with override():
-        assert bpy.ops.axismeld.shelf_action('EXEC_DEFAULT', False, recent='builtin.knife') == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_shelf_action('EXEC_DEFAULT', False, recent='builtin.knife') == {'FINISHED'}
     yield from settle()
     assert active() == 'builtin.knife' and not win.modal_operators
     shot('04-edit')
@@ -608,7 +608,7 @@ def suite():
     win.workspace = original
     yield from settle(12)
     assert not layout.is_maya(context)
-    assert bpy.ops.axismeld.shelf_action('EXEC_DEFAULT', False, recent='builtin.cursor') == {'CANCELLED'}
+    assert bpy.ops.wm.axismeld_shelf_action('EXEC_DEFAULT', False, recent='builtin.cursor') == {'CANCELLED'}
     print('PASS same-frame double-click, fixed Transform and native workspace', flush=True)
     print('AXISMELD_TOOLBOX_PASS', flush=True)
 

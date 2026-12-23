@@ -12,7 +12,7 @@ OPTIONS = {
 
 SPECS = tuple(
     op(body + '.options', title + ' Options', 'Surfaces' if action == 'SURFACE' else 'Curves',
-       'axismeld.curve_endpoint_options',
+       'curve.axismeld_curve_endpoint_options',
        modes=('EDIT_SURFACE',) if action == 'SURFACE' else ('EDIT_CURVE',),
        section=('Construct' if action == 'EXTEND' else 'Topology',),
        kwargs={'action': action}, invoke=True, replayable=False, maya=(OPTIONS[body + '.options'][2] + 'Options',),

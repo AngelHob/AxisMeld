@@ -52,8 +52,8 @@ def _slot(obj):
     return matches[0] if len(matches) == 1 else None
 
 
-class AXISMELD_OT_copy_face_material(Operator):
-    bl_idname = 'axismeld.copy_face_material'
+class MESH_OT_axismeld_copy_face_material(Operator):
+    bl_idname = 'mesh.axismeld_copy_face_material'
     bl_label = 'Copy Face Material'
     bl_options = {'INTERNAL'}
 
@@ -86,8 +86,8 @@ class AXISMELD_OT_copy_face_material(Operator):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_paste_face_material(Operator):
-    bl_idname = 'axismeld.paste_face_material'
+class MESH_OT_axismeld_paste_face_material(Operator):
+    bl_idname = 'mesh.axismeld_paste_face_material'
     bl_label = 'Paste Face Material'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -125,8 +125,8 @@ class AXISMELD_OT_paste_face_material(Operator):
                 obj.active_material_index = previous
 
 
-class AXISMELD_OT_clear_face_material(Operator):
-    bl_idname = 'axismeld.clear_face_material'
+class MESH_OT_axismeld_clear_face_material(Operator):
+    bl_idname = 'mesh.axismeld_clear_face_material'
     bl_label = 'Clear Face Material Clipboard'
     bl_options = {'INTERNAL'}
 
@@ -291,27 +291,27 @@ class _ClipboardOptions:
             return {'FINISHED'}
 
 
-class AXISMELD_OT_copy_face_material_options(_ClipboardOptions, Operator):
-    bl_idname = 'axismeld.copy_face_material_options'
+class MESH_OT_axismeld_copy_face_material_options(_ClipboardOptions, Operator):
+    bl_idname = 'mesh.axismeld_copy_face_material_options'
     bl_label = 'Copy Face Attributes'
     bl_options = {'INTERNAL'}
     action = 'COPY'
 
 
-class AXISMELD_OT_paste_face_material_options(_ClipboardOptions, Operator):
-    bl_idname = 'axismeld.paste_face_material_options'
+class MESH_OT_axismeld_paste_face_material_options(_ClipboardOptions, Operator):
+    bl_idname = 'mesh.axismeld_paste_face_material_options'
     bl_label = 'Paste Face Attributes'
     bl_options = {'INTERNAL', 'UNDO'}
     action = 'PASTE'
 
 
-class AXISMELD_OT_clear_face_material_options(_ClipboardOptions, Operator):
-    bl_idname = 'axismeld.clear_face_material_options'
+class MESH_OT_axismeld_clear_face_material_options(_ClipboardOptions, Operator):
+    bl_idname = 'mesh.axismeld_clear_face_material_options'
     bl_label = 'Clear Face Clipboard'
     bl_options = {'INTERNAL'}
     action = 'CLEAR'
 
 
-classes = (AXISMELD_OT_copy_face_material, AXISMELD_OT_paste_face_material,
-           AXISMELD_OT_clear_face_material, AXISMELD_OT_copy_face_material_options,
-           AXISMELD_OT_paste_face_material_options, AXISMELD_OT_clear_face_material_options)
+classes = (MESH_OT_axismeld_copy_face_material, MESH_OT_axismeld_paste_face_material,
+           MESH_OT_axismeld_clear_face_material, MESH_OT_axismeld_copy_face_material_options,
+           MESH_OT_axismeld_paste_face_material_options, MESH_OT_axismeld_clear_face_material_options)

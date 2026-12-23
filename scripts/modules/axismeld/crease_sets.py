@@ -100,8 +100,8 @@ def _assign(mesh, snapshot, weight):
     return True
 
 
-class AXISMELD_OT_crease_set(bpy.types.Operator):
-    bl_idname = 'axismeld.crease_set'
+class MESH_OT_axismeld_crease_set(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_crease_set'
     bl_label = 'Crease Weight by Selection Set'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -200,7 +200,7 @@ class AXISMELD_OT_crease_set(bpy.types.Operator):
             if self.page == 'CREATE':
                 if not self._selected or self._selected != _selection(context):
                     return self._reject(context)
-                return bpy.ops.axismeld.component_set('EXEC_DEFAULT', False, action='CREATE',
+                return bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', False, action='CREATE',
                                                        source=self._source[0], owners=self._source[1], name=self.name)
             if not self._preview or self.choice != self._token or self._preview != _values(context, self.choice):
                 return self._reject(context)
@@ -217,9 +217,9 @@ class AXISMELD_OT_crease_set(bpy.types.Operator):
             self.cancel(context)
 
 
-class AXISMELD_OT_crease_quick_set(bpy.types.Operator):
+class MESH_OT_axismeld_crease_quick_set(bpy.types.Operator):
     """Route tool actions to the component set operators that own undo."""
-    bl_idname = 'axismeld.crease_quick_set'
+    bl_idname = 'mesh.axismeld_crease_quick_set'
     bl_label = 'Crease Selection Sets'
     bl_options = {'INTERNAL'}
     bl_property = 'choice'
@@ -234,8 +234,8 @@ class AXISMELD_OT_crease_quick_set(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return (bpy.ops.axismeld.crease_drag.poll() and bpy.ops.axismeld.crease_set.poll() and
-                bpy.ops.axismeld.component_set.poll())
+        return (bpy.ops.mesh.axismeld_crease_drag.poll() and bpy.ops.mesh.axismeld_crease_set.poll() and
+                bpy.ops.mesh.axismeld_component_set.poll())
 
     def _reject(self, context):
         self.report({'WARNING'}, _t(context, 'Check set, visible members and edit context',
@@ -261,14 +261,14 @@ class AXISMELD_OT_crease_quick_set(bpy.types.Operator):
                                             '请在单一点或边模式中选择成员'))
                 return {'CANCELLED'}
             if self.action == 'NAMED':
-                status = bpy.ops.axismeld.crease_set('INVOKE_DEFAULT', True, page='CREATE')
+                status = bpy.ops.mesh.axismeld_crease_set('INVOKE_DEFAULT', True, page='CREATE')
                 return {'FINISHED'} if 'RUNNING_MODAL' in status else status
             if self.action != 'CREATE':
                 return {'CANCELLED'}
             source, owners, _ = _stamp(context)
             names = {name for _, name, _ in component_sets.rows(context)}
             name = next(f'creaseSet{i}' for i in range(1, len(names) + 2) if f'creaseSet{i}' not in names)
-            return bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='CREATE',
+            return bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action='CREATE',
                                                    source=source, owners=owners, name=name)
         except _ERRORS:
             return self._reject(context)
@@ -281,10 +281,10 @@ class AXISMELD_OT_crease_quick_set(bpy.types.Operator):
             source, token = request
             if source != _stamp(context):
                 return self._reject(context)
-            return bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='SELECT',
+            return bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action='SELECT',
                                                    source=source[0], owners=source[1], token=token)
         except _ERRORS:
             return self._reject(context)
 
 
-classes = (AXISMELD_OT_crease_set, AXISMELD_OT_crease_quick_set)
+classes = (MESH_OT_axismeld_crease_set, MESH_OT_axismeld_crease_quick_set)

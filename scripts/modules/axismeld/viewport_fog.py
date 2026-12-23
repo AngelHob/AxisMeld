@@ -97,7 +97,7 @@ def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
     if key == OPTIONS:
-        return bpy.ops.axismeld.hardware_fog_options('INVOKE_DEFAULT')
+        return bpy.ops.view3d.axismeld_hardware_fog_options('INVOKE_DEFAULT')
     view = context.space_data
     try:
         enabled = not view.axismeld_fog_enabled
@@ -112,8 +112,8 @@ def run(context, key):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_hardware_fog_options(bpy.types.Operator):
-    bl_idname = 'axismeld.hardware_fog_options'
+class VIEW3D_OT_axismeld_hardware_fog_options(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_hardware_fog_options'
     bl_label = 'Hardware Fog Options'
     bl_options = {'INTERNAL'}
 
@@ -193,4 +193,4 @@ class AXISMELD_OT_hardware_fog_options(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_hardware_fog_options,)
+classes = (VIEW3D_OT_axismeld_hardware_fog_options,)

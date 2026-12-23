@@ -211,8 +211,8 @@ def _reset_choice(self, context):
     self.confirmed = False
 
 
-class AXISMELD_OT_expression_view(bpy.types.Operator):
-    bl_idname = 'axismeld.expression_view'
+class ANIM_OT_axismeld_expression_view(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_expression_view'
     bl_label = 'Selected Simple Expression Drivers'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -305,4 +305,4 @@ class AXISMELD_OT_expression_view(bpy.types.Operator):
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context, KEY)[0]}
-classes = (AXISMELD_OT_expression_view,)
+classes = (ANIM_OT_axismeld_expression_view,)

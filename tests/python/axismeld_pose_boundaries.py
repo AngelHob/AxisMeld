@@ -136,7 +136,7 @@ def select_first():
     if menu == 'POSE_MT_selection_sets_select':
         return bpy.ops.pose.selection_set_select(selection_set_index=0)
     assert menu == bar._MENU_NAMES[hotbox._SELECT_MENU]
-    return bpy.ops.axismeld.pose_set(action='SELECT', owners=pose.signature(C),
+    return bpy.ops.pose.axismeld_pose_set(action='SELECT', owners=pose.signature(C),
                                      source=route.source_token(C), token=pose.rows(C)[0][0])
 
 
@@ -162,7 +162,7 @@ def single(case):
         before = catalog(obj), selected(obj)
         result = hotbox.run(C, hotbox.CREATE)
         assert result == {'CANCELLED'} and before == (catalog(obj), selected(obj)), result
-        assert entry(True) == 'axismeld.pose_set'
+        assert entry(True) == 'pose.axismeld_pose_set'
     elif case == 'labels':
         group(obj, 'Group', 'B')
         group(obj, 'Group  ·  #1', 'C')

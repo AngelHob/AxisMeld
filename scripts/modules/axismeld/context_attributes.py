@@ -99,7 +99,7 @@ def run(context, command):
     token = dock._attribute_token(context)
     if not dock.menu_panel(context, 'ATTRIBUTE', show=True)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.attribute_tab('EXEC_DEFAULT', False, page='OBJECT', token=token)
+    return bpy.ops.ui.axismeld_attribute_tab('EXEC_DEFAULT', False, page='OBJECT', token=token)
 
 
 classes = (VIEW3D_PT_axismeld_mesh_attributes,)

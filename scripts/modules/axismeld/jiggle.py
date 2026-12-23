@@ -193,8 +193,8 @@ def _create(context, operator, name):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_jiggle(bpy.types.Operator):
-    bl_idname = 'axismeld.jiggle'
+class OBJECT_OT_axismeld_jiggle(bpy.types.Operator):
+    bl_idname = 'object.axismeld_jiggle'
     bl_label = 'Soft Body Goal'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -272,4 +272,4 @@ class AXISMELD_OT_jiggle(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, command=key: available(context, command)[0]) for key in _CALLS}
-classes = (AXISMELD_OT_jiggle,)
+classes = (OBJECT_OT_axismeld_jiggle,)

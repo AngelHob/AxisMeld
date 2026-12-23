@@ -108,7 +108,7 @@ def snapshot(stage):
 def switch(key):
     snapshot('switch-' + key)
     with C.temp_override(window=parent()):
-        assert bpy.ops.axismeld.workspace_profile('EXEC_DEFAULT', False, action='PRESET',
+        assert bpy.ops.workspace.axismeld_workspace_profile('EXEC_DEFAULT', False, action='PRESET',
                                                   target=key) == {'FINISHED'}
     for _ in range(65):
         yield

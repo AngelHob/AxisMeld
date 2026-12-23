@@ -239,8 +239,8 @@ def _apply(obj, name, values, replace):
     return True
 
 
-class AXISMELD_OT_apply_weights(bpy.types.Operator):
-    bl_idname = 'axismeld.apply_weights'
+class OBJECT_OT_axismeld_apply_weights(bpy.types.Operator):
+    bl_idname = 'object.axismeld_apply_weights'
     bl_label = 'Import Vertex Group'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -340,7 +340,7 @@ class _WeightFile:
                 _PENDING[key] = (self._token, signature, name, values, count,
                                  _replaceable(obj, name), path.name)
                 try:
-                    result = bpy.ops.axismeld.apply_weights('INVOKE_DEFAULT', True, request=key)
+                    result = bpy.ops.object.axismeld_apply_weights('INVOKE_DEFAULT', True, request=key)
                 finally:
                     _PENDING.pop(key, None)
                 return {'FINISHED'} if 'RUNNING_MODAL' in result else {'CANCELLED'}
@@ -354,17 +354,17 @@ class _WeightFile:
             return {'CANCELLED'}
 
 
-class AXISMELD_OT_export_weights(_WeightFile, bpy.types.Operator):
-    bl_idname = 'axismeld.export_weights'
+class OBJECT_OT_axismeld_export_weights(_WeightFile, bpy.types.Operator):
+    bl_idname = 'object.axismeld_export_weights'
     bl_label = 'Export Active Vertex Group (Local Snapshot)'
     importing = False
     check_existing: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
 
 
-class AXISMELD_OT_import_weights(_WeightFile, bpy.types.Operator):
-    bl_idname = 'axismeld.import_weights'
+class OBJECT_OT_axismeld_import_weights(_WeightFile, bpy.types.Operator):
+    bl_idname = 'object.axismeld_import_weights'
     bl_label = 'Import Vertex Group (Local Snapshot)'
     importing = True
 
 
-classes = (AXISMELD_OT_apply_weights, AXISMELD_OT_export_weights, AXISMELD_OT_import_weights)
+classes = (OBJECT_OT_axismeld_apply_weights, OBJECT_OT_axismeld_export_weights, OBJECT_OT_axismeld_import_weights)

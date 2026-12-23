@@ -75,8 +75,8 @@ class AXISMELD_UL_history_items(bpy.types.UIList):
         row.label(text='', icon='RESTRICT_RENDER_OFF' if item.render else 'RESTRICT_RENDER_ON')
 
 
-class AXISMELD_OT_modifier_table(bpy.types.Operator):
-    bl_idname = 'axismeld.modifier_table'
+class OBJECT_OT_axismeld_modifier_table(bpy.types.Operator):
+    bl_idname = 'object.axismeld_modifier_table'
     bl_label = 'Modifier States'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -151,4 +151,4 @@ class AXISMELD_OT_modifier_table(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_PG_history_item, AXISMELD_UL_history_items, AXISMELD_OT_modifier_table)
+classes = (AXISMELD_PG_history_item, AXISMELD_UL_history_items, OBJECT_OT_axismeld_modifier_table)

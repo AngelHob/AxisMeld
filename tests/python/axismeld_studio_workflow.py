@@ -439,7 +439,7 @@ def compatibility(win):
     pref, area = next((w, a) for w in ctx.window_manager.windows for a in w.screen.areas if a.type == 'PREFERENCES')
     for native in (True, False):
         with ctx.temp_override(window=pref, area=area):
-            assert bpy.ops.axismeld.interface_mode(native=native) == {'FINISHED'}
+            assert bpy.ops.wm.axismeld_interface_mode(native=native) == {'FINISHED'}
         yield .6
         assert ctx.preferences.view.use_axismeld_blender_ui == native
         assert ctx.window_manager.keyconfigs.active.name == ('Blender' if native else 'AxisMeld_Maya_2026')
@@ -475,7 +475,7 @@ def timeline():
     data = {}
     for key, (menu, shelf, sidebar, extra) in KEYS.items():
         with ctx.temp_override(window=win):
-            assert bpy.ops.axismeld.workspace_profile(
+            assert bpy.ops.workspace.axismeld_workspace_profile(
                 'EXEC_DEFAULT', False, action='PRESET', target=key) == {'FINISHED'}
         yield .7
         assert not ws._pending and ws._builtin(win.workspace) == key

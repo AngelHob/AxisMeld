@@ -138,7 +138,7 @@ def suite():
     yield from settle()
     for name in ('Object Mode', 'Mesh'):
         bindings = [item for item in config.keymaps[name].keymap_items
-                    if item.idname == 'axismeld.command' and
+                    if item.idname == 'wm.axismeld_command' and
                     item.properties.command == 'transform.move']
         check(len(bindings) == 1 and bindings[0].type == 'F20' and bindings[0].ctrl,
               name + ' did not install the Ctrl+F20 profile binding')

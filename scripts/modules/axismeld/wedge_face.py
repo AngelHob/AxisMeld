@@ -47,8 +47,8 @@ def _snapshot(context):
     return source, (len(bm.verts), len(bm.edges), len(bm.faces)), face, corners
 
 
-class AXISMELD_OT_wedge_face(bpy.types.Operator):
-    bl_idname = 'axismeld.wedge_face'
+class MESH_OT_axismeld_wedge_face_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_wedge_face_options'
     bl_label = 'Wedge Face'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -98,4 +98,4 @@ class AXISMELD_OT_wedge_face(bpy.types.Operator):
             steps=self.steps if self.show_options else 4)
 
 
-classes = (AXISMELD_OT_wedge_face,)
+classes = (MESH_OT_axismeld_wedge_face_options,)

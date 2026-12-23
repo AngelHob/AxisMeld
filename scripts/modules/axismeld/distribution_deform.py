@@ -199,8 +199,8 @@ def _publish(op, context, base, coords):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_distribution_deform(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_deform'
+class OBJECT_OT_axismeld_distribution_deform(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_deform'
     bl_label = 'Create Shape Key Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -259,7 +259,7 @@ class AXISMELD_OT_distribution_deform(bpy.types.Operator):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.distribution_deform('INVOKE_DEFAULT', True, command=key)
+    return bpy.ops.object.axismeld_distribution_deform('INVOKE_DEFAULT', True, command=key)
 
 
-classes = (AXISMELD_OT_distribution_deform,)
+classes = (OBJECT_OT_axismeld_distribution_deform,)

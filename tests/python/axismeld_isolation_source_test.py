@@ -44,6 +44,7 @@ class Layout:
     def __init__(self, ui):
         self.ui = ui
         self.buttons = []
+        self.context_string_set = Mock()
         self.label = Mock()
         self.separator = Mock()
         self.menu = Mock()
@@ -52,7 +53,7 @@ class Layout:
         return self
 
     def operator(self, key, **kwargs):
-        op = NS() if key == 'view3d.localview' else getattr(self.ui, 'AXISMELD_OT_' + key.split('.')[1])()
+        op = NS() if key == 'view3d.localview' else getattr(self.ui, 'VIEW3D_OT_' + key.split('.')[1])()
         self.buttons.append(op)
         return op
 
@@ -70,6 +71,7 @@ def load_ui():
              app=NS(handlers=NS(persistent=lambda fn: fn)), ops=Mock(), data=NS())
     modules = {
         'bl_ui': package,
+        'bl_ui.space_axismeld_cad': NS(classes=()),
         'bl_ui.space_axismeld_menubar': NS(_shortcut_context=None),
         'bl_ui.space_axismeld_shelf': NS(panel_row=lambda row, context, command: None),
         'bpy.props': bpy.props, 'bl_ui.space_axismeld_layout': layout, 'bl_ui.space_axismeld_dock': dock,
@@ -183,7 +185,7 @@ class IsolationSource(unittest.TestCase):
         self.assertEqual(self.iso.bookmarks(self.b)[0][1], '书签:A')
 
     def test_direct(self):
-        op = self.ui.AXISMELD_OT_isolation_bookmark()
+        op = self.ui.VIEW3D_OT_axismeld_isolation_bookmark()
         op.token, op.name, op.action = TOKEN, 'direct', 'RENAME'
         self.assertEqual(op.execute(self.c), {'FINISHED'})
         self.assertEqual(self.iso.bookmarks(self.a)[0][1], 'direct')
@@ -191,7 +193,7 @@ class IsolationSource(unittest.TestCase):
         self.switch('scene', self.b)
         self.assert_stale(op)
         with patch.object(self.iso, 'change', return_value=0) as change:
-            self.assertEqual(self.ui.AXISMELD_OT_isolation_recall().execute(self.c), {'FINISHED'})
+            self.assertEqual(self.ui.VIEW3D_OT_axismeld_isolation_recall().execute(self.c), {'FINISHED'})
             change.assert_called_once_with(self.c, 'PREVIOUS', '')
 
     def test_isolate_menu(self):
@@ -206,7 +208,7 @@ class IsolationSource(unittest.TestCase):
 
     def test_hotbox(self):
         self.ui.panel_action(self.c, 'BOOKMARK', execute=True)
-        call = self.ui.bpy.ops.axismeld.isolation_bookmark.call_args
+        call = self.ui.bpy.ops.view3d.axismeld_isolation_bookmark.call_args
         self.assertEqual(call.kwargs['source'], self.create.source)
         self.ui.open_named_list(self.c, 'display.isolation_list')
         draw = self.c.window_manager.popup_menu.call_args.args[0]

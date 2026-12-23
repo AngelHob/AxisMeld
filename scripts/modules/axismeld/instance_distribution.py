@@ -266,8 +266,8 @@ def _create(context, matrix, values):
         raise
 
 
-class AXISMELD_OT_instance_distribution(bpy.types.Operator):
-    bl_idname = 'axismeld.instance_distribution'
+class OBJECT_OT_axismeld_instance_distribution(bpy.types.Operator):
+    bl_idname = 'object.axismeld_instance_distribution'
     bl_label = 'Create Instance Distribution'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -359,8 +359,8 @@ class AXISMELD_OT_instance_distribution(bpy.types.Operator):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.instance_distribution('INVOKE_DEFAULT', True, show_options=key == OPTIONS)
+    return bpy.ops.object.axismeld_instance_distribution('INVOKE_DEFAULT', True, show_options=key == OPTIONS)
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in (KEY, OPTIONS)}
-classes = (AXISMELD_OT_instance_distribution,)
+classes = (OBJECT_OT_axismeld_instance_distribution,)

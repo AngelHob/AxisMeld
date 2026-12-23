@@ -172,7 +172,7 @@ def suite():
                 yield from key('ALT', keys[0])
             else:
                 with context():
-                    result = bpy.ops.axismeld.m3_setting(action='display.xray')
+                    result = bpy.ops.object.axismeld_m3_setting(action='display.xray')
                     assert result == {'FINISHED'}, result
             left.tag_redraw()
             yield from panel.settle(12)

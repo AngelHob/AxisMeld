@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Trusted shelf buttons that activate an Edit tool and wait for a component pick."""
+"""Trusted shelf and menu buttons that activate an Edit tool and wait for a component pick."""
 
 from types import MappingProxyType
 
@@ -10,12 +10,23 @@ from .object_modeling_hotbox import snapshot_targets
 # The command passed between operators is independent of the label or user customization.
 TOOLS = MappingProxyType({
     'extrude_region': 'FACE',
+    'extrude_manifold': 'FACE',
+    'extrude_along_normals': 'FACE',
+    'extrude_individual': 'FACE',
     'inset_faces': 'FACE',
     'bevel': 'EDGE',
     'edge_slide': 'EDGE',
     'vertex_slide': 'VERT',
     'spin': 'EDGE',
     'bisect': 'FACE',
+})
+MENU_TOOLS = MappingProxyType({
+    'tool.mesh_' + slug: key for key, slug in (
+        ('extrude_region', 'extrude'), ('extrude_manifold', 'extrude_manifold'),
+        ('extrude_along_normals', 'extrude_normals'), ('extrude_individual', 'extrude_individual'),
+        ('inset_faces', 'inset'), ('bevel', 'bevel'), ('edge_slide', 'edge_slide'),
+        ('vertex_slide', 'vertex_slide'), ('spin', 'spin'), ('bisect', 'bisect'),
+    )
 })
 KEYS = MappingProxyType({'shelf.mesh.' + key: key for key in TOOLS})
 
@@ -37,9 +48,18 @@ def allowed(context, key, cache=None):
     if (obj != context.active_object or obj.is_instancer or obj.library or mesh.library or
             mesh.users != 1 or mesh.is_editmode):
         return False
-    if key in {'inset_faces', 'bisect', 'edge_slide', 'extrude_region'}:
+    if TOOLS[key] == 'FACE' or key == 'edge_slide':
         return bool(mesh.polygons)
     return bool(mesh.edges)
+
+
+def menu_available(context, command, cache=None):
+    key = MENU_TOOLS[command]
+    if allowed(context, key, cache):
+        return True, ''
+    if TOOLS[key] == 'FACE' or key == 'edge_slide':
+        return False, 'Select one local, single-user mesh with faces in the Maya layout'
+    return False, 'Select one local, single-user mesh with edges in the Maya layout'
 
 
 def activate(context, key, obj, set_tool):

@@ -189,8 +189,8 @@ def _hooks():
             (h.undo_pre, _invalidate), (h.redo_pre, _invalidate))
 
 
-class AXISMELD_OT_input_wire(bpy.types.Operator):
-    bl_idname = 'axismeld.input_wire'
+class OBJECT_OT_axismeld_input_wire(bpy.types.Operator):
+    bl_idname = 'object.axismeld_input_wire'
     bl_label = 'Pre-Deform Mesh Wire'
     bl_options = {'INTERNAL'}
     show: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -226,4 +226,4 @@ class AXISMELD_OT_input_wire(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_input_wire,)
+classes = (OBJECT_OT_axismeld_input_wire,)

@@ -151,8 +151,8 @@ def _changed_count(record, flags, add):
     return old.count(None) if add else len(old) - old.count(None)
 
 
-class AXISMELD_OT_deformer_members(bpy.types.Operator):
-    bl_idname = 'axismeld.deformer_members'
+class OBJECT_OT_axismeld_deformer_members(bpy.types.Operator):
+    bl_idname = 'object.axismeld_deformer_members'
     bl_label = 'Edit Deformer Members'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -240,4 +240,4 @@ class AXISMELD_OT_deformer_members(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'deform.edit_members': _available}
-classes = (AXISMELD_OT_deformer_members,)
+classes = (OBJECT_OT_axismeld_deformer_members,)

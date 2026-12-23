@@ -51,8 +51,8 @@ def available(context, key):
         return False, 'Source window is unavailable'
 
 
-class AXISMELD_OT_stroke_paint_mode(bpy.types.Operator):
-    bl_idname = 'axismeld.stroke_paint_mode'
+class PAINT_OT_axismeld_stroke_paint_mode(bpy.types.Operator):
+    bl_idname = 'paint.axismeld_stroke_paint_mode'
     bl_label = 'Switch Grease Pencil Drawing Mode'
     bl_options = {'INTERNAL'}
 
@@ -120,7 +120,7 @@ class VIEW3D_PT_axismeld_stroke_paint(bpy.types.Panel):
         row.operator_context = 'EXEC_REGION_WIN'
         row.enabled = drawing or ready
         label = 'Return to Object Mode' if drawing else 'Enter Grease Pencil Draw Mode'
-        row.operator('axismeld.stroke_paint_mode', text=iface(label), translate=False).source = repr(source)
+        row.operator('paint.axismeld_stroke_paint_mode', text=iface(label), translate=False).source = repr(source)
         if not ready:
             layout.label(text=iface('Choose a visible, unlocked Grease Pencil layer'),
                          icon='INFO', translate=False)
@@ -149,4 +149,4 @@ def run(context, key):
     return {'FINISHED'} if 'INTERFACE' in result else result
 
 
-classes = (AXISMELD_OT_stroke_paint_mode, VIEW3D_PT_axismeld_stroke_paint)
+classes = (PAINT_OT_axismeld_stroke_paint_mode, VIEW3D_PT_axismeld_stroke_paint)

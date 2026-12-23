@@ -44,10 +44,10 @@ def _plan(context, obj, records, action):
             not layer.active_layer_collection.visible_get()):
         return None
     if action == 'DUPLICATE':
-        from .surface_copy import AXISMELD_OT_duplicate_surface_curves
+        from .surface_copy import CURVE_OT_axismeld_duplicate_surface_curves
         mode, u, v, _ = records[-1]
         if (not surface or mode not in {'ISO_U', 'ISO_V'} or not (0 <= u <= 1 and 0 <= v <= 1) or
-                not AXISMELD_OT_duplicate_surface_curves.poll(context)):
+                not CURVE_OT_axismeld_duplicate_surface_curves.poll(context)):
             return None
         return mode == 'ISO_V', v if mode == 'ISO_V' else u
 

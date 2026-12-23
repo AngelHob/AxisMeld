@@ -698,7 +698,7 @@ static wmOperatorStatus execute(bContext *C, wmOperator *op)
 
 }  // namespace texture_mesh
 
-void AXISMELD_OT_texture_mask_mesh(wmOperatorType *ot)
+void MESH_OT_axismeld_texture_mask_mesh(wmOperatorType *ot)
 {
   using namespace texture_mesh;
   static const EnumPropertyItem foreground[] = {
@@ -710,7 +710,7 @@ void AXISMELD_OT_texture_mask_mesh(wmOperatorType *ot)
       {0, nullptr, 0, nullptr, nullptr},
   };
   ot->name = "Texture to Geometry";
-  ot->idname = "AXISMELD_OT_texture_mask_mesh";
+  ot->idname = "MESH_OT_axismeld_texture_mask_mesh";
   ot->description = "Create a mesh from the foreground of a still image";
   ot->poll = ED_operator_objectmode_with_view3d_poll_msg;
   ot->exec = texture_mesh::execute;

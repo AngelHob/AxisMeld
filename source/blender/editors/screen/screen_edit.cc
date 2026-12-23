@@ -18,6 +18,7 @@
 #include "DNA_userdef_types.h"
 
 #include "BLI_listbase.hh"
+#include "BLI_math_base_c.hh"
 #include "BLI_rect.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_utildefines.hh"
@@ -1723,6 +1724,22 @@ static int screen_global_header_size()
   return int(ceilf(ED_area_headersize() / UI_SCALE_FAC));
 }
 
+static short screen_default_statusbar_size()
+{
+  return short(0.85f * screen_global_header_size());
+}
+
+rcti screen_factory_layout_rect(const wmWindow *win)
+{
+  /* The incoming screen must not inherit the old workspace's global bars. Use
+   * the factory dimensions before the new workspace's bars are applied. */
+  rcti rect;
+  WM_window_rect_calc(win, &rect);
+  rect.ymax -= round_fl_to_int(screen_global_header_size() * UI_SCALE_FAC) - 1;
+  rect.ymin += round_fl_to_int(screen_default_statusbar_size() * UI_SCALE_FAC) - 1;
+  return rect;
+}
+
 bool screen_maya_layout(const wmWindow *win)
 {
   return !win->parent && screen_dock_enabled(win);
@@ -1817,7 +1834,7 @@ static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)
 static void screen_global_statusbar_area_refresh(wmWindow *win, bScreen *screen)
 {
   const short size_min = 1;
-  const short size_max = screen_maya_layout(win) ? 36 : 0.85f * screen_global_header_size();
+  const short size_max = screen_maya_layout(win) ? 36 : screen_default_statusbar_size();
   const short size = (screen->flag & SCREEN_COLLAPSE_STATUSBAR) ? size_min : size_max;
   rcti rect;
 

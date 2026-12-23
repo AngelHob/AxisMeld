@@ -98,8 +98,8 @@ def publish_copy(op, context, name, prepare, *, copy_render_visibility=False):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_cv_hardness(bpy.types.Operator):
-    bl_idname = 'axismeld.cv_hardness'
+class CURVE_OT_axismeld_cv_hardness(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_cv_hardness'
     bl_label = 'Center CV Hardness on a Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -162,6 +162,6 @@ def _can_harden(context):
 
 COMMAND_POLLS = {
     'curve.cv_hardness': _can_harden,
-    'curve.cv_hardness.options': AXISMELD_OT_cv_hardness.poll,
+    'curve.cv_hardness.options': CURVE_OT_axismeld_cv_hardness.poll,
 }
-classes = (AXISMELD_OT_cv_hardness,)
+classes = (CURVE_OT_axismeld_cv_hardness,)

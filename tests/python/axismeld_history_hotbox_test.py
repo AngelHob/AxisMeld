@@ -63,7 +63,7 @@ class HistoryHotboxTest(unittest.TestCase):
             bindings['view.frame_all']={**bindings['view.frame_all'],'type':key}
             data=generate_keymaps([('3D View',{'space_type':'VIEW_3D','region_type':'WINDOW'},{'items':[]})],bindings)
             rows=[item for _name,_context,content in data for item in content['items']
-                  if item[0]=='axismeld.command' and item[2]['properties']==[('command','view.frame_all')]]
+                  if item[0]=='wm.axismeld_command' and item[2]['properties']==[('command','view.frame_all')]]
             self.assertEqual(len(rows),1)
             self.assertEqual(rows[0][1]['type'],key)
 
@@ -89,14 +89,14 @@ class HistoryHotboxTest(unittest.TestCase):
             self.assertEqual(adapter.run(context, command, invoke=False), {'FINISHED'})
             frame.assert_called_once_with('EXEC_DEFAULT', center=False)
             history.assert_called_once()
-            snapshot.assert_called_once_with(context, include_workflows=False)
+            snapshot.assert_called_once_with(context, include_workflows=False, direct_root='context.history')
             self.assertEqual(available.call_args_list, [call(context, command, invoke=True),
                                                         call(context, command, invoke=False)])
 
     def test_real_command_entry_rejects_repeat_and_preserves_rebound_trigger(self):
         path=ROOT/'scripts/startup/bl_operators/axismeld.py'
         tree=ast.parse(path.read_text(encoding='utf-8'))
-        cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='AXISMELD_OT_command')
+        cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='WM_OT_axismeld_command')
         invoke=next(n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name=='invoke')
         from axismeld import interaction_keys
         from axismeld.commands import VIEW_MODE_KEYS

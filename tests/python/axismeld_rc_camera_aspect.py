@@ -210,7 +210,7 @@ def suite():
         yield
     if phase == 'write':
         with viewport():
-            assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+            assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         for _ in range(24):
             yield
         with viewport():

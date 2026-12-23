@@ -101,8 +101,8 @@ def _create(operator, context, obj):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_subdiv_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.subdiv_copy'
+class MESH_OT_axismeld_subdiv_copy(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_subdiv_copy'
     bl_label = 'NURBS to Subdivision Cage Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -162,4 +162,4 @@ class AXISMELD_OT_subdiv_copy(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'surface.subdiv_copy': _allowed, 'surface.subdiv_copy.options': _allowed}
-classes = (AXISMELD_OT_subdiv_copy,)
+classes = (MESH_OT_axismeld_subdiv_copy,)

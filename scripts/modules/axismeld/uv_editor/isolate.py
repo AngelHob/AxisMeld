@@ -122,8 +122,8 @@ def _targets(context, meshes, token):
     return targets
 
 
-class AXISMELD_OT_uv_isolate_set(bpy.types.Operator):
-    bl_idname = 'axismeld.uv_isolate_set'
+class UV_OT_axismeld_uv_isolate_set(bpy.types.Operator):
+    bl_idname = 'uv.axismeld_uv_isolate_set'
     bl_label = 'Load Set'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'REGISTER', 'UNDO'}
@@ -161,7 +161,7 @@ def draw_sets(layout, context):
         layout.label(text=t(context, 'No component sets', '无可用组件集'), icon='INFO', translate=False)
     layout.operator_context = 'EXEC_REGION_WIN'
     for token, name, _kind in rows:
-        layout.operator(AXISMELD_OT_uv_isolate_set.bl_idname, text=name, icon='GROUP', translate=False).token = token
+        layout.operator(UV_OT_axismeld_uv_isolate_set.bl_idname, text=name, icon='GROUP', translate=False).token = token
 
 
 COMMANDS = dict.fromkeys(('isolate', 'add_isolate', 'remove_isolate', 'clear_isolate'), isolate)

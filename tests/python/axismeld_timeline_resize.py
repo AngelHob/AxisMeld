@@ -32,7 +32,7 @@ def suite():
                 if (Path(d) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(path))
     yield from settle()
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(12)
     timeline, = [a for a in win.screen.areas if a.ui_type == 'TIMELINE']
     original = (ctx.scene.frame_start, ctx.scene.frame_end, ctx.scene.frame_current)

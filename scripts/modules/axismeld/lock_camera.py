@@ -142,12 +142,12 @@ def run(context):
     source = snapshot(context)
     if not source:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.lock_camera('EXEC_DEFAULT', True, source=source)
+    return bpy.ops.view3d.axismeld_lock_camera('EXEC_DEFAULT', True, source=source)
 
 
-class AXISMELD_OT_lock_camera(bpy.types.Operator):
+class VIEW3D_OT_axismeld_lock_camera(bpy.types.Operator):
     """Lock or unlock all transform channels of the camera object in every view and scene that uses it. Animation, constraints and parent motion still apply."""
-    bl_idname = 'axismeld.lock_camera'
+    bl_idname = 'view3d.axismeld_lock_camera'
     bl_label = 'Lock Camera Transforms'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -186,4 +186,4 @@ class AXISMELD_OT_lock_camera(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_lock_camera,)
+classes = (VIEW3D_OT_axismeld_lock_camera,)

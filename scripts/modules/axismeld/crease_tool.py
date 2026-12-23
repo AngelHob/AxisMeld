@@ -43,7 +43,7 @@ def _tool_properties(context):
     tool = context.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
     if not tool or tool.idname != TOOL:
         raise ValueError
-    return tool.operator_properties('axismeld.crease_drag')
+    return tool.operator_properties('mesh.axismeld_crease_drag')
 
 
 def _settings(context, domain):
@@ -154,7 +154,7 @@ def draw_settings(context, layout):
     row.operator_context = 'INVOKE_DEFAULT'
     label = (_text(context, 'Vertex Crease…', '点折痕…') if domain == 'POINT' else
              _text(context, 'Edge Crease…', '边折痕…'))
-    op = row.operator('axismeld.crease_components', text=label, translate=False,
+    op = row.operator('mesh.axismeld_crease_components', text=label, translate=False,
                       icon='VERTEX_CREASE' if domain == 'POINT' else 'EDGE_CREASE')
     op.domain = domain
     op.from_tool = True
@@ -162,8 +162,8 @@ def draw_settings(context, layout):
         layout.label(text=_text(context, 'MMB drag · Weight 0–1', '中键拖动 · 权重 0–1'), translate=False)
 
 
-class AXISMELD_OT_crease_drag(bpy.types.Operator):
-    bl_idname = 'axismeld.crease_drag'
+class MESH_OT_axismeld_crease_drag(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_crease_drag'
     bl_label = 'Adjust Selected Creases'
     bl_options = {'INTERNAL'}
 
@@ -196,8 +196,8 @@ class AXISMELD_OT_crease_drag(bpy.types.Operator):
         return {'FINISHED'} if result & {'RUNNING_MODAL', 'FINISHED'} else {'CANCELLED'}
 
 
-class AXISMELD_OT_crease_components(bpy.types.Operator):
-    bl_idname = 'axismeld.crease_components'
+class MESH_OT_axismeld_crease_components(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_crease_components'
     bl_label = 'Selected Component Creases'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -279,4 +279,4 @@ class AXISMELD_OT_crease_components(bpy.types.Operator):
             return self._reject(context)
 
 
-classes = (AXISMELD_OT_crease_drag, AXISMELD_OT_crease_components)
+classes = (MESH_OT_axismeld_crease_drag, MESH_OT_axismeld_crease_components)

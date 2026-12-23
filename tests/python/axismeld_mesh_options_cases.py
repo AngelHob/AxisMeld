@@ -101,10 +101,10 @@ def edges():
         for order in (0, 3, 4):
             ids = inventory()
             if not order:
-                status = bpy.ops.axismeld.edges_to_curve('EXEC_DEFAULT', False)
+                status = bpy.ops.mesh.axismeld_edges_to_curve('EXEC_DEFAULT', False)
             else:
                 op = SimpleNamespace(show_options=True, nurbs=True, order=order, report=print)
-                status = edges_to_curve.AXISMELD_OT_edges_to_curve._apply(op, C, edges_to_curve._capture(C))
+                status = edges_to_curve.MESH_OT_axismeld_edges_to_curve._apply(op, C, edges_to_curve._capture(C))
             require(edit_state(obj) == original, 'Curve extraction changed source')
             if order == 4:
                 require(status == {'CANCELLED'} and inventory() == ids, 'Short NURBS path partially published')
@@ -131,7 +131,7 @@ def edges():
         pairs.add((3, 4))
     with fixture(verts, faces, 'EDGE', chosen) as obj:
         before = inventory(), edit_state(obj)
-        require(bpy.ops.axismeld.edges_to_curve('EXEC_DEFAULT', False) == {'CANCELLED'} and
+        require(bpy.ops.mesh.axismeld_edges_to_curve('EXEC_DEFAULT', False) == {'CANCELLED'} and
                 (inventory(), edit_state(obj)) == before, 'Fork accepted or source changed')
     return 'edges_to_curve EXEC + NURBS _apply'
 
@@ -180,7 +180,7 @@ def preview():
 def hole():
     outer = [(-2, -2, 0), (2, -2, 0), (2, 2, 0), (-2, 2, 0)]
     inner = [(-1, -1, 2), (1, -1, 2), (1, 1, 2), (-1, 1, 2)]
-    cls = make_hole_copy.AXISMELD_OT_m3_make_hole_copy
+    cls = make_hole_copy.MESH_OT_axismeld_m3_make_hole_copy
     for tilted in (False, True):
         if tilted:
             inner[1:3] = [(1, -1, 3), (1, 1, 3)]

@@ -106,11 +106,11 @@ def _invoke(command, source, stamp):
     key = _action(command)
     options = command.endswith('.options')
     if key == 'preview':
-        return bpy.ops.axismeld.uv_preview('EXEC_DEFAULT', False, source=source, stamp=stamp)
+        return bpy.ops.uv.axismeld_uv_preview('EXEC_DEFAULT', False, source=source, stamp=stamp)
     if not options and key in viewport.surface.TOOLS:
-        return bpy.ops.axismeld.uv_surface('INVOKE_DEFAULT', True, action=key, source=source, stamp=stamp)
+        return bpy.ops.uv.axismeld_uv_surface('INVOKE_DEFAULT', True, action=key, source=source, stamp=stamp)
     # In particular, unmap must reach the native confirmation, never execute directly.
-    return bpy.ops.axismeld.uv_viewport('INVOKE_DEFAULT', not options, action=key, source=source,
+    return bpy.ops.uv.axismeld_uv_viewport('INVOKE_DEFAULT', not options, action=key, source=source,
                                         stamp=stamp, options_only=options)
 
 

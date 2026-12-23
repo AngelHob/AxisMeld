@@ -11,8 +11,8 @@ assert bpy.app.background and not bpy.data.filepath
 base=Path(os.environ['AXM_TMP_TEST'])
 folder=Path(tempfile.mkdtemp(prefix='中文 ; (操作) ',dir=base))
 print('TEST_FOLDER',str(folder),flush=True)
-export=bpy.ops.axismeld.export_maya
-imp=bpy.ops.axismeld.import_maya
+export=bpy.ops.export_scene.axismeld_export_maya
+imp=bpy.ops.import_scene.axismeld_import_maya
 assert export.poll() and imp.poll()
 from bl_ui import space_axismeld_exchange as module
 module.unregister_props()

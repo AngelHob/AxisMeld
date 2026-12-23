@@ -498,7 +498,7 @@ def color_checks():
     image.pixels[:] = [.18, .125, .5, .625] * 8
     data = tuple(image.pixels)
     space.image = image
-    op = bpy.ops.axismeld.uv_colors
+    op = bpy.ops.uv.axismeld_uv_colors
     assert op.poll()
     assert op(exposure=1., gamma=1.) == DONE
     assert abs(space.image.pixels[0] - .36) < .0001 and space.image.pixels[3] == .625
@@ -692,11 +692,11 @@ def tool(key, value=0, expected=DONE):
         owner, method = name.split('.')
         op = getattr(getattr(bpy.ops, owner), method)
     elif key in sets.ACTIONS:
-        op = bpy.ops.axismeld.uv_sets
+        op = bpy.ops.uv.axismeld_uv_sets
         options = {'action': key, 'value': value}
     else:
         assert key in actions.VIEWS or key in actions.COMMANDS
-        op = bpy.ops.axismeld.uv_view if key in actions.VIEWS else bpy.ops.axismeld.uv_command
+        op = bpy.ops.uv.axismeld_uv_view if key in actions.VIEWS else bpy.ops.uv.axismeld_uv_command
         options = {'action': key, 'value': value}
     assert op.poll(), key
     result = op('EXEC_REGION_WIN', **options)
@@ -818,9 +818,9 @@ def selection_checks(base):
     m = edit_maps(C)[0]
     m.select(faces=m.faces[:2])
     tool('isolate')
-    assert bpy.ops.axismeld.uv_isolate_set(token='expired') == {'CANCELLED'}
+    assert bpy.ops.uv.axismeld_uv_isolate_set(token='expired') == {'CANCELLED'}
     assert [f.index for f in edit_maps(C)[0].faces] == [0, 1]
-    assert bpy.ops.axismeld.uv_isolate_set(token=token) == DONE
+    assert bpy.ops.uv.axismeld_uv_isolate_set(token=token) == DONE
     assert [f.index for f in edit_maps(C)[0].faces] == [2]
     tool('clear_isolate')
     assert shell_count() == 2
@@ -1330,22 +1330,22 @@ def contexts(obj):
     for layer in reversed(list(other.data.uv_layers)):
         other.data.uv_layers.remove(layer)
     assert bpy.ops.object.mode_set(mode='EDIT') == DONE
-    assert not bpy.ops.axismeld.uv_pack_pixels.poll() and uv_editor.unavailable(C)
+    assert not bpy.ops.uv.axismeld_uv_pack_pixels.poll() and uv_editor.unavailable(C)
     assert bpy.ops.object.mode_set(mode='OBJECT') == DONE
     assert maps(obj) == first and not other.data.uv_layers
     obj.select_set(False)
     C.view_layer.objects.active = other
     assert bpy.ops.object.mode_set(mode='EDIT') == DONE
-    assert uv_editor.unavailable(C) and not bpy.ops.axismeld.uv_pack_pixels.poll()
+    assert uv_editor.unavailable(C) and not bpy.ops.uv.axismeld_uv_pack_pixels.poll()
     assert bpy.ops.mesh.uv_texture_add() == DONE
-    assert len(other.data.uv_layers) == 1 and bpy.ops.axismeld.uv_pack_pixels.poll()
+    assert len(other.data.uv_layers) == 1 and bpy.ops.uv.axismeld_uv_pack_pixels.poll()
     panel = ui.toolkit.IMAGE_PT_axismeld_uv_tools
     C.preferences.view.use_axismeld_blender_ui = True
-    assert not panel.poll(C) and not bpy.ops.axismeld.uv_pack_pixels.poll()
+    assert not panel.poll(C) and not bpy.ops.uv.axismeld_uv_pack_pixels.poll()
     C.preferences.view.use_axismeld_blender_ui = False
-    assert panel.poll(C) and bpy.ops.axismeld.uv_pack_pixels.poll()
+    assert panel.poll(C) and bpy.ops.uv.axismeld_uv_pack_pixels.poll()
     C.space_data.mode = 'VIEW'
-    assert not panel.poll(C) and not bpy.ops.axismeld.uv_pack_pixels.poll()
+    assert not panel.poll(C) and not bpy.ops.uv.axismeld_uv_pack_pixels.poll()
     REPORT.update(multiObject=True, emptyMap=True, compatibility=True)
 
 
@@ -1417,7 +1417,7 @@ def object_sets(obj):
     tool('move_set_down')
     assert evaluated() == (.25, .125) and target.modifiers[0].layers_uv_select_src == 'Game UV'
     tool('remove_set', expected={'CANCELLED'})
-    assert bpy.ops.axismeld.uv_sets(action='rename_set', set_name='Moved') == {'CANCELLED'}
+    assert bpy.ops.uv.axismeld_uv_sets(action='rename_set', set_name='Moved') == {'CANCELLED'}
     tool('move_set_up')
     obj.data.uv_layers.active.uv[0].vector = original
     obj.data.update()
@@ -1460,7 +1460,7 @@ def object_sets(obj):
     assert C.space_data.image == image_node.image and obj.data.uv_layers.active.name == 'Game UV'
     tool('show_link', 0)
     assert obj.data.uv_layers.active.name == 'Baked'
-    op = bpy.ops.axismeld.uv_link_texture
+    op = bpy.ops.uv.axismeld_uv_link_texture
     args = dict(owner=C.active_object.session_uid, image=image_node.image.session_uid,
                 node=image_node.name, material=material.session_uid)
     assert op(layer='Game UV', **args) == {'CANCELLED'}
@@ -1518,7 +1518,7 @@ def warp_checks():
     original = [image.pixels[i:i + 4] for i in range(0, 32, 4)]
     args = dict(source=image.name, output='Test warp', from_set='Before', to_set='After',
                 width=4, height=2, padding=0)
-    op = bpy.ops.axismeld.uv_warp
+    op = bpy.ops.uv.axismeld_uv_warp
     assert op(**args) == DONE
     result = C.space_data.image
     assert result.packed_file and result != image and not result.filepath and tuple(result.size) == (4, 2)
@@ -1589,7 +1589,7 @@ def batch_set_checks():
         tool('move_set_up')
         assert sets._roles(data) == roles and layers.keys() == names
         assert [sets._copy(data, i) for i in range(2)] == copies
-        op = bpy.ops.axismeld.uv_sets
+        op = bpy.ops.uv.axismeld_uv_sets
         assert op(action='duplicate_set', set_name='复制') == DONE
         assert sets._copy(data, len(layers) - 1) == copies[0]
         assert op(action='rename_set', set_name='Baked') == {'CANCELLED'}
@@ -1618,7 +1618,7 @@ def viewport_checks():
     def execute(key, **options):
         args = dict(action=key, source=menubar_runtime.source_token(C), stamp=viewport._stamp(C))
         args.update(options)
-        return bpy.ops.axismeld.uv_viewport('EXEC_DEFAULT', **args)
+        return bpy.ops.uv.axismeld_uv_viewport('EXEC_DEFAULT', **args)
 
     nodes = menubar_ui._menu_nodes(C, 'modeling.uv')
     disabled = {n['id'].removeprefix('maya.modeling.uv.') for n in nodes if n['kind'] == 'disabled'}
@@ -1675,7 +1675,7 @@ def viewport_checks():
     for layer in reversed(list(obj.data.uv_layers)):
         obj.data.uv_layers.remove(layer)
     assert viewport.ready(C, 'map_list')
-    assert bpy.ops.axismeld.uv_sets(action='remove_set') == {'CANCELLED'}
+    assert bpy.ops.uv.axismeld_uv_sets(action='remove_set') == {'CANCELLED'}
     REPORT.update(viewportRows=len(disabled), staleRejected=True, meshSelection=True)
 
 
@@ -1999,7 +1999,7 @@ def create():
         assert not panel.poll(C)
         C.workspace['axismeld_maya_layout'] = 1
         assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
-        assert panel.poll(C) and not bpy.ops.axismeld.uv_pack_pixels.poll()
+        assert panel.poll(C) and not bpy.ops.uv.axismeld_uv_pack_pixels.poll()
         obj = fixture()
         for name in ('Body', 'Trim'):
             obj.data.materials.append(bpy.data.materials.new(name))
@@ -2017,7 +2017,7 @@ def create():
         C.tool_settings.mesh_select_mode = previous
         assert bpy.ops.mesh.select_all(action='SELECT') == DONE
         REPORT['materialSlots'] = True
-        assert bpy.ops.axismeld.uv_pack_pixels.poll()
+        assert bpy.ops.uv.axismeld_uv_pack_pixels.poll()
         base, baked = coords(), coords('Baked')
         for test in (route_checks, menu_edit_checks, material_checks, filter_checks, native_toolkit_checks,
                      cut_and_sew, unwrap_and_align, selection_checks, conversion_checks, selection_modes,
@@ -2047,7 +2047,7 @@ def create():
         assert len(image_view._previews) == 1 and preview.is_runtime_data and not preview.is_dirty
         assert tuple(preview.size) == (8, 4) and tuple(preview.display_aspect) == (4., 8.)
         assert .21 < preview.pixels[0] < .3
-        assert bpy.ops.axismeld.uv_colors(exposure=-1.) == DONE
+        assert bpy.ops.uv.axismeld_uv_colors(exposure=-1.) == DONE
         preview = C.space_data.image
         assert preview.is_float and .02 < preview.pixels[0] < .03
         assert tuple(preview.display_aspect) == (4., 8.)
@@ -2164,7 +2164,7 @@ def stroke(window, target, key, start, end, *, cancel=False, shift=False):
         view = C.region.view2d
         p = view.view_to_region(*start, clip=False)
         q = view.view_to_region(*end, clip=False)
-        assert bpy.ops.axismeld.uv_stroke('INVOKE_REGION_WIN', action=key) == {'RUNNING_MODAL'}
+        assert bpy.ops.uv.axismeld_uv_stroke('INVOKE_REGION_WIN', action=key) == {'RUNNING_MODAL'}
 
     def event(kind, state, pos):
         window.event_simulate(type=kind, value=state, x=pos[0], y=pos[1], shift=shift)
@@ -2334,12 +2334,12 @@ def display_checks(window, target, side, screenshot):
         space.image = None
         bpy.data.images.remove(image)
         tool('active_set', 1)
-        assert bpy.ops.axismeld.uv_sets('INVOKE_REGION_WIN', action='remove_set') == {'RUNNING_MODAL'}
+        assert bpy.ops.uv.axismeld_uv_sets('INVOKE_REGION_WIN', action='remove_set') == {'RUNNING_MODAL'}
     yield from wait(4)
     yield from send(window, 400, 420, 'ESC')
     with editor(window, target):
         assert len(C.edit_object.data.uv_layers) == 2
-        assert bpy.ops.axismeld.uv_sets('EXEC_REGION_WIN', action='remove_set', stamp='old-layer') == {'CANCELLED'}
+        assert bpy.ops.uv.axismeld_uv_sets('EXEC_REGION_WIN', action='remove_set', stamp='old-layer') == {'CANCELLED'}
         assert len(C.edit_object.data.uv_layers) == 2
         tool('active_set', 0)
         path = WORK / 'snapshot.svg'
@@ -2347,7 +2347,7 @@ def display_checks(window, target, side, screenshot):
         assert '<svg' in path.read_text(encoding='utf8')
         for fmt in ('tga', 'png', 'tif'):
             path = WORK / ('layout.' + fmt)
-            assert bpy.ops.axismeld.uv_snapshot('EXEC_REGION_WIN', filepath=str(path), format=fmt, width=128, height=64,
+            assert bpy.ops.uv.axismeld_uv_snapshot('EXEC_REGION_WIN', filepath=str(path), format=fmt, width=128, height=64,
                                                 smooth=fmt != 'png', custom=True, u=(0., .5), v=(0., .5),
                                                 color=(1., .25, .125)) == DONE
             assert path.is_file()
@@ -2405,7 +2405,7 @@ def click():
     view = max((a for a in main.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
     with editor(main, view):
         assert not ui.toolkit.IMAGE_PT_axismeld_uv_tools.poll(C)
-        assert bpy.ops.axismeld.open_editor(editor='UV') == DONE
+        assert bpy.ops.screen.axismeld_open_editor(editor='UV') == DONE
     yield from wait()
     window = next(w for w in C.window_manager.windows if w.parent == main)
     target = window.screen.areas[0]
@@ -2461,7 +2461,7 @@ def click():
     yield from send(window, x, y, 'RET')
     with editor(window, target):
         packed = coords()
-        assert C.window_manager.operators[-1].bl_idname == 'AXISMELD_OT_uv_pack_pixels'
+        assert C.window_manager.operators[-1].bl_idname == 'UV_OT_axismeld_uv_pack_pixels'
         assert packed != before and abs(gap(packed, 2048) - 8) < .02
         assert bpy.ops.ed.undo() == DONE
     yield from wait()
@@ -2497,7 +2497,7 @@ def manage():
     main = next(w for w in C.window_manager.windows if not w.parent)
     view = max((a for a in main.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
     with editor(main, view):
-        assert bpy.ops.axismeld.open_editor(editor='UV') == DONE
+        assert bpy.ops.screen.axismeld_open_editor(editor='UV') == DONE
     yield from wait(12)
     window = next(w for w in C.window_manager.windows if w.parent == main)
     area = window.screen.areas[0]
@@ -2834,7 +2834,7 @@ def key_checks():
     view = max((a for a in main.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
     with editor(main, view):
         assert not shortcuts.enabled(C)
-        assert bpy.ops.axismeld.open_editor(editor='UV') == DONE
+        assert bpy.ops.screen.axismeld_open_editor(editor='UV') == DONE
     yield from wait(18)
     win = next(w for w in C.window_manager.windows if w.parent == main)
     area = win.screen.areas[0]
@@ -2890,7 +2890,7 @@ def key_checks():
         entries = {key for key, *_ in search._entries(None, C)}
         assert len(entries) > 100 and {'rectangularize', 'warp_image', 'image_range',
                                       'share_instances', 'unfold'} <= entries
-        assert bpy.ops.axismeld.uv_find('EXEC_REGION_WIN', command='edge') == DONE
+        assert bpy.ops.uv.axismeld_uv_find('EXEC_REGION_WIN', command='edge') == DONE
         assert buttons.active_mask(C.tool_settings) == 'edge'
         tool('uv')
         REPORT['searchCommands'] = len(entries)
@@ -3345,7 +3345,7 @@ def tools_checks():
     main = next(w for w in C.window_manager.windows if not w.parent)
     view = max((a for a in main.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
     with editor(main, view):
-        assert bpy.ops.axismeld.open_editor(editor='UV') == DONE
+        assert bpy.ops.screen.axismeld_open_editor(editor='UV') == DONE
     yield from wait(12)
     window = next(w for w in C.window_manager.windows if w.parent == main)
     area = window.screen.areas[0]
@@ -3414,7 +3414,7 @@ def tools_checks():
     with editor(window, area):
         for field in ('density', 'move_step', 'angle', 'scale'):
             old = getattr(fields, field)
-            preset = bpy.ops.axismeld.uv_preset
+            preset = bpy.ops.uv.axismeld_uv_preset
             args = dict(field=field, number=2.0)
             assert preset(operation='ADD', **args) == DONE
             assert preset(operation='ADD', **args) == {'CANCELLED'}
@@ -3442,12 +3442,12 @@ def tools_checks():
         from axismeld.uv_editor import shelf
         assert shelf.items(C) == [('normalize', 0)] and coords() == base
         assert shelf.update(C, 'split', 0) == DONE
-        assert bpy.ops.axismeld.uv_shelf(action='normalize', operation='DIVIDER') == DONE
+        assert bpy.ops.uv.axismeld_uv_shelf(action='normalize', operation='DIVIDER') == DONE
         assert shelf.items(C) == [('normalize', 0), None, ('split', 0)]
         assert shelf.update(C, 'mat_assign', 3) == {'CANCELLED'}
         assert shelf.update(C, 'activate_sets', 1) == {'CANCELLED'}
-        assert bpy.ops.axismeld.uv_shelf(action='normalize', operation='DIVIDER') == DONE
-        assert bpy.ops.axismeld.uv_shelf(action='split', operation='LEFT') == DONE
+        assert bpy.ops.uv.axismeld_uv_shelf(action='normalize', operation='DIVIDER') == DONE
+        assert bpy.ops.uv.axismeld_uv_shelf(action='split', operation='LEFT') == DONE
         assert shelf.items(C) == [('split', 0), ('normalize', 0)]
     yield from wait(6)
     capture('custom-shelf')
@@ -3509,7 +3509,7 @@ def tools_checks():
         select(edge=True)
         bent = base[:5] + [(.47, .11)] + base[6:]
         reset(bent)
-        assert bpy.ops.axismeld.uv_stroke('INVOKE_REGION_WIN', action='symmetrize') == DONE
+        assert bpy.ops.uv.axismeld_uv_stroke('INVOKE_REGION_WIN', action='symmetrize') == DONE
         assert math.dist(coords()[5], base[5]) < .00001
         reset(bent)
         fields.brush_strength = 1
@@ -3578,11 +3578,11 @@ def tools_checks():
         assert selected() == [4, 0, 4]
         pictures = len(bpy.data.images)
     for dialog, op, args in (
-            ('color-preview', bpy.ops.axismeld.uv_colors, {}),
-            ('warp', bpy.ops.axismeld.uv_warp, {}),
-            ('texture-link', bpy.ops.axismeld.uv_link_texture, links),
-            ('display-options', bpy.ops.axismeld.uv_options, {'action': 'shade'}),
-            ('uv-unfold', bpy.ops.axismeld.uv_options, {'action': 'unfold'})):
+            ('color-preview', bpy.ops.uv.axismeld_uv_colors, {}),
+            ('warp', bpy.ops.uv.axismeld_uv_warp, {}),
+            ('texture-link', bpy.ops.uv.axismeld_uv_link_texture, links),
+            ('display-options', bpy.ops.uv.axismeld_uv_options, {'action': 'shade'}),
+            ('uv-unfold', bpy.ops.uv.axismeld_uv_options, {'action': 'unfold'})):
         with editor(window, area):
             assert op('INVOKE_REGION_WIN', **args) == {'RUNNING_MODAL'}, dialog
         yield from wait(5)
@@ -3623,7 +3623,7 @@ def tools_checks():
         tool('wire')
         tool('stats')
         REPORT['objectOverlay'] = True
-        assert bpy.ops.axismeld.uv_options('INVOKE_REGION_WIN', action='checker') == {'RUNNING_MODAL'}
+        assert bpy.ops.uv.axismeld_uv_options('INVOKE_REGION_WIN', action='checker') == {'RUNNING_MODAL'}
     yield from wait()
     capture('object-preview-settings')
     yield from send(window, 440, 385, 'ESC')

@@ -38,12 +38,22 @@ SHELF_TOOL_ICONS = {
 
 CAD_PAGES = {'Curves': 'DEFAULT_CURVES', 'Surfaces': 'DEFAULT_SURFACES'}
 
+# Reuse the same menu rows in both Object and Edit modes.
+SOFTEN = '#maya.modeling.mesh_display.soften_edge'
+HARDEN = '#maya.modeling.mesh_display.harden_edge'
+BY_ANGLE = '#maya.modeling.mesh_display.soften_harden_edges'
+SHELF_COMMAND_ICONS = {
+    SOFTEN: 'NORMALS_VERTEX',
+    HARDEN: 'NORMALS_FACE',
+    BY_ANGLE: 'NORMALS_VERTEX_FACE',
+}
+
 SHELVES = {
     10: ('Curves', '曲线', 'bezier bezier_circle nurbs nurbs_circle'),
     20: ('Surfaces', '曲面', 'surface surface_sphere surface_cylinder'),
     30: ('Poly Modeling', '多边形建模', 'sphere cube cylinder cone torus plane circle ico grid | text | '
          'extrude_region inset_faces bevel loop_cut knife poly_build edge_slide vertex_slide spin bisect | '
-         'measure annotate'),
+         f'{SOFTEN} {HARDEN} {BY_ANGLE} | measure annotate'),
 }
 
 PRIMITIVES = {

@@ -276,8 +276,8 @@ def direct_catalog(root, companion, *, include_empty_rmb=False):
     menus = []
     for group in _DEFAULT_CATALOG:
         children = []
-        if group['id'] == companion:
-            children = deepcopy(group['children'])
+        if group['id'] == companion or (isinstance(companion, tuple) and group['id'] in companion):
+            children = [_copy_template(child) for child in group['children']]
         elif group['id'] == 'center':
             views = next(i for i in group['children'] if i['id'] == 'views')
             children = [dict(views, children=[])]

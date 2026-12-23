@@ -55,7 +55,7 @@ static constexpr KeyMarkItem tangent_actions[] = {
 static wmOperatorStatus key_mark_call(bContext *C, const std::string &action, const std::string &origin)
 {
   const bool request = action == "POST" || action == "TAP" || action == "COPY";
-  const char *id = request ? "AXISMELD_OT_key_mark_request" : "AXISMELD_OT_key_mark_apply";
+  const char *id = request ? "ANIM_OT_axismeld_key_mark_request" : "ANIM_OT_axismeld_key_mark_apply";
   wmOperatorType *type = WM_operatortype_find(id, true);
   if (!type || origin.empty() || !key_mark_poll(C)) {
     return OPERATOR_CANCELLED;

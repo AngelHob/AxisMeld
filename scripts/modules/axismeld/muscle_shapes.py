@@ -221,8 +221,8 @@ def _shapes(ctx, op, base, targets, cage, drive, start, end):
         raise
 
 
-class AXISMELD_OT_muscle_shapes(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_shapes'
+class OBJECT_OT_axismeld_muscle_shapes(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_shapes'
     bl_label = 'Two-End Muscle Shapes'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -325,8 +325,8 @@ class AXISMELD_OT_muscle_shapes(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_shapes('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_shapes('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_muscle_shapes,)
+classes = (OBJECT_OT_axismeld_muscle_shapes,)

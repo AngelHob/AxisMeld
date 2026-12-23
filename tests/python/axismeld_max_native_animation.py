@@ -99,7 +99,7 @@ def check_scene():
     source = folder / SCENE
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    assert bpy.ops.axismeld.import_max(filepath=str(source), trusted=True) == {'FINISHED'}
+    assert bpy.ops.import_scene.axismeld_import_max(filepath=str(source), trusted=True) == {'FINISHED'}
     assert hashlib.sha256(source.read_bytes()).hexdigest() == digest
     scene = bpy.context.scene
     assert scene.render.fps / scene.render.fps_base == FPS

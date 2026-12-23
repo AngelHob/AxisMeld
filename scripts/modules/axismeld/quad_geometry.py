@@ -17,7 +17,6 @@ import math
 import bmesh
 from mathutils import Vector
 
-CORNER_ANGLE = math.radians(135.0)  # border verts sharper than this are pinned while relaxing
 
 
 def is_open(v):
@@ -310,21 +309,4 @@ def delete_element(bm, kind, elem):
 
 def relax_targets(weights, strength, positions=None):
     """Laplacian smoothing of verts in `weights` ({vert: 0..1}); border verts slide along the border."""
-    new = {}
-    positions = positions or {}
-    for v, w in weights.items():
-        if (not v.link_edges or v.hide or any(e.hide for e in v.link_edges) or
-                any(f.hide for f in v.link_faces)):
-            continue
-        if v.is_boundary or v.is_wire:
-            nbrs = [e.other_vert(v) for e in v.link_edges if e.is_boundary or e.is_wire]
-            if len(nbrs) != 2:
-                continue
-            a, b = nbrs[0].co - v.co, nbrs[1].co - v.co
-            if a.length < 1e-12 or b.length < 1e-12 or a.angle(b) < CORNER_ANGLE:
-                continue
-        else:
-            nbrs = [e.other_vert(v) for e in v.link_edges]
-        avg = sum((positions.get(n, n.co) for n in nbrs), Vector()) / len(nbrs)
-        new[v] = positions.get(v, v.co).lerp(avg, min(1.0, w * strength))
-    return new
+    return bmesh.axismeld_quad_relax(weights, strength, positions or {})

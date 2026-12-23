@@ -68,8 +68,8 @@ def _strip(context):
     return obj.session_uid, obj.data.session_uid, snapshot
 
 
-class AXISMELD_OT_connect_edges(bpy.types.Operator):
-    bl_idname = 'axismeld.connect_edges'
+class MESH_OT_axismeld_connect_edges(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_connect_edges'
     bl_label = 'Connect Selected Edges'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -99,4 +99,4 @@ class AXISMELD_OT_connect_edges(bpy.types.Operator):
                                       ngon=True, smoothness=0.0, fractal=0.0)
 
 
-classes = (AXISMELD_OT_connect_edges, *connect_tool.classes)
+classes = (MESH_OT_axismeld_connect_edges, *connect_tool.classes)

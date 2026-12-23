@@ -12,7 +12,7 @@ import traceback
 
 SCRIPT = Path(__file__).resolve()
 TOOLS = {'w': 'builtin.move', 'e': 'builtin.rotate', 'r': 'builtin.scale', 'q': 'builtin.select_box'}
-DRAG = 'AXISMELD_OT_shift_drag'
+DRAG = 'TRANSFORM_OT_axismeld_shift_drag'
 GESTURE = 'initial press preview cancel second-press second-preview commit undo redo'
 STAGES = {k: GESTURE for k in ('w', 'e', 'r', 'edge', 'plane', 'center')}
 STAGES.update(extrude=GESTURE.replace('initial', 'initial click'),
@@ -102,20 +102,20 @@ def handle(tool):
     scale = C.preferences.system.ui_scale
     if case == 'center':
         yield from move(C.region.x+x, C.region.y+y)
-        assert bpy.ops.axismeld.shift_drag.poll() and not bpy.ops.axismeld.axis_select.poll()
+        assert bpy.ops.transform.axismeld_shift_drag.poll() and not bpy.ops.transform.axismeld_axis_select.poll()
         return
     if case == 'plane':
         # Scan the projected XY diagonal from outside, away from the center disk.
         for radius in range(80, 17, -3):
             offset = radius * scale
             yield from move(C.region.x+x+offset, C.region.y+y+offset*math.cos(TILT), delay=2)
-            if bpy.ops.axismeld.shift_drag.poll() and not bpy.ops.axismeld.axis_select.poll():
+            if bpy.ops.transform.axismeld_shift_drag.poll() and not bpy.ops.transform.axismeld_axis_select.poll():
                 return
         raise AssertionError(('no XY plane handle', pos))
     for radius in range(21, 162, 3):
         offset = radius*scale*(.707107 if tool == 'e' else 1)
         yield from move(C.region.x+x+offset, C.region.y+y+(offset if tool == 'e' else 0))
-        if bpy.ops.axismeld.axis_select.poll():
+        if bpy.ops.transform.axismeld_axis_select.poll():
             return
     raise AssertionError((tool, 'no live axis', pos))
 
@@ -225,7 +225,7 @@ def shift(tool):
     for cancel in ([False] if case == 'flat' else [True, False]):
         prefix = '' if cancel or case == 'flat' else 'second-'
         yield from handle(tool)
-        assert bpy.ops.axismeld.shift_drag.poll()
+        assert bpy.ops.transform.axismeld_shift_drag.poll()
         x, y = pos
         event('LEFT_SHIFT', shift=True)
         yield from panel.settle(2)
@@ -262,11 +262,11 @@ def tweak():
     event('ACCENT_GRAVE')
     yield from panel.settle()
     yield from move(x+1, y)
-    assert record('held', shot=True) == visible and not bpy.ops.axismeld.axis_select.poll()
+    assert record('held', shot=True) == visible and not bpy.ops.transform.axismeld_axis_select.poll()
     event('ACCENT_GRAVE', 'RELEASE')
     yield from panel.settle()
     yield from move(x, y)
-    assert record('restored') == visible and bpy.ops.axismeld.axis_select.poll()
+    assert record('restored') == visible and bpy.ops.transform.axismeld_axis_select.poll()
     yield from tap('Q')
     assert current() == TOOLS['q']
     assert bpy.ops.ed.undo_push(message='Temporary move') == {'FINISHED'}
@@ -344,12 +344,12 @@ def disabled():
             yield from tap('W')
         assert current() == TOOLS['w']
         yield from handle('w')
-        assert bpy.ops.axismeld.shift_drag.poll()
+        assert bpy.ops.transform.axismeld_shift_drag.poll()
         before = record(mode + '-before')
         assert gestures.run(C, command) == {'FINISHED'}
         yield from panel.settle()
         yield from handle('w')
-        assert not bpy.ops.axismeld.shift_drag.poll()
+        assert not bpy.ops.transform.axismeld_shift_drag.poll()
         x, y = pos
         event('LEFT_SHIFT', shift=True)
         event('LEFTMOUSE', shift=True)
@@ -415,7 +415,7 @@ def surface_input(obj):
     x, y = center[0] + 130, center[1]
     yield from move(x, y)
     yield from tap('W')
-    assert current() == TOOLS['w'] and bpy.ops.axismeld.axis_drag.poll()
+    assert current() == TOOLS['w'] and bpy.ops.transform.axismeld_axis_drag.poll()
     event('MIDDLEMOUSE')
     yield from panel.settle(8)
     previous = (0, 0, 1)
@@ -425,7 +425,7 @@ def surface_input(obj):
         elif index == 2:
             yield from tap('X', shift=True)
         yield from move(x + 13 + 10 * index, y + 23 + 12 * index, delay=6)
-        record(stage, 'AXISMELD_OT_move_surface_slide', shot=True)
+        record(stage, 'TRANSFORM_OT_axismeld_move_surface_slide', shot=True)
         current_pt, = [point(v.co) for v in bmesh.from_edit_mesh(obj.data).verts if v.select]
         assert all(current_pt[i] > previous[i] + .01 for i in (0, 1)) and current_pt[2] == 1
         previous = current_pt

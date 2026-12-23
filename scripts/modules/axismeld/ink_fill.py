@@ -241,8 +241,8 @@ def _connect(ctx, obj, cage, strength):
         raise
 
 
-class AXISMELD_OT_ink_fill(bpy.types.Operator):
-    bl_idname = 'axismeld.ink_fill'
+class GREASE_PENCIL_OT_axismeld_ink_fill(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_ink_fill'
     bl_label = 'Grease Pencil Interior Grid Attraction'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -321,9 +321,9 @@ def run(context, command, *, cache=None):
     def open_dialog(ctx, _token):
         if target(ctx, command) != stamp:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.ink_fill('INVOKE_DEFAULT')
+        return bpy.ops.grease_pencil.axismeld_ink_fill('INVOKE_DEFAULT')
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
 
-classes = (AXISMELD_OT_ink_fill,)
+classes = (GREASE_PENCIL_OT_axismeld_ink_fill,)

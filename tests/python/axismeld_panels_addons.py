@@ -110,13 +110,13 @@ def objects(rig, *, creating):
     if creating:
         activate(rig)
         users = rig.users
-        done(bpy.ops.axismeld.quick_set(action='CREATE', name='角色', source=menubar_runtime.source_token(C)))
+        done(bpy.ops.object.axismeld_quick_set(action='CREATE', name='角色', source=menubar_runtime.source_token(C)))
         rig.name = 'Actor 01'
         assert users == rig.users
     activate(bpy.data.objects['Cube'])
     token, label, names = qs.rows(C.scene)[0]
     assert label == '角色' and len(names) == 1 and names[0] != rig.name
-    done(bpy.ops.axismeld.quick_set(action='SELECT', token=token, source=menubar_runtime.source_token(C)))
+    done(bpy.ops.object.axismeld_quick_set(action='SELECT', token=token, source=menubar_runtime.source_token(C)))
     assert C.active_object == rig and C.selected_objects == [rig]
     done(bpy.ops.object.mode_set(mode='POSE'))
     if creating:
@@ -132,7 +132,7 @@ def objects(rig, *, creating):
     done(bpy.ops.pose.selection_set_select(selection_set_index=idx))
     rig.data.bones.active = rig.pose.bones[HANDS[0]].bone
     assert {b.name for b in C.selected_pose_bones_from_active_object} == set(HANDS)
-    assert not bpy.ops.axismeld.quick_set.poll()
+    assert not bpy.ops.object.axismeld_quick_set.poll()
     assert qs.rows(C.scene) == [[token, label, names]]
     print('ADDON_CASE independent-object-and-pose-sets', flush=True)
 

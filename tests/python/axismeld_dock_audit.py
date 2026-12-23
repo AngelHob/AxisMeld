@@ -43,7 +43,7 @@ def boundary(rows, data, result, hashes, size):
     assert [r['case'] for r in rows] == list(BOUNDARY)
     assert set(result['routes']) == set(BOUNDARY)
     check_commands(data, [action('DUPLICATE'), action('ALIGN_LEFT'), ('', 'Finished')])
-    lock = 'Finished bpy.ops.axismeld.layout_lock()'
+    lock = 'Finished bpy.ops.workspace.axismeld_layout_lock()'
     assert data.count(lock) == 1 and lock in between(data, 'maya-edge-press', 'locked-edge-idle')
     assert rows[0]['point'] == rows[1]['point'] == rows[4]['point']
     assert rows[0]['point'][0] < rows[2]['point'][0] < min(rows[i]['point'][0] for i in (3, 5))
@@ -68,8 +68,8 @@ def boundary(rows, data, result, hashes, size):
             assert calls in ([DOCK], [EDGE, DOCK]) and 'Finished bpy.ops.screen.axismeld_dock()' in text
             assert EDGE not in calls or 'SCREEN_OT_area_options(), un-handled,' in text
         elif case == 'locked-view':
-            assert calls == ['AXISMELD_OT_command', HOTBOX]
-            assert 'Started bpy.ops.axismeld.command(command="context.component_hotbox"' in text
+            assert calls == ['WM_OT_axismeld_command', HOTBOX]
+            assert 'Started bpy.ops.wm.axismeld_command(command="context.component_hotbox"' in text
         else:
             assert calls == ['WM_OT_call_menu']
             assert 'Started bpy.ops.wm.call_menu(name="VIEW3D_MT_object_context_menu")' in text
@@ -153,7 +153,7 @@ def observations(key, fetch, decode, image):
     assert data.rstrip().endswith('Blender quit') and data.splitlines().count(CASES[key][2]) == 1
     assert not any(x in data for x in ('Traceback', 'Error: Python', 'BLI_assert', 'Not freed memory',
                                         'EXCEPTION_ACCESS_VIOLATION', "Writing: 'crash"))
-    assert data.count('Finished bpy.ops.axismeld.maya_layout()') == 1
+    assert data.count('Finished bpy.ops.workspace.axismeld_maya_layout()') == 1
     if key == 'dockBoundary':
         cases, suffixes = BOUNDARY, ('idle', 'press')
     else:

@@ -167,7 +167,7 @@ def suite():
     case = os.environ.get('AXISMELD_TEST_SUITE', 'knife-return')
     from axismeld import adapter, modeling_tool_entries
     if case == 'knife-return':
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         yield from settle(20)
         area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
         region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -442,7 +442,7 @@ def suite():
 
     def binding():
         return next(item for item in wm.keyconfigs.user.keymaps['Mesh'].keymap_items
-                    if item.idname == 'axismeld.command' and item.properties.command == 'tool.select')
+                    if item.idname == 'wm.axismeld_command' and item.properties.command == 'tool.select')
 
     binding().type = 'F13'
     wm.keyconfigs.update()

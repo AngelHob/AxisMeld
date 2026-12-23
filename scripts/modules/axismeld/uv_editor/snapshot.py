@@ -56,8 +56,8 @@ def _save(path, points, width, height, color, smooth):
         buffer.free()
 
 
-class AXISMELD_OT_uv_snapshot(bpy.types.Operator, ExportHelper):
-    bl_idname = 'axismeld.uv_snapshot'
+class UV_OT_axismeld_uv_snapshot(bpy.types.Operator, ExportHelper):
+    bl_idname = 'uv.axismeld_uv_snapshot'
     bl_label = 'UV Snapshot'
     bl_translation_context = 'AxisMeldUV'
     filename_ext = '.tga'

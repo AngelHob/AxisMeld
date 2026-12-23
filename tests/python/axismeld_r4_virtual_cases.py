@@ -40,7 +40,7 @@ def _stroke(api, key, *, cancel=False, release_key_first=False):
         put(button, 'RELEASE', end)
         yield from wait(3)
     assert (scene.frame_current, scene.frame_subframe) == (start if cancel else target)
-    assert all(op.bl_idname != 'AXISMELD_OT_virtual_time' for op in api['win'].modal_operators)
+    assert all(op.bl_idname != 'ANIM_OT_axismeld_virtual_time' for op in api['win'].modal_operators)
 
 
 def _time(api):
@@ -77,7 +77,7 @@ def _mesh(api, rebind=False):
         yield from api['wait'](8)
         with api['view']():
             km = ctx.window_manager.keyconfigs.user.keymaps['Mesh']
-            item, = [i for i in km.keymap_items if i.idname == 'axismeld.virtual_time' and i.active]
+            item, = [i for i in km.keymap_items if i.idname == 'anim.axismeld_virtual_time' and i.active]
             assert item.type == key and hotkey_keyboard.binding_command(km, item).id == 'time.virtual_slider'
             assert item.properties.fallback == ('NONE' if rebind else 'KNIFE')
             assert bpy.ops.wm.tool_set_by_id(name='builtin.select_box') == {'FINISHED'}

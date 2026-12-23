@@ -40,7 +40,7 @@ static void update_quad_draw_theme(Resources &res, const DRWContext *ctx, const 
     return;
   }
 
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_quad_draw", true);
+  wmOperatorType *ot = WM_operatortype_find("MESH_OT_axismeld_quad_draw", true);
   PointerRNA props;
   if (!ot || !WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
     return;

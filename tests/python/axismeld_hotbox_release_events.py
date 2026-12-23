@@ -411,7 +411,7 @@ def bridge_suite(win, area, region):
     yield from settle()
     with bpy.context.temp_override(window=win, area=area, region=region):
         wm = bpy.context.window_manager
-        check(bpy.ops.axismeld.hotbox_refresh() == {'FINISHED'}, 'snapshot refresh failed')
+        check(bpy.ops.wm.axismeld_hotbox_refresh() == {'FINISHED'}, 'snapshot refresh failed')
         first = json.loads(wm.axismeld_hotbox_snapshot)
         check(first['settings']['style'] == 'rows', 'initial settings differ')
         common = first['menus'][0]['children']
@@ -432,13 +432,13 @@ def bridge_suite(win, area, region):
         check(leaves and all(not node['enabled'] and not node.get('command')
                              for node in leaves if node['id'] not in reviewed),
               'unadapted file/window action became operational')
-        check(bpy.ops.axismeld.hotbox_setting(setting='style', value='center') == {'FINISHED'},
+        check(bpy.ops.wm.axismeld_hotbox_setting(setting='style', value='center') == {'FINISHED'},
               'style setting failed')
-        bpy.ops.axismeld.hotbox_setting(setting='transparency', value='75')
-        bpy.ops.axismeld.hotbox_setting(setting='row.common', value='toggle')
-        bpy.ops.axismeld.hotbox_setting(setting='row.common', value='toggle')
-        bpy.ops.axismeld.hotbox_setting(setting='row.pane', value='toggle')
-        bpy.ops.axismeld.hotbox_refresh()
+        bpy.ops.wm.axismeld_hotbox_setting(setting='transparency', value='75')
+        bpy.ops.wm.axismeld_hotbox_setting(setting='row.common', value='toggle')
+        bpy.ops.wm.axismeld_hotbox_setting(setting='row.common', value='toggle')
+        bpy.ops.wm.axismeld_hotbox_setting(setting='row.pane', value='toggle')
+        bpy.ops.wm.axismeld_hotbox_refresh()
         changed = json.loads(wm.axismeld_hotbox_snapshot)
         check(changed['settings'] == {'style': 'center', 'transparency': 75, 'center_rmb_popups': False,
               'appearance': {'theme_background': True, 'background': [64, 64, 64], 'brightness': -13,
@@ -449,7 +449,7 @@ def bridge_suite(win, area, region):
               'settings mutation or canonical row ordering failed')
         check(changed['generation'] > first['generation'], 'generation did not advance')
         for setting, value in [('style', 'bad'), ('transparency', 'True'), ('row.center', 'toggle')]:
-            check(bpy.ops.axismeld.hotbox_setting(setting=setting, value=value) == {'CANCELLED'},
+            check(bpy.ops.wm.axismeld_hotbox_setting(setting=setting, value=value) == {'CANCELLED'},
                   'invalid setting accepted')
         check(json.loads(hotbox_runtime.snapshot(bpy.context))['settings'] == changed['settings'],
               'invalid setting partly mutated state')
@@ -469,20 +469,20 @@ def bridge_suite(win, area, region):
         hotbox_runtime.reload_settings(
             bpy.context, session={'schema_version': 1, 'settings': {}})
         for command in ('view.front', 'view.wireframe', 'view.shaded'):
-            check(bpy.ops.axismeld.hotbox_dispatch(command=command) == {'FINISHED'}, command)
+            check(bpy.ops.wm.axismeld_hotbox_dispatch(command=command) == {'FINISHED'}, command)
         check(area.spaces.active.shading.type == 'SOLID', 'dispatch did not change real shading')
         check(hotbox_runtime.recent.items()[:3] == ('view.shaded', 'view.wireframe', 'view.front'),
               'real completed commands were not recorded')
         before = hotbox_runtime.recent.items()
         for command in ('hotbox.open', 'view.orbit', 'wm.open_mainfile', 'wm.window_new', 'unknown'):
-            check(bpy.ops.axismeld.hotbox_dispatch(command=command) == {'CANCELLED'},
+            check(bpy.ops.wm.axismeld_hotbox_dispatch(command=command) == {'CANCELLED'},
                   'dispatch allowlist failed: ' + command)
         check(hotbox_runtime.recent.items() == before, 'rejected command entered Recent')
         # Capture a currently-enabled entry, then invalidate real context before dispatch.
         check(adapter.available(bpy.context, 'selection.vertex_mode')[0], 'selection fixture unavailable')
         cube = bpy.context.active_object
         cube.hide_set(True)
-        check(bpy.ops.axismeld.hotbox_dispatch(command='selection.vertex_mode') == {'CANCELLED'},
+        check(bpy.ops.wm.axismeld_hotbox_dispatch(command='selection.vertex_mode') == {'CANCELLED'},
               'dispatch failed to recheck live availability')
         check(hotbox_runtime.recent.items() == before, 'unavailable command entered Recent')
         cube.hide_set(False)
@@ -491,24 +491,24 @@ def bridge_suite(win, area, region):
         try:
             adapter.run = lambda *a, **k: {'FINISHED'}
             cube.hide_set(True)
-            check(bpy.ops.axismeld.hotbox_dispatch(command='selection.vertex_mode') == {'CANCELLED'},
+            check(bpy.ops.wm.axismeld_hotbox_dispatch(command='selection.vertex_mode') == {'CANCELLED'},
                   'dispatch delegated availability checking solely to the adapter run')
             cube.hide_set(False)
             adapter.run = lambda *a, **k: {'CANCELLED'}
             with unittest.TestCase().assertNoLogs('axismeld.hotbox_runtime', level='ERROR'):
-                check(bpy.ops.axismeld.hotbox_dispatch(command='view.top') == {'CANCELLED'}, 'cancel lost')
+                check(bpy.ops.wm.axismeld_hotbox_dispatch(command='view.top') == {'CANCELLED'}, 'cancel lost')
             def raise_error(*args, **kwargs):
                 raise RuntimeError('private expected adapter failure')
             adapter.run = raise_error
             with unittest.TestCase().assertLogs('axismeld.hotbox_runtime', level='ERROR') as diagnostic:
-                check(bpy.ops.axismeld.hotbox_dispatch(command='view.top') == {'CANCELLED'}, 'exception lost')
+                check(bpy.ops.wm.axismeld_hotbox_dispatch(command='view.top') == {'CANCELLED'}, 'exception lost')
             message = diagnostic.records[0].getMessage()
             check(all(detail in message for detail in
                       ('view.top', 'RuntimeError', 'private expected adapter failure')),
                   'dispatch exception diagnostic lacks command/type/message')
             print('PASS dispatch exception diagnostic:', message, flush=True)
             adapter.run = lambda *a, **k: bpy.ops.axismeld.release_priority_probe('INVOKE_DEFAULT')
-            check(bpy.ops.axismeld.hotbox_dispatch(command='view.top') == {'FINISHED'}, 'modal wrapper')
+            check(bpy.ops.wm.axismeld_hotbox_dispatch(command='view.top') == {'FINISHED'}, 'modal wrapper')
             check([op.bl_idname for op in win.modal_operators] == ['AXISMELD_OT_release_priority_probe'],
                   'wrapper claimed child modal handler')
             bpy.ops.view3d.axismeld_hotbox_release_guard(
@@ -520,7 +520,7 @@ def bridge_suite(win, area, region):
         original_snapshot = hotbox_runtime.snapshot
         try:
             hotbox_runtime.snapshot = raise_error
-            check(bpy.ops.axismeld.hotbox_refresh() == {'CANCELLED'}, 'refresh failure not propagated')
+            check(bpy.ops.wm.axismeld_hotbox_refresh() == {'CANCELLED'}, 'refresh failure not propagated')
             check(wm.axismeld_hotbox_snapshot == '', 'failed refresh reused stale payload')
         finally:
             hotbox_runtime.snapshot = original_snapshot
@@ -542,26 +542,26 @@ def bridge_suite(win, area, region):
         for command, expected in (('selection.vertex_mode', (True, False, False)),
                                   ('selection.edge_mode', (False, True, False)),
                                   ('selection.face_mode', (False, False, True))):
-            check(bpy.ops.axismeld.hotbox_dispatch(command=command) == {'FINISHED'}, command)
+            check(bpy.ops.wm.axismeld_hotbox_dispatch(command=command) == {'FINISHED'}, command)
             check(bpy.context.mode == 'EDIT_MESH' and
                   tuple(bpy.context.tool_settings.mesh_select_mode) == expected,
                   'semantic selection did not update actual mode')
-        check(bpy.ops.axismeld.hotbox_dispatch(command='selection.toggle_component') == {'FINISHED'},
+        check(bpy.ops.wm.axismeld_hotbox_dispatch(command='selection.toggle_component') == {'FINISHED'},
               'object/component dispatch failed')
         check(bpy.context.mode == 'OBJECT', 'object mode not restored')
         for command, tool_id in (('transform.move', 'builtin.move'),
                                   ('transform.rotate', 'builtin.rotate'),
                                   ('transform.scale', 'builtin.scale')):
-            check(bpy.ops.axismeld.hotbox_dispatch(command=command) == {'FINISHED'}, command)
+            check(bpy.ops.wm.axismeld_hotbox_dispatch(command=command) == {'FINISHED'}, command)
             check(bpy.context.workspace.tools.from_space_view3d_mode('OBJECT').idname == tool_id,
                   'dispatch did not activate expected tool')
         for command in ('view.perspective', 'view.side', 'view.bottom', 'view.front', 'view.back',
                         'view.top', 'view.left', 'view.focus_selected', 'view.frame_all'):
-            check(bpy.ops.axismeld.hotbox_dispatch(command=command) == {'FINISHED'}, command)
+            check(bpy.ops.wm.axismeld_hotbox_dispatch(command=command) == {'FINISHED'}, command)
     for expected_count in (4, 1):
         region = next(r for r in area.regions if r.type == 'WINDOW')
         with bpy.context.temp_override(window=win, area=area, region=region):
-            check(bpy.ops.axismeld.hotbox_dispatch(command='view.toggle_quad') == {'FINISHED'},
+            check(bpy.ops.wm.axismeld_hotbox_dispatch(command='view.toggle_quad') == {'FINISHED'},
                   'quad dispatch failed')
         yield from settle()
         check(len([r for r in area.regions if r.type == 'WINDOW']) == expected_count,

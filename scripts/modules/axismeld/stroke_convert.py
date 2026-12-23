@@ -199,8 +199,8 @@ def _publish(ctx, op, stamp):
             bpy.data.curves.remove(curve)
 
 
-class AXISMELD_OT_stroke_convert(bpy.types.Operator):
-    bl_idname = 'axismeld.stroke_convert'
+class GREASE_PENCIL_OT_axismeld_stroke_convert(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_stroke_convert'
     bl_label = 'Convert Grease Pencil Strokes'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -275,4 +275,4 @@ class AXISMELD_OT_stroke_convert(bpy.types.Operator):
 
 COMMAND_POLLS = {key + suffix: partial(_allowed, target=target)
                  for key, target in ((MESH, 'MESH'), (CURVE, 'CURVE')) for suffix in ('', '.options')}
-classes = (AXISMELD_OT_stroke_convert,)
+classes = (GREASE_PENCIL_OT_axismeld_stroke_convert,)

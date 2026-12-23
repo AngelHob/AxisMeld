@@ -237,8 +237,8 @@ def _hooks():
     return (bpy.app.handlers.load_pre, bpy.app.handlers.undo_pre, bpy.app.handlers.redo_pre)
 
 
-class AXISMELD_OT_surface_handles(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_handles'
+class CURVE_OT_axismeld_surface_handles(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_handles'
     bl_label = 'Surface Editing Tool'
     bl_description = 'Drag a point on the active NURBS surface, its U/V tangents or normal'
     bl_options = {'BLOCKING', 'UNDO'}
@@ -423,8 +423,8 @@ class AXISMELD_OT_surface_handles(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
 
-class AXISMELD_OT_surface_handle_options(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_handle_options'
+class CURVE_OT_axismeld_surface_handle_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_handle_options'
     bl_label = 'Surface Editing Tool Options'
     bl_options = {'INTERNAL'}
 
@@ -433,7 +433,7 @@ class AXISMELD_OT_surface_handle_options(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return AXISMELD_OT_surface_handles.poll(context)
+        return CURVE_OT_axismeld_surface_handles.poll(context)
 
     def invoke(self, context, _event):
         from . import menubar_runtime
@@ -467,11 +467,11 @@ class AXISMELD_OT_surface_handle_options(bpy.types.Operator):
             ctx = bpy.context
             if not self.poll(ctx) or (_source(ctx), picker._geometry(ctx.active_object)) != self._identity:
                 return {'CANCELLED'}
-            result = bpy.ops.axismeld.surface_handles('INVOKE_DEFAULT', True,
+            result = bpy.ops.curve.axismeld_surface_handles('INVOKE_DEFAULT', True,
                                                        locked=self.locked, normal_only=self.normal_only)
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
-classes = (AXISMELD_OT_surface_handles, AXISMELD_OT_surface_handle_options)
-COMMAND_POLLS = {key: AXISMELD_OT_surface_handles.poll
+classes = (CURVE_OT_axismeld_surface_handles, CURVE_OT_axismeld_surface_handle_options)
+COMMAND_POLLS = {key: CURVE_OT_axismeld_surface_handles.poll
                  for key in ('surface.edit_handles', 'surface.edit_handles.options')}

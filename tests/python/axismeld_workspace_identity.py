@@ -74,7 +74,7 @@ def children(parent):
 
 def switch(parent, target=None):
     with C.temp_override(window=parent):
-        assert bpy.ops.axismeld.workspace_profile(
+        assert bpy.ops.workspace.axismeld_workspace_profile(
             'EXEC_DEFAULT', False, action='PRESET' if target else 'SESSION', target=target or '') == {'FINISHED'}
     yield .08
     for _ in range(40):

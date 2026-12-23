@@ -16,7 +16,7 @@ ALIASES = {
     )
 }
 SPECS = (
-    op(COMMAND, 'Selected Targets to Shape Keys Options', 'Deform', 'axismeld.shape_target_options',
+    op(COMMAND, 'Selected Targets to Shape Keys Options', 'Deform', 'object.axismeld_shape_target_options',
        requires='two_mesh', section=('Shape Keys',), invoke=True, replayable=False,
        maya=('CreateBlendShapeOptions', 'MorphOptions', 'AddBlendShapeOptions'),
        difference='Copy original mesh coordinates to relative shape keys in local or world space. '

@@ -63,7 +63,7 @@ def run():
     preset = bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig')
     assert bpy.utils.keyconfig_set(preset)
     yield .3
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield .7
     area, = [a for a in ctx.screen.areas if a.type == 'VIEW_3D']
     region = next(r for r in area.regions if r.type == 'WINDOW')

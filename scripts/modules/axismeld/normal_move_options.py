@@ -51,8 +51,8 @@ def _capture(context):
             len(bm.verts), len(bm.edges), len(bm.faces), domain, elements, points)
 
 
-class AXISMELD_OT_normal_move_options(bpy.types.Operator):
-    bl_idname = 'axismeld.normal_move_options'
+class MESH_OT_axismeld_normal_move_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_normal_move_options'
     bl_label = 'Move Along Normals Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -102,4 +102,4 @@ class AXISMELD_OT_normal_move_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'transform.shrink_fatten.options': _allowed}
-classes = (AXISMELD_OT_normal_move_options,)
+classes = (MESH_OT_axismeld_normal_move_options,)

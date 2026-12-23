@@ -10,12 +10,16 @@ set(INC_SYS
 set(SRC
   intern/identity.cc
   intern/hotbox_menu.cc
+  intern/uv_warp.cc
+  intern/vertex_order.cc
   AXM_hotbox_menu.hh
   AXM_context_modeling.hh
   AXM_history_hold.hh
   AXM_hotbox_state.hh
   AXM_identity.hh
   AXM_transform_axis.hh
+  AXM_uv_warp.hh
+  AXM_vertex_order.hh
 )
 set(LIB
 )

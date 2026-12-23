@@ -24,8 +24,8 @@ def _choices(operator, context):
     return getattr(operator, '_choices', ())
 
 
-class AXISMELD_OT_create_set_options(bpy.types.Operator):
-    bl_idname = 'axismeld.create_set_options'
+class OBJECT_OT_axismeld_create_set_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_create_set_options'
     bl_label = 'Set Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -125,4 +125,4 @@ class AXISMELD_OT_create_set_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'object.create_collection.options': allowed}
-classes = (AXISMELD_OT_create_set_options,)
+classes = (OBJECT_OT_axismeld_create_set_options,)

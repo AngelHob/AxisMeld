@@ -55,7 +55,7 @@ def suite():
     yield .55
     extra = C.window_manager.event_timer_add(.035, window=win)
     with panel():
-        assert bpy.ops.axismeld.face_corners('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
+        assert bpy.ops.mesh.axismeld_face_corners('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
     yield .48
     session = face_corners._session
     assert session and session.timer_elapsed > 0 and len(session.visible) == 4
@@ -84,7 +84,7 @@ def suite():
     yield .4
     with panel():
         shape = parameter_pick._geometry(obj)
-        assert bpy.ops.axismeld.parameter_pick('INVOKE_DEFAULT', mode='SURFACE') == {'RUNNING_MODAL'}
+        assert bpy.ops.view3d.axismeld_parameter_pick('INVOKE_DEFAULT', mode='SURFACE') == {'RUNNING_MODAL'}
     yield .83
     session = parameter_pick._live
     assert session and session.timer_elapsed > 0

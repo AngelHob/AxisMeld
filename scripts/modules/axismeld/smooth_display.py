@@ -316,14 +316,14 @@ def draw_knife_preview(context, layout, tool):
     row = layout.row()
     row.operator_context = 'EXEC_DEFAULT'
     row.enabled = enabled
-    button = row.operator('axismeld.smooth_display', icon='MOD_SUBSURF', translate=False,
+    button = row.operator('view3d.axismeld_smooth_display', icon='MOD_SUBSURF', translate=False,
                           text=_t(context, 'Show Cage and Smooth Mesh', '显示笼与平滑结果'))
     button.mode = 'BOTH'
     button.knife_source = stamp or '-'
 
 
-class AXISMELD_OT_smooth_display(Operator):
-    bl_idname = 'axismeld.smooth_display'
+class VIEW3D_OT_axismeld_smooth_display(Operator):
+    bl_idname = 'view3d.axismeld_smooth_display'
     bl_label = 'Smooth Mesh Preview'
     bl_options = {'INTERNAL', 'UNDO'}
 

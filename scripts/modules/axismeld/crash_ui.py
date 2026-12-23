@@ -71,8 +71,8 @@ def label(en, zh):
     return zh if bpy.app.translations.locale.startswith('zh') else en
 
 
-class AXISMELD_OT_crash_reports(bpy.types.Operator):
-    bl_idname = 'axismeld.crash_reports'
+class WM_OT_axismeld_crash_reports(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_crash_reports'
     bl_label = 'AxisMeld Crash Reports'
     bl_options = {'INTERNAL'}
 
@@ -127,14 +127,14 @@ def draw(layout):
         col.label(text=label('Offline. Authorized reports will wait.', '已禁用联网，已授权的报告将等待联网。'),
                   translate=False)
     row = col.row(align=True)
-    row.operator('axismeld.crash_reports', text=label('Local Reports', '打开本地报告'), translate=False,
+    row.operator('wm.axismeld_crash_reports', text=label('Local Reports', '打开本地报告'), translate=False,
                  icon='FILE_FOLDER').action = 'OPEN'
     button = row.row(align=True)
     button.enabled = can_revoke or bpy.app.online_access
     title = label('Stop and Remove Token', '停用并移除令牌') if can_revoke else label(
         'Authorize Public Reports', '授权自动公开提交')
-    button.operator('axismeld.crash_reports', text=title, translate=False,
+    button.operator('wm.axismeld_crash_reports', text=title, translate=False,
                     icon='LOCKED' if can_revoke else 'URL').action = 'DISABLE' if can_revoke else 'ENABLE'
 
 
-classes = (AXISMELD_OT_crash_reports,)
+classes = (WM_OT_axismeld_crash_reports,)

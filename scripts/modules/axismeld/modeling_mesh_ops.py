@@ -23,8 +23,8 @@ from . import color_link, color_preview, face_material_clipboard
 from . import vertex_bake_ui, vertex_keys, vertex_prelight
 from . import primitive_workflow
 from .modeling_mesh import MESH_TOOL_IDS
-from .pick_walk import AXISMELD_OT_pick_walk_loop
-from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
+from .pick_walk import MESH_OT_axismeld_pick_walk_loop
+from .make_hole_copy import MESH_OT_axismeld_m3_make_hole_copy
 from . import crease_sets, crease_tool, reorder_vertices, subdiv_hole, transfer_vertex_order
 from . import mesh_conform, mesh_flip, paint_reduce_weights, paint_return
 from . import transfer_weight_paint
@@ -83,8 +83,8 @@ def _evaluated_mesh(context, obj, *, allow_empty=False):
         evaluated.to_mesh_clear()
 
 
-class AXISMELD_OT_m3_mesh_boolean(Operator):
-    bl_idname = 'axismeld.m3_mesh_boolean'
+class OBJECT_OT_axismeld_m3_mesh_boolean(Operator):
+    bl_idname = 'object.axismeld_m3_mesh_boolean'
     bl_label = 'Mesh Boolean'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -190,8 +190,8 @@ class _MeshModifier(Operator):
         return {'FINISHED'}
 
 
-_modifier_classes = tuple(type('AXISMELD_OT_m3_mesh_modifier_' + name, (_MeshModifier,), {
-    'bl_idname': 'axismeld.m3_mesh_modifier_' + name,
+_modifier_classes = tuple(type('OBJECT_OT_axismeld_m3_mesh_modifier_' + name, (_MeshModifier,), {
+    'bl_idname': 'object.axismeld_m3_mesh_modifier_' + name,
     'bl_label': 'Mesh ' + name.replace('_', ' ').title() + ' Modifier',
     'modifier_key': name,
 }) for name in _MODIFIERS)
@@ -218,8 +218,8 @@ def _view(context):
                 context.space_data.type == 'VIEW_3D')
 
 
-class AXISMELD_OT_m3_mesh_overlay(Operator):
-    bl_idname = 'axismeld.m3_mesh_overlay'
+class VIEW3D_OT_axismeld_m3_mesh_overlay(Operator):
+    bl_idname = 'view3d.axismeld_m3_mesh_overlay'
     bl_label = 'Mesh Viewport Overlay'
     bl_options = {'INTERNAL'}
     attribute: EnumProperty(items=[(name, name.replace('show_', '').replace('_', ' ').title(), '')
@@ -231,7 +231,7 @@ class AXISMELD_OT_m3_mesh_overlay(Operator):
 
     def execute(self, context):
         if self.attribute == 'show_edge_sharp' and polygon_display.in_maya(context):
-            return bpy.ops.axismeld.polygon_guides(command='display.soft_hard_edges')
+            return bpy.ops.view3d.axismeld_polygon_guides(command='display.soft_hard_edges')
         if self.attribute == 'show_vertex_dots' and not _vertex_dots(context):
             return {'CANCELLED'}
         overlay = context.space_data.overlay
@@ -282,8 +282,8 @@ def _surface_snapshot(context, *, suggest=False):
     return state, length if math.isfinite(length) and length > 0 else None
 
 
-class AXISMELD_OT_m3_remesh_surface(Operator):
-    bl_idname = 'axismeld.m3_remesh_surface'
+class MESH_OT_axismeld_m3_remesh_surface(Operator):
+    bl_idname = 'mesh.axismeld_m3_remesh_surface'
     bl_label = 'Remesh Surface as Wire Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -376,8 +376,8 @@ def _patch_snapshot(context):
     return state, length
 
 
-class AXISMELD_OT_m3_remesh_faces(Operator):
-    bl_idname = 'axismeld.m3_remesh_faces'
+class MESH_OT_axismeld_m3_remesh_faces(Operator):
+    bl_idname = 'mesh.axismeld_m3_remesh_faces'
     bl_label = 'Remesh Selected Faces as Wire Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -461,24 +461,24 @@ class _ThemeDimension:
         return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_vertex_size(_ThemeDimension, Operator):
-    bl_idname = 'axismeld.m3_vertex_size'
+class VIEW3D_OT_axismeld_m3_vertex_size(_ThemeDimension, Operator):
+    bl_idname = 'view3d.axismeld_m3_vertex_size'
     bl_label = 'Vertex Size (Global Theme)'
     field = 'vertex_size'
     changed = 'Theme or vertex size changed. Reopen the dialog.'
     size: IntProperty(name='Vertex Size', subtype='PIXEL', min=1, max=32, default=1, options={'SKIP_SAVE'})
 
 
-class AXISMELD_OT_m3_edge_width(_ThemeDimension, Operator):
-    bl_idname = 'axismeld.m3_edge_width'
+class VIEW3D_OT_axismeld_m3_edge_width(_ThemeDimension, Operator):
+    bl_idname = 'view3d.axismeld_m3_edge_width'
     bl_label = 'Edge Width (Global Theme)'
     field = 'edge_width'
     changed = 'Theme or edge width changed. Reopen the dialog.'
     size: IntProperty(name='Edge Width', subtype='PIXEL', min=1, max=32, default=1, options={'SKIP_SAVE'})
 
 
-class AXISMELD_OT_m3_normal_length(Operator):
-    bl_idname = 'axismeld.m3_normal_length'
+class VIEW3D_OT_axismeld_m3_normal_length(Operator):
+    bl_idname = 'view3d.axismeld_m3_normal_length'
     bl_label = 'Normal Display Length'
     bl_options = {'INTERNAL'}
     length: FloatProperty(name='Length', default=.1, min=.00001, max=100000)
@@ -525,8 +525,8 @@ def _distortion(context):
     return not xray
 
 
-class AXISMELD_OT_m3_mesh_distortion(Operator):
-    bl_idname = 'axismeld.m3_mesh_distortion'
+class VIEW3D_OT_axismeld_m3_mesh_distortion(Operator):
+    bl_idname = 'view3d.axismeld_m3_mesh_distortion'
     bl_label = 'Face Distortion Analysis'
     bl_options = {'INTERNAL'}
 
@@ -549,8 +549,8 @@ class AXISMELD_OT_m3_mesh_distortion(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_modeling_toolkit(Operator):
-    bl_idname = 'axismeld.m3_modeling_toolkit'
+class VIEW3D_OT_axismeld_m3_modeling_toolkit(Operator):
+    bl_idname = 'view3d.axismeld_m3_modeling_toolkit'
     bl_label = 'Modeling Toolkit'
     bl_options = {'INTERNAL'}
 
@@ -576,8 +576,8 @@ def _window_toolbox(context):
     return is_maya(context) and not context.screen.show_fullscreen
 
 
-class AXISMELD_OT_m3_modeling_toolbar(Operator):
-    bl_idname = 'axismeld.m3_modeling_toolbar'
+class VIEW3D_OT_axismeld_m3_modeling_toolbar(Operator):
+    bl_idname = 'view3d.axismeld_m3_modeling_toolbar'
     bl_label = 'Show Modeling Toolbar'
     bl_options = {'INTERNAL'}
 
@@ -785,8 +785,8 @@ _convert_props = {
                               default='FLOAT_COLOR', options={'SKIP_SAVE'}),
 }
 
-_color_classes = tuple(type('AXISMELD_OT_m3_color_' + action, (_ColorAction,), {
-    'bl_idname': 'axismeld.m3_color_' + action,
+_color_classes = tuple(type('MESH_OT_axismeld_m3_color_' + action, (_ColorAction,), {
+    'bl_idname': 'mesh.axismeld_m3_color_' + action,
     'bl_label': {'add': 'Create Color Attribute', 'remove': 'Delete Active Color Attribute',
                  'convert': 'Convert Color Attribute',
                  'rename': 'Rename Active Color Attribute', 'active': 'Choose Active Color Attribute',
@@ -796,8 +796,8 @@ _color_classes = tuple(type('AXISMELD_OT_m3_color_' + action, (_ColorAction,), {
 }) for action in ('add', 'remove', 'rename', 'active', 'set', 'convert'))
 
 
-class AXISMELD_OT_m3_color_display(Operator):
-    bl_idname = 'axismeld.m3_color_display'
+class MESH_OT_axismeld_m3_color_display(Operator):
+    bl_idname = 'mesh.axismeld_m3_color_display'
     bl_label = 'Display Active Vertex Colors'
     bl_options = {'INTERNAL'}
 
@@ -817,8 +817,8 @@ class AXISMELD_OT_m3_color_display(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_restore_vertex_lighting(Operator):
-    bl_idname = 'axismeld.restore_vertex_lighting'
+class VIEW3D_OT_axismeld_restore_vertex_lighting(Operator):
+    bl_idname = 'view3d.axismeld_restore_vertex_lighting'
     bl_label = 'Use Original Viewport Lighting'
     bl_options = {'INTERNAL'}
 
@@ -913,9 +913,9 @@ def _bridge(context):
     return False
 
 
-class AXISMELD_OT_m3_separate_shells(Operator):
+class MESH_OT_axismeld_m3_separate_shells(Operator):
     """Split one complete mesh into objects by its disconnected parts"""
-    bl_idname = 'axismeld.m3_separate_shells'
+    bl_idname = 'mesh.axismeld_m3_separate_shells'
     bl_label = 'Separate Polygon Shells'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -1169,8 +1169,8 @@ class _MeshComponentAction(Operator):
         return operator('EXEC_DEFAULT', False, **kwargs)
 
 
-_component_classes = tuple(type('AXISMELD_OT_m3_' + name, (_MeshComponentAction,), {
-    'bl_idname': 'axismeld.m3_' + name,
+_component_classes = tuple(type('MESH_OT_axismeld_m3_' + name, (_MeshComponentAction,), {
+    'bl_idname': 'mesh.axismeld_m3_' + name,
     'bl_label': label,
     'action': name,
 }) for name, label in (('flip_triangle_edge', 'Flip Triangle Edge'),
@@ -1290,12 +1290,12 @@ SNAPSHOT_POLLS = (object_cleanup.can_start, object_unsmooth.can_start, object_re
 COMMAND_POLLS = {
     **vertex_bake_ui.COMMAND_POLLS, **vertex_keys.COMMAND_POLLS, **vertex_prelight.COMMAND_POLLS,
     'mesh.merge_border_edges.options': mesh_parameters.border_poll,
-    'mesh.create_polygon.options': create_polygon_options.AXISMELD_OT_create_polygon_options.poll,
+    'mesh.create_polygon.options': create_polygon_options.MESH_OT_axismeld_create_polygon_options.poll,
     'tool.mesh_connect': connect_tool.can_activate,
     'mesh.cleanup_selection.options': object_cleanup.can_start,
     'mesh.object_unsmooth': object_unsmooth.can_start,
     'mesh.object_unsmooth.options': object_unsmooth.can_start,
-    'select.polygon_filter': polygon_filter.AXISMELD_OT_polygon_filter.poll,
+    'select.polygon_filter': polygon_filter.VIEW3D_OT_axismeld_polygon_filter.poll,
     **mesh_conform.COMMAND_POLLS,
     **mesh_flip.COMMAND_POLLS,
     **paint_reduce_weights.COMMAND_POLLS,
@@ -1314,10 +1314,10 @@ COMMAND_POLLS = {
        for key in ('mesh.retopologize_copy', 'mesh.retopologize_copy.options')},
     **{key: (lambda context: bpy.ops.mesh.axismeld_mirror_faces.poll())
        for key in ('mesh.mirror_faces', 'mesh.mirror_faces.options')},
-    'mesh.reorder_vertices': reorder_vertices.AXISMELD_OT_reorder_vertices.poll,
-    'mesh.transfer_vertex_order': transfer_vertex_order.AXISMELD_OT_transfer_vertex_order.poll,
-    'mesh.subdiv_hole_copy': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
-    'mesh.subdiv_hole_copy.options': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
+    'mesh.reorder_vertices': reorder_vertices.MESH_OT_axismeld_reorder_vertices.poll,
+    'mesh.transfer_vertex_order': transfer_vertex_order.MESH_OT_axismeld_transfer_vertex_order.poll,
+    'mesh.subdiv_hole_copy': subdiv_hole.MESH_OT_axismeld_subdiv_hole_copy.poll,
+    'mesh.subdiv_hole_copy.options': subdiv_hole.MESH_OT_axismeld_subdiv_hole_copy.poll,
     nurbs_control.COMMAND: nurbs_control.allowed,
     nurbs_control.COMMAND + '.options': nurbs_control.allowed,
     surface_display.COMMAND: surface_display.allowed,
@@ -1347,9 +1347,9 @@ COMMAND_POLLS = {
     'mesh.project_cut': _projection,
     **{('color.set_value' if cls.action == 'set' else 'color.attribute_' + cls.action): cls.poll
        for cls in _color_classes},
-    'color.link_preview': color_link.AXISMELD_OT_color_link_preview.poll,
+    'color.link_preview': color_link.OBJECT_OT_axismeld_color_link_preview.poll,
     'color.select_shared_instances': _shared_color_instances,
-    'color.display_active': AXISMELD_OT_m3_color_display.poll,
+    'color.display_active': MESH_OT_axismeld_m3_color_display.poll,
     **{key: _preview_poll(key) for key in color_preview.CHOICES},
     'color.paint_mode': lambda c: _editable_mesh(c) and bool(c.object.data.polygons),
     'mesh.colors_rotate': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
@@ -1361,28 +1361,28 @@ classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.clas
            *create_polygon_options.classes, *crease_tool.classes, *empty_poly_build.classes, *split_projected_copy.classes,
            *transform_components.classes, *object_retopology.classes, *object_unsmooth.classes,
            *bridge_faces.classes,
-           nurbs_control.AXISMELD_OT_nurbs_control,
-           *wedge_face.classes, *polygon_filter.classes, *surface_display.classes, AXISMELD_OT_pick_walk_loop,
-           reorder_vertices.AXISMELD_OT_reorder_vertices,
-           transfer_vertex_order.AXISMELD_OT_transfer_vertex_order,
-           subdiv_hole.AXISMELD_OT_subdiv_hole_copy, AXISMELD_OT_m3_make_hole_copy, *crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
-           *color_link.classes, *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
-           *primitive_workflow.classes, smooth_display.AXISMELD_OT_smooth_display,
-           subdiv_smoothness.AXISMELD_OT_subdiv_smoothness,
-           subdiv_components.AXISMELD_OT_subdiv_components,
-           subdiv_visibility.AXISMELD_OT_subdiv_visibility,
+           nurbs_control.CURVE_OT_axismeld_nurbs_control,
+           *wedge_face.classes, *polygon_filter.classes, *surface_display.classes, MESH_OT_axismeld_pick_walk_loop,
+           reorder_vertices.MESH_OT_axismeld_reorder_vertices,
+           transfer_vertex_order.MESH_OT_axismeld_transfer_vertex_order,
+           subdiv_hole.MESH_OT_axismeld_subdiv_hole_copy, MESH_OT_axismeld_m3_make_hole_copy, *crease_sets.classes, polygon_display.VIEW3D_OT_axismeld_polygon_guides, polygon_preferences.VIEW3D_OT_axismeld_polygon_display_preferences,
+           *color_link.classes, *face_material_clipboard.classes, OBJECT_OT_axismeld_m3_mesh_boolean, *_modifier_classes, VIEW3D_OT_axismeld_m3_mesh_overlay,
+           *primitive_workflow.classes, smooth_display.VIEW3D_OT_axismeld_smooth_display,
+           subdiv_smoothness.MESH_OT_axismeld_subdiv_smoothness,
+           subdiv_components.MESH_OT_axismeld_subdiv_components,
+           subdiv_visibility.VIEW3D_OT_axismeld_subdiv_visibility,
            *boolean_copy_options.classes,
-           smooth_proxy.AXISMELD_OT_smooth_proxy, *boolean_options.classes,
+           smooth_proxy.OBJECT_OT_axismeld_smooth_proxy, *boolean_options.classes,
            *connect_options.classes, *face_output_options.classes,
            *color_set_options.classes, *mesh_display_tools.classes,
            *combine_options.classes, *extrude_options.classes, *mesh_transfer_options.classes,
-           AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,
-           AXISMELD_OT_m3_remesh_faces,
-           AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
+           VIEW3D_OT_axismeld_m3_vertex_size, VIEW3D_OT_axismeld_m3_edge_width, MESH_OT_axismeld_m3_remesh_surface,
+           MESH_OT_axismeld_m3_remesh_faces,
+           VIEW3D_OT_axismeld_m3_normal_length, VIEW3D_OT_axismeld_m3_modeling_toolbar, VIEW3D_OT_axismeld_m3_mesh_distortion,
            *vertex_bake_ui.classes, *vertex_keys.classes, *vertex_prelight.classes,
-           *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_restore_vertex_lighting,
-           AXISMELD_OT_m3_separate_shells,
+           *_color_classes, MESH_OT_axismeld_m3_color_display, VIEW3D_OT_axismeld_restore_vertex_lighting,
+           MESH_OT_axismeld_m3_separate_shells,
            *_component_classes, *mesh_parameters.classes, *normal_options.classes, *vertex_normal.classes, *explicit_normals.classes,
            *transfer_attributes.classes,
-           AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes, *object_cleanup.classes,
+           VIEW3D_OT_axismeld_m3_modeling_toolkit, *cleanup_selection.classes, *object_cleanup.classes,
            *connect_edges.classes)

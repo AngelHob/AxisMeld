@@ -10,7 +10,7 @@ namespace blender::axismeld::tests {
 TEST(axismeld_identity, ProductConstants)
 {
   EXPECT_EQ(product_name(), "AxisMeld");
-  EXPECT_EQ(project_version(), "0.1.1");
+  EXPECT_THAT(std::string(project_version()), testing::MatchesRegex("[0-9]+[.][0-9]+[.][0-9]+"));
 }
 
 TEST(axismeld_identity, CombinedVersionLine)

@@ -208,7 +208,7 @@ def switch_mode(context, target):
         return bpy.ops.object.mode_set('EXEC_DEFAULT', True, mode='OBJECT') if editing else {'FINISHED'}
     if key in {'cv', 'lattice'}:
         if not editing:
-            result = bpy.ops.axismeld.mask_points('EXEC_DEFAULT', True, show_lattice=key == 'lattice')
+            result = bpy.ops.view3d.axismeld_mask_points('EXEC_DEFAULT', True, show_lattice=key == 'lattice')
             if 'FINISHED' not in result:
                 return result
         # Re-selecting the active component domain restores its own hidden points only.

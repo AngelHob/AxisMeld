@@ -1364,8 +1364,8 @@ static void widget_draw_icon(
 
   /* Only fit icon-only buttons. A command with a text label uses native text padding. */
   const bool shortcut = but->optype && !but->drawstr[0] && !block_is_menu(but->block) &&
-                        STR_ELEM(but->optype->idname, "AXISMELD_OT_shelf_action",
-                                 "AXISMELD_OT_open_editor");
+                        STR_ELEM(but->optype->idname, "WM_OT_axismeld_shelf_action",
+                                 "SCREEN_OT_axismeld_open_editor");
   const bool shelf = shortcut && but->opptr &&
                      RNA_int_get(but->opptr, "axismeld_shelf_index") >= 0;
   const float scale = but->icon_scale;
@@ -1468,9 +1468,9 @@ static void widget_draw_icon(
     }
 
     if (but->optype &&
-        ((STR_ELEM(but->optype->idname, "AXISMELD_OT_menubar_execute", "AXISMELD_OT_palette_action") &&
+        ((STR_ELEM(but->optype->idname, "WM_OT_axismeld_menubar_execute", "WM_OT_axismeld_palette_action") &&
           button_context_string_get(but, "axismeld_toolkit_icon")) ||
-         (STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") && but->drawstr[0] &&
+         (STREQ(but->optype->idname, "WM_OT_axismeld_shelf_action") && but->drawstr[0] &&
           block_is_menu(but->block) && but->opptr &&
           RNA_boolean_get(but->opptr, "axismeld_toolbox_button"))))
     {
@@ -6263,7 +6263,7 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
 
   /* Label buttons normally use no emboss. Preview their release appearance
    * without mutating the button, press state or Python's channel selection. */
-  if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_select_channel")) {
+  if (but->optype && STREQ(but->optype->idname, "UI_OT_axismeld_select_channel")) {
     if (const std::optional<bool> selected = channel_drag_selection(but)) {
       state.but_flag &= ~(UI_SELECT | UI_SELECT_DRAW | UI_HOVER);
       if (*selected) {
@@ -6334,7 +6334,7 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
     maya_selector_colors(wt->wcol, state);
   }
   if (but->emboss == EmbossType::Pulldown && but->type == ButtonType::But && but->optype &&
-      STREQ(but->optype->idname, "AXISMELD_OT_tear_off_menu") &&
+      STREQ(but->optype->idname, "SCREEN_OT_axismeld_tear_off_menu") &&
       ELEM(but->icon, ICON_NONE, ICON_BLANK1) && BLI_rctf_size_y(&but->rect) < 0.8f * UI_UNIT_Y &&
       block_is_menu(but->block) && !block_is_popover(but->block) &&
       !block_is_pie_menu(but->block) && maya_workspace(C))
@@ -6344,7 +6344,7 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
     return;
   }
 
-  if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_tab") &&
+  if (but->optype && STREQ(but->optype->idname, "WM_OT_axismeld_shelf_tab") &&
       !block_is_menu(but->block))
   {
     /* Join the active tab to the tray without a second button border. */

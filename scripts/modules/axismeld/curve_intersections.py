@@ -4,7 +4,7 @@ from math import isfinite
 
 import bpy
 from bpy.props import EnumProperty
-from mathutils import Vector, geometry
+from mathutils import Vector
 
 _REQUIRED = 'Select two static open 3D Poly curves with 2 to 65 points each'
 _AMBIGUOUS = 'Use one clear interior crossing without endpoint contacts or near-parallel overlaps'
@@ -46,53 +46,21 @@ COMMAND_POLLS = {
 }
 
 
-def _segments(obj):
+def _world_points(obj):
     matrix = obj.matrix_world
-    if not isfinite(matrix.to_3x3().determinant()) or not matrix.to_3x3().determinant():
+    det = matrix.to_3x3().determinant()
+    if not isfinite(det) or not det:
         raise ValueError(_REQUIRED)
-    coords = [matrix @ Vector(p.co[:3]) for p in obj.data.splines[0].points]
-    for start, end in zip(coords, coords[1:]):
-        length = (end - start).length
-        if not isfinite(length) or not length:
-            raise ValueError(_REQUIRED)
-        yield start, end, length
+    return tuple(x for p in obj.data.splines[0].points for x in matrix @ p.co.xyz)
 
 
 def _crossing(first, second):
-    hit = None
-    other = tuple(_segments(second))
-    for i, (a, b, ab) in enumerate(_segments(first)):
-        for j, (c, d, cd) in enumerate(other):
-            eps = 1e-6 * min(ab, cd, 10.0)
-            if any(max(min(x, y), min(z, w)) > min(max(x, y), max(z, w)) + eps
-                   for x, y, z, w in zip(a, b, c, d)):
-                continue
-            # Translate and scale before the native closest-line and projection queries.
-            scale = max(ab, cd)
-            origin = Vector((0, 0, 0))
-            u, v, w = (b - a) / scale, (c - a) / scale, (d - a) / scale
-            if u.normalized().cross((w - v).normalized()).length < 1e-4:
-                raise ValueError(_AMBIGUOUS)
-            pair = geometry.intersect_line_line(origin, u, v, w)
-            if pair is None:
-                raise ValueError(_AMBIGUOUS)
-            p, s = geometry.intersect_point_line(pair[0], origin, u)
-            q, t = geometry.intersect_point_line(pair[1], v, w)
-            distance = (p - q).length * scale
-            if not all(map(isfinite, (s, t, distance))):
-                raise ValueError(_AMBIGUOUS)
-            if distance > eps or min(s, t, 1 - s, 1 - t) < -1e-6:
-                continue
-            if hit or min(s, t, 1 - s, 1 - t) <= 1e-6:
-                raise ValueError(_AMBIGUOUS)
-            left, right = a.lerp(b, s), c.lerp(d, t)
-            point = left.lerp(right, 0.5)
-            if not all(map(isfinite, point)) or (left - right).length > eps or point in (a, b, c, d):
-                raise ValueError(_AMBIGUOUS)
-            hit = point, ((i, s), (j, t)), eps
-    if not hit:
+    result = first.data.axismeld_poly_crossing(_world_points(first), _world_points(second))
+    if not result:
         raise ValueError('No interior 3D intersection found')
-    return hit
+    if len(result) != 8:
+        raise ValueError(_AMBIGUOUS)
+    return Vector(result[:3]), ((int(result[3]), result[4]), (int(result[5]), result[6])), result[7]
 
 
 def _fragments(obj, index, factor, created):
@@ -115,8 +83,8 @@ def _fragments(obj, index, factor, created):
         yield data
 
 
-class AXISMELD_OT_poly_crossing(bpy.types.Operator):
-    bl_idname = 'axismeld.poly_crossing'
+class CURVE_OT_axismeld_poly_crossing(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_poly_crossing'
     bl_label = 'Poly Curve Intersection'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -189,4 +157,4 @@ class AXISMELD_OT_poly_crossing(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_poly_crossing,)
+classes = (CURVE_OT_axismeld_poly_crossing,)

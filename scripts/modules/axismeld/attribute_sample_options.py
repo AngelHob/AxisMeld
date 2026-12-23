@@ -40,8 +40,8 @@ def available(context, command=COMMAND):
     return command == COMMAND and _capture(context) is not None
 
 
-class AXISMELD_OT_attribute_sample_options(bpy.types.Operator):
-    bl_idname = 'axismeld.attribute_sample_options'
+class UI_OT_axismeld_attribute_sample_options(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_attribute_sample_options'
     bl_label = 'Attribute Sample Options'
     bl_options = {'INTERNAL'}
 
@@ -132,4 +132,4 @@ class AXISMELD_OT_attribute_sample_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {COMMAND: available}
-classes = (AXISMELD_OT_attribute_sample_options,)
+classes = (UI_OT_axismeld_attribute_sample_options,)

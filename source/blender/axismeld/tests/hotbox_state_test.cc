@@ -338,20 +338,20 @@ TEST(axismeld_hotbox_state, RadialStationaryTimerOpensOnceDespiteJitter)
   RadialDwell dwell;
   dwell.track("select", 1, 300, 150, 0.0);
   dwell.track("select", 1, 303, 150, 0.060);
-  dwell.track("select", 1, 298, 148, 0.120);
-  EXPECT_FALSE(dwell.consume("select", 1, 0.139));
-  EXPECT_TRUE(dwell.consume("select", 1, 0.140));
+  dwell.track("select", 1, 298, 148, 0.070);
+  EXPECT_FALSE(dwell.consume("select", 1, 0.079));
+  EXPECT_TRUE(dwell.consume("select", 1, 0.080));
   EXPECT_FALSE(dwell.consume("select", 1, 1.0));
 }
 
-TEST(axismeld_hotbox_state, RadialSlowDriftAccumulatesFromOriginalAnchor)
+TEST(axismeld_hotbox_state, RadialSlowDriftDoesNotRestartSameDirection)
 {
   RadialDwell dwell;
   dwell.track("axis", 1, 0, 0, 0.0);
   dwell.track("axis", 1, 2, 0, 0.065);
-  dwell.track("axis", 1, 3, 1, 0.120);
-  EXPECT_FALSE(dwell.consume("axis", 1, 0.160));
-  EXPECT_TRUE(dwell.consume("axis", 1, 0.270));
+  dwell.track("axis", 1, 35, 10, 0.070);
+  EXPECT_FALSE(dwell.consume("axis", 1, 0.075));
+  EXPECT_TRUE(dwell.consume("axis", 1, 0.085));
 }
 
 TEST(axismeld_hotbox_state, RadialOpeningUnderPointerNeedsANewStrokeBeforeSelection)
@@ -377,7 +377,7 @@ TEST(axismeld_hotbox_state, RadialCornerSwitchAndDifferentDepthRestartDwell)
   dwell.track("select", 1, 51, 51, 0.100);
   EXPECT_FALSE(dwell.consume("select", 1, 0.150));
   dwell.track("select", 2, 51, 51, 0.200);
-  EXPECT_FALSE(dwell.consume("select", 2, 0.300));
+  EXPECT_FALSE(dwell.consume("select", 2, 0.270));
   EXPECT_TRUE(dwell.consume("select", 2, 0.350));
 }
 

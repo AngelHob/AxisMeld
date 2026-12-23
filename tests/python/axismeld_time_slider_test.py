@@ -71,8 +71,8 @@ class KeymapTest(unittest.TestCase):
             ('action.axismeld_frame_bookmark', [('relative', 'PREVIOUS')]),
             ('action.axismeld_frame_bookmark', [('relative', 'NEXT')])])
         self.assertEqual(action[2]['items'][-2:], [
-            ('axismeld.previous_camera_cut', dict(type='LEFT_ARROW', value='PRESS', ctrl=True), {'active': False}),
-            ('axismeld.next_camera_cut', dict(type='RIGHT_ARROW', value='PRESS', ctrl=True), {'active': False})])
+            ('anim.axismeld_previous_camera_cut', dict(type='LEFT_ARROW', value='PRESS', ctrl=True), {'active': False}),
+            ('anim.axismeld_next_camera_cut', dict(type='RIGHT_ARROW', value='PRESS', ctrl=True), {'active': False})])
         self.assertEqual([k for _, _, settings in navigation for _, k in settings['properties']],
                          ['PREV_KEY', 'NEXT_KEY', 'PREV_FRAME', 'NEXT_FRAME', 'PLAY', 'START'])
         self.assertEqual([e.get('repeat', False) for _, e, _ in navigation], [True] * 4 + [False] * 2)

@@ -12,6 +12,8 @@ set(INC_SYS
 set(SRC
   bmesh_py_api.cc
   bmesh_py_axismeld.cc
+  bmesh_py_axismeld_kernels.cc
+  bmesh_py_axismeld_order.cc
   bmesh_py_geometry.cc
   bmesh_py_ops.cc
   bmesh_py_ops_call.cc
@@ -23,6 +25,8 @@ set(SRC
 
   bmesh_py_api.hh
   bmesh_py_axismeld.hh
+  bmesh_py_axismeld_kernels.hh
+  bmesh_py_axismeld_order.hh
   bmesh_py_geometry.hh
   bmesh_py_ops.hh
   bmesh_py_ops_call.hh
@@ -34,6 +38,7 @@ set(SRC
 )
 
 set(LIB
+  PRIVATE bf::axismeld
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
   PRIVATE bf::bmesh

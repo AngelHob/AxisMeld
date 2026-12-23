@@ -72,8 +72,8 @@ def _select(context, obj):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_manual_lods(bpy.types.Operator):
-    bl_idname = 'axismeld.manual_lods'
+class OBJECT_OT_axismeld_manual_lods(bpy.types.Operator):
+    bl_idname = 'object.axismeld_manual_lods'
     bl_label = 'Manual LOD Levels'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -201,4 +201,4 @@ class AXISMELD_OT_manual_lods(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_manual_lods,)
+classes = (OBJECT_OT_axismeld_manual_lods,)

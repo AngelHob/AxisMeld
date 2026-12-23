@@ -67,7 +67,7 @@ def _wires(api):
     with api['view']():
         assert all(o.modifiers[0].object == curve for o, curve in ((a, drive_a), (b, drive_b), (c, drive_c)))
         # As in R3, exercise the actual confirmation separately from popup-pixel targeting.
-        execute = wire_choice.AXISMELD_OT_wire_choice.execute
+        execute = wire_choice.OBJECT_OT_axismeld_wire_choice.execute
         stale = _operation(ctx, detach, b)
         assert set(stale._plan[-1]) == {str(a.session_uid), str(b.session_uid)}
         b.select_set(False)

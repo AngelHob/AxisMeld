@@ -86,7 +86,7 @@ def check_binding():
                     item.shift or item.alt or item.oskey or getattr(item, 'hyper', False)))))
 
     maps = C.window_manager.keyconfigs.user.keymaps
-    candidates = [i for i in maps['Mesh'].keymap_items if match(i) and i.idname == 'axismeld.command']
+    candidates = [i for i in maps['Mesh'].keymap_items if match(i) and i.idname == 'wm.axismeld_command']
     item, = candidates
     assert item.properties.command == 'edit.duplicate' and item.properties.axismeld_tool_target
     assert not any(match(i) for i in maps['Knife Tool Modal Map'].keymap_items)

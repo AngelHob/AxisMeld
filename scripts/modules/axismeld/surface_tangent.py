@@ -130,8 +130,8 @@ def _geometry(op, state):
     return joint, coords
 
 
-class AXISMELD_OT_surface_tangent(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_tangent'
+class CURVE_OT_axismeld_surface_tangent(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_tangent'
     bl_label = 'Align Curve Copy to Surface Tangent'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -228,6 +228,6 @@ class AXISMELD_OT_surface_tangent(bpy.types.Operator):
         return {'FINISHED'}
 
 
-COMMAND_POLLS = {key: AXISMELD_OT_surface_tangent.poll
+COMMAND_POLLS = {key: CURVE_OT_axismeld_surface_tangent.poll
                  for key in ('curve.project_tangent', 'curve.project_tangent.options')}
-classes = (AXISMELD_OT_surface_tangent,)
+classes = (CURVE_OT_axismeld_surface_tangent,)

@@ -49,7 +49,7 @@ for _surface in (False, True):
            difference='Native smoothing only visits the first U row of each patch.' if _surface else '')
     _specs.append(op(('surface.' if _surface else 'curve.') + 'nurbs_weight',
                      'Set NURBS Control Point Weight...', 'Surfaces' if _surface else 'Curves',
-                     'axismeld.nurbs_point_weight', modes=('EDIT_SURFACE' if _surface else 'EDIT_CURVE',),
+                     'curve.axismeld_nurbs_point_weight', modes=('EDIT_SURFACE' if _surface else 'EDIT_CURVE',),
                      section=('Control Points',), invoke=True, replayable=False, classification='blender',
                      difference='Set rational weight on visible selected controls. This can change the NURBS shape.',
                      source='scripts/modules/axismeld/nurbs_point_weight.py'))
@@ -70,7 +70,7 @@ for _body, _row, _rtc, _action, _label, _hint in (
     _category = 'Surfaces' if _body.startswith('surface.') else 'Curves'
     _key = _body + '.options'
     CURVE_OPTIONS[_key] = (_body, 'maya.modeling.' + _category.lower() + '.' + _row, _rtc)
-    _specs.append(op(_key, _label + ' Options', _category, 'axismeld.curve_edit_options',
+    _specs.append(op(_key, _label + ' Options', _category, 'curve.axismeld_curve_edit_options',
                      modes=('EDIT_SURFACE',) if _category == 'Surfaces' else ('EDIT_CURVE',),
                      section=('Control Points' if _action == 'SMOOTH' else
                               'Construct' if _action == 'SPIN' else 'Topology',),
@@ -80,7 +80,7 @@ for _body, _row, _rtc, _action, _label, _hint in (
 for _options in (False, True):
     _specs.append(op('surface.subdiv_copy' + ('.options' if _options else ''),
                      'NURBS to Subdivision Cage Copy' + (' Options...' if _options else '...'),
-                     'Modify', 'axismeld.subdiv_copy', section=('Convert',),
+                     'Modify', 'mesh.axismeld_subdiv_copy', section=('Convert',),
                      requires='object', invoke=True, replayable=False,
                      maya=('CreateSubdivSurface' + ('Options' if _options else ''),),
                      difference='Sample one open NURBS patch into an independent editable quad cage '
@@ -107,7 +107,7 @@ for _body, _row, _rtc, _action, _label, _section, _requires, _hint in (
     _category = 'Surfaces' if _body.startswith('surface.') else 'Curves'
     _key = _body + '.options'
     CURVE_OPTIONS[_key] = (_body, 'maya.modeling.' + _category.lower() + '.' + _row, _rtc)
-    _specs.append(op(_key, _label + ' Options', _category, 'axismeld.curve_shape_options',
+    _specs.append(op(_key, _label + ' Options', _category, 'curve.axismeld_curve_shape_options',
                      requires=_requires, section=(_section,), kwargs={'action': _action},
                      invoke=True, replayable=False, maya=(_rtc + 'Options',), difference=_hint,
                      source='scripts/modules/axismeld/curve_shape_options.py'))
@@ -117,7 +117,7 @@ CURVE_OPTIONS['curve.project_mesh.options'] = (
 for _options in (False, True):
     _specs.append(op('curve.project_mesh' + ('.options' if _options else ''),
                      'Curve Shrinkwrap Projection' + (' Options' if _options else ''),
-                     'Edit Mesh', 'axismeld.project_curve', section=('Curve',), requires='two_objects',
+                     'Edit Mesh', 'curve.axismeld_project_curve', section=('Curve',), requires='two_objects',
                      invoke=True, replayable=False,
                      maya=('ProjectCurveOnMesh' + ('Options' if _options else ''),),
                      difference='Project a new curve copy along one local axis with Shrinkwrap. '
@@ -130,7 +130,7 @@ for _id, _label, _action, _rtc, _hint in (
          'The first point stays fixed unless selected. Object and parent scale are ignored. Hidden points pause the lock.'),
         ('curve.unlock_length', 'Unlock Control Polygon Length (Transform)', 'UNLOCK', 'UnlockCurveLength',
          'Remove the saved transform lock from this curve without moving any control points.')):
-    _specs.append(op(_id, _label, 'Curves', 'axismeld.curve_length_lock',
+    _specs.append(op(_id, _label, 'Curves', 'curve.axismeld_curve_length_lock',
                      modes=('OBJECT', 'EDIT_CURVE'), kwargs={'action': _action}, replayable=False,
                      maya=(_rtc,), difference=_hint, source='scripts/modules/axismeld/curve_length_lock.py'))
 
@@ -150,7 +150,7 @@ for _id, _label, _action, _maya, _difference in (
     CURVE_OPTIONS[_key] = (_id, _row, _maya)
     for _options in (False, True):
         _specs.append(op(_key if _options else _id, _label + (' Options' if _options else ''),
-                         'Curves', 'axismeld.curve_span', modes=('EDIT_CURVE',),
+                         'Curves', 'curve.axismeld_curve_span', modes=('EDIT_CURVE',),
                          kwargs={'action': _action, **({'show_options': True} if _options else {})},
                          section=('Control Points',), maya=(_maya + ('Options' if _options else ''),),
                          invoke=_options, replayable=False,
@@ -167,7 +167,7 @@ for _key, _label, _identity, _capped, _hint in (
     CURVE_OPTIONS[_key + '.options'] = (_key, 'maya.modeling.surfaces.' + _key.split('.')[1], _identity)
     for _options in (False, True):
         _specs.append(op(_key + ('.options' if _options else ''), _label + (' Options' if _options else ''),
-                         'Surfaces', 'axismeld.surface_bevel', section=('Construct',), requires='object',
+                         'Surfaces', 'curve.axismeld_surface_bevel', section=('Construct',), requires='object',
                          kwargs={'show_options': _options, 'capped': _capped, 'height': 0.25 if _capped else 1.0},
                          maya=(_identity + ('Options' if _options else ''),), invoke=_options,
                          replayable=False, difference=_hint, source='scripts/modules/axismeld/surface_bevel.py'))
@@ -176,7 +176,7 @@ for _key, _label, _identity, _capped, _hint in (
 for _options in (False, True):
     _specs.append(op('curve.sweep_copy' + ('.options' if _options else ''),
                      'Sweep Tube (Curve Copy)' + (' Options' if _options else ''),
-                     'Create', 'axismeld.sweep_curve', kwargs={'show_options': _options},
+                     'Create', 'curve.axismeld_sweep_curve', kwargs={'show_options': _options},
                      section=('Curve Tools',), requires='object', invoke=_options, replayable=False,
                      maya=('CreateSweepMesh' + ('Options' if _options else ''),),
                      difference='Sweep a round profile on an independent copy of one static 3D curve. '
@@ -187,7 +187,7 @@ CURVE_OPTIONS['curve.cv_hardness.options'] = ('curve.cv_hardness', 'maya.modelin
 for _options in (False, True):
     _specs.append(op('curve.cv_hardness' + ('.options' if _options else ''),
                      'Center CV Hardness (Reshape Copy)…' if _options else 'Harden Center CV (Reshape Copy)',
-                     'Curves', 'axismeld.cv_hardness', kwargs={'show_options': _options},
+                     'Curves', 'curve.axismeld_cv_hardness', kwargs={'show_options': _options},
                      section=('Edit',), requires='object', invoke=_options, replayable=False,
                      maya=('CVHardness' + ('Options' if _options else ''),),
                      difference='Reshape a copy by changing knot multiplicity. Keep the open clamped NURBS original. Center CV only. '
@@ -197,7 +197,7 @@ for _options in (False, True):
 CURVE_OPTIONS['curve.align.options'] = ('curve.align', 'maya.modeling.curves.align', 'AlignCurve')
 for _options in (False, True):
     _specs.append(op('curve.align' + ('.options' if _options else ''),
-                     'Align Curve Copy' + (' Options' if _options else ''), 'Curves', 'axismeld.align_curve_copy',
+                     'Align Curve Copy' + (' Options' if _options else ''), 'Curves', 'curve.axismeld_align_curve_copy',
                      kwargs={'show_options': _options}, section=('Edit',), requires='two_objects',
                      invoke=_options, replayable=False, maya=('AlignCurve' + ('Options' if _options else ''),),
                      difference='Align a new copy to the start of the active curve. Use two open Bézier or clamped '
@@ -210,7 +210,7 @@ CURVE_OPTIONS['curve.duplicate_surface_curves.options'] = (
 for _options in (False, True):
     _specs.append(op('curve.duplicate_surface_curves' + ('.options' if _options else ''),
                      'Duplicate Surface Curves' + (' Options' if _options else ''), 'Curves',
-                     'axismeld.duplicate_surface_curves', kwargs={'show_options': _options},
+                     'curve.axismeld_duplicate_surface_curves', kwargs={'show_options': _options},
                      section=('Construct',), requires='object', invoke=_options, replayable=False,
                      maya=('DuplicateCurve' + ('Options' if _options else ''),),
                      difference='Copy all four boundaries or one fixed U/V isoparm of a static open, '
@@ -220,7 +220,7 @@ for _options in (False, True):
 CURVE_OPTIONS['curve.rebuild.options'] = ('curve.rebuild', 'maya.modeling.curves.rebuild', 'RebuildCurve')
 for _options in (False, True):
     _specs.append(op('curve.rebuild' + ('.options' if _options else ''),
-                     'Rebuild Curve' + (' Options' if _options else ''), 'Curves', 'axismeld.rebuild_curve',
+                     'Rebuild Curve' + (' Options' if _options else ''), 'Curves', 'curve.axismeld_rebuild_curve',
                      kwargs={'show_options': _options}, section=('Edit',), requires='object',
                      invoke=_options, replayable=False, maya=('RebuildCurve' + ('Options' if _options else ''),),
                      difference='Approximate an open curve with uniform NURBS spans. Keep the source and both endpoints.',
@@ -236,7 +236,7 @@ for _id, _label, _maya, _hint in (
     CURVE_OPTIONS[_cmd + '.options'] = (_cmd, 'maya.modeling.surfaces.' + _id, _maya)
     for _options in (False, True):
         _specs.append(op(_cmd + ('.options' if _options else ''),
-                         _label + (' Options' if _options else ''), 'Surfaces', 'axismeld.surface_copy',
+                         _label + (' Options' if _options else ''), 'Surfaces', 'curve.axismeld_surface_copy_options',
                          kwargs={'action': _id.upper(), 'show_options': _options}, section=('Edit',),
                          requires='object', invoke=_options, replayable=False,
                          maya=(_maya + ('Options' if _options else ''),), difference=_hint,
@@ -256,7 +256,7 @@ for _id, _label, _rtc, _row, _hint in (
     CURVE_OPTIONS[_cmd + '.options'] = (_cmd, 'maya.modeling.surfaces.' + _row, _rtc)
     for _options in (False, True):
         _specs.append(op(_cmd + ('.options' if _options else ''),
-                         _label + (' Options' if _options else ''), 'Surfaces', 'axismeld.surface_rails',
+                         _label + (' Options' if _options else ''), 'Surfaces', 'curve.axismeld_surface_rails',
                          kwargs={'mode': _id.upper(), 'show_options': _options}, requires='selection',
                          section=('Create',) if _id == 'square' else ('Create', 'Birail'),
                          invoke=_options, replayable=False, maya=(_rtc + ('Options' if _options else ''),),
@@ -282,7 +282,7 @@ for _id, _label, _rtc, _row, _mode, _hint in (
     CURVE_OPTIONS[_cmd + '.options'] = (_cmd, 'maya.modeling.surfaces.' + _row, _rtc)
     for _options in (False, True):
         _specs.append(op(_cmd + ('.options' if _options else ''),
-                         _label + (' Options' if _options else ''), 'Surfaces', 'axismeld.surface_seams',
+                         _label + (' Options' if _options else ''), 'Surfaces', 'curve.axismeld_surface_seams',
                          kwargs={'action': _mode},
                          requires='selection' if _mode == 'BATCH' else 'object' if _mode == 'OFFSET' else 'two_objects',
                          section=('Stitch',) if _row.startswith('stitch.') else ('Edit',),
@@ -299,7 +299,7 @@ for _id, _label, _rtc, _operation in (
     CURVE_OPTIONS[_cmd + '.options'] = (_cmd, 'maya.modeling.surfaces.booleans.' + _id + '_tool', _rtc)
     for _options in (False, True):
         _specs.append(op(_cmd + ('.options' if _options else ''),
-                         _label + (' Options' if _options else ''), 'Surfaces', 'axismeld.surface_solid',
+                         _label + (' Options' if _options else ''), 'Surfaces', 'curve.axismeld_surface_solid',
                          kwargs={'operation': _operation}, requires='two_objects', section=('Booleans',),
                          invoke=True, replayable=False, maya=(_rtc + ('Options' if _options else ''),),
                          difference='Select two crossing closed static NURBS surfaces. Active first. '
@@ -322,7 +322,7 @@ for _cmd, _rtc, _title, _row, _hint in (
     for _options in (False, True):
         _specs.append(op(_cmd + ('.options' if _options else ''),
                          _title + (' Options...' if _options else '...'), 'Surfaces',
-                         'axismeld.surface_round' if _round else 'axismeld.surface_blend',
+                         'curve.axismeld_surface_round' if _round else 'curve.axismeld_surface_blend',
                          kwargs={} if _round else {'projected': _cmd == 'surface.fillet_blend'},
                          requires='two_objects', section=('Edit' if _round else 'Surface Fillet',),
                          invoke=True, replayable=False, maya=(_rtc + ('Options' if _options else ''),),
@@ -334,7 +334,7 @@ CURVE_OPTIONS['surface.circular_fillet.options'] = (
 for _options in (False, True):
     _specs.append(op('surface.circular_fillet' + ('.options' if _options else ''),
                      'Circular Fillet on a Shared Edge' + (' Options...' if _options else '...'),
-                     'Surfaces', 'axismeld.surface_circular_fillet', requires='two_objects',
+                     'Surfaces', 'curve.axismeld_surface_circular_fillet', requires='two_objects',
                      section=('Surface Fillet',), invoke=True, replayable=False,
                      maya=('CircularFillet' + ('Options' if _options else ''),),
                      difference='Select two static clamped rectangular NURBS grids with unit weights '
@@ -348,7 +348,7 @@ CURVE_OPTIONS['surface.intersect_polyline.options'] = (
 for _options in (False, True):
     _specs.append(op('surface.intersect_polyline' + ('.options' if _options else ''),
                      'Surface Intersection as 3D Polyline' + (' Options' if _options else ''),
-                     'Surfaces', 'axismeld.surface_section', requires='two_objects',
+                     'Surfaces', 'curve.axismeld_surface_section', requires='two_objects',
                      section=('Create',), invoke=True, replayable=False,
                      maya=('IntersectSurfaces' + ('Options' if _options else ''),),
                      difference='Two static NURBS surfaces. Create independent 3D poly splines '
@@ -365,7 +365,7 @@ for _action, _name, _title, _rtc, _path in (
     for _options in (False, True):
         _specs.append(op(_name + ('.options' if _options else ''),
                          _title + (' Options...' if _options else '...'),
-                         'Curves', 'axismeld.surface_curve_edit', section=(_action.title(),),
+                         'Curves', 'curve.axismeld_surface_curve_edit', section=(_action.title(),),
                          kwargs={'action': _action}, requires='two_objects', invoke=True, replayable=False,
                          maya=(_rtc + ('Options' if _options else ''),),
                          difference='Select an open patch and its registered projected curve. '
@@ -379,7 +379,7 @@ for _pause, _name, _title, _rtc, _path in (
     for _options in (False, True):
         _specs.append(op(_name + ('.options' if _options else ''),
                          _title + (' Options...' if _options else '...'),
-                         'Surfaces', 'axismeld.surface_trim', section=('Edit',), kwargs={'pause': _pause},
+                         'Surfaces', 'curve.axismeld_surface_trim', section=('Edit',), kwargs={'pause': _pause},
                          requires='object', invoke=True, replayable=False,
                          maya=(_rtc + ('Options' if _options else ''),),
                          difference='Mask an independent tessellated patch using one closed projected curve. '
@@ -391,7 +391,7 @@ CURVE_OPTIONS['surface.sculpt_mesh_copy.options'] = (
 for _options in (False, True):
     _specs.append(op('surface.sculpt_mesh_copy' + ('.options' if _options else ''),
                      'Sculpt on a Mesh Copy Options...' if _options else 'Sculpt on a Mesh Copy...',
-                     'Surfaces', 'axismeld.surface_sculpt_copy', kwargs={'show_options': _options},
+                     'Surfaces', 'curve.axismeld_surface_sculpt_copy', kwargs={'show_options': _options},
                      requires='object', section=('Edit',), invoke=True, replayable=False,
                      maya=('SculptGeometryTool' + ('Options' if _options else ''),),
                      difference='Sculpt a non-rendering mesh copy at viewport resolution. Keep the NURBS surface.',
@@ -402,7 +402,7 @@ CURVE_OPTIONS['surface.edit_handles.options'] = (
 for _options in (False, True):
     _specs.append(op('surface.edit_handles' + ('.options' if _options else ''),
                      'Surface Editing Tool Options' if _options else 'Surface Editing Tool',
-                     'Surfaces', 'axismeld.surface_handle_options' if _options else 'axismeld.surface_handles',
+                     'Surfaces', 'curve.axismeld_surface_handle_options' if _options else 'curve.axismeld_surface_handles',
                      requires='object', section=('Surface Editing',), invoke=True, undo=not _options,
                      replayable=False, maya=('SurfaceEditingTool' + ('Options' if _options else ''),),
                      difference='Edit one point, tangents and normal on a single open NURBS patch. '
@@ -414,7 +414,7 @@ CURVE_OPTIONS['surface.project_curve.options'] = (
 for _options in (False, True):
     _specs.append(op('surface.project_curve' + ('.options' if _options else ''),
                      'Project Curve onto NURBS as 3D Polyline' + (' Options...' if _options else '...'),
-                     'Surfaces', 'axismeld.surface_project', requires='two_objects',
+                     'Surfaces', 'curve.axismeld_surface_project', requires='two_objects',
                      section=('Create',), invoke=True, replayable=False,
                      maya=('ProjectCurveOnSurface' + ('Options' if _options else ''),),
                      difference='Parallel projection onto one open equal-weight patch. Only sampled '
@@ -427,7 +427,7 @@ CURVE_OPTIONS['curve.project_tangent.options'] = (
 for _options in (False, True):
     _specs.append(op('curve.project_tangent' + ('.options' if _options else ''),
                      'Align Curve Copy to Surface Tangent' + (' Options' if _options else ''),
-                     'Curves', 'axismeld.surface_tangent', kwargs={'show_options': _options},
+                     'Curves', 'curve.axismeld_surface_tangent', kwargs={'show_options': _options},
                      requires='two_objects', section=('Edit',), invoke=_options, replayable=False,
                      maya=('ProjectTangent' + ('Options' if _options else ''),),
                      difference='Select a clamped surface, then a clamped NURBS curve with at least four controls. '
@@ -439,7 +439,7 @@ for _options in (False, True):
 for _options in (False, True):
     _specs.append(op('surface.from_subdiv' + ('.options' if _options else ''),
                      'Subdivision Cage to Approximate NURBS Copy' + (' Options...' if _options else '...'),
-                     'Modify', 'axismeld.subdiv_surface_copy', section=('Convert',),
+                     'Modify', 'mesh.axismeld_subdiv_surface_copy', section=('Convert',),
                      requires='object', invoke=True, replayable=False,
                      maya=('SubdivToNURBS' + ('Options' if _options else ''),),
                      difference='Use one rectangular Catmull-Clark cage without creases. '
@@ -491,7 +491,7 @@ _specs.append(op('surface.move_seam', 'Move Seam', 'Surfaces', 'curve.axismeld_s
                  difference='Move the seam by whole spans on a uniform periodic NURBS surface. '
                             'Select a complete control column for U or row for V.',
                  source='source/blender/editors/curve/editcurve.cc: CURVE_OT_axismeld_surface_seam'))
-_specs.append(op('curve.fit_bspline', 'Fit B-spline', 'Curves', 'axismeld.fit_bspline',
+_specs.append(op('curve.fit_bspline', 'Fit B-spline', 'Curves', 'curve.axismeld_fit_bspline_options',
                  invoke=True, requires='object', section=('Edit',), maya=('FitBSpline',),
                  difference='Fit a new cubic NURBS curve to one open Poly or uniform linear NURBS '
                             'spline. Keep the original.',
@@ -501,26 +501,26 @@ for _action, _id, _label, _maya, _difference in (
          'Create one static Empty at a single interior 3D crossing of two open Poly curves. No history.'),
         ('CUT', 'curve.cut_poly', 'Cut Poly Copies at Intersection', 'CutCurve',
          'Split copies of two open Poly curves at a single interior 3D crossing. Keep both sources and select four pieces.')):
-    _specs.append(op(_id, _label, 'Curves', 'axismeld.poly_crossing', requires='two_objects',
+    _specs.append(op(_id, _label, 'Curves', 'curve.axismeld_poly_crossing', requires='two_objects',
                      kwargs={'action': _action}, section=('Edit',), maya=(_maya,), replayable=False,
                      difference=_difference, source='source/blender/python/mathutils/mathutils_geometry.cc'))
 _specs.append(op('curve.fillet_segments', 'Fillet Two Touching Segments', 'Curves',
-                 'axismeld.curve_fillet_segments', requires='two_objects', section=('Construct',),
+                 'curve.axismeld_curve_fillet_segments', requires='two_objects', section=('Construct',),
                  maya=('CurveFillet',), invoke=True, replayable=False,
                  difference='Create a separate cubic Bézier arc between two touching Poly segments. The source curves are not trimmed.',
                  source='source/blender/nodes/geometry/nodes/node_geo_curve_fillet.cc'))
 _specs.append(op('surface.boundary_linear', 'Four-Curve Boundary with Straight Sides', 'Surfaces',
-                 'axismeld.surface_boundary_linear', requires='selection', section=('Create',),
+                 'curve.axismeld_surface_boundary_linear', requires='selection', section=('Create',),
                  maya=('Boundary',), replayable=False,
                  difference='Choose four exactly connected curves. The active and opposite Poly or clamped NURBS '
                             'profiles must match in order, point count and weights. Two straight sides close the loop.',
                  source='scripts/modules/axismeld/surface_loft.py; source/blender/editors/curve/editcurve.cc'))
 _specs.append(op('surface.loft_linear', 'Linear Loft from Two Open NURBS Profiles', 'Surfaces',
-                 'axismeld.surface_loft_linear', requires='two_objects', section=('Construct',), maya=('Loft',),
+                 'curve.axismeld_surface_loft_linear', requires='two_objects', section=('Construct',), maya=('Loft',),
                  difference='Create a linear NURBS surface from two compatible open profiles on parallel planes.',
                  source='source/blender/editors/curve/editcurve.cc: extrudeflagNurb'))
 _specs.append(op('surface.planar_polygon', 'Planar Polygon from Closed Curve', 'Surfaces',
-                 'axismeld.surface_planar_polygon', requires='object', section=('Construct',),
+                 'curve.axismeld_surface_planar_polygon', requires='object', section=('Construct',),
                  maya=('Planar',), replayable=False,
                  difference='Create a separate triangulated mesh from one closed planar curve. '
                             'No holes or trimmed NURBS. The source curve stays unchanged.',
@@ -546,7 +546,7 @@ for _id, _label, _target, _maya, _difference in (
          'Convert one open cubic NURBS with Blender Bézier knots and unit weights to free handles. Clears the active point.'),
         ('bezier_to_nurbs', 'Bezier Curve to NURBS', 'NURBS', 'BezierCurveToNurbs',
          'Convert one open Bézier spline to three NURBS points per anchor. Handle constraints and the active point are lost.')):
-    _specs.append(op('curve.' + _id, _label, 'Modify', 'axismeld.convert_curve_triples',
+    _specs.append(op('curve.' + _id, _label, 'Modify', 'curve.axismeld_convert_curve_triples',
                      modes=('EDIT_CURVE',), kwargs={'target': _target}, section=('Objects', 'Convert'),
                      maya=(_maya,), difference=_difference, replayable=False,
                      source='source/blender/blenkernel/intern/curve.cc: BKE_nurb_type_convert'))
@@ -564,7 +564,7 @@ _curve('weight', 'Set Soft Body Goal Weight (0.75)', 'curve.spline_weight_set', 
 for _field, _action, _label, _hint in (
         ('radius', 'RADIUS', 'Set Point Radius Options', 'Set the radius of selected curve points for bevel tapering.'),
         ('weight', 'GOAL', 'Set Soft Body Goal Weight Options', 'Set soft body goal weight without changing NURBS shape weights.')):
-    _specs.append(op('curve.' + _field + '.options', _label, 'Curves', 'axismeld.curve_value_options',
+    _specs.append(op('curve.' + _field + '.options', _label, 'Curves', 'curve.axismeld_curve_value_options',
                      modes=('EDIT_CURVE',), kwargs={'action': _action}, section=('Control Points',),
                      invoke=True, replayable=False, classification='blender', difference=_hint,
                      source='scripts/modules/axismeld/curve_value_options.py'))
@@ -582,7 +582,7 @@ _specs.append(op('curve.draw', 'Draw Freehand Curve', 'Curves', 'wm.tool_set_by_
                  difference='First create a Curve and enter Edit. Native Draw creates a freehand Bezier fit or Poly spline using native paint settings and error tolerance; it does not create a Maya EP-interpolated NURBS curve. Strokes own confirmation and undo.',
                  source='scripts/startup/bl_ui/space_toolsystem_toolbar.py:1317; source/blender/editors/curve/editcurve_paint.cc:810,1010,1211'))
 _specs.append(op('surface.sweep_profile', 'Sweep Selected Curve Profile', 'Surfaces',
-                 'axismeld.m3_curve_geometry', kwargs={'kind': 'PROFILE'}, requires='two_objects',
+                 'curve.axismeld_m3_curve_geometry', kwargs={'kind': 'PROFILE'}, requires='two_objects',
                  section=('Construct',), maya=('Extrude',),
                  difference='Active path curve uses the other selected curve as a bevel profile; creates evaluated curve geometry, not a Maya NURBS surface patch or its path parameterization.',
                  source='source/blender/makesrna/intern/rna_curve.cc'))
@@ -591,7 +591,7 @@ for _id, _label, _kind, _category, _maya in (
         ('curve.bevel_geometry', 'Curve Round Bevel Geometry', 'BEVEL', 'Curves', ()),
         ('curve.resolution', 'Curve Sampling Resolution', 'RESOLUTION', 'Curves', ()),
         ('surface.resolution', 'Surface Sampling Resolution', 'RESOLUTION', 'Surfaces', ())):
-    _specs.append(op(_id, _label, _category, 'axismeld.m3_curve_geometry',
+    _specs.append(op(_id, _label, _category, 'curve.axismeld_m3_curve_geometry',
                      kwargs={'kind': _kind}, requires='object', section=('Geometry',), maya=_maya,
                      source='source/blender/makesrna/intern/rna_curve.cc',
                      difference='Edits native curve data. Offset affects 2D output geometry rather than creating an independent Maya offset curve; resolution only changes sampling.'))
@@ -615,19 +615,19 @@ for _id, _label, _kind, _maya, _difference in (
         ('displace', 'Texture Displace', 'DISPLACE', ('CreateTextureDeformer',), 'Creates a linked Clouds texture in global coordinates; no UV dependency.'),
         ('warp', 'Warp Between Selected Empties', 'WARP', (), 'Two distinct empty transforms are ordered by object name: from, then to; no falloff.'),
         ('solidify', 'Add Shell Thickness', 'SOLIDIFY', (), 'Native surface shell thickness; not Maya Deform Solidify rigid-region preservation.')):
-    _specs.append(op('deform.' + _id, _label, 'Deform', 'axismeld.m3_deform',
+    _specs.append(op('deform.' + _id, _label, 'Deform', 'object.axismeld_m3_deform',
                      kwargs={'kind': _kind}, requires='mesh', maya=_maya,
                      section=('Targets and Binding',) if _kind in {'LATTICE', 'SHRINKWRAP', 'CURVE', 'SURFACE_DEFORM', 'MESH_DEFORM', 'WARP'} else ('Nonlinear and Smooth',),
                      difference=_difference + ' Parameters: Edit > Adjust Last Operation and native Modifier properties.',
                      source='source/blender/makesrna/intern/rna_modifier.cc; scripts/startup/bl_ui/properties_data_modifier.py'))
-_specs.append(op('deform.curve_warp', 'Curve Warp on Copies…', 'Deform', 'axismeld.curve_warp_copy',
+_specs.append(op('deform.curve_warp', 'Curve Warp on Copies…', 'Deform', 'curve.axismeld_curve_warp_copy',
                  requires='mesh', invoke=True, replayable=False, maya=('CurveWarp',),
                  section=('Targets and Binding',),
                  difference='Fit a mesh copy to an editable open poly, Bezier or endpoint NURBS guide copy. Viewport only.',
                  source='source/blender/modifiers/intern/MOD_curve.cc; scripts/modules/axismeld/curve_warp.py'))
 for _show, _verb in ((True, 'Display'), (False, 'Hide')):
     _specs.append(op('deform.' + _verb.lower() + '_input_wire', _verb + ' Pre-Deform Mesh Wire', 'Deform',
-                     'axismeld.input_wire', requires='selection', section=('Intermediate Objects',),
+                     'object.axismeld_input_wire', requires='selection', section=('Intermediate Objects',),
                      maya=(_verb + 'IntermediateObjects',), kwargs={'show': _show},
                      undo=False, replayable=False,
                      difference='Selected meshes in this view only. Show the original mesh or shape key Basis '
@@ -638,14 +638,14 @@ CURVE_OPTIONS['deform.tension_copy.options'] = (
 for _options in (False, True):
     _specs.append(op('deform.tension_copy' + ('.options' if _options else ''),
                      'One-Time Edge Length Correction Copy' + (' Options...' if _options else '...'),
-                     'Deform', 'axismeld.tension_copy', requires='mesh', section=('Nonlinear and Smooth',),
+                     'Deform', 'object.axismeld_tension_copy', requires='mesh', section=('Nonlinear and Smooth',),
                      invoke=True, replayable=False, maya=('Tension' + ('Options' if _options else ''),),
                      difference='Reduce relative edge length error on a static, non-rendering copy. '
                                 'Use one unmasked Simple Deform mesh with up to 50000 vertices.',
                      source='scripts/modules/axismeld/tension_copy.py'))
 
 _specs.append(op('deform.rigid_translation_copy', 'Rigid Group Copy (Translation Only, No Rotation)...', 'Deform',
-                 'axismeld.rigid_translation_copy', requires='mesh', section=('Nonlinear and Smooth',),
+                 'object.axismeld_rigid_translation_copy', requires='mesh', section=('Nonlinear and Smooth',),
                  maya=('Solidify',), invoke=True, replayable=False,
                  difference='Keep one binary group rigid on a non-rendering Simple Deform copy. '
                             'Follow mean displacement only, without following rotation or separate islands.',
@@ -653,12 +653,12 @@ _specs.append(op('deform.rigid_translation_copy', 'Rigid Group Copy (Translation
 CURVE_OPTIONS['deform.rigid_translation_copy.options'] = (
     'deform.rigid_translation_copy', 'maya.modeling.deform.solidify', 'Solidify')
 _specs.append(op('deform.rigid_translation_copy.options', 'Rigid Group Copy Strength...', 'Deform',
-                 'axismeld.rigid_translation_copy', requires='mesh', section=('Nonlinear and Smooth',),
+                 'object.axismeld_rigid_translation_copy', requires='mesh', section=('Nonlinear and Smooth',),
                  kwargs={'show_options': True}, maya=('SolidifyOptions',), invoke=True, replayable=False,
                  difference='Blend the Simple Deform result with the group mean translation on an independent copy.',
                  source='scripts/modules/axismeld/rigid_translation.py'))
 _specs.append(op('deform.add_tweak', 'Add Relative Tweak Shape Key...', 'Deform',
-                 'axismeld.add_tweak', requires='mesh', section=('Shape Keys',),
+                 'object.axismeld_add_tweak', requires='mesh', section=('Shape Keys',),
                  maya=('AddTweak',), invoke=True, replayable=False,
                  difference='Create Basis and an editable relative shape key on one static mesh '
                             'without existing keys. No deformer history node.',
@@ -666,7 +666,7 @@ _specs.append(op('deform.add_tweak', 'Add Relative Tweak Shape Key...', 'Deform'
 for _action, _label, _rtc in (
         ('export_weights', 'Export Active Vertex Group (Local Snapshot)...', 'ExportDeformerWeights'),
         ('import_weights', 'Import Vertex Group (Local Snapshot)...', 'ImportDeformerWeights')):
-    _specs.append(op('deform.' + _action, _label, 'Deform', 'axismeld.' + _action,
+    _specs.append(op('deform.' + _action, _label, 'Deform', 'object.axismeld_' + _action,
                      requires='mesh', section=('Weights',), maya=(_rtc,),
                      invoke=True, undo=False, replayable=False,
                      difference='One Blender vertex group on identical indexed local geometry. '
@@ -674,31 +674,31 @@ for _action, _label, _rtc in (
                                 'AxisMeld snapshots only, no Maya file support.',
                      source='scripts/modules/axismeld/weight_io.py'))
 _specs.append(op('deform.bake_topology_targets', 'Bake Subdivision to a Shape Key Copy…', 'Deform',
-                 'axismeld.bake_topology_targets', requires='mesh', section=('Shape Keys',),
+                 'anim.axismeld_bake_topology_targets', requires='mesh', section=('Shape Keys',),
                  maya=('BakeTopologyToTargets',), invoke=True, replayable=False,
                  difference='Apply the same fixed subdivision to Basis and each static relative target. '
                             'A non-rendering copy contains only geometry and keys, offset along world X.',
                  source='scripts/modules/axismeld/shape_bake.py'))
 _specs.append(op('deform.shape_mask_groups', 'Shape Key Mask Groups and Manual Normalization...', 'Deform',
-                 'axismeld.shape_mask_groups', requires='mesh', section=('Shape Keys',),
+                 'object.axismeld_shape_mask_groups', requires='mesh', section=('Shape Keys',),
                  maya=('EditNormalizationGroups',), invoke=True, replayable=False,
                  difference='Assign group numbers to static relative shape keys with separate masks. '
                             'Normalize a chosen group once per vertex on copies. No slider or animation edits.',
                  source='scripts/modules/axismeld/shape_mask_groups.py'))
 _specs.append(op('deform.shape_key_swap', 'Swap Shape Key Target Geometry...', 'Deform',
-                 'axismeld.shape_swap', requires='selection', section=('Shape Keys',),
+                 'object.axismeld_shape_swap', requires='selection', section=('Shape Keys',),
                  maya=('SwapBlendShape',), invoke=True, replayable=False,
                  difference='Swap two compatible relative target geometries. Names, weights and animation stay on their channels.',
                  source='scripts/modules/axismeld/shape_swap.py'))
 CURVE_OPTIONS['deform.shape_key_swap.options'] = (
     'deform.shape_key_swap', 'maya.modeling.deform.blend_shape_c35452f3a4_1.swap', 'SwapBlendShape')
 _specs.append(op('deform.shape_key_swap.options', 'Choose Two Shape Key Targets...', 'Deform',
-                 'axismeld.shape_swap_options', requires='selection', section=('Shape Keys',),
+                 'object.axismeld_shape_swap_options', requires='selection', section=('Shape Keys',),
                  maya=('SwapBlendShapeOptions',), invoke=True, replayable=False,
                  difference='Swap the geometry of two compatible targets on one mesh without changing the active key.',
                  source='scripts/modules/axismeld/shape_swap.py'))
 _specs.append(op('deform.shape_key_join', 'Selected Targets to Shape Keys', 'Deform',
-                 'axismeld.m3_shape_targets', requires='two_mesh', section=('Shape Keys',),
+                 'object.axismeld_m3_shape_targets', requires='two_mesh', section=('Shape Keys',),
                  maya=('CreateBlendShape', 'AddBlendShape', 'Morph'),
                  difference='Active mesh receives relative keys from equal indexed topology; first target influence is 1. Source targets remain. World-space target coordinates are converted to source local space.',
                  source='source/blender/editors/object/object_shapekey.cc'))
@@ -707,7 +707,7 @@ CURVE_OPTIONS['deform.point_on_curve.options'] = (
 for _options in (False, True):
     _specs.append(op('deform.point_on_curve' + ('.options' if _options else ''),
                      'Curve Endpoint Hook' + (' Options' if _options else ''),
-                     'Deform', 'axismeld.point_on_curve', section=('Membership and Hooks',),
+                     'Deform', 'curve.axismeld_point_on_curve', section=('Membership and Hooks',),
                      requires='object', invoke=True, replayable=False,
                      maya=('PointOnCurve' + ('Options' if _options else ''),),
                      difference='Control one endpoint of a clamped NURBS copy with an Empty. '
@@ -717,7 +717,7 @@ for _options in (False, True):
 for _options in (False, True):
     _specs.append(op('deform.soft_mod' + ('.options' if _options else ''),
                      'Soft Modification Controller' + (' Options' if _options else ''),
-                     'Modify', 'axismeld.soft_mod', modes=('OBJECT', 'EDIT_MESH'),
+                     'Modify', 'object.axismeld_soft_mod', modes=('OBJECT', 'EDIT_MESH'),
                      section=('Transformation Tools',), invoke=True, replayable=False,
                      maya=('SoftModTool' + ('Options' if _options else ''),),
                      difference='Bind unhidden base vertices of a single local mesh to a new Hook before the stack. '
@@ -733,7 +733,7 @@ CURVE_OPTIONS['deform.paint_membership.options'] = (
 for _options in (False, True):
     _specs.append(op('deform.paint_membership' + ('.options' if _options else ''),
                      'Paint Modifier Mask Weights' + (' Options…' if _options else '…'),
-                     'Deform', 'axismeld.paint_membership', requires='mesh',
+                     'Deform', 'object.axismeld_paint_membership', requires='mesh',
                      kwargs={'show_options': _options}, invoke=True, replayable=False,
                      maya=('PaintSetMembershipTool' + ('Options' if _options else ''),),
                      difference=('Choose one existing modifier mask and open Weight Paint with Tool Settings.'
@@ -749,14 +749,14 @@ for _entries in (curve_direction_entries, curve_endpoint_entries, target_choice_
     CURVE_OPTIONS.update(_entries.OPTIONS)
 
 _specs.append(op('deform.edit_members', 'Edit Deformer Members...', 'Deform',
-                 'axismeld.deformer_members', modes=('EDIT_MESH',), requires='mesh',
+                 'object.axismeld_deformer_members', modes=('EDIT_MESH',), requires='mesh',
                  section=('Membership and Hooks',), invoke=True, replayable=False, maya=('EditMembershipTool',),
                  difference='Add or remove selected visible vertices once. Hooks finish in Object Mode. '
                             'Mask changes affect all users of the group.',
                  source='scripts/modules/axismeld/deformer_members.py'))
 
 _specs.append(op('deform.hook_selected', 'Hook Selected Points / New Controller', 'Deform',
-                 'axismeld.m3_hook', modes=('EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE'),
+                 'object.axismeld_m3_hook', modes=('EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE'),
                  section=('Membership and Hooks',), maya=('CreateCluster',),
                  difference='Native Hook with selected point membership, a new empty controller and 0.25 world Z offset; not the complete Maya Cluster node system.',
                  source='source/blender/editors/object/object_hook.cc'))
@@ -785,7 +785,7 @@ for _id, _label, _kind, _action, _maya in (
         ('curve_target', 'Set Curve Deform Target', 'CURVE', 'SET_TARGET', ('AddWire',)),
         ('hook_assign', 'Assign Selected to Hook', 'HOOK', 'ASSIGN', ()),
         ('hook_reset', 'Reset Hook Rest Transform', 'HOOK', 'RESET', ())):
-    _specs.append(op('deform.' + _id, _label, 'Deform', 'axismeld.m3_deform_manage',
+    _specs.append(op('deform.' + _id, _label, 'Deform', 'object.axismeld_m3_deform_manage',
                      modes=('EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE') if _kind == 'HOOK' else ('OBJECT',),
                      kwargs={'kind': _kind, 'action': _action}, maya=_maya,
                      section=('Targets and Binding',),
@@ -798,7 +798,7 @@ for _id, _label, _action, _rtc, _hint in (
          'Retarget to a new rest curve. Existing curves are not edited.'),
         ('wire_detach', 'Detach Curve Deform Target…', 'REMOVE', 'RemoveWire',
          'Keep the modifier and curves. Clear only the registered target.')):
-    _specs.append(op('deform.' + _id, _label, 'Deform', 'axismeld.wire_rest',
+    _specs.append(op('deform.' + _id, _label, 'Deform', 'object.axismeld_wire_rest',
                      kwargs={'action': _action}, requires='mesh', invoke=True, replayable=False,
                      maya=(_rtc,), section=('Wire',),
                      difference=_hint + ' This session only. Use a single local Curve modifier created with '
@@ -810,7 +810,7 @@ for _suffix, _label, _rtc, _hint in (
          'Bind one additional driver after the original Surface Deform.'),
         ('remove', 'Unbind Additional Surface Deform Layer…', 'RemoveWrapInfluence',
          'Unbind only the added layer. Keep both modifiers and targets.')):
-    _specs.append(op('deform.wrap_' + _suffix + '_influence', _label, 'Deform', 'axismeld.wrap_influence',
+    _specs.append(op('deform.wrap_' + _suffix + '_influence', _label, 'Deform', 'object.axismeld_wrap_influence',
                      kwargs={'remove': _suffix == 'remove'}, requires='two_mesh', invoke=True,
                      replayable=False, maya=(_rtc,), section=('Wrap',),
                      difference=_hint + ' Select the active driven mesh and one driver. Session only. '
@@ -823,21 +823,21 @@ for _suffix, _label, _rtc, _hint in (
         ('smooth', 'Restore Midpoint Tangent on a Copy…', 'SmoothTangent',
          'Remove a triple midpoint knot only if the original cubic span can be recovered.')):
     _specs.append(op('surface.' + _suffix + '_tangent', _label, 'Surfaces',
-                     'axismeld.surface_tangent_edit', section=('Surface Editing',),
+                     'curve.axismeld_surface_tangent_edit_options', section=('Surface Editing',),
                      kwargs={'smooth': _suffix == 'smooth'}, requires='object', invoke=True,
                      replayable=False, maya=(_rtc,),
                      difference=_hint + ' One clamped NURBS patch with equal weights along the chosen direction.',
                      source='source/blender/editors/curve/curve_surface_copy.cc'))
 
 _specs.append(op('deform.shrinkwrap_inner', 'Project a Copy Toward Inner Object…', 'Deform',
-                 'axismeld.inner_shrinkwrap', kwargs={'action': 'CREATE'}, requires='mesh',
+                 'object.axismeld_inner_shrinkwrap', kwargs={'action': 'CREATE'}, requires='mesh',
                  invoke=True, replayable=False, maya=('SetShrinkWrapInnerObject',),
                  section=('ShrinkWrap',),
                  difference='Select a matching inner mesh and an active outer mesh with one Shrinkwrap '
                             'modifier. Make a zero-offset wire copy with live rays and render disabled.',
                  source='scripts/modules/axismeld/inner_shrinkwrap.py'))
 _specs.append(op('deform.shrinkwrap_inner_clear', 'Disable Inner Projection…', 'Deform',
-                 'axismeld.inner_shrinkwrap', kwargs={'action': 'DISABLE'}, requires='mesh',
+                 'object.axismeld_inner_shrinkwrap', kwargs={'action': 'DISABLE'}, requires='mesh',
                  invoke=True, replayable=False, maya=('RemoveShrinkWrapInnerObject',),
                  section=('ShrinkWrap',),
                  difference='Disable the modifier on this session’s projection copy. Nodes and '
@@ -845,14 +845,14 @@ _specs.append(op('deform.shrinkwrap_inner_clear', 'Disable Inner Projection…',
                  source='scripts/modules/axismeld/inner_shrinkwrap.py'))
 
 _specs.append(op('deform.wire_parent', 'Group Control Curve and Reference Copy…', 'Deform',
-                 'axismeld.wire_controls', kwargs={'action': 'GROUP'}, requires='mesh',
+                 'object.axismeld_wire_controls', kwargs={'action': 'GROUP'}, requires='mesh',
                  invoke=True, replayable=False, maya=('ParentBaseWire',), section=('Wire',),
                  difference='Use Show Curve Deform Reference Copy first. Group the two independent '
                             'curves under a new Empty. Only the control curve drives the original mesh.',
                  source='scripts/modules/axismeld/wire_controls.py'))
 
 _specs.append(op('surface.evaluate_stitch', 'Stitch Shape Keys on Selected Copies', 'Modify',
-                 'axismeld.stitch_evaluation', requires='selection', section=('Nodes', 'Evaluate Nodes'),
+                 'object.axismeld_stitch_evaluation', requires='selection', section=('Nodes', 'Evaluate Nodes'),
                  invoke=True, replayable=False, maya=('EnableGlobalStitch',),
                  difference='Toggle a stored stitch shape on selected batch copies. Affects viewport and '
                             'render. No dynamic link to the original surfaces.',
@@ -864,7 +864,7 @@ for _suffix, _row, _rtc, _action, _label in (
         ('reset', 'reset', 'ResetWire', 'RESET', 'Choose Wire Binding to Reset on a Copy…')):
     _body = 'deform.wire_' + _suffix
     CURVE_OPTIONS[_body + '.options'] = (_body, 'maya.modeling.deform.wire_10bc1ffd33_1.' + _row, _rtc)
-    _specs.append(op(_body + '.options', _label, 'Deform', 'axismeld.wire_choice',
+    _specs.append(op(_body + '.options', _label, 'Deform', 'object.axismeld_wire_choice',
                      kwargs={'action': _action}, requires='mesh', invoke=True, replayable=False,
                      maya=(_rtc + 'Options',), section=('Wire',),
                      difference='Choose one registered Curve modifier from selected meshes in this session.',
@@ -875,7 +875,7 @@ CURVE_OPTIONS['deform.wire_holder.options'] = (
 for _options in (False, True):
     _specs.append(op('deform.wire_holder' + ('.options' if _options else ''),
                      'Bake Static Curve Protection Mask' + (' Options…' if _options else '…'),
-                     'Deform', 'axismeld.wire_holder', requires='two_objects', section=('Wire',),
+                     'Deform', 'object.axismeld_wire_holder', requires='two_objects', section=('Wire',),
                      invoke=True, replayable=False, maya=('AddHolder' + ('Options' if _options else ''),),
                      difference='Use a separate curve and an active bound mesh. Bake relative distances to '
                                 'a new group once. Moving the holder curve does not update the mask.',
@@ -886,7 +886,7 @@ CURVE_OPTIONS['deform.wire_falloff.options'] = (
 for _options in (False, True):
     _specs.append(op('deform.wire_falloff' + ('.options' if _options else ''),
                      'Bake Axial Curve Falloff to New Vertex Group' + (' Options…' if _options else '…'),
-                     'Deform', 'axismeld.wire_controls', kwargs={'action': 'MASK'},
+                     'Deform', 'object.axismeld_wire_controls', kwargs={'action': 'MASK'},
                      requires='mesh', invoke=True, replayable=False, section=('Wire',),
                      maya=('WireDropoffLocator' + ('Options' if _options else ''),),
                      difference='This session only. Bake a static mask for an unmasked Curve modifier '

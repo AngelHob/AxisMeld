@@ -10,8 +10,8 @@ from . import quad_dots, quad_guard, quad_preview, quad_stroke
 from .translations import iface
 
 
-class AXISMELD_OT_quad_hover(bpy.types.Operator):
-    bl_idname = 'axismeld.quad_hover'
+class MESH_OT_axismeld_quad_hover(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_quad_hover'
     bl_label = 'Quad Draw Preview'
     bl_options = {'INTERNAL'}
 
@@ -47,8 +47,8 @@ def _redraw_overlay(_props, context):
                     area.tag_redraw()
 
 
-class AXISMELD_OT_quad_draw(bpy.types.Operator):
-    bl_idname = 'axismeld.quad_draw'
+class MESH_OT_axismeld_quad_draw(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_quad_draw'
     bl_label = 'Quad Draw'
     bl_description = 'Click to drop dots. Shift-click to fill.'
     bl_options = {'UNDO', 'BLOCKING'}
@@ -156,8 +156,8 @@ class AXISMELD_OT_quad_draw(bpy.types.Operator):
             return self._abort(context, error)
 
 
-class AXISMELD_OT_quad_clear_dots(bpy.types.Operator):
-    bl_idname = 'axismeld.quad_clear_dots'
+class MESH_OT_axismeld_quad_clear_dots(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_quad_clear_dots'
     bl_label = 'Clear Dots'
     bl_description = 'Remove only isolated dots still tracked in this editing session'
     bl_options = {'UNDO', 'INTERNAL'}
@@ -177,7 +177,7 @@ class AXISMELD_OT_quad_clear_dots(bpy.types.Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_quad_hover, AXISMELD_OT_quad_draw, AXISMELD_OT_quad_clear_dots)
+classes = (MESH_OT_axismeld_quad_hover, MESH_OT_axismeld_quad_draw, MESH_OT_axismeld_quad_clear_dots)
 
 
 def register():

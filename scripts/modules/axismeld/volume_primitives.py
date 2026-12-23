@@ -69,8 +69,8 @@ def _fog(material):
     output.is_active_output = True
 
 
-class AXISMELD_OT_volume_primitive(bpy.types.Operator):
-    bl_idname = 'axismeld.volume_primitive'
+class OBJECT_OT_axismeld_volume_primitive(bpy.types.Operator):
+    bl_idname = 'object.axismeld_volume_primitive'
     bl_label = 'Create Volume Primitive'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -157,8 +157,8 @@ def _stamp(context):
             frozenset(obj.session_uid for obj in context.selected_objects))
 
 
-class AXISMELD_OT_volume_light(bpy.types.Operator):
-    bl_idname = 'axismeld.volume_light'
+class OBJECT_OT_axismeld_volume_light(bpy.types.Operator):
+    bl_idname = 'object.axismeld_volume_light'
     bl_label = 'Volume Light (Emissive Volume)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -212,4 +212,4 @@ class AXISMELD_OT_volume_light(bpy.types.Operator):
 
 COMMAND_POLLS = {spec.id: _allowed for spec in SPECS}
 COMMAND_POLLS.update(dict.fromkeys(('object.create_volume_light', 'object.create_volume_light.options'), _allowed))
-classes = (AXISMELD_OT_volume_primitive, AXISMELD_OT_volume_light)
+classes = (OBJECT_OT_axismeld_volume_primitive, OBJECT_OT_axismeld_volume_light)

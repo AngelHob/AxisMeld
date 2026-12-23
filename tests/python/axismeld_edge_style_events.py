@@ -35,7 +35,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(10)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(16)
     area, = [a for a in win.screen.areas if a.type == 'VIEW_3D']
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -55,7 +55,7 @@ def suite():
         yield from wait(5)
 
     def toggle():
-        assert bpy.ops.axismeld.polygon_guides(command='display.soft_hard_edges') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_polygon_guides(command='display.soft_hard_edges') == {'FINISHED'}
 
     samples = {}
     with override():
@@ -116,7 +116,7 @@ def suite():
         view.shading.type = 'SOLID'
         ctx.region_data.view_distance = 7
         assert guides.state(ctx, 'display.sharp_edges') == ('checkbox', True)
-        assert bpy.ops.axismeld.polygon_guides(command='display.sharp_edges') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_polygon_guides(command='display.sharp_edges') == {'FINISHED'}
     yield from capture('edit-off')
     with override():
         assert before == [(e.smooth, e.select, e.hide) for e in bm.edges]
@@ -124,7 +124,7 @@ def suite():
         assert not guides.state(ctx, 'display.soft_hard_edges')[1]
         assert not guides.state(ctx, 'display.sharp_edges')[1]
         # Legacy saved menus use the overlay operator directly.
-        assert bpy.ops.axismeld.m3_mesh_overlay(attribute='show_edge_sharp') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_mesh_overlay(attribute='show_edge_sharp') == {'FINISHED'}
         assert guides.state(ctx, 'display.soft_hard_edges') == ('checkbox', True)
         toggle()
         assert view.overlay.show_edge_sharp

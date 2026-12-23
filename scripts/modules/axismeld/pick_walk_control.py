@@ -83,7 +83,7 @@ def draw_depth(layout, context):
 
 # Separate command names keep all six rows searchable and independently remappable.
 classes = tuple(
-    type('AXISMELD_OT_walk_control_' + direction.lower(), (_ControlWalk, bpy.types.Operator),
+    type('VIEW3D_OT_axismeld_walk_control_' + direction.lower(), (_ControlWalk, bpy.types.Operator),
          {'__module__': __name__, 'direction': direction, 'bl_idname': OPS[direction], 'bl_label': title})
     for direction, (_, title) in DIRECTIONS.items()
 )

@@ -41,43 +41,43 @@ MANIPULATOR_TOOLS = {
 def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwargs):
     kwargs.setdefault('difference', 'Uses Blender native selection, geometry and parameter semantics.')
     kwargs.setdefault('classification', 'adapted' if maya else 'blender')
-    source = ('scripts/modules/axismeld/modeling_shapes_ops.py' if operator == 'axismeld.m3_curve_geometry' else
-              'scripts/modules/axismeld/modeling_common_ops.py') if operator.startswith('axismeld.m3_') else (
+    source = ('scripts/modules/axismeld/modeling_shapes_ops.py' if operator == 'curve.axismeld_m3_curve_geometry' else
+              'scripts/modules/axismeld/modeling_common_ops.py') if '.axismeld_m3_' in operator else (
               'scripts/startup/bl_ui/space_view3d.py' + (':' + str(line) if line else ''))
     if operator in {'mesh.axismeld_loop_step', 'mesh.axismeld_contiguous_edges'}:
         source = 'source/blender/editors/mesh/editmesh_select.cc'
     if operator == 'mesh.axismeld_loop_action':
         source = 'source/blender/editors/mesh/editmesh_axismeld_loop.cc'
-    if operator == 'axismeld.nurbs_primitive':
+    if operator == 'curve.axismeld_nurbs_primitive':
         source = 'scripts/modules/axismeld/nurbs_primitives.py'
-    if operator in {'axismeld.m3_construction_visibility', 'axismeld.m3_control_visibility',
-                    'axismeld.m3_wrap_visibility'}:
+    if operator in {'view3d.axismeld_m3_construction_visibility', 'view3d.axismeld_m3_control_visibility',
+                    'view3d.axismeld_m3_wrap_visibility'}:
         source = 'scripts/modules/axismeld/construction_visibility.py'
-    if operator == 'axismeld.position_markers':
+    if operator == 'view3d.axismeld_position_markers':
         source = 'scripts/modules/axismeld/position_markers.py'
-    if operator == 'axismeld.m3_object_annotation':
+    if operator == 'view3d.axismeld_m3_object_annotation':
         source = 'scripts/modules/axismeld/object_annotation.py'
-    if operator == 'axismeld.m3_polygon_extra':
+    if operator == 'mesh.axismeld_m3_polygon_extra':
         source = 'scripts/modules/axismeld/polygon_extras.py'
-    if operator == 'axismeld.m3_object_picking':
+    if operator == 'view3d.axismeld_m3_object_picking':
         source = 'scripts/modules/axismeld/object_picking.py'
-    if operator == 'axismeld.m3_default_manipulator':
+    if operator == 'view3d.axismeld_m3_default_manipulator':
         source = 'scripts/modules/axismeld/default_manipulator.py'
     if operator in {'view3d.axismeld_live', 'view3d.axismeld_snap_together'}:
         source = 'source/blender/editors/space_view3d/view3d_axismeld_views.cc'
-    if operator in {'axismeld.m3_reorder_rotation', 'axismeld.m3_rotation_order'}:
+    if operator in {'object.axismeld_m3_reorder_rotation', 'object.axismeld_m3_rotation_order'}:
         source = 'scripts/modules/axismeld/euler_order.py'
-    if operator == 'axismeld.m3_duplicate_special':
+    if operator == 'object.axismeld_m3_duplicate_special':
         source = 'scripts/modules/axismeld/duplicate_special.py'
-    if operator == 'axismeld.m3_match_pivots':
+    if operator == 'transform.axismeld_m3_match_pivots':
         source = 'scripts/modules/axismeld/match_pivots.py'
-    if operator == 'axismeld.similar_options':
+    if operator == 'object.axismeld_similar_options':
         source = 'scripts/modules/axismeld/similar_options.py'
-    if operator == 'axismeld.reset_pivot':
+    if operator == 'transform.axismeld_reset_pivot':
         source = 'source/blender/editors/transform/transform_axismeld_pivot.cc'
-    if operator == 'axismeld.m3_bake_pivot':
+    if operator == 'transform.axismeld_m3_bake_pivot':
         source = 'scripts/modules/axismeld/bake_pivot.py'
-    if operator in {'axismeld.m3_point_to_point', 'axismeld.m3_two_points', 'axismeld.m3_three_points'}:
+    if operator in {'transform.axismeld_m3_point_to_point', 'transform.axismeld_m3_two_points', 'transform.axismeld_m3_three_points'}:
         source = 'scripts/modules/axismeld/point_to_point.py'
     return op(identifier, label, category, operator, maya=maya,
               source=(source + '; native ' + operator +
@@ -100,7 +100,7 @@ _specs = [
         _call('curve.select_all', C, action='INVERT'),
         _call('lattice.select_all', ('EDIT_LATTICE',), action='INVERT')),
         maya=('InvertSelection',), key='I', ctrl=True, shift=True, section=('Selection',)),
-    _entry('selection.hierarchy', 'Hierarchy', 'Select', 'axismeld.m3_select',
+    _entry('selection.hierarchy', 'Hierarchy', 'Select', 'object.axismeld_m3_select',
            kwargs={'action': 'HIERARCHY'}, maya=('SelectHierarchy',), requires='selection',
            section=('Hierarchy',), difference='Selects visible selectable Blender descendants; no Maya UFE/DAG nodes.'),
     op('selection.loaded_brushes', 'Select Loaded Brushes in Outliner', 'Select',
@@ -108,27 +108,27 @@ _specs = [
        section=('All by Type',), maya=('SelectAllBrushes',),
        source='source/blender/editors/space_outliner/outliner_edit.cc',
        difference='Select loaded brush data-blocks in a dedicated Outliner without changing the active brush'),
-    _entry('selection.geometry', 'All Geometry', 'Select', 'axismeld.m3_select',
+    _entry('selection.geometry', 'All Geometry', 'Select', 'object.axismeld_m3_select',
            kwargs={'action': 'GEOMETRY'}, maya=('SelectAllGeometry',), section=('All by Type',)),
-    op('deform.cluster_curve', 'Hook Each CV on a Curve Copy', 'Select', 'axismeld.cluster_curve',
+    op('deform.cluster_curve', 'Hook Each CV on a Curve Copy', 'Select', 'curve.axismeld_cluster_curve',
        invoke=True, requires='selection', section=('Selection',), maya=('ClusterCurve',),
        difference='One native world-space Hook per CV on a separate static clamped 3D NURBS curve (2 to 32 CVs).',
        source='scripts/modules/axismeld/cluster_curve.py; source/blender/modifiers/intern/MOD_hook.cc'),
-    _entry('selection.hook_targets', 'Hook Targets', 'Select', 'axismeld.m3_select',
+    _entry('selection.hook_targets', 'Hook Targets', 'Select', 'object.axismeld_m3_select',
            kwargs={'action': 'HOOK_TARGETS'}, maya=('SelectAllClusters',), section=('All by Type',),
            difference='Select pickable Hook controller objects in this view layer, excluding bone targets.'),
-    _entry('selection.sphere_cast_targets', 'Sphere Cast Control Objects', 'Select', 'axismeld.m3_select',
+    _entry('selection.sphere_cast_targets', 'Sphere Cast Control Objects', 'Select', 'object.axismeld_m3_select',
            kwargs={'action': 'SPHERE_CAST_TARGETS'}, maya=('SelectAllSculptObjects',), section=('All by Type',),
            difference='Select visible, selectable control objects directly referenced by spherical Cast modifiers in this view layer.'),
-    _entry('selection.curve_deform_targets', 'Curve Deform Targets', 'Select', 'axismeld.m3_select',
+    _entry('selection.curve_deform_targets', 'Curve Deform Targets', 'Select', 'object.axismeld_m3_select',
            kwargs={'action': 'CURVE_TARGETS'}, maya=('SelectAllWires',), section=('All by Type',),
            difference='Select pickable control curves referenced by Curve modifiers in this view layer.'),
     _entry('selection.transforms', 'All Objects', 'Select', 'object.select_all',
            kwargs={'action': 'SELECT'}, maya=('SelectAllTransforms',), section=('All by Type',),
            difference='Blender objects carry transforms; this excludes Maya transform-only DAG nodes.'),
-    _entry('selection.image_planes', 'Image Empties', 'Select', 'axismeld.m3_select',
+    _entry('selection.image_planes', 'Image Empties', 'Select', 'object.axismeld_m3_select',
            kwargs={'action': 'IMAGE'}, maya=('SelectAllImagePlanes',), section=('All by Type',)),
-    _entry('selection.assets', 'Asset Objects', 'Select', 'axismeld.m3_select',
+    _entry('selection.assets', 'Asset Objects', 'Select', 'object.axismeld_m3_select',
            kwargs={'action': 'ASSETS'}, maya=('SelectAllAssets',), section=('All by Type',),
            difference='Selects Blender object datablocks marked as assets, not Maya asset containers.'),
     _entry('selection.by_name', 'By Name Pattern...', 'Select', 'object.select_pattern', invoke=True,
@@ -139,7 +139,7 @@ _specs = [
 
 for action, (command, label, rtc, hint) in SELECTION_TYPES.items():
     identities = (rtc, TYPE_ALIASES[command][2]) if command in TYPE_ALIASES else (rtc,)
-    _specs.append(op(command, label, 'Select', 'axismeld.select_by_type',
+    _specs.append(op(command, label, 'Select', 'object.axismeld_select_by_type',
                      kwargs={'action': action}, maya=identities, section=('All by Type',),
                      difference=hint, source='scripts/modules/axismeld/selection_by_type_ui.py'))
 
@@ -154,7 +154,7 @@ for kind, label, maya in (
 for direction, extend, suffix, label in (
         ('PARENT', False, 'parent', 'Parent'), ('CHILD', False, 'child', 'Child'),
         ('PARENT', True, 'extend_parent', 'Extend to Parent'), ('CHILD', True, 'extend_child', 'Extend to Child')):
-    _specs.append(op('selection.' + suffix, label, 'Select', 'axismeld.select_relatives',
+    _specs.append(op('selection.' + suffix, label, 'Select', 'object.axismeld_select_relatives',
                      kwargs={'direction': direction, 'extend': extend}, requires='object', section=('Hierarchy',),
                      difference='Select direct parents or children of the active and selected objects, '
                                 'respecting selectable objects in this 3D View.',
@@ -188,7 +188,7 @@ _specs.append(_entry('selection.contiguous_edges', 'Contiguous Edges', 'Select',
                     maya=('SelectContiguousEdges',), section=('Mesh Components',),
                     difference='Extend both ends of one edge chain. Adjust the two angles and distance in Adjust Last Operation.'))
 _specs.append(op('selection.contiguous_edges.options', 'Contiguous Edges Options', 'Select',
-                 'axismeld.contiguous_options', modes=M, requires='mesh', invoke=True, replayable=False,
+                 'mesh.axismeld_contiguous_options', modes=M, requires='mesh', invoke=True, replayable=False,
                  maya=('SelectContiguousEdgesOptions',), section=('Mesh Components',),
                  source='scripts/modules/axismeld/contiguous_options.py',
                  difference='Set tangent and local-space angle limits and edges per end for one visible open edge chain.'))
@@ -235,14 +235,14 @@ for mode, maya, key in (('VERT', 'ConvertSelectionToVertices', 'F9'),
                         maya=(maya,), requires='mesh', key=key, ctrl=True, section=('Convert Selection',),
                         difference="Higher domains select incident components; lower domains retain the source components' vertices or edges."))
 _specs.append(_multi('selection.similar.options', 'Select Similar Options', 'Select', (
-    NativeCall('axismeld.similar_options', M, invoke=True),
-    NativeCall('axismeld.similar_objects', O, (('show_options', True),), invoke=True)),
+    NativeCall('object.axismeld_similar_options', M, invoke=True),
+    NativeCall('object.axismeld_similar_objects', O, (('show_options', True),), invoke=True)),
     requires='selection', invoke=True, replayable=False, maya=('SelectSimilarOptions',),
     section=('Mesh Components',),
     difference='Choose a mesh criterion or add objects matching the active type, display color, data or material.'))
 _specs.append(_multi('selection.similar', 'Select Similar', 'Select', (
     NativeCall('wm.call_menu', M, (('name', 'VIEW3D_MT_edit_mesh_select_similar'),), invoke=True, undo=False),
-    NativeCall('axismeld.similar_objects', O, invoke=True)),
+    NativeCall('object.axismeld_similar_objects', O, invoke=True)),
     line=1924, invoke=True, requires='selection', maya=('SelectSimilar',),
     difference='Add objects of the active type or choose a mesh component criterion.'))
 for kind, label, maya in (
@@ -352,7 +352,7 @@ for verb, value in (('hide', False), ('show', True)):
     SETTINGS['display.' + verb + '_type_armature'] = ('SPACE', 'show_object_viewport_armature', value, 'radio')
 for identifier in SETTINGS:
     if identifier == 'display.handle_visibility':
-        _specs.append(op(identifier, 'Show Selection Handles', 'Display', 'axismeld.m3_setting',
+        _specs.append(op(identifier, 'Show Selection Handles', 'Display', 'object.axismeld_m3_setting',
                          modes=O, kwargs={'action': identifier}, undo=False, replayable=False,
                          section=('Viewport Settings',), source='Maya createModelPanelMenu.mel',
                          difference='Show marked selection crosses for the Select tool in this view. '
@@ -360,7 +360,7 @@ for identifier in SETTINGS:
         continue
     if identifier == 'display.transform_center':
         _specs.append(op(identifier, 'Transform Center (Rotation and Scale)',
-                         'Display', 'axismeld.m3_setting', modes=O, kwargs={'action': identifier},
+                         'Display', 'object.axismeld_m3_setting', modes=O, kwargs={'action': identifier},
                          undo=False, replayable=False, section=('Transform Display',),
                          maya=('ToggleRotationPivots', 'ToggleScalePivots'),
                          source='source/blender/editors/space_view3d/view3d_draw.cc; Maya buildDisplayMenu.mel',
@@ -369,7 +369,7 @@ for identifier in SETTINGS:
         continue
     if identifier in {'display.hide_type_armature', 'display.show_type_armature'}:
         show = SETTINGS[identifier][2]
-        _specs.append(op(identifier, 'Armature Objects (This View)', 'Display', 'axismeld.m3_setting',
+        _specs.append(op(identifier, 'Armature Objects (This View)', 'Display', 'object.axismeld_m3_setting',
                          modes=O, kwargs={'action': identifier}, undo=False, replayable=False,
                          section=('Viewport Settings',), maya=('ShowJoints' if show else 'HideJoints',),
                          source='source/blender/makesrna/intern/rna_space.cc; Maya buildDisplayMenu.mel',
@@ -378,21 +378,21 @@ for identifier in SETTINGS:
         continue
     if identifier == 'display.fast_interaction':
         _specs.append(op(identifier, 'Fast Interaction (Reduce Overlays During Navigation)',
-                         'Display', 'axismeld.m3_setting', modes=ALL, kwargs={'action': identifier},
+                         'Display', 'object.axismeld_m3_setting', modes=ALL, kwargs={'action': identifier},
                          undo=False, replayable=False, section=('Object Display',), maya=('ToggleFastInteraction',),
                          source='source/blender/draw/engines/overlay/overlay_instance.cc; Maya buildDisplayMenu.mel',
                          difference='Reduce overlays while navigating this Solid viewport. Geometry detail stays unchanged.'))
         continue
     if identifier == 'display.highlight_affected':
         _specs.append(op(identifier, 'Highlight Directly Related Meshes (Cyan Bounds)',
-                         'Display', 'axismeld.m3_setting', modes=O, kwargs={'action': identifier},
+                         'Display', 'object.axismeld_m3_setting', modes=O, kwargs={'action': identifier},
                          undo=False, replayable=False, section=('Animation',),
                          source='Maya buildDisplayMenu.mel; source/blender/draw/engines/overlay/overlay_bounds.hh',
                          difference='Cyan boxes mark unselected meshes linked directly to selected parents or '
                                     'supported deformers in the first 32 modifiers. This view only.'))
         continue
     if identifier == 'display.lattice_shape':
-        _specs.append(op(identifier, 'Lattice Shape', 'Display', 'axismeld.m3_setting',
+        _specs.append(op(identifier, 'Lattice Shape', 'Display', 'object.axismeld_m3_setting',
                          modes=('EDIT_LATTICE',), kwargs={'action': identifier},
                          undo=False, replayable=False, section=('Animation',), maya=('ToggleLatticeShape',),
                          source='source/blender/draw/engines/overlay/overlay_lattice.hh; Maya ToggleLatticeShape',
@@ -402,7 +402,7 @@ for identifier in SETTINGS:
     if identifier in {'display.surface_cvs', 'display.lattice_points'}:
         surface = identifier == 'display.surface_cvs'
         _specs.append(op(identifier, 'Surface Control Points' if surface else 'Lattice Points',
-                         'Display', 'axismeld.m3_setting',
+                         'Display', 'object.axismeld_m3_setting',
                          modes=('EDIT_SURFACE',) if surface else ('EDIT_LATTICE',),
                          kwargs={'action': identifier}, undo=False, replayable=False,
                          section=('NURBS',) if surface else ('Animation',),
@@ -412,7 +412,7 @@ for identifier in SETTINGS:
                                     'Existing selections and keyboard edits remain active.'))
         continue
     if identifier == 'display.surface_hulls':
-        _specs.append(op(identifier, 'Surface Hulls', 'Display', 'axismeld.m3_setting',
+        _specs.append(op(identifier, 'Surface Hulls', 'Display', 'object.axismeld_m3_setting',
                          modes=('EDIT_SURFACE',), kwargs={'action': identifier},
                          undo=False, replayable=False, section=('NURBS',), maya=('ToggleHulls',),
                          source='source/blender/draw/engines/overlay/overlay_curve.hh; Maya ToggleHulls',
@@ -422,13 +422,13 @@ for identifier in SETTINGS:
     section = ('Pivot',) if identifier.startswith('pivot.') else (('Snapping',) if identifier.startswith('snap.') else (
         ('Proportional Editing',) if identifier.startswith('transform.') else ('Viewport Settings',)))
     _specs.append(_entry(identifier, _setting_labels.get(identifier, identifier.split('.', 1)[1].replace('_', ' ').title()),
-                        category, 'axismeld.m3_setting', modes=ALL,
+                        category, 'object.axismeld_m3_setting', modes=ALL,
                         kwargs={'action': identifier}, undo=False, replayable=False, section=section,
                         key='FIVE' if identifier == 'display.wire_overlay' else None,
                         alt=identifier == 'display.wire_overlay',
                         maya=_setting_maya.get(identifier, ()), line=1473,
                         difference='Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation.'))
-_specs.append(op('display.cut_slider', 'Camera Cut Navigation (Timeline)', 'Display', 'axismeld.cut_slider',
+_specs.append(op('display.cut_slider', 'Camera Cut Navigation (Timeline)', 'Display', 'anim.axismeld_cut_slider',
                  modes=ALL, undo=False, replayable=False, section=('UI Elements',),
                  maya=('ToggleCutView',),
                  difference='Show camera marker navigation on the timeline. Jumping may switch the render camera.',
@@ -469,7 +469,7 @@ UI_GROUPS = {
 WINDOW_UI_COMMANDS = frozenset((*WORKSPACE_BARS, 'display.toolbox', 'display.time_slider',
                                 'display.cut_slider', *UI_GROUPS))
 for _identifier, (_action, _label, _maya, _reason) in UI_GROUPS.items():
-    _specs.append(op(_identifier, _label, 'Display', 'axismeld.ui_elements', modes=ALL,
+    _specs.append(op(_identifier, _label, 'Display', 'screen.axismeld_ui_elements', modes=ALL,
                      kwargs={'action': _action}, undo=False, replayable=False,
                      section=('UI Elements',), maya=(_maya,), difference=_reason,
                      source='scripts/modules/axismeld/window_elements.py'))
@@ -480,7 +480,7 @@ for _identifier, (_element, _bit, _label, _maya, _reason) in WORKSPACE_BARS.item
                      section=('UI Elements',), maya=(_maya,), difference=_reason,
                      source='source/blender/editors/screen/screen_ops.cc: SCREEN_OT_axismeld_bar'))
 
-_specs.append(_entry('display.xray', 'X-Ray', 'Display', 'axismeld.m3_setting', modes=ALL,
+_specs.append(_entry('display.xray', 'X-Ray', 'Display', 'object.axismeld_m3_setting', modes=ALL,
                     kwargs={'action': 'display.xray'}, undo=False, replayable=False, section=('Viewport Settings',),
                     difference='Uses the separate Blender solid/wireframe X-Ray setting in the current viewport.'))
 
@@ -499,7 +499,7 @@ for suffix, native, label, values in (
         ('scale', 'scale_clear', 'Reset Scale', {'clear_delta': False})):
     _specs.append(_entry('transform.reset_' + suffix, label, 'Modify', 'object.' + native,
                         kwargs=values, requires='selection', section=('Reset Transformations',), line=3026))
-_specs.append(_entry('transform.reset_all', 'Reset Transformations', 'Modify', 'axismeld.m3_match',
+_specs.append(_entry('transform.reset_all', 'Reset Transformations', 'Modify', 'transform.axismeld_m3_match',
                     kwargs={'action': 'RESET'}, requires='selection', section=('Reset Transformations',),
                     maya=('ResetTransformations',), difference='Clears Blender local location/rotation/scale, retaining deltas and parenting.'))
 for _verb, _rtc, _section, _description in (
@@ -508,7 +508,7 @@ for _verb, _rtc, _section, _description in (
         ('reset', 'Reset', 'Reset Transformations',
          'Reset selected local transform channels on independent static mesh objects.')):
     _specs.append(op('transform.' + _verb + '_all.options', _rtc + ' Transformations Options',
-                     'Modify', 'axismeld.transform_options', kwargs={'freeze': _verb == 'apply'},
+                     'Modify', 'transform.axismeld_transform_options', kwargs={'freeze': _verb == 'apply'},
                      invoke=True, replayable=False, requires='selection', section=(_section,),
                      maya=(_rtc + 'TransformationsOptions',), difference=_description,
                      source='scripts/modules/axismeld/transform_options.py'))
@@ -524,11 +524,11 @@ for suffix, label, flags in (('location', 'Apply Location', (True, False, False)
 for kind, label, maya in (('ALL', 'Match All Transforms', 'MatchTransform'), ('LOCATION', 'Match Translation', 'MatchTranslation'),
                          ('ROTATION', 'Match Rotation', 'MatchRotation'), ('SCALE', 'Match Scale', 'MatchScaling')):
     _specs.append(_entry('transform.match_' + ('all' if kind == 'ALL' else kind.lower()), label, 'Modify',
-                        'axismeld.m3_match', kwargs={'action': kind}, requires='two_objects',
+                        'transform.axismeld_m3_match', kwargs={'action': kind}, requires='two_objects',
                         section=('Match Transformations',), maya=(maya,),
                         difference='Matches selected editable objects to the active object in world space; partial matches decompose shear.'))
     _specs.append(op('transform.match_' + kind.lower() + '.options', label + ' Options', 'Modify',
-                     'axismeld.match_options', kwargs={'action': kind}, requires='two_objects',
+                     'transform.axismeld_match_options', kwargs={'action': kind}, requires='two_objects',
                      invoke=True, replayable=False, section=('Match Transformations',), maya=(maya + 'Options',),
                      difference='Match chosen channels or axes to the active mesh. Size uses local box dimensions.',
                      source='scripts/modules/axismeld/match_options.py'))
@@ -542,14 +542,14 @@ _specs.append(op('transform.reset_component_pivot', 'Reset Component Pivot', 'Mo
                  undo=False, replayable=False, requires='selection', section=('Pivot',),
                  source='source/blender/editors/space_view3d/view3d_axismeld_component_pivot.cc',
                  difference='Restore the native transform center for the current mesh selection without moving any geometry.'))
-_specs.append(_entry('transform.reset_d_pivot', 'Reset D Pivot Offset…', 'Modify', 'axismeld.reset_pivot',
+_specs.append(_entry('transform.reset_d_pivot', 'Reset D Pivot Offset…', 'Modify', 'transform.axismeld_reset_pivot',
                      invoke=True, requires='mesh', section=('Pivot',), maya=('ZeroPivot',), replayable=False,
                      difference='Clear recorded D translations on one unchanged mesh in this session. '
                                 'World geometry stays in place. Local coordinates and textures may change.'))
 _specs.append(_entry('transform.bake_pivot', 'Bake Custom Pivot Orientation...', 'Modify',
-                     'axismeld.m3_bake_pivot', invoke=True, section=('Pivot',), maya=('BakeCustomPivot',),
+                     'transform.axismeld_m3_bake_pivot', invoke=True, section=('Pivot',), maya=('BakeCustomPivot',),
                      difference='Bake only the current named W/E/R orientation on one independent static mesh at unit scale.'))
-_specs.append(_entry('transform.match_pivots', 'Match Pivots', 'Modify', 'axismeld.m3_match_pivots',
+_specs.append(_entry('transform.match_pivots', 'Match Pivots', 'Modify', 'transform.axismeld_m3_match_pivots',
                      invoke=True, requires='two_objects', section=('Match Transformations',), maya=('MatchPivots',),
                      difference='Match one static mesh origin to the active origin. Rotation and scale share this position.'))
 for kind, label, maya in (('ORIGIN_GEOMETRY', 'Center Origin to Geometry', 'CenterPivot'),
@@ -561,21 +561,21 @@ for kind, label, maya in (('ORIGIN_GEOMETRY', 'Center Origin to Geometry', 'Cent
                         difference='Uses one Blender origin; independent Maya rotate and scale pivots are not reproduced.'))
 _specs.extend((
     op('modify.paint_spheres', 'Sphere Paint Preset on a Copy…', 'Modify',
-       'axismeld.paint_spheres', modes=O, invoke=True, replayable=False, requires='mesh',
+       'paint.axismeld_paint_spheres', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'show_options': False}, maya=('ScriptPaintTool',),
        source='scripts/modules/axismeld/script_paint.py',
        difference='Paint weights on a separate mesh to control sphere sizes. Fixed preset only. No script execution'),
     op('modify.paint_spheres.options', 'Sphere Radius, Subdivisions and Brush Settings…', 'Modify',
-       'axismeld.paint_spheres', modes=O, invoke=True, replayable=False, requires='mesh',
+       'paint.axismeld_paint_spheres', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'show_options': True}, maya=('ScriptPaintToolOptions',),
        source='scripts/modules/axismeld/script_paint.py',
        difference='Set radius and subdivisions for a new preview or resume an existing canvas with brush settings'),
     op('modify.paint_color_attribute', 'Paint Color or Vertex Group Weights…', 'Modify',
-       'axismeld.paint_color_attribute', invoke=True, kwargs={'show_settings': False, 'allow_weights': True},
+       'mesh.axismeld_paint_color_attribute', invoke=True, kwargs={'show_settings': False, 'allow_weights': True},
        maya=('ArtPaintAttrTool',), source='scripts/modules/axismeld/context_paint.py',
        difference='Choose an existing mesh color attribute or unlocked vertex group before entering paint mode.'),
     op('modify.paint_color_attribute.options', 'Paint Color or Weights and Show Brush Settings', 'Modify',
-       'axismeld.paint_color_attribute', invoke=True, kwargs={'show_settings': True, 'allow_weights': True},
+       'mesh.axismeld_paint_color_attribute', invoke=True, kwargs={'show_settings': True, 'allow_weights': True},
        maya=('ArtPaintAttrToolOptions',), source='scripts/modules/axismeld/context_paint.py',
        difference='Choose an existing color or weight group, enter paint mode and show Tool Settings.'),
 ))
@@ -585,24 +585,24 @@ _specs.append(_entry('snap.live_target', 'Make Live', 'Modify', 'view3d.axismeld
 _specs.append(_entry('snap.together', 'Snap Together Tool', 'Modify', 'view3d.axismeld_snap_together',
                      modes=O, invoke=True, maya=('SetSnapTogetherTool',),
                      difference='Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.'))
-_specs.append(_entry('snap.point_to_point', 'Point to Point', 'Modify', 'axismeld.m3_point_to_point',
+_specs.append(_entry('snap.point_to_point', 'Point to Point', 'Modify', 'transform.axismeld_m3_point_to_point',
                      modes=M, invoke=True, section=('Snap Align Objects',), maya=('SnapPointToPoint',),
                      difference='Select one vertex on each of two independent static meshes. Confirm which whole object moves.'))
-_specs.append(_entry('snap.two_points', '2 Points to 2 Points', 'Modify', 'axismeld.m3_two_points',
+_specs.append(_entry('snap.two_points', '2 Points to 2 Points', 'Modify', 'transform.axismeld_m3_two_points',
                      modes=M, invoke=True, section=('Snap Align Objects',), maya=('Snap2PointsTo2Points',),
                      difference='Pick two vertices in order on each independent static mesh. Align anchor and direction without scaling.'))
-_specs.append(_entry('snap.three_points', '3 Points to 3 Points', 'Modify', 'axismeld.m3_three_points',
+_specs.append(_entry('snap.three_points', '3 Points to 3 Points', 'Modify', 'transform.axismeld_m3_three_points',
                      modes=M, invoke=True, section=('Snap Align Objects',), maya=('Snap3PointsTo3Points',),
                      difference='Pick three vertices in order on each independent static mesh. Align the first point, axis and plane without scaling.'))
-_specs.append(op('transform.align_tool', 'Align Tool', 'Modify', 'axismeld.align_tool',
+_specs.append(op('transform.align_tool', 'Align Tool', 'Modify', 'transform.axismeld_align_tool',
                  modes=O, invoke=True, undo=False, requires='two_objects', maya=('SetAlignTool',),
                  difference='Choose a world axis and align the minimum, center or maximum bounds to the active mesh.',
                  source='scripts/modules/axismeld/align_tool.py'))
-_specs.append(op('transform.align.options', 'Align Objects Options', 'Modify', 'axismeld.align_objects_options',
+_specs.append(op('transform.align.options', 'Align Objects Options', 'Modify', 'transform.axismeld_align_objects_options',
                  modes=O, invoke=True, requires='two_objects', classification='blender',
                  difference='Align independent static meshes to the active mesh or average positions on selected world axes.',
                  source='scripts/modules/axismeld/align_objects_options.py'))
-_specs.append(op('snap.together.options', 'Snap Together Tool Options', 'Modify', 'axismeld.snap_together_options',
+_specs.append(op('snap.together.options', 'Snap Together Tool Options', 'Modify', 'transform.axismeld_snap_together_options',
                  modes=O, invoke=True, undo=False, maya=('SetSnapTogetherToolOptions',),
                  difference='Choose translation or normal alignment and optionally snap to polygon face centers.',
                  source='scripts/modules/axismeld/snap_together_options.py'))
@@ -610,27 +610,27 @@ for count, suffix, label, rtc in (
         (1, 'point_to_point', 'Point to Point Options', 'SnapPointToPointOptions'),
         (2, 'two_points', '2 Points to 2 Points Options', 'Snap2PointsTo2PointsOptions'),
         (3, 'three_points', '3 Points to 3 Points Options', 'Snap3PointsTo3PointsOptions')):
-    _specs.append(op('snap.' + suffix + '.options', label, 'Modify', 'axismeld.point_pair_options',
+    _specs.append(op('snap.' + suffix + '.options', label, 'Modify', 'transform.axismeld_point_pair_options',
                      kwargs={'count': count}, modes=M, invoke=True, maya=(rtc,), section=('Snap Align Objects',),
                      difference='Choose which selected mesh or parent moves. Use ordered vertex picks on both meshes.',
                      source='scripts/modules/axismeld/point_to_point.py'))
 _specs.append(op('transform.shrink_fatten.options', 'Move Along Normals Options', 'Modify',
-                 'axismeld.normal_move_options', modes=M, invoke=True, requires='mesh',
+                 'mesh.axismeld_normal_move_options', modes=M, invoke=True, requires='mesh',
                  maya=('MoveNormalToolOptions',), section=('Transform Actions',),
                  difference='Set the distance and even thickness for the native Shrink/Fatten operation.',
                  source='scripts/modules/axismeld/normal_move_options.py'))
 _specs.append(op('transform.type_layout', 'Text Layout and Offset...', 'Modify',
-                 'axismeld.type_layout', modes=O, requires='object', invoke=True,
+                 'object.axismeld_type_layout', modes=O, requires='object', invoke=True,
                  maya=('EditPolygonType',), section=('Transform Actions',),
                  difference='Adjust local offsets, size and spacing on one unshared static text object. '
                             'Applies to the entire text block.',
                  source='scripts/modules/axismeld/type_tool.py'))
 _specs.append(op('transform.universal_tool.options', 'Universal Manipulator Options', 'Modify',
-                 'axismeld.universal_options', modes=ALL, invoke=True, undo=False,
+                 'transform.axismeld_universal_options', modes=ALL, invoke=True, undo=False,
                  maya=('UniversalManipOptions',), section=('Transform Actions',),
                  difference='Activate Blender Transform and show its settings in this viewport.',
                  source='scripts/modules/axismeld/universal_options.py'))
-_specs.append(op('object.replace_data.options', 'Replace Objects Options', 'Modify', 'axismeld.replace_options',
+_specs.append(op('object.replace_data.options', 'Replace Objects Options', 'Modify', 'object.axismeld_replace_options',
                  modes=O, requires='two_objects', invoke=True, maya=('ReplaceObjectsOptions',),
                  difference='Keep transforms and hierarchy. Copy or link the active mesh and share source materials.',
                  source='scripts/modules/axismeld/replace_options.py'))
@@ -664,7 +664,7 @@ _specs.extend((
            kwargs={'name': 'TOPBAR_PT_name', 'keep_open': False}, requires='object', section=('Names',), line=2900,
            difference='Opens the native active-item naming panel (space_topbar.py:559).'),
     _entry('modify.prefix_hierarchy_names', 'Prefix Hierarchy Names...', 'Modify',
-           'axismeld.m3_prefix_hierarchy_names', invoke=True, requires='selection', section=('Names',),
+           'object.axismeld_m3_prefix_hierarchy_names', invoke=True, requires='selection', section=('Names',),
            maya=('PrefixHierarchyNames',),
            difference='Prefix selected objects and all descendants once, including hidden children.'),
     _entry('modify.search_replace_names', 'Search and Replace Names...', 'Modify', 'wm.batch_rename',
@@ -686,28 +686,28 @@ _specs.append(_entry('object.convert_mesh', 'Convert to Mesh', 'Modify', 'object
                      difference='Converts evaluated Blender data; modifiers and original data may be replaced.'))
 _specs.append(_multi('object.convert_curve', 'Convert to Curve', 'Modify', (
     _call('object.convert', O, target='CURVE'),
-    NativeCall('axismeld.edges_to_curve', M, (('show_options', False),)),
+    NativeCall('mesh.axismeld_edges_to_curve', M, (('show_options', False),)),
 ), section=('Convert',), maya=('CreateCurveFromPoly',), replayable=False, requires='selection', line=3546,
     difference='Object Mode uses native Convert. In edge mode, copy selected chains into a separate curve.'))
 _specs.append(op('object.convert_curve.options', 'Polygon Edges to Curve Options', 'Modify',
-                 'axismeld.edges_to_curve', modes=M, invoke=True, kwargs={'show_options': True},
+                 'mesh.axismeld_edges_to_curve', modes=M, invoke=True, kwargs={'show_options': True},
                  section=('Convert',), maya=('CreateCurveFromPolyOptions',),
                  difference='Choose an exact polyline or a NURBS curve from selected non-branching edge chains.',
                  source='scripts/modules/axismeld/edges_to_curve.py'))
 _specs.append(op('object.nparticle_to_polygons', 'Point Cloud to Surface Mesh Copy…', 'Modify',
-                 'axismeld.point_mesh', modes=O, invoke=True, requires='object', section=('Convert',),
+                 'object.axismeld_point_mesh', modes=O, invoke=True, requires='object', section=('Convert',),
                  maya=('NParticleToPolygons',), replayable=False,
                  difference='Create a static surface from the current point cloud with a uniform world radius',
                  source='scripts/modules/axismeld/point_mesh.py'))
 for _suffix, _label, _detail in (
         ('', 'Hair Curves to Mesh Copy…', 'Sweep open Poly or Catmull-Rom hairs into a static mesh at this frame'),
         ('.options', 'Hair Curves to Mesh Options…', 'Choose the local radius, profile sides and end caps')):
-    _specs.append(op('object.hair_to_polygons' + _suffix, _label, 'Modify', 'axismeld.hair_mesh',
+    _specs.append(op('object.hair_to_polygons' + _suffix, _label, 'Modify', 'object.axismeld_hair_mesh',
                      modes=O, invoke=True, requires='object', section=('Convert',), replayable=False,
                      kwargs={'show_options': bool(_suffix)}, difference=_detail,
                      source='scripts/modules/axismeld/hair_mesh.py'))
 _specs.append(op('object.fluid_to_polygons', 'Liquid Surface to Mesh Copy', 'Modify',
-                 'axismeld.liquid_mesh', modes=O, invoke=True, requires='object', section=('Convert',),
+                 'object.axismeld_liquid_mesh', modes=O, invoke=True, requires='object', section=('Convert',),
                  maya=('FluidsToPolygons',), replayable=False,
                  difference='Copy the visible baked liquid surface at the current frame. '
                             'Requires a non-triangulated domain and no other geometry modifiers. '
@@ -720,7 +720,7 @@ for _key, _label, _action, _rtc, _scope in (
          'Copy the current result of one Displace modifier to an independent mesh.'),
         ('object.displacement_to_polygons_with_history', 'Live Displaced Mesh', 'LIVE', 'SetupAnimatedDisplacement',
          'Create a geometry nodes link to a mesh with one Displace modifier. Later modifiers also affect this copy.')):
-    _specs.append(op(_key, _label, 'Modify', 'axismeld.convert_type_displace', modes=O, invoke=True,
+    _specs.append(op(_key, _label, 'Modify', 'object.axismeld_convert_type_displace', modes=O, invoke=True,
                      kwargs={'action': _action}, requires='object', section=('Convert',), maya=(_rtc,),
                      difference=_scope + ' Keep the source. Exclude the copy from renders.', replayable=False,
                      source='scripts/modules/axismeld/convert_type_displace.py'))
@@ -728,7 +728,7 @@ for _suffix, _label, _rtc in (
         ('', 'Texture to Geometry', 'TextureToGeometry'),
         ('.options', 'Texture to Geometry Options', 'TextureToGeometryOptions')):
     _specs.append(op('object.texture_to_geometry' + _suffix, _label, 'Modify',
-                     'axismeld.texture_to_geometry', modes=O, invoke=True, section=('Convert',),
+                     'mesh.axismeld_texture_to_geometry', modes=O, invoke=True, section=('Convert',),
                      maya=(_rtc,), kwargs={'show_options': bool(_suffix)}, replayable=False,
                      difference='Create a new mesh from contours or flat colors, at the origin or on the selected UV surface.',
                      source='scripts/modules/axismeld/texture_to_geometry.py'))
@@ -737,7 +737,7 @@ for _key, _label, _action, _rtc in (
         ('object.smooth_preview_mesh', 'Smooth Mesh Preview to Polygons', 'PREVIEW', 'CreatePolyFromPreview'),
         ('object.subdiv_to_polygons', 'Subdiv to Polygons', 'SUBDIV', 'TesselateSubdivSurface'),
         ('object.subdiv_to_polygons.options', 'Subdiv to Polygons Options', 'SUBDIV', 'TesselateSubdivSurfaceOptions')):
-    _specs.append(op(_key, _label, 'Modify', 'axismeld.convert_preview', modes=O, invoke=True,
+    _specs.append(op(_key, _label, 'Modify', 'object.axismeld_convert_preview', modes=O, invoke=True,
                      kwargs={'action': _action, 'show_options': _key.endswith('.options')},
                      requires='object', section=('Convert',), maya=(_rtc,),
                      difference=('Create a non-rendering mesh copy from one static NURBS patch.'
@@ -745,24 +745,24 @@ for _key, _label, _action, _rtc in (
                                  'Create a non-rendering mesh copy from one visible Subdivision Surface modifier.'),
                      source='scripts/modules/axismeld/convert_preview.py'))
 _specs.append(op('object.geometry_to_bounds.options', 'Geometry to Bounding Box Options', 'Modify',
-                 'axismeld.bounds_options', modes=O, invoke=True, requires='selection',
+                 'view3d.axismeld_bounds_options', modes=O, invoke=True, requires='selection',
                  section=('Convert',), maya=('GeometryToBoundingBoxOptions',),
                  difference='Keep the originals. Make one world box or separate or combined local wire boxes.',
                  source='scripts/modules/axismeld/bounds_options.py'))
-_specs.append(op('transform.match_pivots.options', 'Match Pivots Options', 'Modify', 'axismeld.match_pivots_options',
+_specs.append(op('transform.match_pivots.options', 'Match Pivots Options', 'Modify', 'transform.axismeld_match_pivots_options',
                  modes=O, invoke=True, requires='two_objects', section=('Match Transformations',),
                  maya=('MatchPivotsOptions',),
                  difference='Choose world axes for the single Blender origin shared by rotation and scale.',
                  source='scripts/modules/axismeld/pivot_options.py'))
-_specs.append(op('transform.bake_pivot.options', 'Bake Pivot Options', 'Modify', 'axismeld.bake_pivot_options',
+_specs.append(op('transform.bake_pivot.options', 'Bake Pivot Options', 'Modify', 'transform.axismeld_bake_pivot_options',
                  modes=O, invoke=True, requires='mesh', section=('Pivot',), maya=('BakeCustomPivotOptions',),
                  difference='Bake the active cursor pivot position or named tool orientation in a separate step.',
                  source='scripts/modules/axismeld/pivot_options.py'))
-_specs.append(op('display.grid.options', 'Grid Options', 'Display', 'axismeld.display_options', modes=ALL,
+_specs.append(op('display.grid.options', 'Grid Options', 'Display', 'view3d.axismeld_display_options', modes=ALL,
                  invoke=True, undo=False, kwargs={'poly_count': False}, maya=('GridOptions',),
                  difference='Adjust grid, axes and spacing in the source viewport.',
                  source='scripts/modules/axismeld/display_options.py'))
-_specs.append(op('display.hud_poly_count.options', 'Poly Count Options', 'Display', 'axismeld.display_options',
+_specs.append(op('display.hud_poly_count.options', 'Poly Count Options', 'Display', 'view3d.axismeld_display_options',
                  modes=ALL, invoke=True, undo=False, kwargs={'poly_count': True}, classification='blender',
                  section=('Heads Up Display',),
                  difference='Compare the active base and evaluated mesh once. HUD statistics still use Blender counts.',
@@ -784,41 +784,41 @@ _specs.extend((
     _entry('edit.paste_objects', 'Paste Objects', 'Edit', 'view3d.pastebuffer', key='V', ctrl=True,
            maya=('PasteSelected',), section=('Clipboard',), line=2920,
            difference='Pastes Blender object-buffer data; not component or animation clipboard.'),
-    _entry('edit.cut_objects', 'Cut Objects', 'Edit', 'axismeld.m3_cut', requires='selection',
+    _entry('edit.cut_objects', 'Cut Objects', 'Edit', 'mesh.axismeld_m3_cut', requires='selection',
            key='X', ctrl=True, maya=('CutSelected',), section=('Clipboard',),
            difference='Copies selected editable objects successfully before native deletion; one geometry undo.'),
-    _entry('edit.group', 'Group', 'Edit', 'axismeld.m3_group', requires='selection', key='G', ctrl=True,
+    _entry('edit.group', 'Group', 'Edit', 'object.axismeld_m3_group', requires='selection', key='G', ctrl=True,
            maya=('Group',), section=('Hierarchy',),
            difference='Creates a Blender Empty parent and preserves world transforms; Collections are not used as DAG groups.'),
-    _entry('edit.ungroup', 'Ungroup', 'Edit', 'axismeld.m3_ungroup', requires='selection',
+    _entry('edit.ungroup', 'Ungroup', 'Edit', 'object.axismeld_m3_ungroup', requires='selection',
            maya=('Ungroup',), section=('Hierarchy',),
            difference='Removes selected Empty parents, preserving child world transforms and the surviving parent chain.'),
     _entry('edit.parent', 'Parent', 'Edit', 'object.parent_set', requires='two_objects',
            kwargs={'type': 'OBJECT', 'keep_transform': True}, maya=('Parent',), key='P', section=('Hierarchy',), line=3359),
     _entry('edit.unparent', 'Unparent (Keep Transform)', 'Edit', 'object.parent_clear', requires='selection',
            kwargs={'type': 'CLEAR_KEEP_TRANSFORM'}, maya=('Unparent',), key='P', shift=True, section=('Hierarchy',), line=3359),
-    op('edit.group.options', 'Group Options', 'Edit', 'axismeld.group_options',
+    op('edit.group.options', 'Group Options', 'Edit', 'object.axismeld_group_options',
        kwargs={'ungroup': False}, requires='selection', invoke=True, replayable=False,
        section=('Hierarchy',), maya=('GroupOptions',),
        difference='Name a new Empty, choose its parent and pivot, and keep world transforms.',
        source='scripts/modules/axismeld/group_options.py'),
-    op('edit.ungroup.options', 'Ungroup Options', 'Edit', 'axismeld.group_options',
+    op('edit.ungroup.options', 'Ungroup Options', 'Edit', 'object.axismeld_group_options',
        kwargs={'ungroup': True}, requires='selection', invoke=True, replayable=False,
        section=('Hierarchy',), maya=('UngroupOptions',),
        difference='Move children to the surviving parent or world and preserve their world transforms.',
        source='scripts/modules/axismeld/group_options.py'),
-    op('edit.parent.options', 'Parent Options', 'Edit', 'axismeld.parent_options',
+    op('edit.parent.options', 'Parent Options', 'Edit', 'object.axismeld_parent_options',
        kwargs={'unparent': False}, requires='two_objects', invoke=True, replayable=False,
        section=('Hierarchy',), maya=('ParentOptions',),
        difference='Parent static leaf objects to the active root. Keep world or effective local transforms.',
        source='scripts/modules/axismeld/parent_options.py'),
-    op('edit.unparent.options', 'Unparent Options', 'Edit', 'axismeld.parent_options',
+    op('edit.unparent.options', 'Unparent Options', 'Edit', 'object.axismeld_parent_options',
        kwargs={'unparent': True}, requires='selection', invoke=True, replayable=False,
        section=('Hierarchy',), maya=('UnparentOptions',),
        difference='Detach static leaf objects. Keep world or effective local transforms.',
        source='scripts/modules/axismeld/parent_options.py'),
     op('object.transfer_scalar_properties.options', 'Transfer Selected Custom Property Values',
-       'Edit', 'axismeld.transfer_attribute_options', requires='two_objects', invoke=True, replayable=False,
+       'Edit', 'mesh.axismeld_transfer_attribute_options', requires='two_objects', invoke=True, replayable=False,
        section=('Attributes',), maya=('TransferAttributeValuesOptions',),
        difference='Choose compatible scalar properties to copy from the active object to other selected objects.',
        source='scripts/modules/axismeld/transfer_attribute_options.py'),
@@ -828,36 +828,36 @@ _specs.extend((
         _call('curve.duplicate', C)),
         requires='selection', maya=('Duplicate',), key='D', ctrl=True, section=('Duplicate',), line=2914,
         difference='In Mesh Edit Mode, duplicate whole objects and keep the original components selected.'),
-    op('object.group_lods', 'Create Manual LOD Group...', 'Edit', 'axismeld.manual_lods',
+    op('object.group_lods', 'Create Manual LOD Group...', 'Edit', 'object.axismeld_manual_lods',
        kwargs={'action': 'CREATE'}, requires='selection', invoke=True, replayable=False,
        section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LevelOfDetailGroup',),
        difference='Group 2 to 10 selected levels by decreasing triangle count. No automatic switching.',
        source='scripts/modules/axismeld/manual_lods.py'),
-    op('object.group_lods.options', 'Select Manual LOD Level...', 'Edit', 'axismeld.manual_lods',
+    op('object.group_lods.options', 'Select Manual LOD Level...', 'Edit', 'object.axismeld_manual_lods',
        kwargs={'action': 'SELECT'}, invoke=True, replayable=False,
        section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LevelOfDetailGroupOptions',),
        difference='Select a visible level. Enable generated copies in the Outliner first.',
        source='scripts/modules/axismeld/manual_lods.py'),
-    op('object.ungroup_lods', 'Dissolve Manual LOD Group...', 'Edit', 'axismeld.manual_lods',
+    op('object.ungroup_lods', 'Dissolve Manual LOD Group...', 'Edit', 'object.axismeld_manual_lods',
        kwargs={'action': 'DELETE'}, invoke=True, replayable=False,
        section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LevelOfDetailUngroup',),
        difference='Remove only the manual group. Preserve all objects, collections and visibility.',
        source='scripts/modules/axismeld/manual_lods.py'),
-    op('object.generate_lods', 'Generate Static LOD Copies (50% Kept)', 'Edit', 'axismeld.m3_generate_lods',
+    op('object.generate_lods', 'Generate Static LOD Copies (50% Kept)', 'Edit', 'object.axismeld_m3_generate_lods',
        kwargs={'show_options': False}, requires='selection', replayable=False,
        section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LODGenerateMeshes',),
        difference='Keep about 50% of the original triangles in a hidden static copy. No automatic switching.',
        source='scripts/modules/axismeld/model_lods.py; source/blender/modifiers/intern/MOD_decimate.cc'),
-    op('object.generate_lods.options', 'Generate Static LOD Copies Options', 'Edit', 'axismeld.m3_generate_lods',
+    op('object.generate_lods.options', 'Generate Static LOD Copies Options', 'Edit', 'object.axismeld_m3_generate_lods',
        kwargs={'show_options': True}, requires='selection', invoke=True, replayable=False,
        section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LODGenerateMeshesOptions',),
        difference='Choose up to three decreasing triangle percentages of the original. Hidden copies, no automatic switching.',
        source='scripts/modules/axismeld/model_lods.py; source/blender/modifiers/intern/MOD_decimate.cc'),
-    _entry('edit.duplicate_special', 'Duplicate Special', 'Edit', 'axismeld.m3_duplicate_special',
+    _entry('edit.duplicate_special', 'Duplicate Special', 'Edit', 'object.axismeld_m3_duplicate_special',
            kwargs={'use_last': True}, requires='selection', replayable=False,
            maya=('DuplicateSpecial',), section=('Duplicate',),
            difference='Duplicate one local mesh using the last confirmed copy or instance settings.'),
-    _entry('edit.duplicate_special.options', 'Duplicate Special Options', 'Edit', 'axismeld.m3_duplicate_special',
+    _entry('edit.duplicate_special.options', 'Duplicate Special Options', 'Edit', 'object.axismeld_m3_duplicate_special',
            kwargs={'show_options': True}, requires='selection', invoke=True, replayable=False,
            maya=('DuplicateSpecialOptions',), section=('Duplicate',),
            difference='Set copy or instance, count and per-step transforms before duplicating one local mesh.'),
@@ -869,13 +869,13 @@ _specs.extend((
         NativeCall('mesh.duplicate_move', M, (), True, True), NativeCall('curve.duplicate_move', C, (), True, True)),
         requires='selection', replayable=False, section=('Duplicate',),
         difference='Native modal duplicate/move. Cancel may retain the duplicate while cancelling movement; one undo removes it.'),
-    _entry('edit.duplicate_repeat_transform', 'Repeat Duplicate Transform', 'Edit', 'axismeld.m3_duplicate_repeat',
+    _entry('edit.duplicate_repeat_transform', 'Repeat Duplicate Transform', 'Edit', 'object.axismeld_m3_duplicate_repeat',
            invoke=True, undo=True, replayable=False, requires='selection', key='D', shift=True,
            maya=('DuplicateWithTransform',), section=('Duplicate',),
            difference='Repeats a confirmed native Duplicate and Move as the last redoable operation; unavailable after other operations.'),
     _multi('edit.delete', 'Delete Selected', 'Edit', (
         _call('object.delete', O, use_global=False),
-        _call('axismeld.m3_delete_components', M + C)),
+        _call('mesh.axismeld_m3_delete_components', M + C)),
         requires='selection', maya=('Delete',), key='DEL', section=('Delete',), line=2945),
 ))
 
@@ -902,17 +902,17 @@ for kind, label, hint in (
     if kind in {'ULTRA_SHAPE', 'SUPER_ELLIPSE', 'SPHERICAL_HARMONICS'}:
         values = {'kind': kind, 'radius': 1.0}
     if kind != 'SPHERE':  # The native Sphere body is already in creation_hotbox.
-        _specs.append(_entry(body, label, 'Create', 'axismeld.m3_polygon_extra',
+        _specs.append(_entry(body, label, 'Create', 'mesh.axismeld_m3_polygon_extra',
                              kwargs=values, maya=(identity,), section=('Additional Primitives',),
                              difference=hint))
-    _specs.append(_entry(body + '.options', label + ' Options', 'Create', 'axismeld.m3_polygon_extra',
+    _specs.append(_entry(body + '.options', label + ' Options', 'Create', 'mesh.axismeld_m3_polygon_extra',
                          kwargs={**values, 'show_options': True}, invoke=True, replayable=False,
                          maya=(identity + 'Options',), section=('Additional Primitives',),
                          difference='Set dimensions before creating a polygon primitive at the 3D Cursor.'))
 for show_options in (False, True):
     _specs.append(_entry('mesh.create_platonic' + ('.options' if show_options else ''),
                          'Platonic Solid' + (' Options' if show_options else ''), 'Create',
-                         'axismeld.m3_polygon_extra',
+                         'mesh.axismeld_m3_polygon_extra',
                          kwargs={'kind': 'PLATONIC', 'solid': 'DODECA', 'size_by': 'RADIUS',
                                  'radius': 1.0, 'show_options': show_options},
                          invoke=show_options, replayable=not show_options,
@@ -930,7 +930,7 @@ for label, settings in (
         ('Prism', {'side_length': 1.0, 'sides': 3, 'height': 2.0}),
 ):
     _specs.append(_entry('mesh.create_' + label.lower() + '.options', label + ' Options', 'Create',
-                         'axismeld.m3_polygon_extra',
+                         'mesh.axismeld_m3_polygon_extra',
                          kwargs={'kind': label.upper(), 'show_options': True, **settings},
                          invoke=True, replayable=False, maya=('CreatePolygon' + label + 'Options',),
                          section=('Additional Primitives',),
@@ -939,7 +939,7 @@ for _options in (False, True):
     _suffix = 'Options' if _options else ''
     _specs.append(_entry('mesh.create_construction_plane' + ('.options' if _options else ''),
                          'Construction Plane' + (' Options' if _options else ''),
-                         'Create', 'axismeld.m3_polygon_extra',
+                         'Create', 'mesh.axismeld_m3_polygon_extra',
                          kwargs={'kind': 'CONSTRUCTION_PLANE', 'show_options': _options},
                          maya=('CreateConstructionPlane' + _suffix,), invoke=_options,
                          difference='Editable guide grid at the 3D Cursor, excluded from rendering. Use Make Live to snap.'))
@@ -950,7 +950,7 @@ for suffix, label, native, values, maya in (
         ('monkey', 'Suzanne', 'mesh.primitive_monkey_add', {}, ()),
         ('pyramid', 'Polygon Pyramid', 'mesh.primitive_cone_add', {'vertices': 4, 'radius2': 0.0}, ('CreatePolygonPyramid',)),
         ('prism', 'Polygon Prism', 'mesh.primitive_cone_add', {'vertices': 3, 'radius1': 1.0, 'radius2': 1.0}, ('CreatePolygonPrism',))):
-    _specs.append(_entry('mesh.create_' + suffix, label, 'Create', 'axismeld.m3_create',
+    _specs.append(_entry('mesh.create_' + suffix, label, 'Create', 'object.axismeld_m3_create',
                         kwargs={'kind': suffix.upper()}, maya=maya, section=('Additional Primitives',), line=2506,
                         difference='Creates a native Blender primitive at the 3D Cursor with native dimensions, Z-up and topology.'))
 for suffix, label, native, maya in (
@@ -959,14 +959,14 @@ for suffix, label, native, maya in (
         ('nurbs', 'NURBS Curve', 'primitive_nurbs_curve_add', ''),
         ('nurbs_circle', 'NURBS Circle', 'primitive_nurbs_circle_add', 'CreateNURBSCircle'),
         ('path', 'NURBS Path', 'primitive_nurbs_path_add', '')):
-    _specs.append(_entry('curve.create_' + suffix, label, 'Create', 'axismeld.m3_create',
+    _specs.append(_entry('curve.create_' + suffix, label, 'Create', 'object.axismeld_m3_create',
                         kwargs={'kind': 'CURVE_' + suffix.upper()}, maya=(maya,) if maya else (),
                         section=('Curve Primitives',), line=2534,
                         difference='Adds a native spline at the 3D Cursor; this is primitive creation, not the complete Maya interactive CV/EP tool.'))
 for suffix, label, maya in (('curve', 'NURBS Curve Surface', ''), ('circle', 'NURBS Circle Surface', ''),
                           ('surface', 'NURBS Plane', 'CreateNURBSPlane'), ('cylinder', 'NURBS Cylinder', 'CreateNURBSCylinder'),
                           ('sphere', 'NURBS Sphere', 'CreateNURBSSphere'), ('torus', 'NURBS Torus', 'CreateNURBSTorus')):
-    _specs.append(_entry('surface.create_' + suffix, label, 'Create', 'axismeld.m3_create',
+    _specs.append(_entry('surface.create_' + suffix, label, 'Create', 'object.axismeld_m3_create',
                         kwargs={'kind': 'SURFACE_' + suffix.upper()}, maya=(maya,) if maya else (), section=('NURBS Primitives',), line=2563,
                         difference='Uses Blender native NURBS control points, dimensions and tessellation at the 3D Cursor.'))
 for _key, _label, _rtc, _arc_length, _hint in (
@@ -999,7 +999,7 @@ for _key, _label, _identity, _hint in (
          'Drag to place NURBS primitives. Options still use the 3D Cursor.'),
         ('surface.primitive_exit', 'Exit On Completion', 'ToggleNurbsPrimitivesAsToolExitOnComplete',
          'Exit after one NURBS primitive. Otherwise keep placing until Esc or a tool switch.')):
-    _specs.append(op(_key, _label, 'Create', 'axismeld.nurbs_workflow',
+    _specs.append(op(_key, _label, 'Create', 'curve.axismeld_nurbs_workflow',
                      section=('NURBS Primitives',), maya=(_identity,), difference=_hint,
                      kwargs={'setting': _key}, undo=False, replayable=False,
                      source='scripts/modules/axismeld/nurbs_primitives.py'))
@@ -1023,10 +1023,10 @@ for _name, _command in (
         'Torus': 'Set the outer radius of a native NURBS torus with fixed proportions.',
     }.get(_name, 'Set the radius of a native NURBS primitive.')
     if _name in {'Cone', 'Square', 'Cube'}:
-        _specs.append(_entry(_command, 'NURBS ' + _name, 'Create', 'axismeld.nurbs_primitive',
+        _specs.append(_entry(_command, 'NURBS ' + _name, 'Create', 'curve.axismeld_nurbs_primitive',
                              kwargs={'kind': _name.upper()}, maya=(_rtc,),
                              section=('NURBS Primitives',), difference=_hint))
-    _specs.append(_entry(_key, 'NURBS ' + _name + ' Options', 'Create', 'axismeld.nurbs_primitive',
+    _specs.append(_entry(_key, 'NURBS ' + _name + ' Options', 'Create', 'curve.axismeld_nurbs_primitive',
                          kwargs={'kind': _name.upper(), 'show_options': True}, maya=(_rtc + 'Options',),
                          section=('NURBS Primitives',), difference=_hint, invoke=True, replayable=False))
 
@@ -1044,24 +1044,24 @@ def nurbs_option(reference, command):
 
 for suffix, label, maya in (('locator', 'Locator (Empty)', 'CreateLocator'), ('empty_group', 'Empty Group', 'CreateEmptyGroup'),
                           ('text', 'Text', 'CreatePolygonType'), ('lattice', 'Lattice Object', '')):
-    _specs.append(_entry('object.create_' + suffix, label, 'Create', 'axismeld.m3_create',
+    _specs.append(_entry('object.create_' + suffix, label, 'Create', 'object.axismeld_m3_create',
                         kwargs={'kind': suffix.upper()}, maya=(maya,) if maya else (), section=('Objects',), line=2768,
                         difference='Creates the named native Blender object at the 3D Cursor; no Maya construction-node network.'))
 _specs.extend((
-    op('object.assembly_reference', 'Place Collection Asset Instance…', 'Create', 'axismeld.scene_assembly',
+    op('object.assembly_reference', 'Place Collection Asset Instance…', 'Create', 'object.axismeld_scene_assembly',
        kwargs={'action': 'REFERENCE'}, modes=O, section=('Scene Assembly',), invoke=True, replayable=False,
        source='scripts/modules/axismeld/scene_assembly.py',
        difference='Place a loaded collection asset at the 3D Cursor in the active collection.'),
-    op('object.assembly_definition', 'Mark Existing Collection as Asset…', 'Create', 'axismeld.scene_assembly',
+    op('object.assembly_definition', 'Mark Existing Collection as Asset…', 'Create', 'object.axismeld_scene_assembly',
        kwargs={'action': 'DEFINITION'}, modes=O, section=('Scene Assembly',), invoke=True, replayable=False,
        source='scripts/modules/axismeld/scene_assembly.py',
        difference='Register a local collection as an asset without moving its members.'),
     op('object.assembly_definition.options', 'Mark Existing Collection as Asset Options', 'Create',
-       'axismeld.scene_assembly', kwargs={'action': 'DEFINITION', 'use_metadata': True},
+       'object.axismeld_scene_assembly', kwargs={'action': 'DEFINITION', 'use_metadata': True},
        modes=O, section=('Scene Assembly',), invoke=True, replayable=False,
        source='scripts/modules/axismeld/scene_assembly.py',
        difference='Optionally enter a description and author when marking this collection as an asset.'),
-    _entry('object.create_annotation', 'Annotation...', 'Create', 'axismeld.m3_object_annotation',
+    _entry('object.create_annotation', 'Annotation...', 'Create', 'view3d.axismeld_m3_object_annotation',
            invoke=True, requires='object', maya=('CreateAnnotateNode',), section=('Objects',),
            difference='Create editable non-rendering text attached to one object. Relationship lines act as leaders.'),
     _entry('object.create_collection', 'Collection from Selection...', 'Create', 'collection.create',
@@ -1093,20 +1093,20 @@ for suffix, label, action, maya, event in (
         ('in_front', 'Draw In Front', 'IN_FRONT', '', {})):
     if suffix == 'toggle_visibility':
         _specs.append(_multi('display.toggle_visibility', label, 'Display', (
-            _call('axismeld.m3_object_display', O, action='TOGGLE'),
-            _call('axismeld.toggle_component_visibility', M)),
+            _call('view3d.axismeld_m3_object_display', O, action='TOGGLE'),
+            _call('mesh.axismeld_toggle_component_visibility', M)),
             maya=(maya,), section=('Object Display',), **event,
             difference='Toggle object visibility in this view layer. With no mesh selection reveal hidden components.'))
         continue
     if suffix == 'solid':
         _specs.append(_multi('display.solid', label, 'Display', (
-            _call('axismeld.m3_object_display', O, action='SOLID'),
+            _call('view3d.axismeld_m3_object_display', O, action='SOLID'),
             NativeCall('view3d.axismeld_surface_cage_clear', ('EDIT_SURFACE',), undo=False)),
             maya=(maya,), section=('Object Display',),
             difference='Set solid display in Object Mode. In Surface Edit Mode restore this view’s geometry '
                        'only when Surface Cage Only is active.'))
         continue
-    _specs.append(_entry('display.' + suffix, label, 'Display', 'axismeld.m3_object_display',
+    _specs.append(_entry('display.' + suffix, label, 'Display', 'view3d.axismeld_m3_object_display',
                         kwargs={'action': action}, modes=O, maya=(maya,) if maya else (),
                         section=('Object Display',), line=3474, **event,
                         difference='Blender per-view-layer display. Show Last Hidden tracks AxisMeld hides; Untemplate restores selected or the last templated batch and its saved flags.'))
@@ -1129,7 +1129,7 @@ for suffix, label, native, kwargs, maya in (
 for _show in (False, True):
     _specs.append(op('display.show_surface_cvs' if _show else 'display.hide_unselected_surface_cvs',
                      'Restore Surface CVs' if _show else 'Hide Unselected Surface CVs',
-                     'Display', 'axismeld.m3_surface_cv_visibility', modes=('EDIT_SURFACE',),
+                     'Display', 'view3d.axismeld_m3_surface_cv_visibility', modes=('EDIT_SURFACE',),
                      kwargs={'show': _show}, invoke=_show, replayable=False,
                      section=('Component Display',), maya=('ShowSurfaceCVs' if _show else 'HideUnselectedCVs',),
                      source='scripts/modules/axismeld/surface_cv_visibility.py; source/blender/editors/curve/editcurve.cc',
@@ -1231,12 +1231,12 @@ ISOLATE_REASON = 'Changes only the objects in this viewport’s Local View. Keep
 FILTER_REASON = ('Changes visibility in this viewport only. All also clears subtype filters. '
                  'None hides object types and preserves subtype filters.')
 for action, (identifier, label) in ISOLATE_ACTIONS.items():
-    _specs.append(op(identifier, label, 'Display', 'axismeld.isolate_members',
+    _specs.append(op(identifier, label, 'Display', 'view3d.axismeld_isolate_members',
                      kwargs={'action': action}, section=('Viewport', 'Isolate Select'), undo=False, replayable=False,
                      source='scripts/startup/bl_ui/space_axismeld_view.py', difference=ISOLATE_REASON))
 for action, (label, _attribute) in VIEWPORT_FILTERS.items():
     panel_key = {'CURVE': 'ONE', 'MESH': 'TWO', 'IMAGE_PLANES': 'FOUR'}.get(action)
-    _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'axismeld.viewport_filter',
+    _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'view3d.axismeld_viewport_filter',
                      modes=(M if action == 'DIMENSIONS' else
                             O if action in VIEWPORT_ROLES or action in view_target_filters.ROWS else ALL),
                      kwargs={'action': action},
@@ -1257,182 +1257,182 @@ _specs.extend((
        source='source/blender/editors/space_view3d/view3d_axismeld_views.cc',
        difference='Restore material colors on selected meshes. With no selection restore this entire viewport'),
     op('modify.fluids', 'Fluid Viewport Modifiers…', 'Modify',
-       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       'object.axismeld_simulation_view', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.fluids'}, section=('Evaluate Nodes',), maya=('EnableFluids',),
        source='scripts/modules/axismeld/simulation_view.py',
        difference='Review selected fluid modifiers. Replay and protected caches are read-only'),
     op('modify.ncloths', 'Cloth Viewport Modifiers…', 'Modify',
-       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       'object.axismeld_simulation_view', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.ncloths'}, section=('Evaluate Nodes',), maya=('EnableNCloths',),
        source='scripts/modules/axismeld/simulation_view.py',
        difference='Review viewport settings of cloth modifiers on selected meshes. Memory caches may recalculate'),
     op('modify.nucleuses', 'Visible Cloth and SPH Evaluation…', 'Modify',
-       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       'object.axismeld_simulation_view', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.nucleuses'}, section=('Evaluate Nodes',), maya=('EnableNucleuses',),
        source='scripts/modules/axismeld/simulation_view.py',
        difference='Review viewport switches on selectable meshes including unselected ones. Render switches stay unchanged'),
     op('modify.nrigids', 'Physics Collider Participation…', 'Modify',
-       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       'object.axismeld_simulation_view', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.nrigids'}, section=('Evaluate Nodes',), maya=('EnableNRigids',),
        source='scripts/modules/axismeld/simulation_view.py',
        difference='Review Blender physics collisions on selected meshes. This affects simulation and rendering'),
     op('modify.nparticles', 'SPH Emitter Viewport Modifiers…', 'Modify',
-       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       'object.axismeld_simulation_view', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.nparticles'}, section=('Evaluate Nodes',), maya=('EnableNParticles',),
        source='scripts/modules/axismeld/simulation_view.py',
        difference='Review SPH fluid emitter modifiers only. Keep hair, ordinary emitters and render switches'),
     op('modify.particles', 'Legacy Particle Viewport Modifiers…', 'Modify',
-       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       'object.axismeld_simulation_view', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.particles'}, section=('Evaluate Nodes',), maya=('EnableParticles',),
        source='scripts/modules/axismeld/simulation_view.py',
        difference='Review legacy particle modifiers on selected meshes without changing render visibility'),
     op('modify.expressions', 'Selected Simple Expression Drivers…', 'Modify',
-       'axismeld.expression_view', modes=O, invoke=True, replayable=False,
+       'anim.axismeld_expression_view', modes=O, invoke=True, replayable=False,
        section=('Evaluate Nodes',), maya=('EnableExpressions',),
        source='scripts/modules/axismeld/expression_view.py',
        difference='Pause valid simple expression drivers on selected objects or restore this session’s pauses'),
     op('display.hide_stroke_control_curves', 'Grease Pencil Control Curves…', 'Display',
-       'axismeld.stroke_path', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_path', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.hide_stroke_control_curves'}, section=('Stroke Curves',),
        maya=('HideStrokeControlCurves',), source='scripts/modules/axismeld/stroke_path.py',
        difference='Hide linked Grease Pencil control curves in this view layer after reviewing the list'),
     op('display.hide_stroke_path_curves', 'Grease Pencil Path Curves…', 'Display',
-       'axismeld.stroke_path', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_path', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.hide_stroke_path_curves'}, section=('Stroke Curves',),
        maya=('HideStrokePathCurves',), source='scripts/modules/axismeld/stroke_path.py',
        difference='Hide linked Grease Pencil path curves in this view layer after reviewing the list'),
     op('display.show_stroke_control_curves', 'Grease Pencil Control Curves…', 'Display',
-       'axismeld.stroke_path', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_path', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.show_stroke_control_curves'}, section=('Stroke Curves',),
        maya=('ShowStrokeControlCurves',), source='scripts/modules/axismeld/stroke_path.py',
        difference='Show linked Grease Pencil control curves in this view layer after reviewing the list'),
     op('display.show_stroke_path_curves', 'Grease Pencil Path Curves…', 'Display',
-       'axismeld.stroke_path', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_path', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.show_stroke_path_curves'}, section=('Stroke Curves',),
        maya=('ShowStrokePathCurves',), source='scripts/modules/axismeld/stroke_path.py',
        difference='Show linked Grease Pencil path curves in this view layer after reviewing the list'),
     op('modify.rigid_bodies', 'Scene Rigid Body World…', 'Modify',
-       'axismeld.rigid_view', modes=O, invoke=True, replayable=False,
+       'object.axismeld_rigid_view', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.rigid_bodies'}, section=('Evaluate Nodes',),
        maya=('EnableRigidBodies',), source='scripts/modules/axismeld/rigid_view.py',
        difference='Review the scene-wide evaluation switch including hidden bodies. Motion, rendering and temporary caches can change'),
     op('modify.dynamic_constraints', 'Selected Rigid Body Constraints…', 'Modify',
-       'axismeld.rigid_view', modes=O, invoke=True, replayable=False,
+       'object.axismeld_rigid_view', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.dynamic_constraints'}, section=('Evaluate Nodes',),
        maya=('EnableDynamicConstraints',), source='scripts/modules/axismeld/rigid_view.py',
        difference='Review up to 32 selected rigid body constraint switches. The entire world cache may need recalculation'),
     op('display.stroke_display_quality.0', '0% · Endpoints Only', 'Display',
-       'axismeld.stroke_preview', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_preview', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.stroke_display_quality.0'}, section=('Stroke Display Quality',),
        source='scripts/modules/axismeld/stroke_preview.py',
        difference='Keep only the endpoints of open strokes in viewport previews'),
     op('display.stroke_display_quality.25', '25% · Segments', 'Display',
-       'axismeld.stroke_preview', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_preview', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.stroke_display_quality.25'}, section=('Stroke Display Quality',),
        source='scripts/modules/axismeld/stroke_preview.py',
        difference='Resample open strokes at about 25% of their original segment count in all viewports'),
     op('display.stroke_display_quality.50', '50% · Segments', 'Display',
-       'axismeld.stroke_preview', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_preview', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.stroke_display_quality.50'}, section=('Stroke Display Quality',),
        source='scripts/modules/axismeld/stroke_preview.py',
        difference='Resample open strokes at about 50% of their original segment count in all viewports'),
     op('display.stroke_display_quality.75', '75% · Segments', 'Display',
-       'axismeld.stroke_preview', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_preview', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.stroke_display_quality.75'}, section=('Stroke Display Quality',),
        source='scripts/modules/axismeld/stroke_preview.py',
        difference='Resample open strokes at about 75% of their original segment count in all viewports'),
     op('display.stroke_display_quality.100', '100% · Preview Off', 'Display',
-       'axismeld.stroke_preview', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_preview', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.stroke_display_quality.100'}, section=('Stroke Display Quality',),
        source='scripts/modules/axismeld/stroke_preview.py',
        difference='Disable this stroke preview modifier without deleting it'),
     op('display.stroke_display_quality.custom', 'Custom…', 'Display',
-       'axismeld.stroke_preview', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_stroke_preview', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.stroke_display_quality.custom'}, section=('Stroke Display Quality',),
        source='scripts/modules/axismeld/stroke_preview.py',
        difference='Set the viewport segment percentage. 0 keeps endpoints, 100 disables the preview'),
     op('display.paint_effects_mesh_display', 'Solid Stroke Tube Copy', 'Display',
-       'axismeld.ink_tubes', modes=O, invoke=True, replayable=False,
+       'grease_pencil.axismeld_ink_tubes', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'display.paint_effects_mesh_display'}, section=('Rendering',),
        maya=('ToggleEffectsMeshDisplay',), source='scripts/modules/axismeld/ink_tubes.py',
        difference='Toggle the selected tube copy between solid and wire display in Solid shading'),
     op('deform.ml_deformer', 'Fit Shape Key Copy from Armature Animation…', 'Deform',
-       'axismeld.ml_deformer', modes=O, invoke=True, undo=False, replayable=False, requires='mesh',
+       'object.axismeld_ml_deformer', modes=O, invoke=True, undo=False, replayable=False, requires='mesh',
        kwargs={'show_options': False}, maya=('MLDeformer',), section=('Create',),
        source='scripts/modules/axismeld/ml_deformer.py',
        difference='Fit linear vertex deltas from one rig action. Review the error before creating a driven copy'),
     op('deform.ml_deformer.options', 'Vertex Learning Options…', 'Deform',
-       'axismeld.ml_deformer', modes=O, invoke=True, undo=False, replayable=False, requires='mesh',
+       'object.axismeld_ml_deformer', modes=O, invoke=True, undo=False, replayable=False, requires='mesh',
        kwargs={'show_options': True}, maya=('MLDeformerOptions',), section=('Create',),
        source='scripts/modules/axismeld/ml_deformer.py',
        difference='Choose the training range, sample count and regularization for a linear shape key model'),
     op('modify.snapshots', 'Selected Snapshot Evaluation…', 'Modify',
-       'axismeld.animation_snapshots', modes=O, invoke=True, replayable=False,
+       'anim.axismeld_animation_snapshots', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.snapshots'}, section=('Evaluate Nodes',),
        maya=('EnableSnapshots',), source='scripts/modules/axismeld/animation_snapshots.py',
        difference='Freeze linked mesh snapshots at their current pose or resume following their Action'),
     op('deform.wrinkle', 'Create Wrinkle Copy Along Curve…', 'Deform',
-       'axismeld.wrinkle', modes=O, invoke=True, replayable=False, requires='selection',
+       'object.axismeld_wrinkle', modes=O, invoke=True, replayable=False, requires='selection',
        kwargs={'show_options': False}, maya=('WrinkleTool',),
        source='scripts/modules/axismeld/wrinkle.py',
        difference='Create a live wrinkle on a mesh copy using distance to an open 3D curve. May affect both sides'),
     op('deform.wrinkle.options', 'Wrinkle Copy Options…', 'Deform',
-       'axismeld.wrinkle', modes=O, invoke=True, replayable=False, requires='selection',
+       'object.axismeld_wrinkle', modes=O, invoke=True, replayable=False, requires='selection',
        kwargs={'show_options': True}, maya=('WrinkleToolOptions',),
        source='scripts/modules/axismeld/wrinkle.py',
        difference='Set the width, depth and display offset of the wrinkle copy'),
     op('deform.sculpt', 'Sphere Cast with Empty Controller…', 'Deform',
-       'axismeld.sculpt_cast', modes=O, invoke=True, replayable=False, requires='mesh',
+       'object.axismeld_sculpt_cast', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'show_options': False}, maya=('CreateSculptDeformer',),
        source='scripts/modules/axismeld/sculpt_cast.py',
        difference='Add a live spherical Cast with a new controller and an independent weight group'),
     op('deform.sculpt.options', 'Sphere Cast Options…', 'Deform',
-       'axismeld.sculpt_cast', modes=O, invoke=True, replayable=False, requires='mesh',
+       'object.axismeld_sculpt_cast', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'show_options': True}, maya=('CreateSculptDeformerOptions',),
        source='scripts/modules/axismeld/sculpt_cast.py',
        difference='Set radius, influence, interior limit and optional weight copy from the active group'),
     op('deform.jiggle_cache', 'Open Soft Body Cache Panel…', 'Deform',
-       'axismeld.jiggle_cache', modes=O, invoke=True, replayable=False, requires='mesh',
+       'object.axismeld_jiggle_cache', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'action': 'OPEN'}, section=('Jiggle',),
        maya=('CreateDiskCache',), source='scripts/modules/axismeld/jiggle_cache.py',
        difference='Open the native Soft Body cache panel without starting a bake or changing any cache'),
     op('deform.jiggle_cache.options', 'Soft Body Memory Cache Range…', 'Deform',
-       'axismeld.jiggle_cache_range', modes=O, invoke=True, replayable=False, undo=True, requires='mesh',
+       'object.axismeld_jiggle_cache_range', modes=O, invoke=True, replayable=False, undo=True, requires='mesh',
        section=('Jiggle',), maya=('CreateDiskCacheOptions',), source='scripts/modules/axismeld/jiggle_cache.py',
        difference='Set the playback range or a custom range on a single unbaked Soft Body memory cache'),
     op('deform.jiggle_cache_attributes', 'Inspect Soft Body Cache…', 'Deform',
-       'axismeld.jiggle_cache', modes=O, invoke=True, replayable=False, requires='mesh',
+       'object.axismeld_jiggle_cache', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'action': 'STATUS'}, section=('Jiggle',),
        maya=('GlobalDiskCacheControl',), source='scripts/modules/axismeld/jiggle_cache.py',
        difference='Read the active Soft Body cache status and frame range without changing data'),
     op('deform.jiggle', 'Create Soft Body Goal…', 'Deform',
-       'axismeld.jiggle', modes=O, invoke=True, replayable=False, requires='mesh',
+       'object.axismeld_jiggle', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'action': 'CREATE', 'show_options': False}, section=('Jiggle',),
        maya=('CreateJiggleDeformer',), source='scripts/modules/axismeld/jiggle.py',
        difference='Add a Soft Body and a dedicated goal group to one mesh. Higher weights follow the target more closely'),
     op('deform.jiggle.options', 'Create Soft Body Goal Options…', 'Deform',
-       'axismeld.jiggle', modes=O, invoke=True, replayable=False, requires='mesh',
+       'object.axismeld_jiggle', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'action': 'CREATE', 'show_options': True}, section=('Jiggle',),
        maya=('CreateJiggleOptions',), source='scripts/modules/axismeld/jiggle.py',
        difference='Choose the initial goal weight, stiffness and damping before creating the soft body'),
     op('deform.paint_jiggle', 'Paint Soft Body Goal Weights…', 'Deform',
-       'axismeld.jiggle', modes=O, invoke=True, replayable=False, requires='mesh',
+       'object.axismeld_jiggle', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'action': 'PAINT', 'show_options': False}, section=('Paint Weights',),
        maya=('PaintJiggleWeightsTool',), source='scripts/modules/axismeld/jiggle.py',
        difference='Paint an existing Soft Body goal group. Higher weights follow the target more closely'),
     op('deform.paint_jiggle.options', 'Paint Soft Body Goal Weights Options…', 'Deform',
-       'axismeld.jiggle', modes=O, invoke=True, replayable=False, requires='mesh',
+       'object.axismeld_jiggle', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'action': 'PAINT', 'show_options': True}, section=('Paint Weights',),
        maya=('PaintJiggleWeightsToolOptions',), source='scripts/modules/axismeld/jiggle.py',
        difference='Start painting the existing goal group and open Tool Settings'),
     op('deform.pose_interpolator', 'Create Bone Rotation Shape Key Driver…', 'Deform',
-       'axismeld.pose_interpolator', modes=O, invoke=True, kwargs={'show_options': False},
+       'pose.axismeld_pose_interpolator', modes=O, invoke=True, kwargs={'show_options': False},
        section=('Pose Space Deformation',), maya=('CreatePoseInterpolator',),
        source='scripts/modules/axismeld/pose_interpolator.py',
        difference='Map one bone’s transform-space XYZ Euler rotation channel to an existing relative shape key. '
                   'May change the current pose immediately.'),
     op('deform.pose_interpolator.options', 'Bone Driver Angles and Weights…', 'Deform',
-       'axismeld.pose_interpolator', modes=O, invoke=True, kwargs={'show_options': True},
+       'pose.axismeld_pose_interpolator', modes=O, invoke=True, kwargs={'show_options': True},
        section=('Pose Space Deformation',), maya=('CreatePoseInterpolatorOptions',),
        source='scripts/modules/axismeld/pose_interpolator.py',
        difference='Choose start and end angles and shape weights. The driver holds endpoint values outside the range'),
@@ -1462,15 +1462,15 @@ _specs.extend((
            difference=ISOLATE_VIEW_REASON),
     _entry('display.isolate_remove', 'Remove from Local View', 'Display', 'view3d.localview_remove_from',
            undo=False, requires='selection', section=('Viewport',)),
-    _entry('display.frame_selected_all', 'Frame Selected in All Panes', 'Display', 'axismeld.m3_frame_all',
+    _entry('display.frame_selected_all', 'Frame Selected in All Panes', 'Display', 'view3d.axismeld_m3_frame_all',
            modes=ALL, kwargs={'target': 'SELECTED'}, undo=False, key='F', shift=True,
            maya=('FrameSelectedWithoutChildrenInAllViews',), section=('Frame',),
            difference='Frame the selection in free 3D views of the current window.'),
-    _entry('display.frame_children_all', 'Frame Selection with Children in All Views', 'Display', 'axismeld.m3_frame_all',
+    _entry('display.frame_children_all', 'Frame Selection with Children in All Views', 'Display', 'view3d.axismeld_m3_frame_all',
            modes=ALL, kwargs={'target': 'CHILDREN'},
            undo=False, key='F', ctrl=True, shift=True, maya=('FrameSelectedInAllViews',), section=('Frame',),
            difference='Include visible descendants in free 3D views of this window. Edit Mode uses selected components.'),
-    _entry('display.frame_all_panes', 'Frame All in All Panes', 'Display', 'axismeld.m3_frame_all',
+    _entry('display.frame_all_panes', 'Frame All in All Panes', 'Display', 'view3d.axismeld_m3_frame_all',
            modes=ALL, kwargs={'target': 'ALL'}, undo=False, key='A', shift=True,
            maya=('FrameAllInAllViews',), section=('Frame',),
            difference='Frame visible objects separately in each free 3D view of the current window.'),
@@ -1481,12 +1481,12 @@ for action, label, maya in (
         ('CONTAINED_FACES', 'Contained Faces', 'ConvertSelectionToContainedFaces'),
         ('VERTEX_PERIMETER', 'Vertex Perimeter', 'ConvertSelectionToVertexPerimeter'),
         ('FACE_PERIMETER', 'Face Perimeter', 'ConvertSelectionToFacePerimeter')):
-    _specs.append(_entry('selection.' + action.lower(), label, 'Select', 'axismeld.m3_selection_convert',
+    _specs.append(_entry('selection.' + action.lower(), label, 'Select', 'mesh.axismeld_m3_selection_convert',
                         modes=M, kwargs={'action': action}, requires='mesh', maya=(maya,),
                         section=('Convert Selection',),
                         difference='Converts selected Blender mesh elements by containment or selected-region boundary.'))
 _specs.append(_entry('selection.component_boundary', 'Selection Boundary (Current Type)', 'Select',
-                    'axismeld.m3_selection_convert', modes=M, kwargs={'action': 'COMPONENT_BOUNDARY'},
+                    'mesh.axismeld_m3_selection_convert', modes=M, kwargs={'action': 'COMPONENT_BOUNDARY'},
                     requires='mesh', maya=('SelectPolygonSelectionBoundary',), section=('Convert Selection',),
                     difference='Keep selected elements next to unselected neighbors of the same type on one fully visible mesh.'))
 for _key, _label, _rtc, _domain in (
@@ -1494,7 +1494,7 @@ for _key, _label, _rtc, _domain in (
         ('selection.edit_point', 'Pick Curve Edit Points…', 'SelectPointsMask', 'KNOT'),
         ('selection.surface_point', 'Pick Surface Points…', 'SelectSurfacePointsMask', 'SURFACE'),
         ('selection.isoparm', 'Pick Surface Isoparms…', 'SelectLinesMask', 'ISO_U')):
-    _specs.append(op(_key, _label, 'Select', 'axismeld.parameter_pick',
+    _specs.append(op(_key, _label, 'Select', 'view3d.axismeld_parameter_pick',
                      modes=('OBJECT', 'EDIT_CURVE' if _domain in {'CURVE', 'KNOT'} else 'EDIT_SURFACE'),
                      requires='object', invoke=True, replayable=False,
                      kwargs={'mode': _domain}, maya=(_rtc,), section=('Curve and Surface Points',),
@@ -1504,20 +1504,20 @@ for _key, _label, _rtc, _domain in (
 for _key, _label, _rtc, _convert in (
         ('selection.vertex_face_pick', 'Vertex Face', 'SelectVertexFaceMask', False),
         ('selection.vertex_face_convert', 'Convert to Face Corners…', 'ConvertSelectionToVertexFaces', True)):
-    _specs.append(op(_key, _label, 'Select', 'axismeld.face_corners', modes=M if _convert else O + M,
+    _specs.append(op(_key, _label, 'Select', 'mesh.axismeld_face_corners', modes=M if _convert else O + M,
                      requires='selection' if _convert else 'mesh', invoke=True, replayable=False,
                      kwargs={'convert': _convert}, maya=(_rtc,), key=None if _convert else 'F9', alt=not _convert,
                      section=('Convert Selection',) if _convert else ('Mesh Components',),
                      source='scripts/modules/axismeld/face_corners.py',
                      difference='Pick corners per face. Shift toggles, Ctrl removes'))
 
-_specs.append(_entry('selection.multi_component', 'Multi-Component', 'Select', 'axismeld.m3_selection_convert',
+_specs.append(_entry('selection.multi_component', 'Multi-Component', 'Select', 'mesh.axismeld_m3_selection_convert',
                     modes=O + M, kwargs={'action': 'MULTI'}, requires='mesh', maya=('SelectMultiComponentMask',),
                     key='F7', section=('Convert Selection',), difference='Enables Blender vertex, edge and face domains together; face-corner selection is separate data, not an interactive domain.'))
 for _options in (False, True):
     _specs.append(op('selection.surface_border' + ('.options' if _options else ''),
                      'Surface Border Options' if _options else 'Surface Border',
-                     'Select', 'axismeld.m3_surface_border', modes=('EDIT_SURFACE',),
+                     'Select', 'view3d.axismeld_m3_surface_border', modes=('EDIT_SURFACE',),
                      kwargs={'show_options': _options}, invoke=_options, replayable=False,
                      section=('NURBS Surfaces',), maya=('SelectSurfaceBorderOptions' if _options else 'SelectSurfaceBorder',),
                      source='source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_border.py',
@@ -1535,14 +1535,14 @@ for _identifier, _label, _action, _rtc, _hint in (
     for _advanced in ((False,) if _action == 'SELECT' else (False, True)):
         _specs.append(op(_identifier + ('.options' if _advanced else ''),
                          _label + (' Options' if _advanced else ''), 'Modify',
-                         'axismeld.asset_members', modes=O, section=('Asset',), invoke=True,
+                         'object.axismeld_asset_members', modes=O, section=('Asset',), invoke=True,
                          kwargs={'action': _action, 'advanced': _advanced}, replayable=False,
                          requires='selection' if _action != 'SELECT' else '',
                          maya=(_rtc + ('Options' if _advanced else ''),),
                          difference=_hint, source='scripts/modules/axismeld/asset_members.py'))
 for _clear in (False, True):
     _specs.append(op('asset.clear_current' if _clear else 'asset.choose_current',
-                     'None' if _clear else 'Choose Collection Asset…', 'Modify', 'axismeld.current_asset',
+                     'None' if _clear else 'Choose Collection Asset…', 'Modify', 'object.axismeld_current_asset',
                      modes=O, section=('Asset', 'Advanced Assets', 'Set Current Asset'),
                      kwargs={'clear': _clear}, invoke=not _clear, undo=False, replayable=False,
                      maya=('ClearCurrentContainer',) if _clear else (),
@@ -1558,7 +1558,7 @@ for _transform, _identifier, _label, _rtc, _hint in (
     for _options in (False, True):
         _specs.append(op(_identifier + ('.options' if _options else ''),
                          _label + (' Options' if _options else ''), 'Create',
-                         'axismeld.create_asset', modes=O, section=('Asset',),
+                         'object.axismeld_create_asset', modes=O, section=('Asset',),
                          kwargs={'transform': _transform, 'advanced': _options},
                          invoke=True, replayable=False, requires='selection',
                          maya=(_rtc + ('Options' if _options else ''),),
@@ -1567,18 +1567,18 @@ for _transform, _identifier, _label, _rtc, _hint in (
 for _options in (False, True):
     _specs.append(op('selection.object_partition' + ('.options' if _options else ''),
                      'Object Set Partitions' + (' Options' if _options else '…'), 'Create',
-                     'axismeld.object_partition', modes=O, section=('Sets',), invoke=True, replayable=False,
+                     'object.axismeld_object_partition', modes=O, section=('Sets',), invoke=True, replayable=False,
                      maya=('CreatePartition' + ('Options' if _options else ''),),
                      difference='Keep local object quick sets mutually exclusive without changing scene collections.',
                      source='scripts/startup/bl_ui/space_axismeld_partitions.py'))
 
 _specs.append(op('selection.surface_hull', 'Surface Hull (CV Row/Column)...', 'Select',
-                 'axismeld.m3_surface_hull', modes=('EDIT_SURFACE',), invoke=True, replayable=False,
+                 'view3d.axismeld_m3_surface_hull', modes=('EDIT_SURFACE',), invoke=True, replayable=False,
                  section=('NURBS Surfaces',), maya=('SelectHullsMask',),
                  source='source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_hull.py',
                  difference='Select one visible CV row or column through the active control point. No persistent picking mask.'))
 _specs.append(_entry('selection.surface_cv_boundary', 'Selected Surface CV Boundary', 'Select',
-                    'axismeld.m3_selection_convert', modes=('EDIT_SURFACE',),
+                    'mesh.axismeld_m3_selection_convert', modes=('EDIT_SURFACE',),
                     kwargs={'action': 'SURFACE_CV_BOUNDARY'}, maya=('SelectCVSelectionBoundary',),
                     section=('Curve and Surface Points',),
                     difference='Selects the U/V control-grid boundary of selected NURBS points; this is not a surface isoparm domain.'))
@@ -1586,20 +1586,20 @@ _specs.append(_entry('selection.face_path', 'Face Path', 'Select', 'mesh.shortes
                     modes=M, requires='two_faces', maya=('SelectFacePath',), section=('Mesh Components',),
                     difference='Uses two preselected Blender faces, not an interactive Maya path-picking context.'))
 for preset, (label, _) in PICKING_PRESETS.items():
-    _specs.append(_entry('selection.pick_' + preset.lower(), label, 'Select', 'axismeld.m3_object_picking',
+    _specs.append(_entry('selection.pick_' + preset.lower(), label, 'Select', 'view3d.axismeld_m3_object_picking',
                          kwargs={'preset': preset}, section=('Object Picking',), undo=False, replayable=False,
                          difference='Filter picking in this viewport. Click again to restore. Existing selections stay selected.'))
 
 _specs.append(_entry('selection.control_points', 'Edit Control Points', 'Select', 'object.mode_set',
                     kwargs={'mode': 'EDIT'}, requires='object', maya=('SelectCVsMask',),
                     section=('Curve and Surface Points',), difference='Enters Blender Curve, Surface or Lattice Edit Mode.'))
-_specs.append(_entry('transform.reorder_rotation', 'Reorder Rotation', 'Modify', 'axismeld.m3_reorder_rotation',
+_specs.append(_entry('transform.reorder_rotation', 'Reorder Rotation', 'Modify', 'object.axismeld_m3_reorder_rotation',
                      maya=('ReorderRotationDialog',), requires='object', invoke=True, replayable=False,
                      section=('Rotation Order',),
                      difference='Compare the six Euler orders for one static local object at its current pose. '
                                 'No key conversion or baking. Use Blender Object Properties for other rotation modes.'))
 for order in ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX'):
-    _specs.append(_entry('transform.rotation_order_' + order.lower(), order, 'Modify', 'axismeld.m3_rotation_order',
+    _specs.append(_entry('transform.rotation_order_' + order.lower(), order, 'Modify', 'object.axismeld_m3_rotation_order',
                         kwargs={'order': order}, requires='selection',
                         section=('Rotation Order',),
                         difference='Set the Euler order on static local objects. For animated or locked objects '
@@ -1607,34 +1607,34 @@ for order in ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX'):
 for action, label, maya in (('ADD', 'Add Custom Property...', 'AddAttribute'),
                           ('EDIT', 'Edit Custom Property...', 'RenameAttribute'),
                           ('DELETE', 'Delete Custom Property...', 'DeleteAttribute')):
-    _specs.append(_entry('object.property_' + action.lower(), label, 'Modify', 'axismeld.m3_custom_property',
+    _specs.append(_entry('object.property_' + action.lower(), label, 'Modify', 'object.axismeld_m3_custom_property',
                         kwargs={'action': action}, invoke=True, requires='object', maya=(maya,),
                         section=('Custom Properties',), difference='Edits scalar custom properties on the active Blender object, not Maya attribute connections or compound attributes.'))
-_specs.append(_entry('object.geometry_to_bounds', 'Geometry to Bounding Box', 'Modify', 'axismeld.m3_bounds',
+_specs.append(_entry('object.geometry_to_bounds', 'Geometry to Bounding Box', 'Modify', 'view3d.axismeld_m3_bounds',
                     requires='selection', maya=('GeometryToBoundingBox',), section=('Convert',),
                     difference='Replaces each modifier-free editable mesh with its local bounding box, preserving object transforms. Modifier stacks must be applied first.'))
 for kind in ('SPHERE', 'CUBE', 'CYLINDER', 'CONE', 'PLANE', 'TORUS'):
     _specs.append(_entry('mesh.create_subdiv_' + kind.lower(), 'Subdivision ' + kind.title(), 'Create',
-                        'axismeld.m3_create', kwargs={'kind': 'SUBDIV_' + kind},
+                        'object.axismeld_m3_create', kwargs={'kind': 'SUBDIV_' + kind},
                         maya=('CreateSubdiv' + kind.title(),), section=('Subdivision Primitives',),
                         difference='Creates a Blender polygon primitive with a level-2 Catmull-Clark modifier; Maya hierarchical subdivision components are not reproduced.'))
 for verb in ('Hide', 'Show'):
     _specs.append(_entry('display.' + verb.lower() + '_position_markers',
                          ('Hide' if verb == 'Hide' else 'Restore') + ' Parameter Point Markers…',
-                         'Display', 'axismeld.position_markers', section=('Object Visibility',),
+                         'Display', 'view3d.axismeld_position_markers', section=('Object Visibility',),
                          kwargs={'show': verb == 'Show'}, maya=(verb + 'Markers',),
                          invoke=True, replayable=False,
                          difference='Current view layer only. Only registered parameter point empties. '
                                     'After undo or reopening, use the Outliner.'))
     _specs.append(_entry('display.' + verb.lower() + '_construction_planes', verb + ' Construction Planes',
-                         'Display', 'axismeld.m3_construction_visibility', section=('Object Visibility',),
+                         'Display', 'view3d.axismeld_m3_construction_visibility', section=('Object Visibility',),
                          kwargs={'show': verb == 'Show'}, maya=(verb + 'Planes',),
                          invoke=verb == 'Show', replayable=False,
                          difference='Only marked construction planes in this view layer. Show requires confirmation and includes manually hidden planes.'))
     _specs.append(_entry('display.' + verb.lower() + '_wrap_influences',
                          ('Hide' if verb == 'Hide' else 'Restore') +
                          ' Bound Mesh Deform Cages and Surface Deform Targets',
-                         'Display', 'axismeld.m3_wrap_visibility', section=('Object Visibility',),
+                         'Display', 'view3d.axismeld_m3_wrap_visibility', section=('Object Visibility',),
                          kwargs={'show': verb == 'Show'}, maya=(verb + 'WrapInfluences',),
                          invoke=True, replayable=False,
                          difference='Only bound local targets in this view layer. Restore confirms targets hidden by this command in this session.'))
@@ -1643,7 +1643,7 @@ for verb in ('Hide', 'Show'):
             ('HOOK', 'hook_controls', 'Hook Control Empties', 'Clusters'),
             ('NONLINEAR', 'nonlinear_controls', 'Simple Deform and Wave Control Empties', 'Nonlinears')):
         _specs.append(_entry('display.' + verb.lower() + '_' + suffix, verb + ' ' + label,
-                             'Display', 'axismeld.m3_control_visibility', section=('Object Visibility',),
+                             'Display', 'view3d.axismeld_m3_control_visibility', section=('Object Visibility',),
                              kwargs={'show': verb == 'Show', 'group': group}, maya=(verb + runtime,),
                              invoke=verb == 'Show', replayable=False,
                              difference='Only directly referenced control empties in this view layer. Show confirms manually hidden targets.'))
@@ -1652,12 +1652,12 @@ for action, label, maya in (('HIDE_ALL', 'Hide All Objects', 'HideAll'),
                           ('SHOW_GEOMETRY', 'Show All Geometry', 'ShowGeometry'),
                           ('HIDE_DEFORMED', 'Hide Deforming Geometry', 'HideDeformingGeometry'),
                           ('SHOW_DEFORMED', 'Show Deforming Geometry', 'ShowDeformingGeometry')):
-    _specs.append(_entry('display.' + action.lower(), label, 'Display', 'axismeld.m3_object_display',
+    _specs.append(_entry('display.' + action.lower(), label, 'Display', 'view3d.axismeld_m3_object_display',
                         kwargs={'action': action}, maya=(maya,), section=('Object Visibility',),
                         difference='Changes current-view-layer visibility; deforming geometry means mesh/curve/surface with enabled deformation modifiers.'))
 for choice in MANIPULATOR_TOOLS:
     _specs.append(_entry('transform.default_manipulator_' + choice.lower(), choice.title(), 'Modify',
-                         'axismeld.m3_default_manipulator', kwargs={'choice': choice},
+                         'view3d.axismeld_m3_default_manipulator', kwargs={'choice': choice},
                          section=('Transformation Tools', 'Default Object Manipulator'),
                          maya=('SetDefaultManip' + choice.title(),), undo=False, replayable=False,
                          difference='Set or clear the default tool for selected objects for this session only'))
@@ -1671,7 +1671,7 @@ _specs.append(_entry('transform.universal_tool', 'Universal Transform Tool', 'Mo
                     modes=ALL, kwargs={'name': 'builtin.transform'}, undo=False, replayable=False,
                     key='T', ctrl=True, maya=('UniversalManip', 'MoveRotateScaleTool'), section=('Transform Actions',),
                     difference='Activates the native combined move/rotate/scale gizmo; Maya tool-specific manipulator options differ.'))
-_specs.append(_entry('display.wire_color', 'Wireframe Color...', 'Display', 'axismeld.m3_wire_color',
+_specs.append(_entry('display.wire_color', 'Wireframe Color...', 'Display', 'view3d.axismeld_m3_wire_color',
                     invoke=True, requires='selection', maya=('SetWireframeColor',), section=('Object Display',),
                     difference='Sets selected Blender object colors and the current viewport wireframe-color source to Object; the same color is shared by solid Object color mode.'))
 for action, label, maya in (
@@ -1679,32 +1679,32 @@ for action, label, maya in (
         ('ALL', 'Bake All Mesh History', 'DeleteAllHistory'),
         ('SELECTED_NON_DEFORM', 'Bake Selected Mesh Non-Deformer History', 'BakeNonDefHistory'),
         ('ALL_NON_DEFORM', 'Bake All Mesh Non-Deformer History', 'BakeAllNonDefHistory')):
-    _specs.append(_entry('edit.bake_' + action.lower(), label, 'Edit', 'axismeld.m3_bake_history',
+    _specs.append(_entry('edit.bake_' + action.lower(), label, 'Edit', 'object.axismeld_m3_bake_history',
                         kwargs={'action': action}, maya=(maya,), section=('Delete by Type',),
                         requires='selection' if action.startswith('SELECTED') else '',
                         key='D' if action == 'SELECTED' else None,
                         alt=action == 'SELECTED', shift=action == 'SELECTED',
                         difference='Bakes local single-user static mesh modifier stacks with native Apply. Non-deformer baking preserves OnlyDeform modifiers and requires topology modifiers to precede them; shared data, shape keys, animation/drivers/NLA, overrides, Collision application, disabled modifiers and interleaved stacks are unavailable. No Maya DG nodes are deleted.'))
 _specs.append(op('edit.bake_selected_non_deform.options', 'Bake Non-Deformer History Options', 'Edit',
-                 'axismeld.m3_bake_history', section=('Delete by Type',), requires='selection',
+                 'object.axismeld_m3_bake_history', section=('Delete by Type',), requires='selection',
                  kwargs={'action': 'SELECTED_NON_DEFORM_OPTIONS'}, invoke=True, replayable=False,
                  maya=('BakeNonDefHistoryOptions',),
                  difference='Review and apply modeling modifiers before the first deformer on selected meshes.',
                  source='scripts/modules/axismeld/modeling_common_ops.py'))
 _specs.append(op('display.toggle_visibility.options', 'Toggle Show/Hide Options', 'Display',
-                 'axismeld.visibility_options', section=('Object Display',), invoke=True, replayable=False,
+                 'view3d.axismeld_visibility_options', section=('Object Display',), invoke=True, replayable=False,
                  maya=('ToggleVisibilityAndKeepSelectionOptions',),
                  difference='Choose how H toggles objects together or individually for this session.',
                  source='scripts/modules/axismeld/visibility_options.py'))
 for name, resolution in (('hull', 1), ('rough', 4), ('medium', 12), ('fine', 24)):
     _specs.append(op('display.nurbs_' + name + '.options', 'NURBS Sampling ' + name.title() + ' Options',
-                     'Display', 'axismeld.nurbs_display_options', kwargs={'preset': name.upper()},
+                     'Display', 'curve.axismeld_nurbs_display_options', kwargs={'preset': name.upper()},
                      section=('NURBS Sampling',), invoke=True, replayable=False,
                      maya=('NURBSSmoothness' + name.title() + 'Options',),
                      difference='Adjust sampling on a single editable NURBS curve or surface.',
                      source='scripts/modules/axismeld/nurbs_display_options.py'))
     _specs.append(_entry('display.nurbs_' + name, 'NURBS Sampling ' + name.title(), 'Display',
-                        'axismeld.m3_curve_geometry', kwargs={'kind': 'RESOLUTION', 'resolution': resolution},
+                        'curve.axismeld_m3_curve_geometry', kwargs={'kind': 'RESOLUTION', 'resolution': resolution},
                         requires='object', maya=('NURBSSmoothness' + name.title(),), section=('NURBS Sampling',),
                         difference='Uses native curve/surface U/V sampling ' + str(resolution) +
                         '; Hull is minimum sampling, not Maya control-hull-only display. No rebuild or topology conversion.'))
@@ -1712,7 +1712,7 @@ for suffix, label, preset, rtc in (
         ('', 'Custom NURBS Smoothness', 'REPEAT', 'CustomNURBSSmoothness'),
         ('.options', 'Custom NURBS Smoothness Options', 'CUSTOM', 'CustomNURBSSmoothnessOptions')):
     _specs.append(op('display.nurbs_custom_smoothness' + suffix, label, 'Display',
-                     'axismeld.nurbs_display_options', kwargs={'preset': preset}, invoke=True, replayable=False,
+                     'curve.axismeld_nurbs_display_options', kwargs={'preset': preset}, invoke=True, replayable=False,
                      section=('NURBS Sampling',), maya=(rtc,), source='scripts/modules/axismeld/nurbs_display_options.py',
                      difference=('Set custom sampling and remember it for this type of NURBS object.'
                                  if suffix else 'Apply the last custom sampling for this type of NURBS object.')))
@@ -1731,7 +1731,7 @@ for identifier, label, category, action, maya, difference in (
          'Removes native Simple Deform and Wave modifiers used by the adapted Maya nonlinear actions. Unrelated modifiers and influence objects remain.'),
         ('edit.delete_curve_modifiers', 'Delete All Curve Deform Modifiers', 'Edit', 'DELETE_CURVE', 'DeleteAllWires',
          'Removes native Curve modifiers scene-wide as the adapted wire family. Curve objects remain, including ordinary geometry and shared deform targets.')):
-    _specs.append(_entry(identifier, label, category, 'axismeld.m3_relationship', kwargs={'action': action},
+    _specs.append(_entry(identifier, label, category, 'object.axismeld_m3_relationship', kwargs={'action': action},
                         requires='' if action.startswith('DELETE_') else 'two_objects', maya=(maya,),
                         section=('Delete by Type',) if action.startswith('DELETE_') else ('Object Relationships',),
                         difference=difference + (' Animated/driven/NLA or override objects are unavailable; surviving modifiers retain their original instances during rollback.' if action.startswith('DELETE_') else '')))
@@ -1741,7 +1741,7 @@ for _suffix, _kind, _title, _rtc in (
         ('lattice', 'LATTICE', 'Prune Lattice Group…', 'PruneLattice'),
         ('sculpt', 'CAST', 'Prune Sphere Cast Group…', 'PruneSculpt'),
         ('wire', 'CURVE', 'Prune Curve Deform Group…', 'PruneWire')):
-    _specs.append(op('deform.prune_' + _suffix, _title, 'Deform', 'axismeld.prune_bound_weights',
+    _specs.append(op('deform.prune_' + _suffix, _title, 'Deform', 'object.axismeld_prune_bound_weights',
                      modes=O, requires='mesh', section=('Prune Membership',), kwargs={'kind': _kind},
                      maya=(_rtc,), invoke=True, replayable=False,
                      difference='Remove zero or low weights from the bound group. Keep the active group unchanged',
@@ -1752,14 +1752,14 @@ for _ik, _key, _title, _rtc, _hint in (
          'Pause object constraints or restore this session’s pauses. Affects every view and render'),
         (True, 'modify.ik_solvers', 'Selected Armature IK…', 'EnableIKSolvers',
          'Pause or restore IK and Spline IK on the selected armatures, including hidden bones. Affects renders')):
-    _specs.append(op(_key, _title, 'Modify', 'axismeld.constraint_mute', modes=O, requires='selection',
+    _specs.append(op(_key, _title, 'Modify', 'object.axismeld_constraint_mute', modes=O, requires='selection',
                      section=('Evaluate Nodes',), kwargs={'ik': _ik}, maya=(_rtc,), invoke=True, replayable=False,
                      difference=_hint, source='scripts/modules/axismeld/constraint_mute.py'))
 
 for _restore, _key, _label, _rtc in (
         (True, 'modify.resume_modifiers', 'Restore Paused Viewport Modifiers...', 'EnableAll'),
         (False, 'modify.pause_modifiers', 'Pause Selected Viewport Modifiers...', 'DisableAll')):
-    _specs.append(op(_key, _label, 'Modify', 'axismeld.node_evaluation',
+    _specs.append(op(_key, _label, 'Modify', 'node.axismeld_node_evaluation',
                      section=('Evaluate Nodes',), requires='selection', kwargs={'restore': _restore},
                      maya=(_rtc,), invoke=True, replayable=False,
                      difference='Only supported static modifier stacks on selected meshes. Restore only '
@@ -1802,12 +1802,12 @@ for _key, (_action, _rtc, _label) in CAMERA_VISIBILITY.items():
 
 _specs.extend(volume_entries.SPECS)
 _specs.append(op('transform.proportional.options', 'Proportional Modification Options', 'Modify',
-                 'axismeld.proportional_options', modes=ALL, section=('Proportional Editing',), invoke=True,
+                 'transform.axismeld_proportional_options', modes=ALL, section=('Proportional Editing',), invoke=True,
                  undo=False, replayable=False,
                  difference='Edit the current mode’s proportional radius and falloff. Changes apply immediately.',
                  source='scripts/startup/bl_ui/space_view3d.py: VIEW3D_PT_proportional_edit'))
 _specs.append(op('display.attribute_samples.options', 'Attribute Sample Options', 'Display',
-                 'axismeld.attribute_sample_options', modes=O, section=('Polygons', 'Metadata'), invoke=True,
+                 'ui.axismeld_attribute_sample_options', modes=O, section=('Polygons', 'Metadata'), invoke=True,
                  undo=False, replayable=False, maya=('VisualizeMetadataOptions',),
                  difference='Set sample count, point size and color range for this viewport without changing visibility.',
                  source='scripts/modules/axismeld/attribute_sample_options.py'))

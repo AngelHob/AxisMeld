@@ -133,7 +133,7 @@ def create():
     tag = isolate.edit(bpy.data, scene, 'CREATE', name='Surface only', members=[original])
     info = dict(original=original.name, parent=parent.name, material=material.name,
                 collection=ctx.collection.name, token=token, tag=tag, mesh=geometry(original.data))
-    op = bpy.ops.axismeld.m3_duplicate_special
+    op = bpy.ops.object.axismeld_m3_duplicate_special
     for kind, axis in (('COPY', 1), ('INSTANCE', -1)):
         before = set(scene.objects)
         assert op.poll()
@@ -217,7 +217,7 @@ def suite():
         assert bpy.utils.keyconfig_set(str(preset))
         for _ in range(10):
             yield
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         for _ in range(25):
             yield
         info = create()

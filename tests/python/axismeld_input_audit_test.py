@@ -42,10 +42,10 @@ class InputAuditTest(unittest.TestCase):
             self.assertEqual(row['reference_comparison'], 'same_event_definition')
             self.assertEqual(row['references'][0]['identity'], identity)
             self.assertEqual(row['placements'], ['3D View Generic'])
-            self.assertEqual(row['placement_details'][0]['operator'], 'axismeld.panel_display')
+            self.assertEqual(row['placement_details'][0]['operator'], 'view3d.axismeld_panel_display')
         def native_space(maps):
             return [(name, args, item) for name, args, content in maps for item in content['items']
-                    if item[1]['type'] == 'SPACE' and not item[0].startswith('axismeld.')]
+                    if item[1]['type'] == 'SPACE' and '.axismeld_' not in item[0]]
         # These two plain-Space actions keep their row and properties for user overrides.
         # The hotbox owns the default press. All other Space bindings must be identical.
         original = native_space(self.base)
@@ -74,7 +74,7 @@ class InputAuditTest(unittest.TestCase):
                                           if item[0] == 'wm.context_toggle' and item[1]['type'] == 'SPACE')))
         self.assertTrue(any('3D View Generic' in e for e in self.report()['errors']))
         index = next(i for i, item in enumerate(generic) if self.audit.command_id(item) == 'view.focus_panel')
-        generic[index] = ('axismeld.command', *generic[index][1:])
+        generic[index] = ('wm.axismeld_command', *generic[index][1:])
         self.assertTrue(any('operator' in e and 'view.focus_panel' in e for e in self.report()['errors']))
 
     def test_attribute_and_select_chords_are_confined_to_supported_mode_maps(self):
@@ -88,14 +88,14 @@ class InputAuditTest(unittest.TestCase):
             self.assertEqual(row['placements'], expected_maps)
             self.assertEqual(row['reference_comparison'], 'same_event_definition')
             for item in row['placement_details']:
-                expected = ('axismeld.swap_attribute_channel' if command.startswith('view.') else
-                            'axismeld.control_select' if item['map'] in controls else
-                            'axismeld.select_all_bones' if item['map'] in {'Armature', 'Pose'} else 'axismeld.command')
+                expected = ('ui.axismeld_swap_attribute_channel' if command.startswith('view.') else
+                            'view3d.axismeld_control_select' if item['map'] in controls else
+                            'pose.axismeld_select_all_bones' if item['map'] in {'Armature', 'Pose'} else 'wm.axismeld_command')
                 self.assertEqual(item['operator'], expected)
                 self.assertEqual(item['context'], {'space_type': 'EMPTY', 'region_type': 'WINDOW'})
         def chords(data):
             return [(name, item) for name, _, content in data if name not in targets for item in content['items']
-                    if item[1]['type'] == 'A' and item[1].get('ctrl') and item[0] != 'axismeld.control_select']
+                    if item[1]['type'] == 'A' and item[1].get('ctrl') and item[0] != 'view3d.axismeld_control_select']
         self.assertEqual(chords(self.generated), chords(self.base))
         for name in controls:
             items = next(c['items'] for n, _, c in self.generated if n == name)
@@ -107,7 +107,7 @@ class InputAuditTest(unittest.TestCase):
         pose = next(c['items'] for n, _, c in self.generated if n == 'Pose')
         self.assertEqual(pose[10:-1], native_pose)
         self.assertEqual(self.audit.command_id(pose[-1]), 'selection.invert')
-        self.assertEqual({item[0] for item in pose[:2]}, {'axismeld.swap_attribute_channel', 'axismeld.select_all_bones'})
+        self.assertEqual({item[0] for item in pose[:2]}, {'ui.axismeld_swap_attribute_channel', 'pose.axismeld_select_all_bones'})
 
     def test_pose_fallback_order_and_extra_armature_changes_fail_audit(self):
         pose = next(c['items'] for n, _, c in self.generated if n == 'Pose')
@@ -144,7 +144,7 @@ class InputAuditTest(unittest.TestCase):
             row = next(r for r in rows if r['input'] == f'F{n}')
             self.assertEqual(row['placements'], ['3D View'])
             item, = row['placement_details']
-            self.assertEqual(item['operator'], 'axismeld.menu_set')
+            self.assertEqual(item['operator'], 'wm.axismeld_menu_set')
             self.assertEqual(item['context'], {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'})
             self.assertEqual(row['reference_comparison'], 'same_event_definition')
             reference, = row['references']
@@ -152,7 +152,7 @@ class InputAuditTest(unittest.TestCase):
             self.assertTrue(any(s.startswith('hotkeys:') for s in reference['inputs'][0]['source']))
         def function_keys(data):
             return [(name, item) for name, _, content in data for item in content['items']
-                    if item[1]['type'] in {'F1', 'F2', 'F3', 'F4', 'F5', 'F6'} and not item[0].startswith('axismeld.')]
+                    if item[1]['type'] in {'F1', 'F2', 'F3', 'F4', 'F5', 'F6'} and '.axismeld_' not in item[0]]
         displaced = [(name, item) for name, item in function_keys(self.base)
                      if name == '3D View' and item[1] in ({'type': f'F{n}', 'value': 'PRESS'} for n in range(2, 7))]
         self.assertEqual({item[1]['type'] for _, item in displaced}, {'F2', 'F3', 'F4', 'F5'})
@@ -175,7 +175,7 @@ class InputAuditTest(unittest.TestCase):
     def test_menu_set_wrong_operator_or_surviving_view_collision_is_an_error(self):
         items = next(c['items'] for name, _, c in self.generated if name == '3D View')
         rigging = next(i for i in items if self.audit.command_id(i) == 'view.menu_set_rigging')
-        items[items.index(rigging)] = ('axismeld.command', *rigging[1:])
+        items[items.index(rigging)] = ('wm.axismeld_command', *rigging[1:])
         self.assertTrue(any('operator' in error and 'view.menu_set_rigging' in error for error in self.report()['errors']))
         items.append(('view3d.view_camera', {'type': 'F4', 'value': 'PRESS'}, None))
         self.assertTrue(any('view3d.view_camera' in error and 'F4' in error for error in self.report()['errors']))
@@ -231,9 +231,9 @@ class InputAuditTest(unittest.TestCase):
         for name in ('Dopesheet', '3D View'):
             items = next(c['items'] for n, _, c in self.generated if n == name)
             for i, (operator, event, data) in enumerate(items):
-                if operator == 'axismeld.next_camera_cut':
+                if operator == 'anim.axismeld_next_camera_cut':
                     items[i] = (operator, dict(event, type='F19'), data)
-                elif operator == 'axismeld.previous_camera_cut':
+                elif operator == 'anim.axismeld_previous_camera_cut':
                     items[i] = (operator, event, {'active': True})
         result = self.audit.generate_keymaps(self.generated, self.audit.baseline_bindings())
         for name in ('Dopesheet', '3D View'):
@@ -277,9 +277,9 @@ class InputAuditTest(unittest.TestCase):
 
     def test_held_options_repeat_and_inactive_slots_are_checked(self):
         rows = {n: c['items'] for n, _, c in self.generated}
-        mesh_k = next(row for row in rows['Mesh'] if row[0] == 'axismeld.virtual_time')
+        mesh_k = next(row for row in rows['Mesh'] if row[0] == 'anim.axismeld_virtual_time')
         mesh_k[2]['properties'][0] = ('fallback', 'NONE')
-        held = next(row for row in rows['Object Mode'] if row[0] == 'axismeld.camera_frame_drag')
+        held = next(row for row in rows['Object Mode'] if row[0] == 'anim.axismeld_camera_frame_drag')
         held[2]['properties'][0] = ('held', False)
         step = next(row for row in rows['3D View'] if self.audit.command_id(row) == 'time.next_key')
         del step[1]['repeat']
@@ -293,8 +293,8 @@ class InputAuditTest(unittest.TestCase):
     def test_native_sculpt_only_adds_guarded_return_from_surface_conversion(self):
         native = next(c['items'] for name, _, c in self.base if name == 'Sculpt')
         sculpt = next(c['items'] for name, _, c in self.generated if name == 'Sculpt')
-        self.assertEqual([item for item in sculpt if item[0] != 'axismeld.return_tool'], native)
-        self.assertEqual([e['type'] for op, e, _ in sculpt if op == 'axismeld.return_tool'], list('QWER'))
+        self.assertEqual([item for item in sculpt if item[0] != 'view3d.axismeld_return_tool'], native)
+        self.assertEqual([e['type'] for op, e, _ in sculpt if op == 'view3d.axismeld_return_tool'], list('QWER'))
 
     def test_adjacent_editor_native_actions_and_map_identities_are_protected(self):
         for name in ('Outliner', 'Sculpt', 'Image', 'Graph Editor', 'Node Editor'):
@@ -353,14 +353,14 @@ class InputAuditTest(unittest.TestCase):
 
     def test_manipulator_inputs_are_owned_not_native_inheritance(self):
         report = self.report()
-        self.assertFalse(any(r['operator'].startswith('axismeld.') for r in report['inherited']))
+        self.assertFalse(any('.axismeld_' in r['operator'] for r in report['inherited']))
         self.assertIn('owned_auxiliary', report)
-        items = [row for row in report['owned_auxiliary'] if row['operator'].startswith('axismeld.axis_')]
-        self.assertEqual({row['map'] for row in report['owned_auxiliary'] if row['operator'] == 'axismeld.edge_drag'},
+        items = [row for row in report['owned_auxiliary'] if row['operator'].startswith('transform.axismeld_axis_')]
+        self.assertEqual({row['map'] for row in report['owned_auxiliary'] if row['operator'] == 'transform.axismeld_edge_drag'},
                          {'3D View Tool: ' + tool for tool in ('Move', 'Rotate', 'Scale')})
         self.assertEqual(len(items), 7)
         self.assertEqual({r['operator'] for r in items},
-                         {'axismeld.axis_select', 'axismeld.axis_drag', 'axismeld.axis_clear'})
+                         {'transform.axismeld_axis_select', 'transform.axismeld_axis_drag', 'transform.axismeld_axis_clear'})
         self.assertTrue(any(r['map'] == 'Generic Gizmo Maybe Drag' for r in items))
 
     def test_timeline_native_order_and_all_operator_parameters_are_protected(self):
@@ -370,7 +370,7 @@ class InputAuditTest(unittest.TestCase):
         self.assertEqual([row['map'] for row in rows].count('Time Scrub'), 3)
         self.assertEqual([row['map'] for row in rows].count('Dopesheet'), 14)
         self.assertEqual([r['operator'] for r in report['inactive'] if r['map'] == 'Dopesheet'],
-                         ['axismeld.previous_camera_cut', 'axismeld.next_camera_cut'])
+                         ['anim.axismeld_previous_camera_cut', 'anim.axismeld_next_camera_cut'])
         scrub = next(km[2]['items'] for km in self.generated if km[0] == 'Time Scrub')
         self.assertEqual(scrub[1][0], 'anim.change_frame')
         scrub[1], scrub[0] = scrub[0], scrub[1]

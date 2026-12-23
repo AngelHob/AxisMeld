@@ -1019,14 +1019,14 @@ static void popup_check(bContext *C, wmOperator *op)
 
 static bool axismeld_toolbox_button(const Button *but)
 {
-  return but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") && but->opptr &&
+  return but->optype && STREQ(but->optype->idname, "WM_OT_axismeld_shelf_action") && but->opptr &&
          RNA_struct_find_property(but->opptr, "axismeld_toolbox_button") &&
          RNA_boolean_get(but->opptr, "axismeld_toolbox_button");
 }
 
 static bool axismeld_toolkit_settings_button(const Button *but)
 {
-  return but->optype && STREQ(but->optype->idname, "AXISMELD_OT_menubar_execute") && but->opptr &&
+  return but->optype && STREQ(but->optype->idname, "WM_OT_axismeld_menubar_execute") && but->opptr &&
          RNA_struct_find_property(but->opptr, "axismeld_toolkit_settings") &&
          RNA_boolean_get(but->opptr, "axismeld_toolkit_settings") &&
          RNA_struct_find_property(but->opptr, "axismeld_show_settings");
@@ -1034,13 +1034,13 @@ static bool axismeld_toolkit_settings_button(const Button *but)
 
 static bool axismeld_layer_name_button(const Button *but)
 {
-  return but->optype && STREQ(but->optype->idname, "AXISMELD_OT_layer_name") && but->opptr &&
+  return but->optype && STREQ(but->optype->idname, "OUTLINER_OT_axismeld_layer_name") && but->opptr &&
          RNA_struct_find_property(but->opptr, "axismeld_show_settings");
 }
 
 static bool axismeld_shelf_tool_button(const Button *but)
 {
-  return but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") && but->opptr &&
+  return but->optype && STREQ(but->optype->idname, "WM_OT_axismeld_shelf_action") && but->opptr &&
          RNA_struct_find_property(but->opptr, "axismeld_shelf_tool") &&
          RNA_boolean_get(but->opptr, "axismeld_shelf_tool") &&
          RNA_int_get(but->opptr, "axismeld_shelf_index") >= 0;
@@ -1293,7 +1293,7 @@ static void menu_repeat_note(bContext *C, const bContextStore *store, const bool
     return;
   }
   const auto token = CTX_store_string_lookup(store, "axismeld_repeat_token");
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_note_menu", true);
+  wmOperatorType *ot = WM_operatortype_find("WM_OT_axismeld_note_menu", true);
   if (!token || token->is_empty() || !ot) {
     return;
   }
@@ -1354,9 +1354,9 @@ static void apply_but_funcs_after(bContext *C)
       const bool panel = store && CTX_store_string_lookup(store, "axismeld_repeat_panel");
       PointerRNA *properties = after.opptr ? &opptr : nullptr;
       if (panel && STR_ELEM(after.optype->idname,
-                            "AXISMELD_OT_viewport_filter",
-                            "AXISMELD_OT_m3_setting",
-                            "AXISMELD_OT_menubar_execute",
+                            "VIEW3D_OT_axismeld_viewport_filter",
+                            "OBJECT_OT_axismeld_m3_setting",
+                            "WM_OT_axismeld_menubar_execute",
                             "VIEW3D_OT_view_all",
                             "VIEW3D_OT_view_selected") &&
           after.optype->macro.is_empty() &&
@@ -1371,7 +1371,7 @@ static void apply_but_funcs_after(bContext *C)
       else {
         if (store) {
           if (const auto owner = CTX_store_string_lookup(store, "axismeld_repeat_owner")) {
-            if (properties && STREQ(after.optype->idname, "AXISMELD_OT_menubar_execute") &&
+            if (properties && STREQ(after.optype->idname, "WM_OT_axismeld_menubar_execute") &&
                 RNA_struct_find_property(properties, "repeat_owner"))
             {
               /* Set it on the deferred click, never on a shelf or search copy. */
@@ -4661,7 +4661,7 @@ static void axismeld_quick_input(Button *but, HandleButtonData *data, const bool
   }
   const bool is_query = STREQ(RNA_property_identifier(but->rnaprop), "axismeld_command_query");
   wmOperatorType *ot = WM_operatortype_find(
-      is_query ? "AXISMELD_OT_status_query" : "AXISMELD_OT_quick_input", true);
+      is_query ? "WM_OT_axismeld_status_query" : "UI_OT_axismeld_quick_input", true);
   if (!ot) {
     return;
   }
@@ -4743,7 +4743,7 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
           button_context_string_get(but, "axismeld_component_input"))
       {
         /* Bind the draft to the edit selection on focus, never during top-bar redraw. */
-        if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_quick_input", true)) {
+        if (wmOperatorType *ot = WM_operatortype_find("UI_OT_axismeld_quick_input", true)) {
           PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
           RNA_string_set(props, "token", data->axismeld_quick_token.c_str());
           RNA_string_set(props, "field", RNA_property_identifier(but->rnaprop));
@@ -5138,7 +5138,7 @@ static void axismeld_search_to_shelf(bContext *C,
   {
     return;
   }
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true);
+  wmOperatorType *ot = WM_operatortype_find("WM_OT_axismeld_shelf_drop", true);
   std::string key, command;
   if (!ot || !shelf_region(win, false) ||
       !menu_search_shelf_reference(hit, key, command))
@@ -6306,7 +6306,7 @@ static bool do_but_ANY_drag_toggle(
  * menus and ordinary operator buttons retain their existing handlers. */
 static int axismeld_channel_label(const Button *but)
 {
-  if (!but || !but->optype || !STREQ(but->optype->idname, "AXISMELD_OT_select_channel") ||
+  if (!but || !but->optype || !STREQ(but->optype->idname, "UI_OT_axismeld_select_channel") ||
       !but->opptr || (but->flag & BUT_DISABLED) ||
       !button_context_string_get(but, "axismeld_channel_row") ||
       !RNA_struct_find_property(but->opptr, "range_end"))
@@ -6438,7 +6438,7 @@ std::optional<bool> channel_drag_selection(const Button *but)
  * original click and only replace a release across cells on the same posted page. */
 static int axismeld_point_cell(const Button *but)
 {
-  if (!but || !but->optype || !STREQ(but->optype->idname, "AXISMELD_OT_point_coordinates") ||
+  if (!but || !but->optype || !STREQ(but->optype->idname, "VIEW3D_OT_axismeld_point_coordinates") ||
       !but->opptr || !but->opptr->data || but->block->handle ||
       (but->flag & (BUT_DISABLED | BUT_INACTIVE | UI_HIDDEN | UI_SEARCH_FILTER_NO_MATCH)))
   {
@@ -6461,7 +6461,7 @@ static bool axismeld_point_context(bContext *C, const HandleButtonData &data)
 static bool axismeld_layer_order_grip(const Button *but)
 {
   return but && but->icon == ICON_GRIP && but->optype &&
-         STREQ(but->optype->idname, "AXISMELD_OT_row_reorder");
+         STREQ(but->optype->idname, "OUTLINER_OT_axismeld_row_reorder");
 }
 
 static bool axismeld_order_enabled(const Button *but)
@@ -6543,7 +6543,7 @@ static bool axismeld_layer_delete_review(bContext *C, Button *but, const wmEvent
   if (axismeld_layer_delete_bound(C, data, event)) {
     return false;
   }
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_review_layers", true);
+  wmOperatorType *ot = WM_operatortype_find("OUTLINER_OT_axismeld_review_layers", true);
   if (!ot || !WM_operator_poll_context(C, ot, wm::OpCallContext::InvokeDefault)) {
     return false;
   }
@@ -6762,7 +6762,7 @@ static void axismeld_order_event(bContext *C, Button *but, const wmEvent *event)
       rcti rect;
       bool before;
       if (const auto target = axismeld_order_target(but, rect, before)) {
-        if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_row_reorder", true)) {
+        if (wmOperatorType *ot = WM_operatortype_find("OUTLINER_OT_axismeld_row_reorder", true)) {
           PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
           RNA_string_set(props, "kind", drag.kind.c_str());
           RNA_string_set(props, "source", drag.source.c_str());
@@ -6819,7 +6819,7 @@ static bool axismeld_point_release(bContext *C,
   {
     return true;
   }
-  if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_point_pick", true)) {
+  if (wmOperatorType *ot = WM_operatortype_find("VIEW3D_OT_axismeld_point_pick", true)) {
     PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
     RNA_string_set(props, "source", data->axismeld_channel_stamp.c_str());
     RNA_int_set(props, "first", first);
@@ -10994,7 +10994,7 @@ static void axismeld_value_release(bContext *C,
   if (!end || !axismeld_channel_writable(end->rnapoin, end->rnaprop, end->rnaindex)) {
     return;
   }
-  if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_value_pick", true)) {
+  if (wmOperatorType *ot = WM_operatortype_find("VIEW3D_OT_axismeld_value_pick", true)) {
     PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
     RNA_string_set(props, "stamp", data->axismeld_channel_stamp.c_str());
     RNA_int_set(props, "row", data->axismeld_channel_start);
@@ -12629,7 +12629,7 @@ static const Button *shelf_tab_at(ARegion *shelf, const wmEvent *event)
   }
   const Button *but = button_find_mouse_over_ex(tabs, event->xy, true, false, nullptr, nullptr);
   if (!but || !but->optype || !but->opptr || (but->flag & (BUT_DISABLED | UI_HIDDEN)) ||
-      !STREQ(but->optype->idname, "AXISMELD_OT_shelf_tab"))
+      !STREQ(but->optype->idname, "WM_OT_axismeld_shelf_tab"))
   {
     return nullptr;
   }
@@ -12867,7 +12867,7 @@ static int shelf_drag_event(bContext *C, const wmEvent *event, void *data)
     return !tick && ISTIMER(event->type) ? WM_UI_HANDLER_CONTINUE : WM_UI_HANDLER_BREAK;
   }
   if (release && valid) {
-    if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true)) {
+    if (wmOperatorType *ot = WM_operatortype_find("WM_OT_axismeld_shelf_drop", true)) {
       PointerRNA props = WM_operator_properties_create_ptr(ot);
       RNA_string_set(&props, "key", drag.key.c_str());
       RNA_string_set(&props, "drag_token", drop.token.c_str());
@@ -12927,7 +12927,7 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
   }
   wmWindow *win = CTX_wm_window(C);
   if (add && win && win->parent && but->optype && but->opptr && but->opptr->data &&
-      STREQ(but->optype->idname, "AXISMELD_OT_palette_action"))
+      STREQ(but->optype->idname, "WM_OT_axismeld_palette_action"))
   {
     /* The menu has its own window. Copy the exact posted row into the existing
      * deferred callback, and never allow this chord to execute the body. */
@@ -13006,7 +13006,7 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     return unavailable();
   }
   if (add) {
-    wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true);
+    wmOperatorType *ot = WM_operatortype_find("WM_OT_axismeld_shelf_drop", true);
     if (!ot) {
       return unavailable();
     }
@@ -13188,7 +13188,7 @@ static bool menu_repeat_event(bContext *C,
     const std::optional<MenuRepeatPress> target = menu_repeat_target(hit);
     if (!target || (menu && (hit->block->handle != menu || !block_is_menu(hit->block) ||
                              block_is_pie_menu(hit->block) || block_is_popover(hit->block))) ||
-        (header && hit->block->handle) || !WM_operatortype_find("AXISMELD_OT_repeat_menu", true))
+        (header && hit->block->handle) || !WM_operatortype_find("WM_OT_axismeld_repeat_menu", true))
     {
       return false;
     }
@@ -13259,7 +13259,7 @@ static bool menu_repeat_event(bContext *C,
     if (target && target->name == pending->name && target->identifier == pending->identifier &&
         target->source == pending->source)
     {
-      if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_repeat_menu", true)) {
+      if (wmOperatorType *ot = WM_operatortype_find("WM_OT_axismeld_repeat_menu", true)) {
         PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
         RNA_string_set(props, "identifier", target->identifier.c_str());
         RNA_string_set(props, "source", target->source.c_str());
@@ -14965,20 +14965,20 @@ static int handle_menu_event(bContext *C,
             for (Button &but : block->buttons()) {
               /* Skip search and ordering shortcuts when numbering the actual views. */
               if (but.optype && STR_ELEM(but.optype->idname,
-                                         "AXISMELD_OT_find_view_bookmark",
-                                         "AXISMELD_OT_order_view_bookmarks",
-                                         "AXISMELD_OT_find_panel_camera")) {
+                                         "VIEW3D_OT_axismeld_find_view_bookmark",
+                                         "VIEW3D_OT_axismeld_order_view_bookmarks",
+                                         "VIEW3D_OT_axismeld_find_panel_camera")) {
                 continue;
               }
               /* The hotbox lists saved views or isolation entries first. Number the names, leaving the inline
                * edit gears available to the mouse and arrow keys. The panel's Add-first
                * menu and unrelated menus keep their existing numbering. */
               if (count == 0 && but.optype) {
-                if (STREQ(but.optype->idname, "AXISMELD_OT_view_recall")) {
-                  bookmark_editor = "AXISMELD_OT_view_bookmark";
+                if (STREQ(but.optype->idname, "VIEW3D_OT_axismeld_view_recall")) {
+                  bookmark_editor = "VIEW3D_OT_axismeld_view_bookmark";
                 }
-                else if (STREQ(but.optype->idname, "AXISMELD_OT_isolation_recall")) {
-                  bookmark_editor = "AXISMELD_OT_isolation_bookmark";
+                else if (STREQ(but.optype->idname, "VIEW3D_OT_axismeld_isolation_recall")) {
+                  bookmark_editor = "VIEW3D_OT_axismeld_isolation_bookmark";
                 }
               }
               if (bookmark_editor && but.icon == ICON_PREFERENCES && but.str.empty() &&
@@ -15961,7 +15961,7 @@ static bool axismeld_attribute_wheel(bContext *C,
 
   /* Hover may still refer to the previous row when a wheel event arrives. */
   Button *hit = but_find_mouse_over(region, event);
-  if (!hit || !hit->optype || !STREQ(hit->optype->idname, "AXISMELD_OT_attribute_tab") ||
+  if (!hit || !hit->optype || !STREQ(hit->optype->idname, "UI_OT_axismeld_attribute_tab") ||
       !hit->opptr || !hit->opptr->data || hit->block->handle || block_is_menu(hit->block) ||
       block_is_popover(hit->block) ||
       (hit->flag & (BUT_DISABLED | BUT_INACTIVE | UI_HIDDEN | UI_SEARCH_FILTER_NO_MATCH)))

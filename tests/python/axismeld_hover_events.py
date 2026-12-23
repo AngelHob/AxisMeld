@@ -255,13 +255,13 @@ def suite():
     yield from range(6)
     yield from shot('move_edge', (1, -.1))
     with context():
-        assert bpy.ops.axismeld.polygon_guides(command='display.soft_hard_edges') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_polygon_guides(command='display.soft_hard_edges') == {'FINISHED'}
         assert polygon_display.state(C, 'display.soft_hard_edges')[1]
     yield from range(5)
     yield from shot('style_edge', (1, -.25))
     yield from shot('style_leave', far)
     with context():
-        assert bpy.ops.axismeld.polygon_guides(command='display.soft_hard_edges') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_polygon_guides(command='display.soft_hard_edges') == {'FINISHED'}
         assert bpy.ops.mesh.hide(unselected=True) == {'FINISHED'}
     yield from shot('hidden')
     yield from shot('hidden_move', (1, .15))

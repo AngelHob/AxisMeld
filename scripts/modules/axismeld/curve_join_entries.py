@@ -22,7 +22,7 @@ for _body, _row, _rtc, _label, _section, _mode, _requires, _hint in _ROWS:
     _category = 'Surfaces' if _mode == 'EDIT_SURFACE' else 'Curves'
     _key = _body + '.options'
     OPTIONS[_key] = (_body, 'maya.modeling.' + _category.lower() + '.' + _row, _rtc)
-    _specs.append(op(_key, _label + ' Options', _category, 'axismeld.curve_join_options',
+    _specs.append(op(_key, _label + ' Options', _category, 'curve.axismeld_curve_join_options',
                      modes=(_mode,), section=(_section,), requires=_requires, kwargs={'action': _body},
                      invoke=True, replayable=False, maya=(_rtc + 'Options',), difference=_hint,
                      source='scripts/modules/axismeld/curve_join_options.py'))

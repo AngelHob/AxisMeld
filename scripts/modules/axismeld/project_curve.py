@@ -47,8 +47,8 @@ def _identity(context, curve, target):
                                                curve.data, target, target.data))
 
 
-class AXISMELD_OT_project_curve(bpy.types.Operator):
-    bl_idname = 'axismeld.project_curve'
+class CURVE_OT_axismeld_project_curve(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_project_curve'
     bl_label = 'Curve Shrinkwrap Projection'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -140,4 +140,4 @@ class AXISMELD_OT_project_curve(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_project_curve,)
+classes = (CURVE_OT_axismeld_project_curve,)

@@ -294,8 +294,8 @@ def _path(context, curve, surface, direction, density):
     return pairs, [tuple(p) for _, _, p in hits], closed
 
 
-class AXISMELD_OT_surface_project(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_project'
+class CURVE_OT_axismeld_surface_project(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_project'
     bl_label = 'Project Curve onto NURBS as 3D Polyline'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -369,6 +369,6 @@ class AXISMELD_OT_surface_project(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-COMMAND_POLLS = {key: AXISMELD_OT_surface_project.poll
+COMMAND_POLLS = {key: CURVE_OT_axismeld_surface_project.poll
                  for key in ('surface.project_curve', 'surface.project_curve.options')}
-classes = (AXISMELD_OT_surface_project,)
+classes = (CURVE_OT_axismeld_surface_project,)

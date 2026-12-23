@@ -154,7 +154,9 @@ def suite(bpy):
             dialog, pane = next((w, a) for w in ctx.window_manager.windows
                                 for a in w.screen.areas if a.type == 'PREFERENCES')
             with ctx.temp_override(window=dialog, area=pane):
-                assert bpy.ops.axismeld.interface_mode(native=True) == {'FINISHED'}
+                switch = (bpy.ops.wm.axismeld_interface_mode if 'axismeld_interface_mode' in dir(bpy.ops.wm)
+                          else getattr(bpy.ops, 'axismeld').interface_mode)
+                assert switch(native=True) == {'FINISHED'}
             yield .35
             with ctx.temp_override(window=dialog, area=pane):
                 assert bpy.ops.wm.window_close() == {'FINISHED'}
@@ -198,7 +200,7 @@ def suite(bpy):
     def history_keys(personal):
         commands = {'view.undo_view_change', 'view.redo_view_change'}
         found = [(k.properties.command, k.type, bool(k.alt)) for k in keys.user.keymaps['3D View'].keymap_items
-                 if k.active and k.idname == 'axismeld.command' and k.properties.command in commands
+                 if k.active and k.idname == 'wm.axismeld_command' and k.properties.command in commands
                  and k.value == 'PRESS' and not (k.ctrl or k.shift or k.oskey or k.any)]
         expected = [('view.undo_view_change', 'LEFT_BRACKET', False),
                     ('view.redo_view_change', 'RIGHT_BRACKET', False), ('view.redo_view_change', 'Y', True)]

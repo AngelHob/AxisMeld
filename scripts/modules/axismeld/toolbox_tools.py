@@ -175,7 +175,7 @@ def run_mode_tool(context, command):
         return {'CANCELLED'}
     origin, name = target
     if not name:
-        result = bpy.ops.axismeld.toolbox_search('INVOKE_DEFAULT', False, origin=origin)
+        result = bpy.ops.wm.axismeld_toolbox_search('INVOKE_DEFAULT', False, origin=origin)
         return {'FINISHED'} if 'INTERFACE' in result else result
     if not bpy.ops.wm.tool_set_by_id.poll():
         return {'CANCELLED'}

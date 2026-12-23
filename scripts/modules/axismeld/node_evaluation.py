@@ -183,8 +183,8 @@ def _plan(context, restore):
     return stamp, targets, records
 
 
-class AXISMELD_OT_node_evaluation(bpy.types.Operator):
-    bl_idname = 'axismeld.node_evaluation'
+class NODE_OT_axismeld_node_evaluation(bpy.types.Operator):
+    bl_idname = 'node.axismeld_node_evaluation'
     bl_label = 'Selected Viewport Modifiers'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -267,4 +267,4 @@ class AXISMELD_OT_node_evaluation(bpy.types.Operator):
             return self._reject(context)
 
 
-classes = (AXISMELD_OT_node_evaluation,)
+classes = (NODE_OT_axismeld_node_evaluation,)

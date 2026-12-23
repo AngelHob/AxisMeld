@@ -98,8 +98,8 @@ def _batch(context, show):
     return _reachable(layer, targets) if show else targets
 
 
-class AXISMELD_OT_position_markers(_LayerVisibility, bpy.types.Operator):
-    bl_idname = 'axismeld.position_markers'
+class VIEW3D_OT_axismeld_position_markers(_LayerVisibility, bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_position_markers'
     bl_label = 'Parameter Point Markers'
     bl_options = {'INTERNAL', 'UNDO'}
     _controls = True

@@ -61,7 +61,7 @@ def available(context, key):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.namespace_editor('INVOKE_REGION_WIN', True)
+    return bpy.ops.object.axismeld_namespace_editor('INVOKE_REGION_WIN', True)
 
 
 def _page(data, size, number):
@@ -75,8 +75,8 @@ def _path(context, path):
     return path or _t(context, '(Root)', '（根）')
 
 
-class AXISMELD_OT_namespace_editor(bpy.types.Operator):
-    bl_idname = "axismeld.namespace_editor"
+class OBJECT_OT_axismeld_namespace_editor(bpy.types.Operator):
+    bl_idname = "object.axismeld_namespace_editor"
     bl_label = "Namespace Editor"
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -344,4 +344,4 @@ class AXISMELD_OT_namespace_editor(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_namespace_editor,)
+classes = (OBJECT_OT_axismeld_namespace_editor,)

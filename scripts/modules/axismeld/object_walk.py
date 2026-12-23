@@ -93,9 +93,9 @@ def _commit(operator, context, selected, wanted, active, next_active):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_select_relatives(bpy.types.Operator):
+class OBJECT_OT_axismeld_select_relatives(bpy.types.Operator):
     """Select direct parents or all direct children within the current picking mask"""
-    bl_idname = 'axismeld.select_relatives'
+    bl_idname = 'object.axismeld_select_relatives'
     bl_label = 'Select Parents or Children'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -135,8 +135,8 @@ class AXISMELD_OT_select_relatives(bpy.types.Operator):
         return _commit(self, context, selected, wanted, active, next_active)
 
 
-class AXISMELD_OT_object_walk(bpy.types.Operator):
-    bl_idname = 'axismeld.object_walk'
+class OBJECT_OT_axismeld_object_walk(bpy.types.Operator):
+    bl_idname = 'object.axismeld_object_walk'
     bl_label = 'Walk Object Hierarchy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -160,7 +160,7 @@ def run(context, key):
     direction = DIRECTIONS.get(key)
     if not direction:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.object_walk('EXEC_DEFAULT', True, direction=direction)
+    return bpy.ops.object.axismeld_object_walk('EXEC_DEFAULT', True, direction=direction)
 
 
-classes = (AXISMELD_OT_object_walk, AXISMELD_OT_select_relatives)
+classes = (OBJECT_OT_axismeld_object_walk, OBJECT_OT_axismeld_select_relatives)

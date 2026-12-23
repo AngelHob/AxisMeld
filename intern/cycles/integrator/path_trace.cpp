@@ -487,7 +487,9 @@ void PathTrace::path_trace(RenderWork &render_work)
 
     LOG_INFO << "Rendered " << num_samples << " samples in " << work_time << " seconds ("
              << work_time / num_samples
-             << " seconds per sample), occupancy: " << statistics.occupancy;
+             << " seconds per sample), occupancy: " << statistics.occupancy << ", device: "
+             << Device::string_from_type(path_trace_work->get_device()->info.type) << " ("
+             << path_trace_work->get_device()->info.description << ")";
   });
 
   float occupancy_accum = 0.0f;

@@ -110,36 +110,9 @@ def _apply(mesh, domain, rows, linear, op):
     angle, factor = (op.angle, op.factor) if domain else (0.0, 1.0)
     if not all(isfinite(value) for value in (*offset, angle, factor)):
         raise ValueError
-    linear = Matrix(linear)
-    inverse = linear.inverted()
-    offsets = {}
-    for _, verts, coords, center, axes in rows:
-        if domain == 1 and op.pivot != 'CENTER':
-            center = coords[0 if op.pivot == 'START' else 1]
-        origin = Vector(center)
-        delta = inverse @ (Matrix(axes).transposed() @ Vector(offset))
-        transform = None
-        if angle or factor != 1.0:
-            rotation = Matrix.Rotation(angle, 3, Vector(axes['XYZ'.index(op.axis)]))
-            transform = inverse @ rotation @ linear
-        for vertex, co in zip(verts, coords):
-            change = delta
-            if transform is not None:
-                relative = Vector(co) - origin
-                change = delta + (transform @ (relative * factor) - relative)
-            # Every incident selected face contributes once, even at a fixed pivot.
-            if vertex in offsets:
-                _, total, count = offsets[vertex]
-                offsets[vertex] = co, total + change, count + 1
-            else:
-                offsets[vertex] = co, change, 1
-    changes = []
-    for vertex, (co, total, count) in offsets.items():
-        point = Vector(co) + total / count
-        if not all(map(isfinite, point)):
-            raise ValueError
-        if tuple(point) != co:
-            changes.append((vertex, co, point))
+    pivot = {'START': 0, 'END': 1}.get(op.pivot, -1) if domain == 1 else -1
+    changes = bmesh.axismeld_transform_components(
+        tuple(rows), tuple(map(tuple, linear)), offset, angle, factor, 'XYZ'.index(op.axis), pivot)
     if not changes:
         return False
     bm = bmesh.from_edit_mesh(mesh)
@@ -206,8 +179,8 @@ def _face_gizmo(context, count):
     context.area.tag_redraw()
 
 
-class AXISMELD_OT_transform_components(bpy.types.Operator):
-    bl_idname = 'axismeld.transform_components'
+class TRANSFORM_OT_axismeld_transform_components(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_transform_components'
     bl_label = 'Transform Component'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -318,4 +291,4 @@ class AXISMELD_OT_transform_components(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_transform_components,)
+classes = (TRANSFORM_OT_axismeld_transform_components,)

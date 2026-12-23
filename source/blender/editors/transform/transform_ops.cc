@@ -889,7 +889,7 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
   }
   else {
     if (mode_prev != t->mode && !t->axismeld_snap.surface &&
-        !STREQ(op->type->idname, "AXISMELD_OT_shift_drag"))
+        !STREQ(op->type->idname, "TRANSFORM_OT_axismeld_shift_drag"))
     {
       /* WARNING: this is not normal to switch operator types
        * normally it would not be supported but transform happens
@@ -2023,11 +2023,11 @@ static wmOperatorStatus bake_pivot_axis_exec(bContext *C, wmOperator *op)
   return transform_exec(C, op);
 }
 
-static void AXISMELD_OT_bake_pivot_axis(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_bake_pivot_axis(wmOperatorType *ot)
 {
   TRANSFORM_OT_transform(ot);
   ot->name = "Bake Custom Pivot Orientation";
-  ot->idname = "AXISMELD_OT_bake_pivot_axis";
+  ot->idname = "TRANSFORM_OT_axismeld_bake_pivot_axis";
   ot->description = "Align only the origin axes to the current custom tool orientation";
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
   ot->invoke = nullptr;
@@ -2136,7 +2136,7 @@ static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const 
 
 bool axismeld_slide_blocks_modal_action(const wmOperator *op, const int action)
 {
-  return STREQ(op->idname, "AXISMELD_OT_move_surface_slide") &&
+  return STREQ(op->idname, "TRANSFORM_OT_axismeld_move_surface_slide") &&
          (ELEM(action,
                TFM_MODAL_TRANSLATE,
                TFM_MODAL_ROTATE,
@@ -2182,11 +2182,11 @@ static wmOperatorStatus surface_slide_modal(bContext *C, wmOperator *op, const w
   return transform_modal(C, op, event);
 }
 
-static void AXISMELD_OT_move_surface_slide(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_move_surface_slide(wmOperatorType *ot)
 {
   TRANSFORM_OT_transform(ot);
   ot->name = "Constrained Component Transform";
-  ot->idname = "AXISMELD_OT_move_surface_slide";
+  ot->idname = "TRANSFORM_OT_axismeld_move_surface_slide";
   ot->description = "Constrain selected mesh components to their original surface or edges";
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO | OPTYPE_BLOCKING;
   ot->exec = nullptr;
@@ -2278,12 +2278,12 @@ static wmOperatorStatus axismeld_shift_drag_modal(bContext *C, wmOperator *op, c
   return transform_modal(C, op, event);
 }
 
-static void AXISMELD_OT_shift_drag(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_shift_drag(wmOperatorType *ot)
 {
   /* Reuse the generic transform's RNA and cancel callback, but never repeat this gesture. */
   TRANSFORM_OT_transform(ot);
   ot->name = "Shift Duplicate or Extrude";
-  ot->idname = "AXISMELD_OT_shift_drag";
+  ot->idname = "TRANSFORM_OT_axismeld_shift_drag";
   ot->description = "Duplicate selected static meshes or extrude faces and boundary edges with a transform handle";
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO | OPTYPE_BLOCKING;
   ot->exec = nullptr;
@@ -2363,10 +2363,10 @@ void transform_operatortypes()
   WM_operatortype_append(TRANSFORM_OT_delete_orientation);
 
   WM_operatortype_append(TRANSFORM_OT_from_gizmo);
-  WM_operatortype_append(AXISMELD_OT_shift_drag);
-  WM_operatortype_append(AXISMELD_OT_bake_pivot_axis);
-  WM_operatortype_append(AXISMELD_OT_reset_pivot);
-  WM_operatortype_append(AXISMELD_OT_move_surface_slide);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_shift_drag);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_bake_pivot_axis);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_reset_pivot);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_move_surface_slide);
   axismeld_transform_operatortypes();
 }
 
@@ -2380,8 +2380,8 @@ void keymap_transform(wmKeyConfig *keyconf)
     WM_modalkeymap_assign(modalmap, tmode->idname);
   }
   WM_modalkeymap_assign(modalmap, "TRANSFORM_OT_transform");
-  WM_modalkeymap_assign(modalmap, "AXISMELD_OT_shift_drag");
-  WM_modalkeymap_assign(modalmap, "AXISMELD_OT_move_surface_slide");
+  WM_modalkeymap_assign(modalmap, "TRANSFORM_OT_axismeld_shift_drag");
+  WM_modalkeymap_assign(modalmap, "TRANSFORM_OT_axismeld_move_surface_slide");
 }
 
 }  // namespace ed::transform

@@ -25,6 +25,8 @@ enum AxisMeldSampleMode {
 }  // namespace blender
 
 #ifdef RNA_RUNTIME
+#  include "../../axismeld/AXM_curve_geometry.hh"
+#  include "../../axismeld/AXM_curve_hull.hh"
 #  include <cfloat>
 #  include <cmath>
 
@@ -45,6 +47,73 @@ enum AxisMeldSampleMode {
 #  include "DEG_depsgraph.hh"
 
 namespace blender {
+
+static void rna_Curve_axismeld_hull_candidates(Curve *curve,
+                                                const float world[16],
+                                                const float projection[16],
+                                                const float size[2],
+                                                const float mouse[2],
+                                                const float radius,
+                                                float **r_data,
+                                                int *r_size)
+{
+  const auto data = axismeld::hull_candidates(*curve,
+      float4x4(reinterpret_cast<const float (*)[4]>(world)),
+      float4x4(reinterpret_cast<const float (*)[4]>(projection)),
+      float2(size), float2(mouse), radius);
+  *r_size = int(data.size());
+  *r_data = data.empty() ? nullptr : MEM_new_array_uninitialized<float>(data.size(), __func__);
+  if (!data.empty()) {
+    std::copy(data.begin(), data.end(), *r_data);
+  }
+}
+
+static void rna_Curve_axismeld_poly_crossing(Curve * /*self*/,
+    const float *first,
+    const int first_num,
+    const float *second,
+    const int second_num,
+    float **r_data,
+    int *r_size)
+{
+  const auto data = axismeld::poly_crossing({first, first_num}, {second, second_num});
+  *r_size = int(data.size());
+  *r_data = data.empty() ? nullptr : MEM_new_array_uninitialized<float>(data.size(), __func__);
+  if (!data.empty()) {
+    std::copy(data.begin(), data.end(), *r_data);
+  }
+}
+
+static void rna_Curve_axismeld_fillet_segments(Curve * /*self*/,
+    const float *first,
+    const float *second,
+    const float radius,
+    float **r_data,
+    int *r_size)
+{
+  const auto data = axismeld::fillet_segments(float3(first), float3(second), radius);
+  *r_size = int(data.size());
+  *r_data = data.empty() ? nullptr : MEM_new_array_uninitialized<float>(data.size(), __func__);
+  if (!data.empty()) {
+    std::copy(data.begin(), data.end(), *r_data);
+  }
+}
+
+static void rna_Curve_axismeld_blend_net(Curve * /*self*/,
+    const float *controls,
+    const int controls_num,
+    const float strength,
+    const float bias,
+    float **r_data,
+    int *r_size)
+{
+  const auto data = axismeld::blend_net({controls, controls_num}, strength, bias);
+  *r_size = int(data.size());
+  *r_data = data.empty() ? nullptr : MEM_new_array_uninitialized<float>(data.size(), __func__);
+  if (!data.empty()) {
+    std::copy(data.begin(), data.end(), *r_data);
+  }
+}
 
 static void rna_Curve_transform(Curve *cu, const float mat[16], bool shape_keys)
 {
@@ -530,6 +599,52 @@ void RNA_api_curve(StructRNA *srna)
 {
   FunctionRNA *func;
   PropertyRNA *parm;
+
+  func = RNA_def_function(srna, "axismeld_hull_candidates", "rna_Curve_axismeld_hull_candidates");
+  RNA_def_function_ui_description(func, "Spline and two point indices plus world XYZ per nearby hull segment, nearest first");
+  parm = RNA_def_float_matrix(func, "world", 4, 4, nullptr, 0, 0, "", "Object to world", 0, 0);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_matrix(func, "projection", 4, 4, nullptr, 0, 0, "", "World to clip", 0, 0);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "size", 2, nullptr, 0, FLT_MAX, "", "Viewport size", 0, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "mouse", 2, nullptr, -FLT_MAX, FLT_MAX, "", "Region pixels", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float(func, "radius", 10, 0, FLT_MAX, "", "Pixel radius", 0, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "hits", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Packed candidates", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(srna, "axismeld_poly_crossing", "rna_Curve_axismeld_poly_crossing");
+  RNA_def_function_ui_description(func, "Two packed XYZ polylines to XYZ, segment index and factor per line, tolerance. Minus one means ambiguous");
+  parm = RNA_def_float_array(func, "first", 1, nullptr, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "second", 1, nullptr, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "result", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Packed result or empty if unsupported", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(srna, "axismeld_fillet_segments", "rna_Curve_axismeld_fillet_segments");
+  RNA_def_function_ui_description(func, "Joint-relative endpoints to two Bezier points with left and right handles");
+  parm = RNA_def_float_array(func, "first", 3, nullptr, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "second", 3, nullptr, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float(func, "radius", 0.0f, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "result", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Packed result or empty if unsupported", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(srna, "axismeld_blend_net", "rna_Curve_axismeld_blend_net");
+  RNA_def_function_ui_description(func, "Packed boundary and tangent rows per side to a four-row XYZ control net");
+  parm = RNA_def_float_array(func, "controls", 1, nullptr, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_REQUIRED);
+  parm = RNA_def_float(func, "strength", 0.0f, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float(func, "bias", 0.0f, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "result", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Packed result or empty if unsupported", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
 
   func = RNA_def_function(srna, "transform", "rna_Curve_transform");
   RNA_def_function_ui_description(func, "Transform curve by a matrix");

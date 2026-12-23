@@ -7,6 +7,7 @@ import bpy
 from bpy.types import Menu, Operator
 from bpy.props import BoolProperty, IntProperty, StringProperty
 from axismeld import cad_commands, shelf_config, menubar_runtime, pane_shelf, popup_choices
+from axismeld.workflows.modeling import SHELF_COMMAND_ICONS
 from . import space_axismeld_menubar as bar
 from . import space_axismeld_shelf_marking as shelf_marking
 from .space_axismeld_layout import _PRIMITIVES, _TOOLS, _TARGETS, _SHELVES, _t, _button, is_maya
@@ -328,8 +329,8 @@ def _search_command(key, command):
                 all(not call.kwargs and not call.invoke and not call.finish_edit for call in spec.calls))
 
 
-class AXISMELD_OT_shelf_drop(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_drop'
+class WM_OT_axismeld_shelf_drop(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_drop'
     bl_label = 'Add to Shelf'
     search_command: StringProperty(options=_hidden)
     key: StringProperty(options=_hidden)
@@ -424,8 +425,8 @@ def _hotbox_option(row, command):
     return (parent, owner, command), _option_key(owner, command)
 
 
-class AXISMELD_OT_hotbox_shelf(_Shelf, Operator):
-    bl_idname = 'axismeld.hotbox_shelf'
+class WM_OT_axismeld_hotbox_shelf(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_hotbox_shelf'
     bl_label = 'Add to Shelf'
 
     row: StringProperty(options=_hidden)
@@ -468,13 +469,13 @@ class AXISMELD_OT_hotbox_shelf(_Shelf, Operator):
         if _problem:
             self.report({'WARNING'}, _t(context, 'Shelf unchanged. ', '工具架未更改。') + _problem)
             return {'CANCELLED'}
-        return bpy.ops.axismeld.shelf_drop('EXEC_DEFAULT', False, key=key, destination=tab,
+        return bpy.ops.wm.axismeld_shelf_drop('EXEC_DEFAULT', False, key=key, destination=tab,
                                            route='add', drag_token=_drag_token(tab))
 
 
 
-class AXISMELD_OT_shelf_tab(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_tab'
+class WM_OT_axismeld_shelf_tab(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_tab'
     bl_label = 'Select Shelf'
     tab: StringProperty(options=_hidden)
 
@@ -508,8 +509,8 @@ def _page_error(op, context, error):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_shelf_file(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_file'
+class WM_OT_axismeld_shelf_file(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_file'
     bl_label = 'Shelf (.axmshelf)'
     action: StringProperty(options=_hidden)
     tab: StringProperty(options=_hidden)
@@ -551,7 +552,7 @@ class AXISMELD_OT_shelf_file(_Shelf, Operator):
                 name, items, digest = shelf_config.read_page(self.filepath, _ALLOWED)
                 bars = items.count('|')
                 # The confirmation dialog owns its own lifetime after the file browser closes.
-                result = bpy.ops.axismeld.shelf_edit(
+                result = bpy.ops.wm.axismeld_shelf_edit(
                     'INVOKE_DEFAULT', action='import_page', tab=self.tab, revision=self.revision,
                     source_path=self.filepath, expected=digest, name=name, source_tab=name,
                     buttons=len(items)-bars, separators=bars,
@@ -663,8 +664,8 @@ def _popup_neighbor(rows, index, step):
     return None
 
 
-class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_appearance'
+class WM_OT_axismeld_shelf_appearance(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_appearance'
     bl_label = 'Edit Shelf Button'
     tab: StringProperty(options=_hidden)
     revision: StringProperty(options=_hidden)
@@ -844,8 +845,8 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
         return result
 
 
-class AXISMELD_OT_shelf_edit(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_edit'
+class WM_OT_axismeld_shelf_edit(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_edit'
     bl_label = 'Edit Shelf'
     action: StringProperty(options=_hidden)
     source_path: StringProperty(options=_hidden)
@@ -1037,7 +1038,7 @@ def _restore_option(layout, context, tab):
                 en, zh = 'Undo Copy of Shelf Items', '撤回工具架多项复制'
             else:
                 en, zh = 'Undo Move of Shelf Items', '撤回工具架多项移动'
-        op = layout.operator('axismeld.shelf_edit', text=_t(context, en, zh),
+        op = layout.operator('wm.axismeld_shelf_edit', text=_t(context, en, zh),
                              translate=False, icon='LOOP_BACK')
         op.action, op.tab, op.revision = 'undo_transfer', tab, _revision_token()
     if not _problem and tab in _edited:
@@ -1049,7 +1050,7 @@ def _restore_option(layout, context, tab):
             label = _t(context, 'Undo Button Edit', '撤回按钮修改')
         else:
             label = _t(context, 'Undo Button Appearance', '撤回按钮外观修改')
-        op = layout.operator('axismeld.shelf_edit', text=label, translate=False, icon='LOOP_BACK')
+        op = layout.operator('wm.axismeld_shelf_edit', text=label, translate=False, icon='LOOP_BACK')
         op.action, op.tab, op.index = 'undo_appearance', tab, index
         op.expected, op.revision = shelf_config.action(item), _revision_token()
     if not _problem and tab in _removed:
@@ -1058,7 +1059,7 @@ def _restore_option(layout, context, tab):
             label = _t(context, 'Restore Removed Separator', '恢复刚移除的分隔线')
         else:
             label = _t(context, 'Restore Removed Button', '恢复刚移除的按钮') + ' · ' + _label(key, context)
-        op = layout.operator('axismeld.shelf_edit', text=label, translate=False, icon='LOOP_BACK')
+        op = layout.operator('wm.axismeld_shelf_edit', text=label, translate=False, icon='LOOP_BACK')
         op.action, op.tab, op.index, op.expected = 'restore', tab, index, shelf_config.action(key)
         op.revision = _revision_token()
 
@@ -1067,7 +1068,7 @@ def _appearance_button(layout, tab, index, key, text):
     cell = layout.row(align=True)
     cell.operator_context = 'INVOKE_DEFAULT'
     cell.enabled = not _problem
-    op = cell.operator('axismeld.shelf_appearance', text=text, translate=False, icon='GREASEPENCIL')
+    op = cell.operator('wm.axismeld_shelf_appearance', text=text, translate=False, icon='GREASEPENCIL')
     op.tab, op.index, op.expected, op.revision = tab, index, key, _revision_token()
 
 
@@ -1079,8 +1080,8 @@ def _position_pages(self, context):
     return _position_choices
 
 
-class AXISMELD_OT_shelf_position(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_position'
+class WM_OT_axismeld_shelf_position(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_position'
     bl_label = 'Place Shelf Item'
     index: IntProperty(default=-1, options=_hidden)
     key: StringProperty(options=_hidden)
@@ -1197,8 +1198,8 @@ class AXISMELD_OT_shelf_position(_Shelf, Operator):
         return _publish_transfer(self, context, tab, 'copy' if self.duplicate else 'move', value)
 
 
-class AXISMELD_OT_shelf_targets(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_targets'
+class WM_OT_axismeld_shelf_targets(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_targets'
     bl_label = 'Copy or Move Shelf Item'
     index: IntProperty(default=-1, options=_hidden)
     key: StringProperty(options=_hidden)
@@ -1224,7 +1225,7 @@ class AXISMELD_OT_shelf_targets(_Shelf, Operator):
             layout.operator_context = 'EXEC_DEFAULT'
             cell = layout.row()
             cell.enabled = len(pages()[origin]) < shelf_config.MAX_ITEMS
-            op = cell.operator('axismeld.shelf_drop', text=_t(ctx, 'Duplicate After This Item',
+            op = cell.operator('wm.axismeld_shelf_drop', text=_t(ctx, 'Duplicate After This Item',
                                '在此项后复制一份'), icon='DUPLICATE', translate=False)
             op.route, op.key, op.source, op.index, op.drag_token = 'copy', key, index, index + 1, stamp
             row = layout.row(align=True)
@@ -1233,11 +1234,11 @@ class AXISMELD_OT_shelf_targets(_Shelf, Operator):
                     (len(items), items[index + 1:], 'Move to End', '移至本页末尾')):
                 cell = row.row(align=True)
                 cell.enabled = any(item != items[index] for item in crossed)
-                op = cell.operator('axismeld.shelf_drop', text=_t(ctx, en, zh), translate=False)
+                op = cell.operator('wm.axismeld_shelf_drop', text=_t(ctx, en, zh), translate=False)
                 op.route, op.key, op.source, op.index, op.drag_token = 'move', key, index, gap, stamp
             cell = layout.row()
             cell.operator_context = 'INVOKE_DEFAULT'
-            op = cell.operator('axismeld.shelf_position', text=_t(ctx, 'Place at Position…', '指定位置…'),
+            op = cell.operator('wm.axismeld_shelf_position', text=_t(ctx, 'Place at Position…', '指定位置…'),
                                icon='SORTSIZE', translate=False)
             op.key, op.index, op.stamp = key, index, stamp
             layout.separator()
@@ -1249,7 +1250,7 @@ class AXISMELD_OT_shelf_targets(_Shelf, Operator):
                 row.enabled = len(target) < shelf_config.MAX_ITEMS
                 row.label(text=_title(ctx, tab), translate=False)
                 for route, en, zh in (('copy', 'Copy', '复制'), ('move', 'Move', '移动')):
-                    op = row.operator('axismeld.shelf_drop', text=_t(ctx, en, zh), translate=False)
+                    op = row.operator('wm.axismeld_shelf_drop', text=_t(ctx, en, zh), translate=False)
                     op.route, op.key, op.source, op.destination, op.drag_token = route, key, index, tab, stamp
 
         context.window_manager.popup_menu(draw, title=_label(items[index], context))
@@ -1260,7 +1261,7 @@ def _target_button(layout, tab, index, key, text=''):
     cell = layout.row(align=True)
     cell.enabled = not _problem
     cell.operator_context = 'INVOKE_DEFAULT'
-    op = cell.operator('axismeld.shelf_targets', text=text, icon='DUPLICATE', translate=False)
+    op = cell.operator('wm.axismeld_shelf_targets', text=text, icon='DUPLICATE', translate=False)
     op.index, op.key, op.stamp = index, key, _drag_token(tab)
 
 
@@ -1310,12 +1311,12 @@ def _command_options(layout, context, key):
     elif key == 'extrude_region':
         caption = _t(context, 'Extrude Region', '区域挤出')
     title = caption + _t(context, ' · Command Options…', ' · 命令选项…')
-    op = row.operator('axismeld.menubar_execute', text=title, translate=False, icon='PREFERENCES')
+    op = row.operator('wm.axismeld_menubar_execute', text=title, translate=False, icon='PREFERENCES')
     op.kind, op.key, op.token, op.reason = 'command', command, token, reason or option['reason']
 
 
-class AXISMELD_OT_shelf_popup_command(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_popup_command'
+class WM_OT_axismeld_shelf_popup_command(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_popup_command'
     bl_label = 'Run Shelf Menu Command'
     index: IntProperty(default=-1, options=_hidden)
     tab: StringProperty(options=_hidden)
@@ -1349,7 +1350,7 @@ def _popup_commands(layout, context, tab, index, item):
     for cmd in commands:
         row = layout.row()
         row.enabled = bool(token and menubar_runtime.available(context, 'command', cmd, token)[0])
-        op = row.operator('axismeld.shelf_popup_command', text=_t(context, *_POPUP[cmd]), translate=False)
+        op = row.operator('wm.axismeld_shelf_popup_command', text=_t(context, *_POPUP[cmd]), translate=False)
         op.tab, op.index, op.revision = tab, index, _revision_token()
         op.command, op.token = cmd, token
 
@@ -1410,7 +1411,7 @@ def _binding_source(context, key, command):
 
 
 def _binding_button(layout, context):
-    return layout.operator('axismeld.shelf_bindings', icon='PREFERENCES', translate=False,
+    return layout.operator('wm.axismeld_shelf_bindings', icon='PREFERENCES', translate=False,
                            text=_t(context, 'Edit Command Shortcuts…', '编辑命令快捷键…'))
 
 
@@ -1430,14 +1431,14 @@ def draw_source_bindings(layout, context):
         return
     identifier = button.bl_rna.identifier
     if toolbox_region(context):
-        if (identifier != 'AXISMELD_OT_shelf_action' or button.recent or
+        if (identifier != 'WM_OT_axismeld_shelf_action' or button.recent or
                 button.axismeld_shelf_index != -1 or button.axismeld_shelf_key != key or
                 (button.toolbox_id != 'builtin.' + key if button.toolbox_id else button.key != key)):
             return
-    elif context.area.type == 'VIEW_3D' and identifier == 'AXISMELD_OT_m3_setting':
+    elif context.area.type == 'VIEW_3D' and identifier == 'OBJECT_OT_axismeld_m3_setting':
         if button.action != command:
             return
-    elif (identifier != 'AXISMELD_OT_menubar_execute' or button.kind != 'command' or
+    elif (identifier != 'WM_OT_axismeld_menubar_execute' or button.kind != 'command' or
           button.key != command or button.token != menubar_runtime.source_token(context) or
           button.axismeld_shelf_index != -1 or button.editor_subject or
           button.axismeld_toolkit_settings or button.axismeld_show_settings or
@@ -1450,8 +1451,8 @@ def draw_source_bindings(layout, context):
         op.expected, op.command, op.source = key, command, source
 
 
-class AXISMELD_OT_shelf_bindings(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_bindings'
+class WM_OT_axismeld_shelf_bindings(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_bindings'
     bl_label = 'Edit Command Shortcuts'
     tab: StringProperty(options=_hidden)
     index: IntProperty(default=-1, options=_hidden)
@@ -1496,7 +1497,7 @@ class AXISMELD_MT_shelf_button(Menu):
             return
 
         def option(action, en, zh, icon):
-            op = self.layout.operator('axismeld.shelf_edit', text=_t(context, en, zh),
+            op = self.layout.operator('wm.axismeld_shelf_edit', text=_t(context, en, zh),
                                       translate=False, icon=icon)
             op.action, op.tab, op.index, op.expected = action, tab, i, key
             op.revision = _revision_token()
@@ -1551,7 +1552,7 @@ class AXISMELD_MT_shelf_items(Menu):
                  count < shelf_config.MAX_TABS)):
             cell = self.layout.row()
             cell.enabled = allowed and not _problem
-            op = cell.operator('axismeld.shelf_edit', text=_t(context, en, zh), translate=False, icon=icon)
+            op = cell.operator('wm.axismeld_shelf_edit', text=_t(context, en, zh), translate=False, icon=icon)
             op.action, op.tab, op.index = action, tab, index
             op.revision = _revision_token()
         self.layout.separator()
@@ -1570,7 +1571,7 @@ class AXISMELD_MT_shelf_items(Menu):
                                            ('remove', 'X', True)):
                 cell = row.row(align=True)
                 cell.enabled = allowed
-                op = cell.operator('axismeld.shelf_edit', text='', icon=icon)
+                op = cell.operator('wm.axismeld_shelf_edit', text='', icon=icon)
                 op.action, op.tab, op.index, op.expected = action, tab, i, key
                 op.revision = _revision_token()
         if not items:
@@ -1591,8 +1592,8 @@ def _copy_sources(context, origin=''):
 _copy_requests = {}
 
 
-class AXISMELD_OT_shelf_find_copy(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_find_copy'
+class WM_OT_axismeld_shelf_find_copy(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_find_copy'
     bl_label = 'Find and Copy Shelf Button'
     bl_property = 'choice'
 
@@ -1649,7 +1650,7 @@ class AXISMELD_OT_shelf_find_copy(_Shelf, Operator):
         if not slot:
             return {'CANCELLED'}
         source, index, key = slot
-        return bpy.ops.axismeld.shelf_drop('EXEC_DEFAULT', False, origin=source, copy_index=index,
+        return bpy.ops.wm.axismeld_shelf_drop('EXEC_DEFAULT', False, origin=source, copy_index=index,
                                            key=key, drag_token=request[1])
 
 
@@ -1668,7 +1669,7 @@ class AXISMELD_MT_shelf_copy(Menu):
         def search(text, origin=''):
             row = self.layout.row()
             row.operator_context = 'INVOKE_DEFAULT'
-            op = row.operator('axismeld.shelf_find_copy', text=text, icon='VIEWZOOM', translate=False)
+            op = row.operator('wm.axismeld_shelf_find_copy', text=text, icon='VIEWZOOM', translate=False)
             op.origin, op.stamp = origin, stamp
 
         search(_t(context, 'Search Other Shelves…', '搜索其他页按钮…'))
@@ -1680,7 +1681,7 @@ class AXISMELD_MT_shelf_copy(Menu):
                 continue
             bar.section_row(self.layout, context).label(text=_title(context, tab), translate=False)
             for index, item in keys:
-                op = self.layout.operator('axismeld.shelf_drop', text=_label(item, context), translate=False)
+                op = self.layout.operator('wm.axismeld_shelf_drop', text=_label(item, context), translate=False)
                 op.key = shelf_config.action(item)
                 # Keep the source slot even for plain buttons, so undo describes a copy.
                 op.origin, op.copy_index = tab, index
@@ -1692,7 +1693,7 @@ class AXISMELD_MT_shelf_pages(Menu):
 
     def draw(self, context):
         for name in pages():
-            op = self.layout.operator('axismeld.shelf_tab', text=_title(context, name),
+            op = self.layout.operator('wm.axismeld_shelf_tab', text=_title(context, name),
                                       translate=False, icon='RADIOBUT_ON' if active(context) == name else 'RADIOBUT_OFF')
             op.tab = name
 
@@ -1701,8 +1702,8 @@ class AXISMELD_MT_shelf_pages(Menu):
 _jump_requests = {}
 
 
-class AXISMELD_OT_shelf_jump(_Shelf, Operator):
-    bl_idname = 'axismeld.shelf_jump'
+class WM_OT_axismeld_shelf_jump(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_jump'
     bl_label = 'Jump to Shelf'
     bl_property = 'choice'
 
@@ -1741,7 +1742,7 @@ class AXISMELD_OT_shelf_jump(_Shelf, Operator):
         tab = next((name for i, name in enumerate(names) if str(i) == choice), None)
         if not tab or tab == active(context):
             return {'CANCELLED'}
-        return bpy.ops.axismeld.shelf_tab('EXEC_DEFAULT', False, tab=tab)
+        return bpy.ops.wm.axismeld_shelf_tab('EXEC_DEFAULT', False, tab=tab)
 
 
 class AXISMELD_MT_shelf_navigation(Menu):
@@ -1751,11 +1752,11 @@ class AXISMELD_MT_shelf_navigation(Menu):
         names = tuple(pages())
         index = names.index(active(context))
         for delta, en, zh in ((-1, 'Previous Shelf', '上一个工具架'), (1, 'Next Shelf', '下一个工具架')):
-            op = self.layout.operator('axismeld.shelf_tab', text=_t(context, en, zh), translate=False)
+            op = self.layout.operator('wm.axismeld_shelf_tab', text=_t(context, en, zh), translate=False)
             op.tab = names[(index + delta) % len(names)]
         self.layout.separator()
         self.layout.operator_context = 'INVOKE_DEFAULT'
-        self.layout.operator('axismeld.shelf_jump', text=_t(context, 'Jump to Shelf…', '跳转到工具架…'),
+        self.layout.operator('wm.axismeld_shelf_jump', text=_t(context, 'Jump to Shelf…', '跳转到工具架…'),
                              icon='VIEWZOOM', translate=False)
 
 
@@ -1775,7 +1776,7 @@ def _add_menu(index):
 
     def draw(self, context):
         for key in keys:
-            op = self.layout.operator('axismeld.shelf_drop', text=_label(key, context), translate=False)
+            op = self.layout.operator('wm.axismeld_shelf_drop', text=_label(key, context), translate=False)
             op.key, op.destination = key, active(context)
             op.drag_token = _drag_token(active(context))
 
@@ -1791,8 +1792,8 @@ class AXISMELD_MT_shelf_add(Menu):
             self.layout.menu('AXISMELD_MT_shelf_add_' + str(i), text=_t(context, en, zh), translate=False)
 
 
-class AXISMELD_OT_shelf_view(Operator):
-    bl_idname = 'axismeld.shelf_view'
+class WM_OT_axismeld_shelf_view(Operator):
+    bl_idname = 'wm.axismeld_shelf_view'
     bl_label = 'Shelf Button Display'
     bl_options = {'INTERNAL'}
 
@@ -1832,7 +1833,7 @@ class AXISMELD_MT_shelf_view(Menu):
                 ('TEXT', 'Text Only', '仅文字'),
                 ('BOTH', 'Text Beside Icons', '图标旁文字')):
             icon = 'RADIOBUT_ON' if style == _view_style else 'RADIOBUT_OFF'
-            op = self.layout.operator('axismeld.shelf_view', text=_t(context, en, zh),
+            op = self.layout.operator('wm.axismeld_shelf_view', text=_t(context, en, zh),
                                       icon=icon, translate=False)
             op.style, op.revision = style, _view_revision
 
@@ -1846,7 +1847,7 @@ class AXISMELD_MT_shelf(Menu):
         tab = active(context)
 
         def option(action, en, zh, icon):
-            op = layout.operator('axismeld.shelf_edit', text=_t(context, en, zh), icon=icon)
+            op = layout.operator('wm.axismeld_shelf_edit', text=_t(context, en, zh), icon=icon)
             op.action, op.tab = action, tab
             op.revision = _revision_token()
 
@@ -1860,7 +1861,7 @@ class AXISMELD_MT_shelf(Menu):
             label = (_t(context, 'Restore Deleted Shelf', '恢复已删除的工具架')
                      if _last_page['after'] is None else
                      _t(context, 'Undo Shelf Reset', '撤回工具架重置'))
-            op = layout.operator('axismeld.shelf_edit', text=label + ' · ' + _title(context, name),
+            op = layout.operator('wm.axismeld_shelf_edit', text=label + ' · ' + _title(context, name),
                                  translate=False, icon='LOOP_BACK')
             op.action, op.tab, op.expected = 'restore_page', tab, name
             op.revision = _revision_token()
@@ -1887,7 +1888,7 @@ class AXISMELD_MT_shelf(Menu):
                 continue
             row = layout.row()
             row.enabled = not _problem and (action != 'import' or len(pages()) < shelf_config.MAX_TABS)
-            op = row.operator('axismeld.shelf_file', text=_t(context, en, zh), translate=False, icon=icon)
+            op = row.operator('wm.axismeld_shelf_file', text=_t(context, en, zh), translate=False, icon=icon)
             op.action, op.tab, op.revision = action, tab, _revision_token()
         option('reload', 'Reload Shelves', '重新加载工具架', 'FILE_REFRESH')
         if _problem:
@@ -1921,7 +1922,7 @@ def draw_tabs(layout, context):
     for name, items in pages().items():
         row.context_string_set('axismeld_shelf_room', _drop_room(items))
         row.context_string_set('axismeld_shelf_target', name)
-        op = row.operator('axismeld.shelf_tab', text=_title(context, name),
+        op = row.operator('wm.axismeld_shelf_tab', text=_title(context, name),
                           translate=False, depress=current == name)
         op.tab = name
 
@@ -2011,9 +2012,10 @@ def draw_items(layout, context, source):
             if placing:
                 help_text += feedback[1]
             cell.context_string_set('axismeld_help', help_text)
-            icon = style.get('icon') if _view_style != 'TEXT' else None
-            caption = '' if icon and _view_style == 'ICONS' else title
-            op = cell.operator('axismeld.menubar_execute', text=caption, translate=False,
+            icon = (style.get('icon') or SHELF_COMMAND_ICONS.get(key)) if _view_style != 'TEXT' else None
+            compact = _view_style == 'ICONS' or (_view_style == 'DEFAULT' and not style and key in SHELF_COMMAND_ICONS)
+            caption = '' if icon and compact else title
+            op = cell.operator('wm.axismeld_menubar_execute', text=caption, translate=False,
                                icon=icon or 'NONE', depress=placing)
             op.kind, op.key, op.token, op.reason = kind, command, token, reason or node.get('reason', '')
             if available and kind == 'action' and node.get('option_owner'):
@@ -2038,11 +2040,11 @@ def draw_items(layout, context, source):
                         placement_feedback=feedback)
 
 
-classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
-           AXISMELD_OT_shelf_appearance, AXISMELD_OT_shelf_popup_command, AXISMELD_OT_shelf_bindings,
-           AXISMELD_OT_shelf_position, AXISMELD_OT_shelf_targets, AXISMELD_OT_shelf_jump,
-           AXISMELD_OT_shelf_find_copy, *shelf_marking.classes,
-           AXISMELD_OT_hotbox_shelf,
+classes = (WM_OT_axismeld_shelf_tab, WM_OT_axismeld_shelf_drop, WM_OT_axismeld_shelf_edit, WM_OT_axismeld_shelf_file,
+           WM_OT_axismeld_shelf_appearance, WM_OT_axismeld_shelf_popup_command, WM_OT_axismeld_shelf_bindings,
+           WM_OT_axismeld_shelf_position, WM_OT_axismeld_shelf_targets, WM_OT_axismeld_shelf_jump,
+           WM_OT_axismeld_shelf_find_copy, *shelf_marking.classes,
+           WM_OT_axismeld_hotbox_shelf,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
-           AXISMELD_MT_shelf_navigation, AXISMELD_OT_shelf_view, AXISMELD_MT_shelf_view, AXISMELD_MT_shelf)
+           AXISMELD_MT_shelf_navigation, WM_OT_axismeld_shelf_view, AXISMELD_MT_shelf_view, AXISMELD_MT_shelf)

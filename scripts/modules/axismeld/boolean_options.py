@@ -68,8 +68,8 @@ def _snapshot(context, operation, reverse):
     return (token, operation, reverse, tuple(rows)), target, operand
 
 
-class AXISMELD_OT_boolean_options(bpy.types.Operator):
-    bl_idname = 'axismeld.boolean_options'
+class OBJECT_OT_axismeld_boolean_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_boolean_options'
     bl_label = 'Mesh Boolean Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -188,4 +188,4 @@ class AXISMELD_OT_boolean_options(bpy.types.Operator):
 
 COMMAND_POLLS = {'mesh.boolean_' + key + '.options': allowed
                  for key in ('union', 'difference', 'difference_reverse', 'intersection')}
-classes = (AXISMELD_OT_boolean_options,)
+classes = (OBJECT_OT_axismeld_boolean_options,)

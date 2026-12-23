@@ -124,8 +124,8 @@ def suite():
         event('MOUSEMOVE', 'NOTHING', start)
         yield .14
         with panel():
-            assert C.active_object == obj and bpy.ops.axismeld.surface_handles.poll()
-            assert bpy.ops.axismeld.surface_handles('INVOKE_DEFAULT', True, locked=True,
+            assert C.active_object == obj and bpy.ops.curve.axismeld_surface_handles.poll()
+            assert bpy.ops.curve.axismeld_surface_handles('INVOKE_DEFAULT', True, locked=True,
                                                     normal_only=False) == {'RUNNING_MODAL'}
         yield .12
         event('LEFTMOUSE', 'PRESS', start)

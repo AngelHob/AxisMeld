@@ -174,7 +174,7 @@ const char *operator_id(const std::string_view root)
 {
   return root == bevel ? "MESH_OT_bevel" :
          root == inset ? "MESH_OT_inset" :
-                         "AXISMELD_OT_append_polygon";
+                         "MESH_OT_axismeld_append_polygon";
 }
 
 bool scalar(PointerRNA &props, const char *key, const PropertyType type)

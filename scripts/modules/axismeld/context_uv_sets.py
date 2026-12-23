@@ -25,12 +25,12 @@ def available(context, command, *, cache=None):
                 obj.data.is_editmode or not all(block.is_editable and not block.library and
                                                 not block.override_library for block in (obj, obj.data))):
             return False, _TARGET
-        if not bpy.ops.axismeld.uv_viewport.poll() or not viewport.ready(context, 'map_list'):
+        if not bpy.ops.uv.axismeld_uv_viewport.poll() or not viewport.ready(context, 'map_list'):
             return False, _t(context, 'UV tools unavailable or mesh busy', 'UV 工具不可用或网格正忙')
         if command == CHOOSE:
             if len(obj.data.uv_layers) < 2:
                 return False, _t(context, 'Two or more UV sets required', '切换需要至少两个 UV 集')
-            if not bpy.ops.axismeld.uv_sets.poll():
+            if not bpy.ops.uv.axismeld_uv_sets.poll():
                 return False, _TARGET
         return True, ''
     except (ImportError, *_ERRORS):
@@ -45,18 +45,18 @@ def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
     if command == CHOOSE:
-        return bpy.ops.axismeld.choose_uv_set('INVOKE_REGION_WIN', True)
+        return bpy.ops.uv.axismeld_choose_uv_set('INVOKE_REGION_WIN', True)
     token, stamp = runtime.source_token(context), viewport._stamp(context)
     if not token or not stamp or not runtime.resolve_source(context):
         return {'CANCELLED'}
     # The existing popup checks both values again before drawing its own controls.
-    return bpy.ops.axismeld.uv_viewport('INVOKE_REGION_WIN', True, action='map_list',
+    return bpy.ops.uv.axismeld_uv_viewport('INVOKE_REGION_WIN', True, action='map_list',
                                        source=token, stamp=stamp, options_only=False)
 
 
 def _capture(context):
     from . import menubar_runtime as runtime
-    from .uv_editor.sets import AXISMELD_OT_uv_sets
+    from .uv_editor.sets import UV_OT_axismeld_uv_sets
 
     if not available(context, CHOOSE)[0]:
         return None
@@ -71,7 +71,7 @@ def _capture(context):
     return (token, context.workspace.session_uid, context.space_data.as_pointer(),
             local.as_pointer() if local else 0, obj.session_uid, mesh.session_uid,
             frozenset(o.session_uid for o in context.selected_objects),
-            AXISMELD_OT_uv_sets._source(context), obj.name, mesh.name, mesh.users,
+            UV_OT_axismeld_uv_sets._source(context), obj.name, mesh.name, mesh.users,
             layers.active_index, tuple((uv.as_pointer(), uv.name, uv.active_render) for uv in layers))
 
 
@@ -85,8 +85,8 @@ def _classes():
     class AXISMELD_PG_uv_choice(bpy.types.PropertyGroup):
         pass
 
-    class AXISMELD_OT_choose_uv_set(bpy.types.Operator):
-        bl_idname = 'axismeld.choose_uv_set'
+    class UV_OT_axismeld_choose_uv_set(bpy.types.Operator):
+        bl_idname = 'uv.axismeld_choose_uv_set'
         bl_label = 'Choose UV Set'
         bl_options = {'INTERNAL', 'UNDO'}
 
@@ -142,7 +142,7 @@ def _classes():
                 if source:
                     with runtime._override(source):
                         if _capture(bpy.context) == proof:
-                            return bpy.ops.axismeld.uv_sets('EXEC_REGION_WIN', False, action='active_set',
+                            return bpy.ops.uv.axismeld_uv_sets('EXEC_REGION_WIN', False, action='active_set',
                                                           value=self.index, stamp=proof[7], all_selected=False)
             except _ERRORS:
                 pass
@@ -150,7 +150,7 @@ def _classes():
                                         '目标或 UV 集已变化，请重新打开列表。'))
             return {'CANCELLED'}
 
-    return AXISMELD_PG_uv_choice, AXISMELD_OT_choose_uv_set
+    return AXISMELD_PG_uv_choice, UV_OT_axismeld_choose_uv_set
 
 
 classes = _classes()

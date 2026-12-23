@@ -3,7 +3,7 @@
 """Current Grease Pencil centerline to an editable open NURBS tube."""
 
 from functools import partial
-from math import isfinite, sqrt
+from math import isfinite
 
 import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty
@@ -11,50 +11,17 @@ from mathutils import Matrix, Vector
 
 from . import menubar_runtime, surface_loft
 from .cleanup_selection import _text
-from .curve_smoothing import _initial, _transport
 from .stroke_convert import _allowed, _read, _ERRORS
 from .stroke_convert_entries import NURBS
 
 
-# Blender's primitive NURBS circle (editcurve_add.cc). Match native float weights.
-_CIRCLE = ((0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1))
-_DIAGONAL = Vector((sqrt(0.5), 0, 0)).x
-
-
-def _rows(coords, radius):
-    points = tuple(map(Vector, coords))
-    tolerance = max(1e-7, max(abs(x) for p in coords for x in p) * 1e-6)
-    if not isfinite(radius) or radius <= tolerance or (points[-1] - points[0]).length <= tolerance:
+def _rows(drawing, coords, radius):
+    n = len(coords)
+    packed = drawing.axismeld_stroke_tube(tuple(v for p in coords for v in p), radius)
+    if len(packed) != 32 * n:
         raise ValueError
-    spans = [b - a for a, b in zip(points, points[1:])]
-    if any(not isfinite(d.length) or d.length <= tolerance for d in spans):
-        raise ValueError
-    directions = [d.normalized() for d in spans]
-    rows = [[] for _ in _CIRCLE]
-    normal = _initial(directions[0])
-    previous_reach = 0.0
-    for i, point in enumerate(points):
-        incoming = directions[max(0, i - 1)]
-        outgoing = directions[i] if i < len(spans) else incoming
-        bisector = incoming + outgoing
-        denominator = incoming.dot(bisector)
-        if denominator < 0.01:
-            raise ValueError
-        # Both end cuts must fit inside the length of the same cylinder.
-        reach = radius * incoming.cross(outgoing).length / denominator
-        if i and previous_reach + reach + tolerance >= spans[i - 1].length:
-            raise ValueError
-        previous_reach = reach
-        side = incoming.cross(normal).normalized()
-        for j, (x, y) in enumerate(_CIRCLE):
-            offset = (normal * x + side * y) * radius
-            # Project parallel to the incoming cylinder axis onto the common miter plane.
-            co = point + (offset - incoming * (offset.dot(bisector) / denominator))
-            if not all(map(isfinite, co)):
-                raise ValueError
-            rows[j].append((tuple(co), _DIAGONAL if j % 2 else 1.0))
-        normal = _transport(incoming, outgoing, normal)
-    return rows
+    return [[(packed[i:i+3], packed[i+3]) for i in range(start, start + 4*n, 4)]
+            for start in range(0, len(packed), 4*n)]
 
 
 def _build(op, ctx, stamp):
@@ -63,7 +30,8 @@ def _build(op, ctx, stamp):
     location.x += op.offset_x
     if not all(map(isfinite, location)):
         raise ValueError
-    rows = _rows(coords, op.radius)
+    drawing = ctx.active_object.data.layers.active.current_frame().drawing
+    rows = _rows(drawing, coords, op.radius)
     source, layer = ctx.active_object, ctx.view_layer
     existing = set()
     for obj in layer.objects:
@@ -107,8 +75,8 @@ def _build(op, ctx, stamp):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_stroke_nurbs(bpy.types.Operator):
-    bl_idname = 'axismeld.stroke_nurbs'
+class CURVE_OT_axismeld_stroke_nurbs(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_stroke_nurbs'
     bl_label = 'Grease Pencil Stroke to NURBS Tube'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -177,4 +145,4 @@ class AXISMELD_OT_stroke_nurbs(bpy.types.Operator):
 
 
 COMMAND_POLLS = {NURBS + suffix: partial(_allowed, target='SURFACE') for suffix in ('', '.options')}
-classes = (AXISMELD_OT_stroke_nurbs,)
+classes = (CURVE_OT_axismeld_stroke_nurbs,)

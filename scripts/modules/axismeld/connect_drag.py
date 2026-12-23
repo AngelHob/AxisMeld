@@ -28,7 +28,7 @@ def _unclaimed(configs):
                 if (not item.active or item.type != 'MIDDLEMOUSE' or item.key_modifier != 'NONE' or
                         (not item.any and 1 in (item.ctrl, item.shift, item.alt, item.oskey, item.hyper))):
                     continue
-                if item.idname == 'axismeld.connect_drag' and km.name == '3D View Tool: Select Box':
+                if item.idname == 'mesh.axismeld_connect_drag' and km.name == '3D View Tool: Select Box':
                     continue
                 if config == configs.addon or item.is_user_defined or item.is_user_modified or item.id <= 0:
                     return False
@@ -70,8 +70,8 @@ def _redraw(context, workspace):
                     area.tag_redraw()
 
 
-class AXISMELD_OT_connect_drag(bpy.types.Operator):
-    bl_idname = 'axismeld.connect_drag'
+class MESH_OT_axismeld_connect_drag(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_connect_drag'
     bl_label = 'Adjust Connect'
     bl_options = {'INTERNAL', 'BLOCKING'}
 
@@ -87,7 +87,7 @@ class AXISMELD_OT_connect_drag(bpy.types.Operator):
         tool = _tool(context)
         if not tool or not bpy.ops.mesh.axismeld_connect_components.poll():
             return {'PASS_THROUGH'}
-        props = tool.operator_properties('axismeld.connect_tool_commit')
+        props = tool.operator_properties('mesh.axismeld_connect_tool_commit')
         if props.drag_mode == 'PINCH' and props.cuts < 2:
             self.report({'INFO'}, iface('Pinch requires at least two segments'))
             return {'CANCELLED'}
@@ -127,7 +127,7 @@ class AXISMELD_OT_connect_drag(bpy.types.Operator):
                 tool = workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
                 if (not keep and tool and tool.as_pointer() == self._source[8]
                         and tool.idname == 'builtin.axismeld_connect'):
-                    props = tool.operator_properties('axismeld.connect_tool_commit')
+                    props = tool.operator_properties('mesh.axismeld_connect_tool_commit')
                     if getattr(props, self._field) == self._last:
                         setattr(props, self._field, self._initial)
                 _redraw(context, workspace)
@@ -141,7 +141,7 @@ class AXISMELD_OT_connect_drag(bpy.types.Operator):
             if (event.type in {'ESC', 'RIGHTMOUSE', 'WINDOW_DEACTIVATE'} or not tool or event.alt or
                     _identity(context, tool) != self._source):
                 return self._finish(context, False)
-            props = tool.operator_properties('axismeld.connect_tool_commit')
+            props = tool.operator_properties('mesh.axismeld_connect_tool_commit')
             if props.drag_mode != self._mode or getattr(props, self._field) != self._last:
                 return self._finish(context, False)
             release = event.type == 'MIDDLEMOUSE' and event.value == 'RELEASE'
@@ -161,4 +161,4 @@ class AXISMELD_OT_connect_drag(bpy.types.Operator):
         self._finish(context, False)
 
 
-classes = (AXISMELD_OT_connect_drag,)
+classes = (MESH_OT_axismeld_connect_drag,)

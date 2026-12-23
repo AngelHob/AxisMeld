@@ -217,8 +217,8 @@ def _create(operator, context, objects, match, eps):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_surface_round(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_round'
+class CURVE_OT_axismeld_surface_round(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_round'
     bl_label = 'Round Shared Straight Edge (Static Mesh Copy)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -283,4 +283,4 @@ class AXISMELD_OT_surface_round(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'surface.round_seam': _allowed, 'surface.round_seam.options': _allowed}
-classes = (AXISMELD_OT_surface_round,)
+classes = (CURVE_OT_axismeld_surface_round,)

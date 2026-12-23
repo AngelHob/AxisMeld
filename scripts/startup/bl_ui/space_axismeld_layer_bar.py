@@ -328,8 +328,8 @@ def _native_index(root, target):
     return None
 
 
-class AXISMELD_OT_layer_name(Operator):
-    bl_idname = 'axismeld.layer_name'
+class OUTLINER_OT_axismeld_layer_name(Operator):
+    bl_idname = 'outliner.axismeld_layer_name'
     bl_label = 'Display Layer'
     bl_options = {'INTERNAL'}
 
@@ -362,9 +362,9 @@ class AXISMELD_OT_layer_name(Operator):
         if state.isolate_names:
             return {'CANCELLED'}
         if self.axismeld_show_settings:
-            if (not _writable(layer.collection) or not bpy.ops.axismeld.layer_properties.poll()):
+            if (not _writable(layer.collection) or not bpy.ops.outliner.axismeld_layer_properties.poll()):
                 return {'CANCELLED'}
-            result = bpy.ops.axismeld.layer_properties(
+            result = bpy.ops.outliner.axismeld_layer_properties(
                 'INVOKE_DEFAULT', True, token=str(layer.collection.session_uid), row_request=_request(context, layer),
                 rename_only=is_common(context.area))
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
@@ -391,8 +391,8 @@ class AXISMELD_OT_layer_name(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_layer_row(Operator):
-    bl_idname = 'axismeld.layer_row'
+class OUTLINER_OT_axismeld_layer_row(Operator):
+    bl_idname = 'outliner.axismeld_layer_row'
     bl_label = 'Display Layer Order'
     bl_options = {'INTERNAL'}
 
@@ -476,7 +476,7 @@ class AXISMELD_OT_layer_row(Operator):
 
 
 def _button(row, source, action, token='', **kwargs):
-    op = row.operator('axismeld.layer_row', translate=False, **kwargs)
+    op = row.operator('outliner.axismeld_layer_row', translate=False, **kwargs)
     op.source, op.action, op.token = source, action, token
     return op
 
@@ -536,7 +536,7 @@ def name_control(context):
         old = row.operator_context
         row.operator_context = 'INVOKE_DEFAULT'
         selected = not common and token in state.selected
-        op = row.operator('axismeld.layer_name', text=child.name, icon=icon, translate=False,
+        op = row.operator('outliner.axismeld_layer_name', text=child.name, icon=icon, translate=False,
                           emboss=selected, depress=selected)
         op.source, op.token, op.title = source, token, child.name
         row.operator_context = old
@@ -603,7 +603,7 @@ def collection_controls(context, draw_members):
     def grip(row):
         row.enabled = bool(stamp)
         icon = 'SORTALPHA' if state.alphabetical else 'GRIP'
-        op = row.operator('axismeld.row_reorder', text='', icon=icon, emboss=False)
+        op = row.operator('outliner.axismeld_row_reorder', text='', icon=icon, emboss=False)
         op.kind = 'LAYER'
         op.hint = 'ALPHA' if state.alphabetical else ('' if stamp else 'SINGLE')
 
@@ -644,7 +644,7 @@ def _tools(layout, context, state, *, labels=False):
         if include:
             view = view_space(context)
             button.enabled = view is not None and not (view.local_view or view.use_local_collections)
-        op = button.operator('axismeld.layer_create', text=_t(context, en, zh) if labels else '',
+        op = button.operator('outliner.axismeld_layer_create', text=_t(context, en, zh) if labels else '',
                              translate=False, icon=icon)
         op.include_selected = include
 
@@ -677,11 +677,11 @@ def _draw_members(layout, context, layer, request=''):
     row.operator_context = 'INVOKE_DEFAULT'
     if not request:
         row.context_pointer_set('layer_collection', layer)
-    op = row.operator('axismeld.layer_members', icon='RESTRICT_SELECT_OFF',
+    op = row.operator('outliner.axismeld_layer_members', icon='RESTRICT_SELECT_OFF',
                       text=_t(context, 'Select Objects in Collection', '选择集合内物体'), translate=False)
     op.token, op.row_request = token, request
     if is_common(context.area):
-        op = row.operator('axismeld.layer_members', icon='ADD',
+        op = row.operator('outliner.axismeld_layer_members', icon='ADD',
                           text=_t(context, 'Add to Current Selection', '追加到当前选择'), translate=False)
         op.token, op.row_request, op.extend_selection = token, request, True
     return token
@@ -744,8 +744,8 @@ def _view_member_batch(context, state, origin):
     return sha256(repr(stamp).encode()).hexdigest(), targets, selected, removable
 
 
-class AXISMELD_OT_layer_selected_members(Operator):
-    bl_idname = 'axismeld.layer_selected_members'
+class OUTLINER_OT_axismeld_layer_selected_members(Operator):
+    bl_idname = 'outliner.axismeld_layer_selected_members'
     bl_label = 'Select Objects in Selected Layers'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -811,7 +811,7 @@ def _draw_member_batch(layout, context, state):
     row = layout.row()
     row.operator_context = 'INVOKE_DEFAULT'
     row.enabled = bool(batch)
-    op = row.operator('axismeld.layer_selected_members', translate=False, icon='RESTRICT_SELECT_OFF',
+    op = row.operator('outliner.axismeld_layer_selected_members', translate=False, icon='RESTRICT_SELECT_OFF',
                       text=_t(context, 'Select Objects in Selected Layers', '选择所选显示层内物体'))
     op.source = batch[0] if batch else ''
 
@@ -824,8 +824,8 @@ class AXISMELD_UL_layer_members(UIList):
             row.label(text=item.library.name, translate=False, icon='LINKED')
 
 
-class AXISMELD_OT_browse_layer_members(Operator):
-    bl_idname = 'axismeld.browse_layer_members'
+class OUTLINER_OT_axismeld_browse_layer_members(Operator):
+    bl_idname = 'outliner.axismeld_browse_layer_members'
     bl_label = 'Browse Direct Members'
     bl_options = {'INTERNAL'}
 
@@ -883,7 +883,7 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
         _draw_members(layout, context, layer, request)
         browse = layout.row()
         browse.operator_context = 'INVOKE_DEFAULT'
-        op = browse.operator('axismeld.browse_layer_members', icon='VIEWZOOM',
+        op = browse.operator('outliner.axismeld_browse_layer_members', icon='VIEWZOOM',
                              text=_t(context, 'Browse Direct Members...', '浏览直属成员…'), translate=False)
         op.token, op.request = str(layer.collection.session_uid), request
         state = _display(context)
@@ -892,7 +892,7 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
         if _identity(layer) in state.selected:
             _draw_branches(layout, context, state)
         _draw_current(layout, context, layer)
-        if _writable(layer.collection) and bpy.ops.axismeld.layer_edit.poll():
+        if _writable(layer.collection) and bpy.ops.outliner.axismeld_layer_edit.poll():
             draw_edit_actions(layout, context, layer.collection, request)
             membership.draw(layout, context, layer=layer, request=request)
         elif is_common(context.area):
@@ -1033,12 +1033,12 @@ def _draw_branches(layout, context, state, *, include_all=False):
             continue
         if restores_all and action == 'RESTORE':
             en, zh = 'Restore Layer Visibility (Show All)', '恢复原来的层显隐（显示所有层）'
-        op = layout.operator('axismeld.layer_visibility', text=_t(context, en, zh), icon=icon, translate=False)
+        op = layout.operator('outliner.axismeld_layer_visibility', text=_t(context, en, zh), icon=icon, translate=False)
         op.action, op.source = action, plans[action][0]
 
 
-class AXISMELD_OT_layer_visibility(Operator):
-    bl_idname = 'axismeld.layer_visibility'
+class OUTLINER_OT_axismeld_layer_visibility(Operator):
+    bl_idname = 'outliner.axismeld_layer_visibility'
     bl_label = 'Selected Row Visibility'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -1150,7 +1150,7 @@ def _draw_visibility(layout, context, state):
             ('HIDE', 'HIDE_ON', 'Hide Selected Rows (View Layer)', '隐藏所选行（当前视图层）')):
         row = layout.row()
         row.enabled = any(old != (action == 'HIDE') for _, old in rows)
-        op = row.operator('axismeld.layer_visibility', text=_t(context, en, zh), icon=icon, translate=False)
+        op = row.operator('outliner.axismeld_layer_visibility', text=_t(context, en, zh), icon=icon, translate=False)
         op.action, op.source = action, source
     layout.separator()
 
@@ -1202,7 +1202,7 @@ class VIEW3D_MT_axismeld_layers(Menu):
         token = _draw_members(layout, context, layer, request)
         _draw_current(layout, context, layer)
         row = layout.row()
-        row.enabled = _writable(layer.collection) and bpy.ops.axismeld.layer_edit.poll()
+        row.enabled = _writable(layer.collection) and bpy.ops.outliner.axismeld_layer_edit.poll()
         row.context_string_set('axismeld_layer_token', token)
         row.context_string_set('axismeld_layer_edit_request', request)
         row.menu('VIEW3D_MT_axismeld_layer_edit', text=_t(context, 'Edit Collection', '编辑集合'),
@@ -1320,12 +1320,12 @@ def draw_bar(layout, context, *, popup=False, inline=False):
 
 classes = (
     *membership.classes,
-    AXISMELD_OT_layer_name,
-    AXISMELD_OT_layer_row,
-    AXISMELD_OT_layer_visibility,
-    AXISMELD_OT_layer_selected_members,
+    OUTLINER_OT_axismeld_layer_name,
+    OUTLINER_OT_axismeld_layer_row,
+    OUTLINER_OT_axismeld_layer_visibility,
+    OUTLINER_OT_axismeld_layer_selected_members,
     AXISMELD_UL_layer_members,
-    AXISMELD_OT_browse_layer_members,
+    OUTLINER_OT_axismeld_browse_layer_members,
     VIEW3D_MT_axismeld_layers,
     VIEW3D_MT_axismeld_layer_row_context,
     VIEW3D_MT_axismeld_layer_options,

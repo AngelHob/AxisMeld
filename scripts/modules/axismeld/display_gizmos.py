@@ -36,8 +36,8 @@ def _set_flags(operator, view, values):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_display_gizmos(bpy.types.Operator):
-    bl_idname = 'axismeld.display_gizmos'
+class VIEW3D_OT_axismeld_display_gizmos(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_display_gizmos'
     bl_label = 'Viewport Manipulators'
     bl_options = {'INTERNAL'}
 
@@ -97,8 +97,8 @@ def _control_state(context):
             obj.type == 'CAMERA' and not obj.data.show_limits, values)
 
 
-class AXISMELD_OT_camera_light_controls(bpy.types.Operator):
-    bl_idname = 'axismeld.camera_light_controls'
+class VIEW3D_OT_axismeld_camera_light_controls(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_camera_light_controls'
     bl_label = 'Camera or Light Handles'
     bl_options = {'INTERNAL'}
 
@@ -153,4 +153,4 @@ class AXISMELD_OT_camera_light_controls(bpy.types.Operator):
 
 
 COMMAND_POLLS = {spec.id: _available for spec in SPECS}
-classes = (AXISMELD_OT_display_gizmos, AXISMELD_OT_camera_light_controls)
+classes = (VIEW3D_OT_axismeld_display_gizmos, VIEW3D_OT_axismeld_camera_light_controls)

@@ -107,7 +107,7 @@ class ComponentHotboxTest(unittest.TestCase):
         def plain_right_click(items):
             return [item for item in items if overlaps(item[1], native[1]) and item[1]['value'] in {'PRESS', 'ANY'}]
 
-        component = ('axismeld.command', bindings['context.component_hotbox'],
+        component = ('wm.axismeld_command', bindings['context.component_hotbox'],
                      {'properties': [('command', 'context.component_hotbox')]})
         maps = {name: content['items'] for name, _, content in active}
         for name in ('Object Mode', 'Mesh'):

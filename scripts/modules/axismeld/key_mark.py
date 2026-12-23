@@ -66,8 +66,8 @@ def _binding(context, key, modifiers):
     return bound == 1 and fallback < 2, fallback == 1
 
 
-class AXISMELD_OT_key_mark_menu(bpy.types.Operator):
-    bl_idname = 'axismeld.key_mark_menu'
+class ANIM_OT_axismeld_key_mark_menu(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_key_mark_menu'
     bl_label = 'Keyframe and Tangent Marking Menu'
     bl_description = 'Hold and press the left mouse button. Move left for keys or right for tangents'
     bl_options = {'INTERNAL'}
@@ -111,8 +111,8 @@ def _run(op, context):
     return {'FINISHED'} if done else {'CANCELLED'}
 
 
-class AXISMELD_OT_key_mark_request(bpy.types.Operator):
-    bl_idname = 'axismeld.key_mark_request'
+class ANIM_OT_axismeld_key_mark_request(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_key_mark_request'
     bl_label = 'Keyframe Menu Request'
     bl_options = {'INTERNAL'}
     action: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -141,8 +141,8 @@ class AXISMELD_OT_key_mark_request(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_key_mark_apply(bpy.types.Operator):
-    bl_idname = 'axismeld.key_mark_apply'
+class ANIM_OT_axismeld_key_mark_apply(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_key_mark_apply'
     bl_label = 'Edit Keys and Tangents'
     bl_options = {'INTERNAL', 'UNDO'}
     action: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -154,4 +154,4 @@ class AXISMELD_OT_key_mark_apply(bpy.types.Operator):
         return _run(self, context)
 
 
-classes = (AXISMELD_OT_key_mark_menu, AXISMELD_OT_key_mark_request, AXISMELD_OT_key_mark_apply)
+classes = (ANIM_OT_axismeld_key_mark_menu, ANIM_OT_axismeld_key_mark_request, ANIM_OT_axismeld_key_mark_apply)

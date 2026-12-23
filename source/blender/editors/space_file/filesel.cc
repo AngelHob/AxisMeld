@@ -715,7 +715,7 @@ void ED_fileselect_set_params_from_userdef(SpaceFile *sfile)
 void ED_fileselect_params_to_userdef(SpaceFile *sfile)
 {
   /* External cancellation still has its operator. Execute and Esc detached it already. */
-  if (sfile->op ? STREQ(sfile->op->type->idname, "AXISMELD_OT_set_project_folder") :
+  if (sfile->op ? STREQ(sfile->op->type->idname, "WM_OT_axismeld_set_project_folder") :
                   (sfile->runtime && sfile->runtime->axismeld_session_folder))
   {
     return;

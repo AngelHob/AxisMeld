@@ -179,7 +179,7 @@ def suite():
 
     with override():
         view.region_3d.view_distance = 12
-        assert bpy.ops.axismeld.view_bookmark(action='CREATE', name=label) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_bookmark(action='CREATE', name=label) == {'FINISHED'}
         view.region_3d.view_distance = 5
         flags = presets.snapshot(view)
         revision = presets.load(ui._preset_file(), flags)[1]
@@ -201,7 +201,7 @@ def suite():
     with override():
         assert bpy.ops.view3d.localview(frame_selected=False) == {'FINISHED'}
         assert set(isolation.current(C)) == {cube}
-        assert bpy.ops.axismeld.isolation_bookmark(action='CREATE', name=label) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolation_bookmark(action='CREATE', name=label) == {'FINISHED'}
         cube.local_view_set(view, False)
         assert not isolation.current(C)
     yield from popup('display.isolation_list', 'cancel')
@@ -216,7 +216,7 @@ def suite():
     second = '视窗_B8'
     with override():
         view.region_3d.view_distance = 19
-        assert bpy.ops.axismeld.view_bookmark(action='CREATE', name=second) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_bookmark(action='CREATE', name=second) == {'FINISHED'}
         view.region_3d.view_distance = 6
         alternative = dict(flags, camera=False, light=True)
         presets.edit(ui._preset_file(), alternative, second, presets.load(ui._preset_file(), flags)[1])

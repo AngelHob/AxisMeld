@@ -174,8 +174,8 @@ def _apply(op, ctx, targets, protect):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_clip_unlink(bpy.types.Operator):
-    bl_idname = 'axismeld.clip_unlink'
+class ANIM_OT_axismeld_clip_unlink(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_clip_unlink'
     bl_label = 'Unlink Plain NLA Clips'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -268,7 +268,7 @@ class AXISMELD_OT_clip_unlink(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.clip_unlink('INVOKE_DEFAULT', True)
+    return bpy.ops.anim.axismeld_clip_unlink('INVOKE_DEFAULT', True)
 
 
-classes = (AXISMELD_OT_clip_unlink,)
+classes = (ANIM_OT_axismeld_clip_unlink,)

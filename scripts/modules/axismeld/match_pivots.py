@@ -69,8 +69,8 @@ def _snapshot(context):
     return (token, *stamps), pair
 
 
-class AXISMELD_OT_m3_match_pivots(Operator):
-    bl_idname = 'axismeld.m3_match_pivots'
+class TRANSFORM_OT_axismeld_m3_match_pivots(Operator):
+    bl_idname = 'transform.axismeld_m3_match_pivots'
     bl_label = 'Match Pivots'
     bl_options = {'UNDO'}
 

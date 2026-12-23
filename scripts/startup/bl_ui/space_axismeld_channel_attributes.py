@@ -42,8 +42,8 @@ def _page(token, keys):
     return min(_pages.get(token, 0), max(0, (len(keys) - 1) // _PAGE_SIZE))
 
 
-class AXISMELD_OT_channel_attributes(Operator):
-    bl_idname = 'axismeld.channel_attributes'
+class UI_OT_axismeld_channel_attributes(Operator):
+    bl_idname = 'ui.axismeld_channel_attributes'
     bl_label = 'Show Custom Attributes'
     bl_options = {'INTERNAL'}
 
@@ -109,7 +109,7 @@ class VIEW3D_PT_axismeld_channel_attributes(Panel):
 def draw_toggle(layout, context, token, *, separate=True):
     if separate:
         layout.separator()
-    op = layout.operator('axismeld.channel_attributes', text=_t(context, 'Custom Attributes', '自定义属性'),
+    op = layout.operator('ui.axismeld_channel_attributes', text=_t(context, 'Custom Attributes', '自定义属性'),
                          translate=False, icon='CHECKBOX_HLT' if controls.settings(context).custom else 'CHECKBOX_DEHLT')
     op.token, op.step = token, 0
 
@@ -137,7 +137,7 @@ def draw(layout, context, target, token):
         for step, icon in ((-1, 'TRIA_LEFT'), (1, 'TRIA_RIGHT')):
             button = title.row(align=True)
             button.enabled = 0 <= page + step < total
-            op = button.operator('axismeld.channel_attributes', text='', icon=icon, emboss=False)
+            op = button.operator('ui.axismeld_channel_attributes', text='', icon=icon, emboss=False)
             op.token, op.step = token, step
     body = layout.column(align=True)
     body.use_property_split = False
@@ -152,4 +152,4 @@ def draw(layout, context, target, token):
             field.prop_decorator(target, path)
 
 
-classes = (AXISMELD_OT_channel_attributes, VIEW3D_PT_axismeld_channel_attributes)
+classes = (UI_OT_axismeld_channel_attributes, VIEW3D_PT_axismeld_channel_attributes)

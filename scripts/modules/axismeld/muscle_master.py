@@ -177,8 +177,8 @@ def _create(ctx, name, stamp, items):
         raise ValueError(_FAILED)
 
 
-class AXISMELD_OT_muscle_master(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_master'
+class OBJECT_OT_axismeld_muscle_master(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_master'
     bl_label = 'Create Capsule Copies with Radius Control'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -241,8 +241,8 @@ class AXISMELD_OT_muscle_master(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_master('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_master('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context, KEY)[0]}
-classes = (AXISMELD_OT_muscle_master,)
+classes = (OBJECT_OT_axismeld_muscle_master,)

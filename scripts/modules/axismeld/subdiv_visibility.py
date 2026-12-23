@@ -104,8 +104,8 @@ def _batch(context, show):
     return key, targets, {obj.session_uid: found[obj] for obj in targets}
 
 
-class AXISMELD_OT_subdiv_visibility(_LayerVisibility, bpy.types.Operator):
-    bl_idname = 'axismeld.subdiv_visibility'
+class VIEW3D_OT_axismeld_subdiv_visibility(_LayerVisibility, bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_subdiv_visibility'
     bl_label = 'Subdivision Preview Objects in Current View Layer'
     bl_options = {'INTERNAL', 'UNDO'}
 

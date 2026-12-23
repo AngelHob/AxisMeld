@@ -38,6 +38,7 @@
 #include "WM_types.hh"
 
 #include "wm.hh"
+#include "wm_axismeld_legacy_ops.hh"
 #include "wm_event_system.hh"
 
 namespace blender {
@@ -84,6 +85,14 @@ wmOperatorType *WM_operatortype_find(const char *idname, bool quiet)
 
     if (wmOperatorType *const *ot = get_operators_map().lookup_key_ptr_as(StringRef(idname_bl))) {
       return *ot;
+    }
+
+    /* Legacy scripts and stored shelf actions may still use the pre-0.1.6 ID.
+     * Prefer an actual registration and avoid polluting search with duplicate operators. */
+    if (const char *canonical = axismeld::canonical_operator(idname_bl)) {
+      if (wmOperatorType *const *ot = get_operators_map().lookup_key_ptr_as(StringRef(canonical))) {
+        return *ot;
+      }
     }
 
     if (!quiet) {

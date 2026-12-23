@@ -197,8 +197,8 @@ def _bind(op, context, snapshot, center):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_soft_mod(bpy.types.Operator):
-    bl_idname = 'axismeld.soft_mod'
+class OBJECT_OT_axismeld_soft_mod(bpy.types.Operator):
+    bl_idname = 'object.axismeld_soft_mod'
     bl_label = 'Soft Modification Controller'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -272,4 +272,4 @@ class AXISMELD_OT_soft_mod(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'deform.soft_mod': _available, 'deform.soft_mod.options': _available}
-classes = (AXISMELD_OT_soft_mod,)
+classes = (OBJECT_OT_axismeld_soft_mod,)

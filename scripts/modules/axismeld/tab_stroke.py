@@ -9,7 +9,7 @@ from .empty_tool_select import _original_drag
 from .virtual_time import _inside
 
 
-_ID = 'axismeld.tab_stroke'
+_ID = 'screen.axismeld_tab_stroke'
 _BOX = '3D View Tool: Select Box'
 _FALLBACK = _BOX + ' (fallback)'
 _TRANSFORMS = {'builtin.move': '3D View Tool: Move', 'builtin.rotate': '3D View Tool: Rotate',
@@ -86,7 +86,7 @@ def _free(context, tool):
     return found
 
 
-class AXISMELD_OT_tab_stroke(bpy.types.Operator):
+class SCREEN_OT_axismeld_tab_stroke(bpy.types.Operator):
     bl_idname = _ID
     bl_label = 'Temporary Drag Selection'
     bl_options = {'INTERNAL'}
@@ -134,4 +134,4 @@ class AXISMELD_OT_tab_stroke(bpy.types.Operator):
         return {'FINISHED'} if status & {'RUNNING_MODAL', 'FINISHED'} else {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_tab_stroke,)
+classes = (SCREEN_OT_axismeld_tab_stroke,)

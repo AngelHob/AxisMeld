@@ -69,7 +69,7 @@ def double_click(context, root):
     x = body.x + round(body.width * .54)
     y = win.height - 1 - (body.y + round(body.height * .26 - 83 * scale))
     seen = []
-    operator = edit.AXISMELD_OT_layer_properties
+    operator = edit.OUTLINER_OT_axismeld_layer_properties
     draw = operator.draw
 
     def observe(self, ctx):

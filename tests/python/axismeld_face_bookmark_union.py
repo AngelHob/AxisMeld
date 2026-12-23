@@ -261,7 +261,7 @@ def suite():
                 yield from gesture('left', 'empty', toggle=True)
         else:
             with context():
-                status = bpy.ops.axismeld.isolation_recall('EXEC_DEFAULT', kind='FACE_BOOKMARK',
+                status = bpy.ops.view3d.axismeld_isolation_recall('EXEC_DEFAULT', kind='FACE_BOOKMARK',
                                                            toggle=True, token=tokens[action])
         # Do not move the mouse, tag redraw or request a mask before both captures.
         for n, ticks in enumerate((24, 12), 1):

@@ -82,7 +82,7 @@ def profiles():
 def run(action, name, *, revision=None, cancelled=False):
     if revision is None:
         revision = profiles()[1]
-    result = bpy.ops.axismeld.viewport_preset(action=action, name=name, revision=revision)
+    result = bpy.ops.view3d.axismeld_viewport_preset(action=action, name=name, revision=revision)
     expected = {'CANCELLED'} if cancelled else {'FINISHED'}
     assert result == expected, (action, name, result)
 
@@ -161,16 +161,16 @@ def suite():
         view.show_gizmo = False
         assert bpy.ops.view3d.localview(frame_selected=False, allow_empty=True) == {'FINISHED'}
         original = guard()
-        assert bpy.ops.axismeld.viewport_filter(action='CAMERA') == {'FINISHED'}
-        assert bpy.ops.axismeld.viewport_filter(action='LIGHT') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_viewport_filter(action='CAMERA') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_viewport_filter(action='LIGHT') == {'FINISHED'}
         modeling = presets.snapshot(view)
         assert adapter.available(C, 'display.preset_save')[0]
         assert not FILE.exists() and not FILE.with_suffix('.json.lock').exists()
         run('SAVE', '造型')
         previous = profiles()[1]
         run('SAVE', 'Another name', cancelled=True)
-        assert bpy.ops.axismeld.viewport_filter(action='NONE') == {'FINISHED'}
-        assert bpy.ops.axismeld.viewport_filter(action='LIGHT') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_viewport_filter(action='NONE') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_viewport_filter(action='LIGHT') == {'FINISHED'}
         lighting = presets.snapshot(view)
         run('SAVE', 'Lighting')
         assert not lighting['mesh'] and lighting['light']
@@ -184,7 +184,7 @@ def suite():
         assert adapter.available(C, 'display.preset_delete')[0]
         run('DELETE', 'Lighting', cancelled=True)
         assert profiles()[0] == {'造型': modeling, 'Lighting': lighting}
-        assert bpy.ops.axismeld.viewport_filter(action='ALL') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_viewport_filter(action='ALL') == {'FINISHED'}
         run('RESET', '造型')
         assert presets.snapshot(view) == modeling
         assert guard() == original
@@ -194,7 +194,7 @@ def suite():
         assert presets.snapshot(view) == modeling
         assert presets.snapshot(peer) == lighting
     with override(win, left):
-        assert bpy.ops.axismeld.viewport_filter(action='LIGHT') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_viewport_filter(action='LIGHT') == {'FINISHED'}
     before = FILE.read_bytes()
     for language in ('en_US', 'zh_HANS'):
         C.preferences.view.language = language

@@ -89,11 +89,10 @@ inline HotboxAction hotbox_direction(const float dx, const float dy, const float
   return sectors[(int(nearest) + 8) % 8];
 }
 
-/* A motion sample can arm a directory, but only a timer can open it. Use a fixed
- * anchor so a stream of tiny movements across a label never counts as resting. */
+/* Stay in the same direction while moving. Only a new target restarts its timer. */
 class RadialDwell {
  private:
-  static constexpr double delay_seconds = 0.140;
+  static constexpr double delay_seconds = 0.080;
   static constexpr float radius = 3.0f;
   std::string id_;
   int depth_ = -1;
@@ -139,7 +138,7 @@ class RadialDwell {
   void track(const std::string_view id, const int depth, const float x, const float y,
              const double now)
   {
-    if (id != id_ || depth != depth_ || moved(x, y)) {
+    if (id != id_ || depth != depth_) {
       id_ = id;
       depth_ = depth;
       x_ = x;

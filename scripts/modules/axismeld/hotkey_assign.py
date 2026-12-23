@@ -97,8 +97,8 @@ def _target(context, owner, item_id, snapshot, command):
     return None
 
 
-class AXISMELD_OT_hotkey_pick(bpy.types.Operator):
-    bl_idname = 'axismeld.hotkey_pick'
+class WM_OT_axismeld_hotkey_pick(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_hotkey_pick'
     bl_label = 'Choose Shortcut'
     bl_description = 'Preview a shortcut for this row on the visual keyboard. Only Apply changes the binding.'
     bl_options = {'INTERNAL'}
@@ -110,7 +110,7 @@ class AXISMELD_OT_hotkey_pick(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return keys.AXISMELD_OT_hotkey_lookup.poll(context) and context.preferences.active_section == 'KEYMAP'
+        return keys.WM_OT_axismeld_hotkey_lookup.poll(context) and context.preferences.active_section == 'KEYMAP'
 
     def execute(self, context):
         path = keys._route(context)
@@ -138,8 +138,8 @@ class AXISMELD_OT_hotkey_pick(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_hotkey_candidate(bpy.types.Operator):
-    bl_idname = 'axismeld.hotkey_candidate'
+class WM_OT_axismeld_hotkey_candidate(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_hotkey_candidate'
     bl_label = 'Preview Shortcut'
     bl_options = {'INTERNAL'}
 
@@ -202,7 +202,7 @@ class AXISMELD_OT_hotkey_candidate(bpy.types.Operator):
 
 def button(row, path, km, item):
     if len(path) == 1 and (token := hotkey_row.stamp(km, item, path[0])) is not None:
-        op = row.operator('axismeld.hotkey_pick', text='', icon='KEY_EMPTY1')
+        op = row.operator('wm.axismeld_hotkey_pick', text='', icon='KEY_EMPTY1')
         op.owner, op.item_id, op.snapshot = km.name, item.id, repr(token)
 
 
@@ -220,7 +220,7 @@ def draw_missing(context, layout, command):
             width = context.region.width / max(0.5, context.preferences.system.ui_scale)
             grid = group.grid_flow(columns=min(len(names), max(1, min(3, int(width // 200)))),
                                    even_columns=True, align=True, row_major=True)
-        op = grid.operator('axismeld.hotkey_pick', text=iface(name, 'WindowManager'),
+        op = grid.operator('wm.axismeld_hotkey_pick', text=iface(name, 'WindowManager'),
                            icon='ADD', translate=False)
         op.owner, op.snapshot, op.creating = name, repr(token), True
     return grid is not None
@@ -236,9 +236,9 @@ def _draw_conflicts(box, draft):
     toggle = head.row(align=True)
     toggle.alert = True
     label = iface('Shortcut in use') + '  ·  ' + str(len(draft.occupied))
-    toggle.operator('axismeld.hotkey_candidate', text=label, translate=False, emboss=False,
+    toggle.operator('wm.axismeld_hotkey_candidate', text=label, translate=False, emboss=False,
                     icon='TRIA_DOWN' if draft.expanded else 'TRIA_RIGHT').event = 'details'
-    head.operator('axismeld.hotkey_candidate', text='', icon='FILE_REFRESH').event = 'refresh'
+    head.operator('wm.axismeld_hotkey_candidate', text='', icon='FILE_REFRESH').event = 'refresh'
     if not draft.expanded:
         note.alert = True
         for name, command in draft.occupied[:3]:
@@ -256,7 +256,7 @@ def _draw_conflicts(box, draft):
         for event, enabled, icon in (('previous', start > 0, 'TRIA_LEFT'), ('next', end < total, 'TRIA_RIGHT')):
             step = bar.row(align=True)
             step.enabled = enabled
-            step.operator('axismeld.hotkey_candidate', text='', icon=icon).event = event
+            step.operator('wm.axismeld_hotkey_candidate', text='', icon=icon).event = event
     phases = bpy.types.KeyMapItem.bl_rna.properties['value'].enum_items
     for name, command, chord, phase, prefix, wildcards, modal in draft.details[start:end]:
         owner = iface(name, 'WindowManager') + '  /  ' + iface(command)
@@ -284,7 +284,7 @@ def draw(context, layout, display_keymaps):
     actions = box.row(align=True) if narrow else head
     pair = draft.backend.resolve(context, draft.token)
     if not pair:
-        actions.operator('axismeld.hotkey_candidate', text='Cancel').event = 'cancel'
+        actions.operator('wm.axismeld_hotkey_candidate', text='Cancel').event = 'cancel'
         box.label(text=iface(_STALE), icon='INFO', translate=False)
         return True
 
@@ -293,23 +293,23 @@ def draw(context, layout, display_keymaps):
     proposed = keys._query(draft.key, draft.modifiers)[1:] if draft.key else '…'
     box.label(text=f'{title}    {draft.original}   →   {proposed}', translate=False)
 
-    listening = any(op.bl_idname == 'AXISMELD_OT_hotkey_listen' and
+    listening = any(op.bl_idname == 'WM_OT_axismeld_hotkey_listen' and
                     op.properties.owner == str(context.space_data.as_pointer())
                     for op in context.window.modal_operators)
     apply_row = actions.row(align=True)
     apply_row.enabled = bool(draft.key and not (draft.error or draft.occupied or _unchanged(draft) or listening))
-    apply_row.operator('axismeld.hotkey_candidate', text='Apply', icon='CHECKMARK').event = 'apply'
-    actions.operator('axismeld.hotkey_candidate', text='Cancel').event = 'cancel'
+    apply_row.operator('wm.axismeld_hotkey_candidate', text='Apply', icon='CHECKMARK').event = 'apply'
+    actions.operator('wm.axismeld_hotkey_candidate', text='Cancel').event = 'cancel'
 
     bar = box.row(align=True)
     for name, pressed in zip(keys._MODS, draft.modifiers):
-        bar.operator('axismeld.hotkey_candidate', text=name.title(), translate=False,
+        bar.operator('wm.axismeld_hotkey_candidate', text=name.title(), translate=False,
                      depress=pressed).event = name
     bar.separator()
-    bar.operator('axismeld.hotkey_candidate', text='Numpad', depress=draft.extra).event = 'extra'
+    bar.operator('wm.axismeld_hotkey_candidate', text='Numpad', depress=draft.extra).event = 'extra'
     listen = bar.row(align=True)
     listen.operator_context = 'INVOKE_REGION_WIN'
-    listen.operator('axismeld.hotkey_listen', text='Record Key', icon='KEY_EMPTY1', depress=listening)
+    listen.operator('wm.axismeld_hotkey_listen', text='Record Key', icon='KEY_EMPTY1', depress=listening)
 
     if listening:
         box.label(text='Press a shortcut (Esc or click to cancel)', icon='INFO')
@@ -331,4 +331,4 @@ def draw(context, layout, display_keymaps):
     return True
 
 
-classes = (AXISMELD_OT_hotkey_pick, AXISMELD_OT_hotkey_candidate)
+classes = (WM_OT_axismeld_hotkey_pick, WM_OT_axismeld_hotkey_candidate)

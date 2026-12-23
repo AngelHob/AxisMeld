@@ -88,12 +88,12 @@ def source():
 
 
 def panel(action, token=''):
-    status = bpy.ops.axismeld.set_editor('EXEC_DEFAULT', source=source(), action=action, token=token)
+    status = bpy.ops.object.axismeld_set_editor('EXEC_DEFAULT', source=source(), action=action, token=token)
     assert status == {'FINISHED'}, (action, status)
 
 
 def create(label):
-    op = bpy.ops.axismeld.quick_set if C.mode == 'OBJECT' else bpy.ops.axismeld.component_set
+    op = bpy.ops.object.axismeld_quick_set if C.mode == 'OBJECT' else bpy.ops.mesh.axismeld_component_set
     assert op('EXEC_DEFAULT', True, source=source(), action='CREATE', name=label) == {'FINISHED'}
 
 
@@ -241,7 +241,7 @@ def remove(label, target, expected, *, cancel=False):
         assert parent() != old and before[1] == after[1], (label, old, parent(), before[1], after[1])
         assert not any(row[4] == key for row in entries())
         verify_members(expected)
-        status = bpy.ops.axismeld.remove_set_member('INVOKE_DEFAULT', source=source(), token=old, member=key)
+        status = bpy.ops.object.axismeld_remove_set_member('INVOKE_DEFAULT', source=source(), token=old, member=key)
         assert status == {'CANCELLED'} and snapshot() == after
     for op, reference in ((bpy.ops.ed.undo, before), (bpy.ops.ed.redo, after)):
         with override():
@@ -318,7 +318,7 @@ def shift_rows():
         cube = C.scene.objects['Cube']
         cube.name = 'Sibling Renamed'
         try:
-            assert bpy.ops.axismeld.remove_set_member(
+            assert bpy.ops.object.axismeld_remove_set_member(
                 'INVOKE_DEFAULT', source=source(), token=parent(), member=key) == {'CANCELLED'}
         finally:
             cube.name = 'Cube'

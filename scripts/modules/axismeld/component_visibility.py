@@ -23,8 +23,8 @@ def allowed(context):
             bpy.ops.mesh.hide.poll() and bpy.ops.mesh.reveal.poll())
 
 
-class AXISMELD_OT_toggle_component_visibility(bpy.types.Operator):
-    bl_idname = 'axismeld.toggle_component_visibility'
+class MESH_OT_axismeld_toggle_component_visibility(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_toggle_component_visibility'
     bl_label = 'Toggle Component Visibility'
     bl_description = 'Hide selected components or, with no selection, reveal all without selecting'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -45,4 +45,4 @@ class AXISMELD_OT_toggle_component_visibility(bpy.types.Operator):
         return bpy.ops.mesh.reveal('EXEC_DEFAULT', False, select=False)
 
 
-classes = (AXISMELD_OT_toggle_component_visibility,)
+classes = (MESH_OT_axismeld_toggle_component_visibility,)

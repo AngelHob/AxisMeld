@@ -28,10 +28,10 @@ def equal(a, b):
 
 def exercise_groups():
     ops, ctx = bpy.ops, bpy.context
-    assert ops.axismeld.m3_create(kind='LOCATOR') == {'FINISHED'}
+    assert ops.object.axismeld_m3_create(kind='LOCATOR') == {'FINISHED'}
     locator = ctx.active_object
     assert locator.type == 'EMPTY' and locator.empty_display_type == 'PLAIN_AXES'
-    assert ops.axismeld.m3_create(kind='EMPTY_GROUP') == {'FINISHED'}
+    assert ops.object.axismeld_m3_create(kind='EMPTY_GROUP') == {'FINISHED'}
     empty = ctx.active_object
     assert empty.type == 'EMPTY' and empty.empty_display_type == 'GROUP' and not empty.children
     empty.name = 'Still a group'
@@ -49,7 +49,7 @@ def exercise_groups():
     for previous in (False, True):
         objects = [locator, mesh]
         before = [o.matrix_world.copy() for o in objects]
-        assert ops.axismeld.m3_group() == {'FINISHED'}
+        assert ops.object.axismeld_m3_group() == {'FINISHED'}
         group = ctx.active_object
         ctx.view_layer.update()
         assert group.type == 'EMPTY' and group.empty_display_type == 'GROUP'
@@ -65,7 +65,7 @@ def exercise_groups():
         transformed = [o.matrix_world.copy() for o in objects]
         assert all(u != v for u, v in zip(before, transformed))
         select_only(group)
-        assert ops.axismeld.m3_ungroup() == {'FINISHED'}
+        assert ops.object.axismeld_m3_ungroup() == {'FINISHED'}
         ctx.view_layer.update()
         assert set(ctx.selected_objects) == set(objects)
         for obj, matrix in zip(objects, transformed):

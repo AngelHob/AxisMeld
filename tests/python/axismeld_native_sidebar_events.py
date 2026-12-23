@@ -104,7 +104,7 @@ def suite():
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(10)
     if not win.workspace.get('axismeld_maya_layout'):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         yield from wait(20)
     view, = [a for a in win.screen.areas if a.type == 'VIEW_3D']
     props, = [a for a in win.screen.areas if a.type == 'PROPERTIES']

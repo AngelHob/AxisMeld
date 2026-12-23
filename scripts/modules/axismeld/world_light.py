@@ -106,8 +106,8 @@ def _append(world, engine, color, intensity):
         tree.nodes.active = active
 
 
-class AXISMELD_OT_world_light(bpy.types.Operator):
-    bl_idname = 'axismeld.world_light'
+class OBJECT_OT_axismeld_world_light(bpy.types.Operator):
+    bl_idname = 'object.axismeld_world_light'
     bl_label = 'Ambient Light (World)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -178,4 +178,4 @@ class AXISMELD_OT_world_light(bpy.types.Operator):
 
 
 COMMAND_POLLS = dict.fromkeys(('object.create_ambient_light', 'object.create_ambient_light.options'), _allowed)
-classes = (AXISMELD_OT_world_light,)
+classes = (OBJECT_OT_axismeld_world_light,)

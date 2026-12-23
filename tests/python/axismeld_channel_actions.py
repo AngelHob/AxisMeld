@@ -127,7 +127,7 @@ def suite():
 
     def action(operation, mask=0, *, source=None, expected='FINISHED'):
         with override():
-            result = bpy.ops.axismeld.channel_action('EXEC_DEFAULT', True, operation=operation,
+            result = bpy.ops.ui.axismeld_channel_action('EXEC_DEFAULT', True, operation=operation,
                                                      token=source or token(), mask=mask)
         assert result == {expected}, (operation, result, expected)
 
@@ -217,7 +217,7 @@ def suite():
 
                     def operator(self, identifier, **kwargs):
                         props = self.value.operator(identifier, **kwargs)
-                        if identifier == 'axismeld.channel_action':
+                        if identifier == 'ui.axismeld_channel_action':
                             writers.append(props)
                         return props
 
@@ -267,7 +267,7 @@ def suite():
             assert old['targets'] != dock._channel_targets(C)
         assert bpy.ops.ed.undo_push(message='Channel Box target fixture') == {'FINISHED'}
         with override():
-            result = bpy.ops.axismeld.channel_action('EXEC_DEFAULT', True, **old)
+            result = bpy.ops.ui.axismeld_channel_action('EXEC_DEFAULT', True, **old)
         yield from settle()
         rejected = state('old-command', result=sorted(result))
         assert result == {'CANCELLED'} and rejected == previous, (result, rejected)

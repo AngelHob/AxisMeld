@@ -84,8 +84,8 @@ def _snapshot(context):
             tuple(tuple(row) for row in matrix), tuple(tuple(row) for row in world), obj.rotation_mode)
 
 
-class AXISMELD_OT_m3_bake_pivot(Operator):
-    bl_idname = 'axismeld.m3_bake_pivot'
+class TRANSFORM_OT_axismeld_m3_bake_pivot(Operator):
+    bl_idname = 'transform.axismeld_m3_bake_pivot'
     bl_label = 'Bake Custom Pivot Orientation'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -119,4 +119,4 @@ class AXISMELD_OT_m3_bake_pivot(Operator):
             self.report({'WARNING'}, text(context, 'Target or orientation changed. Confirm again.',
                                           '目标或方向已改变，请重新确认。'))
             return {'CANCELLED'}
-        return bpy.ops.axismeld.bake_pivot_axis('EXEC_DEFAULT', False, axismeld_pivot_owner=stamp[1])
+        return bpy.ops.transform.axismeld_bake_pivot_axis('EXEC_DEFAULT', False, axismeld_pivot_owner=stamp[1])

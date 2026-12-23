@@ -60,8 +60,8 @@ def _rect(box, scale, inset=0):
     return ((x-w, y-h), (x+w, y-h), (x+w, y+h), (x+w, y+h), (x-w, y+h), (x-w, y-h))
 
 
-class AXISMELD_OT_uv_marking(Operator):
-    bl_idname = 'axismeld.uv_marking'
+class UV_OT_axismeld_uv_marking(Operator):
+    bl_idname = 'uv.axismeld_uv_marking'
     bl_label = 'UV Marking Menu'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL', 'BLOCKING'}

@@ -369,8 +369,8 @@ class _Review:
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_refresh_archives(_Review, bpy.types.Operator):
-    bl_idname = 'axismeld.refresh_archives'
+class WM_OT_axismeld_refresh_archives(_Review, bpy.types.Operator):
+    bl_idname = 'wm.axismeld_refresh_archives'
     bl_label = 'Request Archive Refresh'
     bl_options = {'INTERNAL'}
     _allowed = {REFRESH}
@@ -381,8 +381,8 @@ class AXISMELD_OT_refresh_archives(_Review, bpy.types.Operator):
     unsaved_ok: BoolProperty(options={'SKIP_SAVE'})
 
 
-class AXISMELD_OT_unlink_geometry(_Review, bpy.types.Operator):
-    bl_idname = 'axismeld.unlink_geometry'
+class OBJECT_OT_axismeld_unlink_geometry(_Review, bpy.types.Operator):
+    bl_idname = 'object.axismeld_unlink_geometry'
     bl_label = 'Detach Mesh Cache Sources'
     bl_options = {'INTERNAL', 'UNDO'}
     _allowed = {UNLINK, OPTIONS}
@@ -400,8 +400,8 @@ def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
     if command == REFRESH:
-        return bpy.ops.axismeld.refresh_archives('INVOKE_DEFAULT', False)
-    return bpy.ops.axismeld.unlink_geometry('INVOKE_DEFAULT', True, command=command)
+        return bpy.ops.wm.axismeld_refresh_archives('INVOKE_DEFAULT', False)
+    return bpy.ops.object.axismeld_unlink_geometry('INVOKE_DEFAULT', True, command=command)
 
 
-classes = (AXISMELD_OT_refresh_archives, AXISMELD_OT_unlink_geometry)
+classes = (WM_OT_axismeld_refresh_archives, OBJECT_OT_axismeld_unlink_geometry)

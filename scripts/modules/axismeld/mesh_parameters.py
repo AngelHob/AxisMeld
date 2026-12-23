@@ -82,8 +82,8 @@ def _snapshot(context, body):
     return selection_signature(context, body)
 
 
-class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
-    bl_idname = 'axismeld.mesh_parameters'
+class MESH_OT_axismeld_mesh_parameters(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_mesh_parameters'
     bl_label = 'Mesh Operation Options'
     bl_description = 'Adjust the native operation before applying it to selected mesh components'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -217,4 +217,4 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
             return operation('EXEC_DEFAULT', False, **values)
 
 
-classes = (edge_flow.MESH_OT_axismeld_edge_flow, AXISMELD_OT_mesh_parameters)
+classes = (edge_flow.MESH_OT_axismeld_edge_flow, MESH_OT_axismeld_mesh_parameters)

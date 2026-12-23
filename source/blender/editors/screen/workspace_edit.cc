@@ -422,23 +422,26 @@ static bool workspace_context_poll(bContext *C)
   return workspace_context_get(C) != nullptr;
 }
 
-static wmOperatorStatus workspace_maya_exec(bContext *C, wmOperator * /*op*/)
+static wmOperatorStatus workspace_maya_exec(bContext *C, wmOperator *op)
 {
   Main *bmain = CTX_data_main(C);
   wmWindow *win = CTX_wm_window(C);
   if (!win || win->parent || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
     return OPERATOR_CANCELLED;
   }
-  for (WorkSpace &workspace : bmain->workspaces) {
-    const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace.id.properties,
-                                                         "axismeld_maya_layout");
-    if (tag && tag->type == IDP_INT && IDP_int_get(tag) == 1) {
-      WM_event_add_notifier(C, NC_SCREEN | ND_WORKSPACE_SET, &workspace);
-      return OPERATOR_FINISHED;
+  /* During a release change startup.blend can contain old tagged screens.
+   * Keep their data, but build the same initial screen as a clean install. */
+  if (!RNA_boolean_get(op->ptr, "fresh")) {
+    for (WorkSpace &workspace : bmain->workspaces) {
+      const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace.id.properties,
+                                                           "axismeld_maya_layout");
+      if (tag && tag->type == IDP_INT && IDP_int_get(tag) == 1) {
+        WM_event_add_notifier(C, NC_SCREEN | ND_WORKSPACE_SET, &workspace);
+        return OPERATOR_FINISHED;
+      }
     }
   }
-  rcti rect;
-  WM_window_screen_rect_calc(win, &rect);
+  const rcti rect = screen_factory_layout_rect(win);
   const int width = BLI_rcti_size_x(&rect);
   const int height = BLI_rcti_size_y(&rect);
   if (width < 480 * UI_SCALE_FAC || height < 300 * UI_SCALE_FAC) {
@@ -447,8 +450,8 @@ static wmOperatorStatus workspace_maya_exec(bContext *C, wmOperator * /*op*/)
 
   /* Build a separate layout. No area or region from the old screen is moved. */
   WorkSpace *workspace = ED_workspace_add(bmain, "Maya");
-  WorkSpaceLayout *layout = ED_workspace_layout_add(bmain, workspace, win, "Maya");
-  bScreen *screen = layout->screen;
+  bScreen *screen = screen_add(bmain, "Maya", &rect);
+  BKE_workspace_layout_add(bmain, *workspace, *screen, "Maya");
   ScrArea *view = screen->areabase.first();
   ScrArea *time = area_split(win, screen, view, SCREEN_AXIS_H,
                              std::min(0.21f, 94.0f * UI_SCALE_FAC / height));
@@ -530,6 +533,9 @@ static void WORKSPACE_OT_axismeld_maya(wmOperatorType *ot)
   ot->idname = "WORKSPACE_OT_axismeld_maya";
   ot->exec = workspace_maya_exec;
   ot->flag = OPTYPE_INTERNAL;
+  PropertyRNA *prop = RNA_def_boolean(
+      ot->srna, "fresh", false, "Fresh Layout", "Create the current release's default screen");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static wmOperatorStatus workspace_new_exec(bContext *C, wmOperator * /*op*/)

@@ -233,8 +233,8 @@ def _create(context, op, plan):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_bounds_options(bpy.types.Operator):
-    bl_idname = 'axismeld.bounds_options'
+class VIEW3D_OT_axismeld_bounds_options(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_bounds_options'
     bl_label = 'Geometry to Bounding Box Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -289,4 +289,4 @@ class AXISMELD_OT_bounds_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'object.geometry_to_bounds.options': allowed}
-classes = (AXISMELD_OT_bounds_options,)
+classes = (VIEW3D_OT_axismeld_bounds_options,)

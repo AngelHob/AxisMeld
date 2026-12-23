@@ -26,7 +26,7 @@ def _target(context):
 
 
 def _create(context):
-    return bool(context.mode == 'OBJECT' and _target(context) and bpy.ops.axismeld.m3_color_add.poll())
+    return bool(context.mode == 'OBJECT' and _target(context) and bpy.ops.mesh.axismeld_m3_color_add.poll())
 
 
 def _apply(context):
@@ -88,8 +88,8 @@ class _ColorOptions:
             return self.apply(bpy.context)
 
 
-class AXISMELD_OT_create_color_set_options(_ColorOptions, bpy.types.Operator):
-    bl_idname = 'axismeld.create_color_set_options'
+class MESH_OT_axismeld_create_color_set_options(_ColorOptions, bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_create_color_set_options'
     bl_label = 'Create Color Attribute Options'
     allowed = staticmethod(_create)
 
@@ -122,7 +122,7 @@ class AXISMELD_OT_create_color_set_options(_ColorOptions, bpy.types.Operator):
         if not self.name.strip() or self.name.strip().startswith('.'):
             self.report({'WARNING'}, iface('Enter a public color attribute name.'))
             return {'CANCELLED'}
-        return bpy.ops.axismeld.m3_color_add('EXEC_DEFAULT', False, name=self.name.strip(),
+        return bpy.ops.mesh.axismeld_m3_color_add('EXEC_DEFAULT', False, name=self.name.strip(),
                                              domain=self.domain, data_type=self.data_type,
                                              color=tuple(self.color))
 
@@ -193,8 +193,8 @@ def _set_object(mesh, channels, rgba):
     return True
 
 
-class AXISMELD_OT_apply_color_options(_ColorOptions, bpy.types.Operator):
-    bl_idname = 'axismeld.apply_color_options'
+class MATERIAL_OT_axismeld_apply_color_options(_ColorOptions, bpy.types.Operator):
+    bl_idname = 'material.axismeld_apply_color_options'
     bl_label = 'Apply Color Options'
     allowed = staticmethod(_apply)
 
@@ -234,4 +234,4 @@ class AXISMELD_OT_apply_color_options(_ColorOptions, bpy.types.Operator):
 
 
 COMMAND_POLLS = {'color.attribute_add.options': _create, 'color.set_value.options': _apply}
-classes = (AXISMELD_OT_create_color_set_options, AXISMELD_OT_apply_color_options)
+classes = (MESH_OT_axismeld_create_color_set_options, MATERIAL_OT_axismeld_apply_color_options)

@@ -10,6 +10,7 @@
 
 #include <optional>
 
+#include "BKE_axismeld_snap_keys.hh"
 #include "BKE_report.hh"
 
 #include "DNA_windowmanager_types.h"
@@ -186,6 +187,13 @@ enum class wmIMEOwnerType : int8_t {
 struct WindowRuntime {
   /** Temporary request from the AxisMeld backtick binding. Clear even during modal transforms. */
   bool axismeld_tweak_held = false;
+
+  /** Display only. Identity tokens are compared, never dereferenced. */
+  struct SnapHold {
+    AxisMeldSnapKeys keys{};
+    const void *area = nullptr;
+    const void *view = nullptr;
+  } axismeld_snap_hold;
 
   /** Identity tokens only, never dereference. Cleared before modal handlers on key-up. */
   struct HullLengthHold {

@@ -215,8 +215,8 @@ def _reset(self, context):
     self.confirmed = False
 
 
-class AXISMELD_OT_asset_node(bpy.types.Operator):
-    bl_idname = 'axismeld.asset_node'
+class OBJECT_OT_axismeld_asset_node(bpy.types.Operator):
+    bl_idname = 'object.axismeld_asset_node'
     bl_label = 'Publish Asset Member'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -308,4 +308,4 @@ class AXISMELD_OT_asset_node(bpy.types.Operator):
 
 
 COMMAND_POLLS = {cmd: (lambda context, command=cmd: available(context, command)[0]) for cmd in COMMANDS}
-classes = (AXISMELD_OT_asset_node,)
+classes = (OBJECT_OT_axismeld_asset_node,)

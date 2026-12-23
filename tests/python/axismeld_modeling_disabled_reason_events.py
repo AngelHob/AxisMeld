@@ -222,7 +222,7 @@ def suite():
         return (objects, active.name if active else None, bpy.context.mode)
 
     descriptions = []
-    original_description = ui.AXISMELD_OT_menubar_execute.description
+    original_description = ui.WM_OT_axismeld_menubar_execute.description
 
     @classmethod
     def traced_description(cls, context, properties):
@@ -230,7 +230,7 @@ def suite():
         descriptions.append(text)
         return text
 
-    ui.AXISMELD_OT_menubar_execute.description = traced_description
+    ui.WM_OT_axismeld_menubar_execute.description = traced_description
     host_calls = []
     callbacks = []
     executed = []
@@ -378,7 +378,7 @@ def suite():
     finally:
         for identifier, callback in callbacks:
             getattr(bpy.types, identifier).remove(callback)
-        ui.AXISMELD_OT_menubar_execute.description = original_description
+        ui.WM_OT_axismeld_menubar_execute.description = original_description
         bpy.utils.unregister_class(AXISMELD_OT_disabled_reason_poll_probe)
     evidence['failures'] = failures
     save()

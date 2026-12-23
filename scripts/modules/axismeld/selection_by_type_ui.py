@@ -42,8 +42,8 @@ def _matches(obj, action):
     return False
 
 
-class AXISMELD_OT_select_by_type(bpy.types.Operator):
-    bl_idname = 'axismeld.select_by_type'
+class OBJECT_OT_axismeld_select_by_type(bpy.types.Operator):
+    bl_idname = 'object.axismeld_select_by_type'
     bl_label = 'Select Objects by Type'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -86,4 +86,4 @@ class AXISMELD_OT_select_by_type(bpy.types.Operator):
 
 
 COMMAND_POLLS = {row[0]: _available for row in TYPES.values()}
-classes = (AXISMELD_OT_select_by_type,)
+classes = (OBJECT_OT_axismeld_select_by_type,)

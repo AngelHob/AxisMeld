@@ -35,7 +35,7 @@ def layer(bindings):
 
 def items_for(maps, name, command):
     return [item for map_name, _args, content in maps if map_name == name
-            for item in content['items'] if item[0] == 'axismeld.command' and item[2]
+            for item in content['items'] if item[0] == 'wm.axismeld_command' and item[2]
             and ('command', command) in item[2]['properties']]
 
 
@@ -99,7 +99,7 @@ class ModelingInputTest(unittest.TestCase):
         cursor = ('view3d.cursor3d', {'type': 'RIGHTMOUSE', 'value': 'PRESS', 'shift': True}, None)
         drag = ('transform.translate', {'type': 'RIGHTMOUSE', 'value': 'CLICK_DRAG', 'shift': True},
                 {'properties': [('cursor_transform', True)]})
-        legacy = ('axismeld.command', baseline_bindings()[CREATE], {'properties': [('command', CREATE)]})
+        legacy = ('wm.axismeld_command', baseline_bindings()[CREATE], {'properties': [('command', CREATE)]})
         base = [(name, {}, {'items': [legacy, cursor, drag]}) for name in ('Object Mode', 'Mesh', '3D View')]
         current = generate_keymaps(base, baseline_bindings())
         self.assertEqual(generate_keymaps(current, baseline_bindings()), current)
@@ -238,7 +238,7 @@ class ModelingEntryTest(unittest.TestCase):
             spec.loader.exec_module(self.adapter)
         self.context = NS(area=NS(type='VIEW_3D'), region=NS(type='WINDOW'), mode='EDIT_MESH')
         source = ast.parse((REPO / 'scripts/startup/bl_operators/axismeld.py').read_text(encoding='utf-8'))
-        cls = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == 'AXISMELD_OT_command')
+        cls = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == 'WM_OT_axismeld_command')
         invoke = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == 'invoke')
         from axismeld.commands import VIEW_MODE_KEYS
         from axismeld.modeling_mesh import SMOOTH_KEYS

@@ -19,7 +19,7 @@ class Settings(NamedTuple):
 
 
 def read(context, tool):
-    props = tool.operator_properties('axismeld.quad_draw')
+    props = tool.operator_properties('mesh.axismeld_quad_draw')
     scale = context.preferences.system.ui_scale
     weld = props.weld_tolerance if props.auto_weld and not context.tool_settings.use_proportional_edit else 0
     return Settings(12.0 * scale, props.fill_radius * scale, weld * scale,
@@ -68,7 +68,7 @@ def _reference_settings(context, layout, props):
 
 
 def draw_settings(context, layout, tool):
-    props = tool.operator_properties('axismeld.quad_draw')
+    props = tool.operator_properties('mesh.axismeld_quad_draw')
     compact = context.region.type in {'TOOL_HEADER', 'HEADER'}
     if not compact:
         layout.use_property_split = True
@@ -95,7 +95,7 @@ def draw_settings(context, layout, tool):
         layout.label(text=iface('Ctrl-click to insert a loop. Add Shift to delete.'), translate=False)
         row = layout.row(align=True)
         row.operator_context = 'INVOKE_REGION_WIN'
-        row.operator('axismeld.quad_clear_dots', icon='X')
+        row.operator('mesh.axismeld_quad_clear_dots', icon='X')
         native = row.operator('wm.tool_set_by_id', text=iface('Poly Build'), translate=False, icon='MESH_PLANE')
         native.name = 'builtin.poly_build'
         native.space_type = 'VIEW_3D'

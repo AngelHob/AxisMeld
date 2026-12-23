@@ -33,7 +33,7 @@ def available(context, key):
         if key == 'preferences.panel_editor':
             op = bpy.ops.screen.axismeld_panel_editor
         elif key == 'preferences.marking_menu_editor':
-            op = bpy.ops.axismeld.marking_editor
+            op = bpy.ops.wm.axismeld_marking_editor
         elif key == 'preferences.shelf_editor':
             from bl_ui.space_axismeld_layout import is_maya
             if not is_maya(context):
@@ -53,7 +53,7 @@ def run(context, key):
     if key == 'preferences.panel_editor':
         return bpy.ops.screen.axismeld_panel_editor('INVOKE_DEFAULT')
     if key == 'preferences.marking_menu_editor':
-        return bpy.ops.axismeld.marking_editor('INVOKE_DEFAULT')
+        return bpy.ops.wm.axismeld_marking_editor('INVOKE_DEFAULT')
     if key == 'preferences.shelf_editor':
         return bpy.ops.wm.call_menu('INVOKE_DEFAULT', name='AXISMELD_MT_shelf_items')
     result = bpy.ops.screen.userpref_show('EXEC_DEFAULT', section=COMMANDS[key][1])

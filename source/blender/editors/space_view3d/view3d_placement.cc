@@ -2030,7 +2030,7 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
   }
   const char *mesh_kind = placement_mesh_kind(shape);
   if (mesh_kind) {
-    mesh_op = "AXISMELD_OT_m3_polygon_extra";
+    mesh_op = "MESH_OT_axismeld_m3_polygon_extra";
   }
   else if (shape == AX_SHAPE_DISC) {
     mesh_op = "MESH_OT_primitive_circle_add";
@@ -2039,7 +2039,7 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
     mesh_op = "MESH_OT_primitive_cone_add";
   }
   wmOperatorType *ot = WM_operatortype_find(
-      mesh ? mesh_op : "AXISMELD_OT_nurbs_primitive", true);
+      mesh ? mesh_op : "CURVE_OT_axismeld_nurbs_primitive", true);
   if (!ot || !current() || !WM_operator_poll(C, ot)) {
     view3d_interactive_add_exit(C, op);
     return OPERATOR_CANCELLED;

@@ -167,7 +167,7 @@ def selected():
 def action(verb, token='', name='', *, expected='FINISHED', sample=None):
     source = menubar_runtime.source_token(C)
     start = perf_counter_ns()
-    actual = bpy.ops.axismeld.component_set('EXEC_DEFAULT', False, action=verb, token=token,
+    actual = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', False, action=verb, token=token,
                                            name=name, source=source)
     elapsed = (perf_counter_ns() - start) / 1e6
     assert actual == {expected}, (verb, actual, expected)

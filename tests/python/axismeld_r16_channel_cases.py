@@ -29,10 +29,10 @@ def _hide(api):
                 return dock._channel_view(ctx, token)
 
             def show(mode='HIDE', stamp=None):
-                return bpy.ops.axismeld.channel_filter(token=token, display=stamp or repr(view()), mode=mode)
+                return bpy.ops.ui.axismeld_channel_filter(token=token, display=stamp or repr(view()), mode=mode)
 
             def pick(row):
-                return bpy.ops.axismeld.select_channel('INVOKE_DEFAULT', False, token=token,
+                return bpy.ops.ui.axismeld_select_channel('INVOKE_DEFAULT', False, token=token,
                                                       display=repr(view()), row=row)
 
             initial = view()
@@ -46,7 +46,7 @@ def _hide(api):
             assert show() == {'FINISHED'}
             assert view() == ('HIDE', 5, 0, -1), view()
             assert token not in dock._scrub_targets and pick(1) == {'CANCELLED'}
-            assert bpy.ops.axismeld.channel_action(token=token, display=repr(view()), operation='KEY',
+            assert bpy.ops.ui.axismeld_channel_action(token=token, display=repr(view()), operation='KEY',
                                                   mask=2, targets=dock._channel_targets(ctx)) == {'CANCELLED'}
             dock._channel_clipboard.update({('location', i): float(i) for i in range(3)})
             assert set(dock._paste_values(ctx, view())) == {('location', 0), ('location', 2)}

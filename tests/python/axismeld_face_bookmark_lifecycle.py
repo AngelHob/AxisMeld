@@ -250,7 +250,7 @@ def suite():
         yield from panel.settle()
         with context():
             before = panel.state()
-            assert bpy.ops.axismeld.isolation_recall('EXEC_DEFAULT', kind=isolation.KIND,
+            assert bpy.ops.view3d.axismeld_isolation_recall('EXEC_DEFAULT', kind=isolation.KIND,
                                                      token=token) == {'FINISHED'}
         yield from panel.settle(14)
         assert record(case + '-on', masked=True) == before
@@ -288,7 +288,7 @@ def suite():
             state = record(case + '-changed', flipped=case == 'winding', hidden=case == 'hide')
             if case == 'hide':
                 with context():
-                    assert bpy.ops.axismeld.isolation_recall('EXEC_DEFAULT', kind=isolation.KIND,
+                    assert bpy.ops.view3d.axismeld_isolation_recall('EXEC_DEFAULT', kind=isolation.KIND,
                                                              token=token) == {'CANCELLED'}
                     assert panel.state() == state and raw() == directory
                 yield from panel.settle()

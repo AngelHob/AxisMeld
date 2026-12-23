@@ -80,8 +80,8 @@ class _Action:
         return result
 
 
-class AXISMELD_OT_uv_view(_Action, Operator):
-    bl_idname = 'axismeld.uv_view'
+class UV_OT_axismeld_uv_view(_Action, Operator):
+    bl_idname = 'uv.axismeld_uv_view'
     bl_label = 'UV Editor View'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -95,8 +95,8 @@ class AXISMELD_OT_uv_view(_Action, Operator):
         return in_editor(context)
 
 
-class AXISMELD_OT_uv_command(_Action, Operator):
-    bl_idname = 'axismeld.uv_command'
+class UV_OT_axismeld_uv_command(_Action, Operator):
+    bl_idname = 'uv.axismeld_uv_command'
     bl_label = 'UV Toolkit'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'REGISTER', 'UNDO'}

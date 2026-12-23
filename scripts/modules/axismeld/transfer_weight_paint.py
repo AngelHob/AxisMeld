@@ -129,8 +129,8 @@ def _snapshot(context, options):
             paint._group_id(obj.vertex_groups.active), options)
 
 
-class AXISMELD_OT_paint_transfer_attributes(bpy.types.Operator):
-    bl_idname = 'axismeld.paint_transfer_attributes'
+class OBJECT_OT_axismeld_paint_transfer_attributes(bpy.types.Operator):
+    bl_idname = 'object.axismeld_paint_transfer_attributes'
     bl_label = 'Paint Data Transfer Weights (Color Attributes)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -187,4 +187,4 @@ COMMAND_POLLS = {
     KEY: allowed,
     KEY + '.options': lambda context: allowed(context, True),
 }
-classes = (AXISMELD_OT_paint_transfer_attributes,)
+classes = (OBJECT_OT_axismeld_paint_transfer_attributes,)

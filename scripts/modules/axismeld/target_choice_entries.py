@@ -12,7 +12,7 @@ OPTIONS = {
     WIRE: ('deform.curve_target', 'maya.modeling.deform.wire_10bc1ffd33_1.add', 'AddWire'),
 }
 SPECS = tuple(
-    op(key, title, 'Deform', 'axismeld.target_choice_options', requires='mesh', section=(section,),
+    op(key, title, 'Deform', 'object.axismeld_target_choice_options', requires='mesh', section=(section,),
        kwargs={'command': key}, invoke=True, replayable=False, maya=(OPTIONS[key][2] + 'Options',),
        difference=hint, source='scripts/modules/axismeld/target_choice_options.py')
     for key, title, section, hint in (

@@ -45,7 +45,7 @@ def _panel_entry(*, active):
     entry, = calls
     assert row.enabled == active and entry.text == 'NURBS Proto'
     if active:
-        assert entry.identifier == 'axismeld.dock_page' and entry.page == entry.text
+        assert entry.identifier == 'screen.axismeld_dock_page' and entry.page == entry.text
         assert entry.token and entry.token == menubar_runtime.source_token(C)
     else:
         assert entry.kind == 'disabled' and entry.reason
@@ -83,7 +83,7 @@ def _suite(enable):
         assert bpy.utils.keyconfig_set(bpy.utils.preset_find(preset, 'keyconfig'))
         yield from _wait(10)
     if not C.workspace.get('axismeld_maya_layout'):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         yield from _wait(24)
     assert bar.enabled(C) and dock.is_maya(C)
     assert not dock.nurbs_available()
@@ -96,7 +96,7 @@ def _suite(enable):
     mod = enable() if enable else 'axismeld_nurbs'
     if not enable:
         assert mod not in sys.modules
-    assert bpy.ops.axismeld.cad_mode(enable=True, source=cad._source(C)) == {'FINISHED'}
+    assert bpy.ops.curve.axismeld_cad_mode(enable=True, source=cad._source(C)) == {'FINISHED'}
     assert cad.active(C)
     yield from _wait(18)
     pkg = tests['_package'](bpy, mod)
@@ -113,12 +113,12 @@ def _suite(enable):
         yield from _wait()
         _grab(label)
         yield from _tap('ESC')
-    assert bpy.ops.axismeld.dock_page(page=page, token=token) == {'FINISHED'}
+    assert bpy.ops.screen.axismeld_dock_page(page=page, token=token) == {'FINISHED'}
     yield from _wait(20)
     assert dock._current(C.area) == page, dock._current(C.area)
     _grab('surfaces')
     assert cad.active(C)
-    assert bpy.ops.axismeld.cad_mode(enable=False, source=cad._source(C)) == {'FINISHED'}
+    assert bpy.ops.curve.axismeld_cad_mode(enable=False, source=cad._source(C)) == {'FINISHED'}
     assert not cad.active(C)
     _panel_entry(active=False)
 
@@ -163,7 +163,7 @@ def _suite(enable):
         assert not dock.nurbs_available()
         _panel_entry(active=False)
         assert not hasattr(bpy.types, 'VIEW3D_MT_nproto_tools')
-        assert bpy.ops.axismeld.dock_page(page=page, token=token) == {'CANCELLED'}
+        assert bpy.ops.screen.axismeld_dock_page(page=page, token=token) == {'CANCELLED'}
     else:
         assert dock.nurbs_available() and not cad.active(C)
         assert tuple(a.module for a in C.preferences.addons) == addons

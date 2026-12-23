@@ -139,10 +139,10 @@ def exchange(path, mode, *, trusted=True, selected=False, reject=False):
     importing = mode == 'READ'
     maya = path.suffix != '.max'
     if importing:
-        op = bpy.ops.axismeld.import_maya if maya else bpy.ops.axismeld.import_max
+        op = bpy.ops.import_scene.axismeld_import_maya if maya else bpy.ops.import_scene.axismeld_import_max
         options = dict(transfer='NATIVE', trusted=trusted)
     else:
-        op = bpy.ops.axismeld.export_maya if maya else bpy.ops.axismeld.export_max
+        op = bpy.ops.export_scene.axismeld_export_maya if maya else bpy.ops.export_scene.axismeld_export_max
         options = dict(transfer=mode, use_selection=selected)
         if mode == 'PATCH':
             options['trusted'] = trusted

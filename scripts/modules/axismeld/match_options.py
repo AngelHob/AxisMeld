@@ -137,8 +137,8 @@ def _apply(context, operator, same_euler):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_match_options(bpy.types.Operator):
-    bl_idname = 'axismeld.match_options'
+class TRANSFORM_OT_axismeld_match_options(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_match_options'
     bl_label = 'Match Transform Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -193,4 +193,4 @@ class AXISMELD_OT_match_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'transform.match_' + key.lower() + '.options': allowed for key in _ACTIONS}
-classes = (AXISMELD_OT_match_options,)
+classes = (TRANSFORM_OT_axismeld_match_options,)

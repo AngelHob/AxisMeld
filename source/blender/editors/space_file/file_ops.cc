@@ -1586,7 +1586,7 @@ static bool file_operator_poll(bContext *C)
 static void file_detach_selector(SpaceFile *sfile)
 {
   sfile->runtime->axismeld_session_folder = STREQ(sfile->op->type->idname,
-                                                  "AXISMELD_OT_set_project_folder");
+                                                  "WM_OT_axismeld_set_project_folder");
   sfile->op = nullptr;
 }
 

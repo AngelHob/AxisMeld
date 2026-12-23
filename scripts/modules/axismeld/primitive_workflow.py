@@ -33,7 +33,7 @@ def placement_args(shape):
             return None
         if shape in {'SOCCER_BALL', 'PLATONIC', 'PIPE', 'HELIX'}:
             try:
-                extra = bpy.ops.axismeld.m3_polygon_extra.get_rna_type().properties
+                extra = bpy.ops.mesh.axismeld_m3_polygon_extra.get_rna_type().properties
             except (AttributeError, KeyError, RuntimeError):
                 return None
             if not all(key in extra for key in ('use_placement', 'placement_location', 'placement_rotation')):
@@ -175,8 +175,8 @@ def start(context, command):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_primitive_workflow(Operator):
-    bl_idname = 'axismeld.primitive_workflow'
+class MESH_OT_axismeld_primitive_workflow(Operator):
+    bl_idname = 'mesh.axismeld_primitive_workflow'
     bl_label = 'Polygon Creation Workflow'
     bl_options = {'INTERNAL'}
 
@@ -203,4 +203,4 @@ class AXISMELD_OT_primitive_workflow(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_primitive_workflow,)
+classes = (MESH_OT_axismeld_primitive_workflow,)

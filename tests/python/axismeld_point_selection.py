@@ -331,7 +331,7 @@ def window():
             return indices
 
         with patch.object(groups, '_point_selection', observed):
-            result = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='CREATE', name=label,
+            result = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action='CREATE', name=label,
                                                     source=menu.source_token(C))
         assert result == {'FINISHED'} and hits, (result, hits)
         print('M145_SELECTION', label, hits, flush=True)

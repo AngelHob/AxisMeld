@@ -209,7 +209,7 @@ def native_interface(w):
     yield from settle(12)
     prefs, area = next((win, a) for win in C.window_manager.windows for a in win.screen.areas if a.type == 'PREFERENCES')
     with C.temp_override(window=prefs, area=area):
-        assert bpy.ops.axismeld.interface_mode(native=True) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_interface_mode(native=True) == {'FINISHED'}
     yield from settle(12)
     with C.temp_override(window=prefs, area=area):
         assert bpy.ops.wm.window_close() == {'FINISHED'}
@@ -240,7 +240,7 @@ def suite():
     area, _, main = sidebar(w)
     with C.temp_override(window=w, area=area, region=main):
         source = menubar_runtime.source_token(C)
-        assert bpy.ops.axismeld.set_editor('EXEC_DEFAULT', source=source, action='OPEN') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_set_editor('EXEC_DEFAULT', source=source, action='OPEN') == {'FINISHED'}
     yield from settle(16)
     assert read(w)['page'] == 'Sets' and read(w)['visible']
     yield from select_page(w, 'Sets')

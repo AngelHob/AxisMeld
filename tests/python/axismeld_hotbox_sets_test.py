@@ -27,9 +27,9 @@ class Tests(unittest.TestCase):
                           scene=NS(is_editable=True, library=None, override_library=None),
                           window_manager=NS(keyconfigs=NS(active=NS(name=PRESET_NAME))))
         self.ops = Mock()
-        for op in (self.ops.axismeld.quick_set, self.ops.axismeld.component_set):
+        for op in (self.ops.object.axismeld_quick_set, self.ops.mesh.axismeld_component_set):
             op.return_value = {'RUNNING_MODAL'}
-        self.ops.axismeld.set_editor.return_value = {'FINISHED'}
+        self.ops.object.axismeld_set_editor.return_value = {'FINISHED'}
         self.ops.wm.call_menu.return_value = {'INTERFACE'}
         self.ops.pose.selection_set_add_and_assign.return_value = {'FINISHED'}
         bar = NS(_engine_title=lambda context: 'Renderer',
@@ -120,13 +120,13 @@ class Tests(unittest.TestCase):
     def test_dispatch_uses_registered_menus(self):
         for mode in ('OBJECT', 'EDIT_MESH'):
             self.context.mode = mode
-            create = self.ops.axismeld.quick_set if mode == 'OBJECT' else self.ops.axismeld.component_set
+            create = self.ops.object.axismeld_quick_set if mode == 'OBJECT' else self.ops.mesh.axismeld_component_set
             self.assertEqual(runtime.dispatch(self.context, sets.CREATE), {'RUNNING_MODAL'})
             create.assert_called_once_with('INVOKE_DEFAULT', action='CREATE', source='source-handle')
             self.assertEqual(runtime.dispatch(self.context, sets.SELECT), {'INTERFACE'})
             self.ops.wm.call_menu.assert_called_with('INVOKE_DEFAULT', name='AXISMELD_MT_native')
             self.assertEqual(runtime.dispatch(self.context, sets.EDITOR), {'FINISHED'})
-            self.ops.axismeld.set_editor.assert_called_with('INVOKE_DEFAULT', source='source-handle')
+            self.ops.object.axismeld_set_editor.assert_called_with('INVOKE_DEFAULT', source='source-handle')
         self.context.mode = 'POSE'
         owner = dict(is_editable=True, library=None, override_library=None)
         self.context.object = NS(type='ARMATURE', mode='POSE', data=NS(users=1, **owner),
@@ -137,12 +137,12 @@ class Tests(unittest.TestCase):
         self.assertEqual(runtime.dispatch(self.context, sets.SELECT), {'INTERFACE'})
         self.ops.wm.call_menu.assert_called_with('INVOKE_DEFAULT', name='POSE_MT_selection_sets_select')
         self.assertEqual(runtime.dispatch(self.context, sets.EDITOR), {'FINISHED'})
-        self.ops.axismeld.set_editor.assert_called_with('INVOKE_DEFAULT', source='source-handle')
+        self.ops.object.axismeld_set_editor.assert_called_with('INVOKE_DEFAULT', source='source-handle')
         self.context.objects_in_mode = (object(), object())
-        self.ops.axismeld.pose_set.return_value = {'FINISHED'}
+        self.ops.pose.axismeld_pose_set.return_value = {'FINISHED'}
         with patch.object(sets.pose_sets, 'signature', return_value='active-rig'):
             self.assertEqual(runtime.dispatch(self.context, sets.CREATE), {'FINISHED'})
-        self.ops.axismeld.pose_set.assert_called_once_with(
+        self.ops.pose.axismeld_pose_set.assert_called_once_with(
             'EXEC_DEFAULT', True, action='CREATE', source='source-handle', owners='active-rig')
         self.assertEqual(runtime.dispatch(self.context, sets.SELECT), {'INTERFACE'})
         self.ops.wm.call_menu.assert_called_with('INVOKE_DEFAULT', name='AXISMELD_MT_native')

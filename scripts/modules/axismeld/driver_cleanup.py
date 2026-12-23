@@ -193,8 +193,8 @@ def _scope_changed(self, context):
     self.page = 1
 
 
-class AXISMELD_OT_driver_cleanup(bpy.types.Operator):
-    bl_idname = 'axismeld.driver_cleanup'
+class ANIM_OT_axismeld_driver_cleanup(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_driver_cleanup'
     bl_label = 'Review Object Scripted Drivers'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -292,8 +292,8 @@ class AXISMELD_OT_driver_cleanup(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.driver_cleanup('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.anim.axismeld_driver_cleanup('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {cmd: (lambda context, command=cmd: available(context, command)[0]) for cmd in COMMANDS}
-classes = (AXISMELD_OT_driver_cleanup,)
+classes = (ANIM_OT_axismeld_driver_cleanup,)

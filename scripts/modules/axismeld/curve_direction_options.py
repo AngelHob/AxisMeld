@@ -87,8 +87,8 @@ def _reverse(splines, surface):
         splines.active = active
 
 
-class AXISMELD_OT_curve_direction_options(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_direction_options'
+class CURVE_OT_axismeld_curve_direction_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_direction_options'
     bl_label = 'Curve and Surface Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -231,4 +231,4 @@ class AXISMELD_OT_curve_direction_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key + '.options': lambda c, action=key: _eligible(c, action) for key in _TITLES}
-classes = (AXISMELD_OT_curve_direction_options,)
+classes = (CURVE_OT_axismeld_curve_direction_options,)

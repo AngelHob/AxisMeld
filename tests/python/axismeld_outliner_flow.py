@@ -87,7 +87,7 @@ def common_delete_key(window):
         yield from range(3)
 
     seen = []
-    operator = membership.AXISMELD_OT_review_layers
+    operator = membership.OUTLINER_OT_axismeld_review_layers
     original = operator.draw
 
     def draw(self, context):
@@ -163,7 +163,7 @@ def common_rows(window):
         item = layer.layer_collection.children[extra.name]
         origin = _button_origin(C, item)
         token = bar._identity(item)
-        color = bpy.ops.axismeld.layer_color
+        color = bpy.ops.outliner.axismeld_layer_color
         assert color(token=token, origin=origin, tag='COLOR_04') == {'FINISHED'}
         assert extra.color_tag == 'COLOR_04'
         assert color(token=token, origin=origin, tag='COLOR_04') == {'CANCELLED'}
@@ -176,7 +176,7 @@ def common_rows(window):
         cube.select_set(False)
         layer.objects.active = light
         for extend in (True, False):
-            result = bpy.ops.axismeld.layer_members(
+            result = bpy.ops.outliner.axismeld_layer_members(
                 'INVOKE_DEFAULT', token=str(extra.session_uid), row_request=bar._request(C, item),
                 extend_selection=extend)
             assert result == {'FINISHED'} and cube.select_get() and light.select_get() == extend
@@ -237,7 +237,7 @@ def common_delete(window, area, region):
             token = '' if populated else state.row
             kwargs = dict(action='DELETE', token=token, request=bar._request(C, item) if token else '',
                           source=membership._source(C, 'DELETE', token))
-            review = bpy.ops.axismeld.review_layers
+            review = bpy.ops.outliner.axismeld_review_layers
             assert review('INVOKE_DEFAULT', **kwargs) == {'RUNNING_MODAL'}
         yield from range(3)
         if populated:
@@ -377,19 +377,19 @@ def local_visibility(window, props, region, order, second, send):
             light.select_set(True)
             window.view_layer.objects.active = light
             with C.temp_override(window=window, area=props, region=region):
-                result = bpy.ops.axismeld.layer_members(
+                result = bpy.ops.outliner.axismeld_layer_members(
                     'INVOKE_DEFAULT', token=str(target.collection.session_uid), row_request=bar._request(C, target))
                 assert result == {'CANCELLED'} and not cube.select_get() and light.select_get()
                 assert window.view_layer.objects.active == light
     with C.temp_override(window=window, area=props, region=region):
         action = dict(action='LOCAL_EYE', token=bar._identity(target))
         stamp = repr(bar._source(C))
-        assert bpy.ops.axismeld.layer_row(source='stale', **action) == {'CANCELLED'}
+        assert bpy.ops.outliner.axismeld_layer_row(source='stale', **action) == {'CANCELLED'}
     with source(right):
         right.spaces.active.use_local_collections = False
     yield from range(4)
     with C.temp_override(window=window, area=props, region=region):
-        assert bpy.ops.axismeld.layer_row(source=stamp, **action) == {'CANCELLED'}
+        assert bpy.ops.outliner.axismeld_layer_row(source=stamp, **action) == {'CANCELLED'}
     assert visibility(left) == visibility(right) == baseline
     for hidden in (True, False):
         yield from send(eye, second)

@@ -53,7 +53,7 @@ def available(context, key):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.camera_markers('INVOKE_DEFAULT', True)
+    return bpy.ops.anim.axismeld_camera_markers('INVOKE_DEFAULT', True)
 
 
 def _capture(context):
@@ -91,8 +91,8 @@ def _action_changed(self, context):
 
 
 
-class AXISMELD_OT_camera_markers(bpy.types.Operator):
-    bl_idname = 'axismeld.camera_markers'
+class ANIM_OT_axismeld_camera_markers(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_camera_markers'
     bl_label = 'Camera Markers (Frame Switching)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -215,4 +215,4 @@ class AXISMELD_OT_camera_markers(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_PG_camera_marker, AXISMELD_UL_camera_markers, AXISMELD_OT_camera_markers)
+classes = (AXISMELD_PG_camera_marker, AXISMELD_UL_camera_markers, ANIM_OT_axismeld_camera_markers)

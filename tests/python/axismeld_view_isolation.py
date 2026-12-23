@@ -95,7 +95,7 @@ def toggle():
 
 
 def create(name):
-    assert bpy.ops.axismeld.isolation_bookmark(action='CREATE', name=name) == {'FINISHED'}
+    assert bpy.ops.view3d.axismeld_isolation_bookmark(action='CREATE', name=name) == {'FINISHED'}
     rows = iso.bookmarks(C.scene)
     assert rows[-1][1] == name
     return rows[-1][0]
@@ -106,7 +106,7 @@ def recall(token=''):
     active = C.view_layer.objects.active
     scene = getattr(C.scene, iso.BOOKMARKS)
     tags = {o.session_uid: getattr(o, iso.TAGS) for o in C.view_layer.objects}
-    assert bpy.ops.axismeld.isolation_recall(token=token) == {'FINISHED'}
+    assert bpy.ops.view3d.axismeld_isolation_recall(token=token) == {'FINISHED'}
     C.view_layer.update()
     assert active == C.view_layer.objects.active
     assert selected == {o.session_uid for o in C.view_layer.objects if o.select_get()}
@@ -126,7 +126,7 @@ def popup(window, area, shot, token='', *, hotbox=False, confirm=False):
             result = hotbox_runtime.dispatch(C, command)
             assert result == {'RUNNING_MODAL'}, result
         elif token:
-            assert bpy.ops.axismeld.isolation_bookmark('INVOKE_DEFAULT', token=token) == {'RUNNING_MODAL'}
+            assert bpy.ops.view3d.axismeld_isolation_bookmark('INVOKE_DEFAULT', token=token) == {'RUNNING_MODAL'}
         else:
             result = bpy.ops.wm.call_menu(name='VIEW3D_MT_axismeld_isolation_bookmarks')
             assert result in ({'FINISHED'}, {'INTERFACE'})
@@ -166,7 +166,7 @@ def suite():
             check_members(cube)
             recall(rows[1][0])
             check_members(light)
-            assert bpy.ops.axismeld.isolation_recall(token=rows[3][0]) == {'CANCELLED'}
+            assert bpy.ops.view3d.axismeld_isolation_recall(token=rows[3][0]) == {'CANCELLED'}
             check_members(light)
             recall(rows[2][0])
             check_members()
@@ -175,7 +175,7 @@ def suite():
             toggle()
             token = rows[0][0]
             assert bpy.ops.ed.undo_push(message='Isolation fixture') == {'FINISHED'}
-            assert bpy.ops.axismeld.isolation_bookmark('EXEC_DEFAULT', True, action='DELETE',
+            assert bpy.ops.view3d.axismeld_isolation_bookmark('EXEC_DEFAULT', True, action='DELETE',
                                                         token=token) == {'FINISHED'}
             assert token not in getattr(cube, iso.TAGS) and iso.bookmarks(C.scene) == rows[1:]
             assert bpy.ops.ed.undo() == {'FINISHED'}
@@ -211,7 +211,7 @@ def suite():
             toggle()
             check_members(cube, remote)
             for action in ('CREATE', 'UPDATE'):
-                result = bpy.ops.axismeld.isolation_bookmark(action=action, name='Rejected',
+                result = bpy.ops.view3d.axismeld_isolation_bookmark(action=action, name='Rejected',
                                                              token=token if action == 'UPDATE' else '')
                 assert result == {'CANCELLED'}
                 check_members(cube, remote)
@@ -245,18 +245,18 @@ def suite():
         # Bookmark the local view while an object outside it is selected in the Outliner.
         select(light)
         body = create('Body')
-        assert bpy.ops.axismeld.isolation_bookmark(action='RENAME', token=body, name='外壳组') == {'FINISHED'}
-        assert bpy.ops.axismeld.isolation_bookmark(action='CREATE', name=' 外壳组 ') == {'CANCELLED'}
-        assert bpy.ops.axismeld.isolate_members(action='ADD') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolation_bookmark(action='RENAME', token=body, name='外壳组') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolation_bookmark(action='CREATE', name=' 外壳组 ') == {'CANCELLED'}
+        assert bpy.ops.view3d.axismeld_isolate_members(action='ADD') == {'FINISHED'}
         check_members(cube, light)
-        assert bpy.ops.axismeld.isolate_members(action='LOAD') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolate_members(action='LOAD') == {'FINISHED'}
         check_members(light)
-        assert bpy.ops.axismeld.isolate_members(action='REMOVE') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolate_members(action='REMOVE') == {'FINISHED'}
         check_members()
         recall()
         check_members(light)
         select()
-        assert not bpy.ops.axismeld.isolate_members.poll()
+        assert not bpy.ops.view3d.axismeld_isolate_members.poll()
         recall(body)
         check_members(cube)
         recall(body)
@@ -264,7 +264,7 @@ def suite():
         check_members(light)
         assert camera == C.space_data.region_3d.view_matrix
     with override(window, right):
-        assert not bpy.ops.axismeld.isolation_recall.poll()
+        assert not bpy.ops.view3d.axismeld_isolation_recall.poll()
         select(light)
         toggle()
         check_members(light)
@@ -275,21 +275,21 @@ def suite():
         check_members(light)
     with override(window, left):
         check_members(light)
-        assert bpy.ops.axismeld.isolate_members(action='REMOVE') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolate_members(action='REMOVE') == {'FINISHED'}
         check_members()
         empty = create('空组')
         recall(body)
         check_members(cube)
         temporary = create('Update')
         recall(lighting)
-        assert bpy.ops.axismeld.isolation_bookmark(action='UPDATE', token=temporary) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolation_bookmark(action='UPDATE', token=temporary) == {'FINISHED'}
         updated = iso.bookmarks(C.scene)[-1][0]
         assert updated != temporary
         recall(empty)
         check_members()
         recall(updated)
         check_members(light)
-        assert bpy.ops.axismeld.isolation_bookmark(action='DELETE', token=updated) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolation_bookmark(action='DELETE', token=updated) == {'FINISHED'}
         assert updated not in getattr(light, iso.TAGS)
         assert temporary not in getattr(cube, iso.TAGS)
         recall(body)
@@ -299,7 +299,7 @@ def suite():
         assert source != 'INVALID'
     with override(window, right):
         check_members(light)
-        assert bpy.ops.axismeld.isolation_recall(token=body, source=source) == {'CANCELLED'}
+        assert bpy.ops.view3d.axismeld_isolation_recall(token=body, source=source) == {'CANCELLED'}
         check_members(light)
         toggle()
     print('ISOLATION_PANEL_PIN_PASS', flush=True)
@@ -318,7 +318,7 @@ def suite():
     yield from popup(window, left, 'concurrent-edit', pinned, confirm=True)
     with override(window, left):
         assert iso.bookmarks(C.scene) == [*rows[:-1], (pinned, 'Newer edit', 1)]
-        assert bpy.ops.axismeld.isolation_bookmark(action='DELETE', token=pinned) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolation_bookmark(action='DELETE', token=pinned) == {'FINISHED'}
         assert before == getattr(C.scene, iso.BOOKMARKS)
         check_members(cube)
         print('ISOLATION_DIALOG_PIN_PASS', flush=True)
@@ -334,17 +334,17 @@ def suite():
         select(cube)
         assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
         assert not adapter.available(C, 'display.isolation_bookmark')[0]
-        assert not bpy.ops.axismeld.isolation_recall.poll()
-        assert not bpy.ops.axismeld.isolation_bookmark.poll()
-        assert not bpy.ops.axismeld.isolate_members.poll()
+        assert not bpy.ops.view3d.axismeld_isolation_recall.poll()
+        assert not bpy.ops.view3d.axismeld_isolation_bookmark.poll()
+        assert not bpy.ops.view3d.axismeld_isolate_members.poll()
         toggle()
         toggle()
         check_members(cube)
         assert C.mode == 'EDIT_MESH'
         assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
         toggle()
-        assert not bpy.ops.axismeld.isolation_recall.poll()
-        assert bpy.ops.axismeld.isolation_bookmark(action='CREATE', name='Off') == {'CANCELLED'}
+        assert not bpy.ops.view3d.axismeld_isolation_recall.poll()
+        assert bpy.ops.view3d.axismeld_isolation_bookmark(action='CREATE', name='Off') == {'CANCELLED'}
         assert all((obj.hide_get(), obj.hide_render, obj.hide_viewport, obj.users) == (eye, render, view, users)
                    for obj, eye, render, view, users in hidden)
         cube.name = '外壳'

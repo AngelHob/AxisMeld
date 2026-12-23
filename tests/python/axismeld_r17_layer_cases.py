@@ -18,13 +18,13 @@ def _current(api):
     obj = None
 
     def activate(target, source=''):
-        return bpy.ops.axismeld.layer_row(action='CURRENT', token=bar._identity(target),
+        return bpy.ops.outliner.axismeld_layer_row(action='CURRENT', token=bar._identity(target),
                                           source=source or bar._current_source(ctx, target))
 
     def make(name):
         before = set(scene.collection.children)
         with api['view']():
-            assert bpy.ops.axismeld.layer_create('INVOKE_DEFAULT', True) == {'RUNNING_MODAL'}
+            assert bpy.ops.outliner.axismeld_layer_create('INVOKE_DEFAULT', True) == {'RUNNING_MODAL'}
         yield from wait(5)
         api['grab']('current-' + name)
         yield from api['tap']('RET', count=8)
@@ -37,7 +37,7 @@ def _current(api):
         assert not state.make_current
         focused = state.row
         token = repr(bar._source(ctx))
-        row = bpy.ops.axismeld.layer_row
+        row = bpy.ops.outliner.axismeld_layer_row
     try:
         first = yield from make('unchanged')
         with api['view']():

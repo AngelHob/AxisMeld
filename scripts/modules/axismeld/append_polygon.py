@@ -48,7 +48,7 @@ def _redo_key(context, event):
             if native:
                 owner = km.name == 'Screen' and item.idname == 'ed.redo'
             else:
-                owner = (km.name in command_targets('edit.redo') and item.idname == 'axismeld.command' and
+                owner = (km.name in command_targets('edit.redo') and item.idname == 'wm.axismeld_command' and
                          getattr(item.properties, 'command', '') == 'edit.redo')
             if not owner or chord in found:
                 return False
@@ -57,7 +57,7 @@ def _redo_key(context, event):
 
 
 def draw_settings(context, layout, tool):
-    props = tool.operator_properties('axismeld.append_polygon')
+    props = tool.operator_properties('mesh.axismeld_append_polygon')
     compact = context.region.type in {'TOOL_HEADER', 'HEADER'}
     if not compact:
         layout.use_property_split = True
@@ -89,8 +89,8 @@ def draw_settings(context, layout, tool):
         native.space_type = 'VIEW_3D'
 
 
-class AXISMELD_OT_append_hover(bpy.types.Operator):
-    bl_idname = 'axismeld.append_hover'
+class MESH_OT_axismeld_append_hover(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_append_hover'
     bl_label = 'Open Edge Preview'
     bl_options = {'INTERNAL'}
 
@@ -102,8 +102,8 @@ class AXISMELD_OT_append_hover(bpy.types.Operator):
         return {'PASS_THROUGH'}
 
 
-class AXISMELD_OT_append_polygon(bpy.types.Operator):
-    bl_idname = 'axismeld.append_polygon'
+class MESH_OT_axismeld_append_polygon(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_append_polygon'
     bl_label = 'Append to Polygon'
     bl_description = 'Click an open edge, add corners or boundary edges, then press Enter to append a face'
     bl_options = {'UNDO', 'BLOCKING'}
@@ -219,7 +219,7 @@ class AXISMELD_OT_append_polygon(bpy.types.Operator):
                 self.axismeld_menu_planar = self._stroke.can_planar
 
 
-classes = (AXISMELD_OT_append_hover, AXISMELD_OT_append_polygon)
+classes = (MESH_OT_axismeld_append_hover, MESH_OT_axismeld_append_polygon)
 
 
 def register():

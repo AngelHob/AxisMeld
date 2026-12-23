@@ -98,8 +98,8 @@ def _source(context):
     return token, counts, hidden
 
 
-class AXISMELD_OT_attribute_filter(bpy.types.Operator):
-    bl_idname = 'axismeld.attribute_filter'
+class UI_OT_axismeld_attribute_filter(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_attribute_filter'
     bl_label = 'Filter Attribute Tabs by Node Type'
     bl_options = {'INTERNAL'}
 
@@ -150,7 +150,7 @@ class AXISMELD_MT_attribute_filter(bpy.types.Menu):
         def entry(action, text, icon, enabled=True):
             row = layout.row()
             row.enabled = enabled
-            op = row.operator('axismeld.attribute_filter', text=text, icon=icon, translate=False)
+            op = row.operator('ui.axismeld_attribute_filter', text=text, icon=icon, translate=False)
             op.token, op.action = token, action
 
         entry('INVERT', _t(context, 'Invert Types on This Object', '反转此物体的类型筛选'),
@@ -178,4 +178,4 @@ def draw(layout, context):
                 text=_t(context, 'Exclude by Node Type', '按节点类型排除'))
 
 
-classes = (AXISMELD_OT_attribute_filter, AXISMELD_MT_attribute_filter)
+classes = (UI_OT_axismeld_attribute_filter, AXISMELD_MT_attribute_filter)

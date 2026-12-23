@@ -100,7 +100,7 @@ def header_hover(win, area, observed, language, role):
         if role == 'extrude':
             layout._mode_button(row, item, current, stamp)
         else:
-            op = row.operator('axismeld.shelf_action', text='', icon='TIME')
+            op = row.operator('wm.axismeld_shelf_action', text='', icon='TIME')
             op.recent = TOOL
             op.axismeld_toolbox_button = True
 
@@ -232,7 +232,7 @@ def suite():
     yield from wait(10)
     if not win.workspace.get('axismeld_maya_layout'):
         with ctx.temp_override(window=win):
-            assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+            assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(20)
     area, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)
     with ctx.temp_override(window=win, area=area, region=area.axismeld_active_view_region):
@@ -240,7 +240,7 @@ def suite():
         assert bpy.ops.wm.tool_set_by_id(name=TOOL) == {'FINISHED'}
     yield from wait(12)
     assert ctx.mode == 'EDIT_MESH' and layout.is_maya(ctx)
-    operator = layout.AXISMELD_OT_shelf_action
+    operator = layout.WM_OT_axismeld_shelf_action
     descriptor = vars(operator)['description']
     describe = operator.description
     observed = []
@@ -251,7 +251,7 @@ def suite():
         observed.append(((properties.toolbox_id, properties.recent, properties.axismeld_shelf_index), text))
         return text
 
-    grid = snap.AXISMELD_OT_status_snap
+    grid = snap.VIEW3D_OT_axismeld_status_snap
     grid_descriptor = vars(grid)['description']
     grid_describe = grid.description
 
@@ -278,7 +278,7 @@ def suite():
             yield from hover(win, observed, 'shelf', (56, win.height - 96), language)
             for role in ('extrude', 'recent'):
                 yield from header_hover(win, area, observed, language, role)
-        assert operator.bl_label == '' and bpy.ops.axismeld.shelf_action.get_rna_type().name != 'Maya Shelf'
+        assert operator.bl_label == '' and bpy.ops.wm.axismeld_shelf_action.get_rna_type().name != 'Maya Shelf'
     finally:
         grid.description = grid_descriptor
         operator.description = descriptor

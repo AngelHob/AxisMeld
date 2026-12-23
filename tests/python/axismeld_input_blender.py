@@ -49,22 +49,22 @@ class InstalledInputTest(unittest.TestCase):
         self.override.__exit__(None, None, None)
 
     def test_component_transitions_and_tools(self):
-        self.assertTrue(bpy.ops.axismeld.command.poll())
+        self.assertTrue(bpy.ops.wm.axismeld_command.poll())
         for command, mode in [('selection.vertex_mode', (True, False, False)),
                               ('selection.edge_mode', (False, True, False)),
                               ('selection.face_mode', (False, False, True))]:
-            self.assertEqual(bpy.ops.axismeld.command(command=command), {'FINISHED'})
+            self.assertEqual(bpy.ops.wm.axismeld_command(command=command), {'FINISHED'})
             self.assertEqual(bpy.context.mode, 'EDIT_MESH')
             self.assertEqual(tuple(bpy.context.tool_settings.mesh_select_mode), mode)
-        bpy.ops.axismeld.command(command='selection.toggle_component')
+        bpy.ops.wm.axismeld_command(command='selection.toggle_component')
         self.assertEqual(bpy.context.mode, 'OBJECT')
-        bpy.ops.axismeld.command(command='selection.toggle_component')
+        bpy.ops.wm.axismeld_command(command='selection.toggle_component')
         self.assertEqual(tuple(bpy.context.tool_settings.mesh_select_mode), (False, False, True))
         for mode in ('EDIT', 'OBJECT'):
             bpy.ops.object.mode_set(mode=mode)
             for command, tool in adapter.TOOLS.items():
                 for repeat in range(2):
-                    self.assertEqual(bpy.ops.axismeld.command(command=command), {'FINISHED'})
+                    self.assertEqual(bpy.ops.wm.axismeld_command(command=command), {'FINISHED'})
                     self.assertEqual(bpy.context.workspace.tools.from_space_view3d_mode(bpy.context.mode).idname, tool)
 
     def test_real_generator_preserves_unrelated_maps(self):
@@ -86,7 +86,7 @@ class InstalledInputTest(unittest.TestCase):
         self.assertEqual(sum(entry[0] == 'AxisMeld Hotbox' for entry in result), 1)
         hotbox = generated_by_name['AxisMeld Hotbox']
         self.assertEqual(hotbox[1], {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'})
-        self.assertEqual(hotbox[2]['items'][0][0], 'axismeld.command')
+        self.assertEqual(hotbox[2]['items'][0][0], 'wm.axismeld_command')
         self.assertEqual(hotbox[2]['items'][0][2]['properties'], [('command', 'hotbox.open')])
         drag_operators = {
             '3D View Tool: Select Box': 'view3d.select_box',
@@ -100,9 +100,9 @@ class InstalledInputTest(unittest.TestCase):
             if before[0] == 'Generic Gizmo Maybe Drag':
                 self.assertEqual(after[2]['items'][1:], before[2]['items'])
                 self.assertEqual(after[2]['items'][0],
-                                 ('axismeld.axis_select', {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None))
+                                 ('transform.axismeld_axis_select', {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None))
             elif before[0] == '3D View Generic':
-                self.assertEqual([item[0] for item in after[2]['items'][:2]], ['axismeld.panel_display'] * 2)
+                self.assertEqual([item[0] for item in after[2]['items'][:2]], ['view3d.axismeld_panel_display'] * 2)
                 self.assertEqual(after[2]['items'][2:], before[2]['items'])
             elif not modeling_keymap(before[0], before[1]) and before[0] not in {'Curve', 'Lattice', 'Armature', 'Pose'}:
                 self.assertEqual(before, after, before[0])
@@ -133,14 +133,14 @@ class InstalledInputTest(unittest.TestCase):
                         native_expected[index] = (
                             drag_operators[name], event, {'properties': [('mode', new)]})
                 native_actual = [item for item in after[2]['items']
-                                 if not item[0].startswith('axismeld.')]
+                                 if '.axismeld_' not in item[0]]
                 self.assertEqual(native_actual, native_expected, name)
                 for item in native_expected:
                     for command, event in binding_events(bindings):
                         if (command not in CONTEXT_HOTBOXES or name not in command_targets(command)
                                 or not overlaps(item[1], event)):
                             continue
-                        hotbox = ('axismeld.command', dict(event),
+                        hotbox = ('wm.axismeld_command', dict(event),
                                   {'properties': [('command', command)]})
                         self.assertIn(hotbox, after[2]['items'], (name, command))
                         self.assertLess(after[2]['items'].index(hotbox),
@@ -148,20 +148,20 @@ class InstalledInputTest(unittest.TestCase):
 
     def test_view_adapter_and_wrong_context(self):
         for command, expected in [('view.wireframe', 'WIREFRAME'), ('view.shaded', 'SOLID')]:
-            self.assertEqual(bpy.ops.axismeld.command(command=command), {'FINISHED'})
+            self.assertEqual(bpy.ops.wm.axismeld_command(command=command), {'FINISHED'})
             self.assertEqual(self.area.spaces.active.shading.type, expected)
         for command in ('view.focus_selected', 'view.frame_all'):
-            self.assertEqual(bpy.ops.axismeld.command(command=command), {'FINISHED'})
+            self.assertEqual(bpy.ops.wm.axismeld_command(command=command), {'FINISHED'})
         for command in ('view.front', 'view.side', 'view.top', 'view.perspective'):
-            self.assertEqual(bpy.ops.axismeld.command(command=command), {'FINISHED'})
-        self.assertEqual(bpy.ops.axismeld.command(command='hotbox.open'), {'CANCELLED'})
+            self.assertEqual(bpy.ops.wm.axismeld_command(command=command), {'FINISHED'})
+        self.assertEqual(bpy.ops.wm.axismeld_command(command='hotbox.open'), {'CANCELLED'})
         self.assertFalse(adapter.available(bpy.context, 'uv.cut')[0])
         self.obj.select_set(False)
         self.assertFalse(adapter.available(bpy.context, 'selection.vertex_mode')[0])
         other = next(area for area in bpy.context.screen.areas if area.type == 'PROPERTIES')
         region = next(region for region in other.regions if region.type == 'WINDOW')
         with bpy.context.temp_override(area=other, region=region):
-            self.assertFalse(bpy.ops.axismeld.command.poll())
+            self.assertFalse(bpy.ops.wm.axismeld_command.poll())
 
     def test_preset_load_reload_addon_conflict_and_switch_back(self):
         keyconfigs = bpy.context.window_manager.keyconfigs
@@ -177,7 +177,7 @@ class InstalledInputTest(unittest.TestCase):
             self.assertEqual(config.name, PRESET_NAME)
             first_count = sum(len(km.keymap_items) for km in config.keymaps)
             for repeat in range(2):
-                self.assertEqual(bpy.ops.axismeld.reload_profile(), {'FINISHED'})
+                self.assertEqual(bpy.ops.wm.axismeld_reload_profile(), {'FINISHED'})
                 self.assertEqual(sum(len(km.keymap_items) for km in config.keymaps), first_count)
             from axismeld.keymap import command_targets
             expected = {}
@@ -225,7 +225,7 @@ class InstalledInputTest(unittest.TestCase):
                 config = bpy.context.window_manager.keyconfigs.active
                 def move_key():
                     return next(item.type for item in config.keymaps['Mesh'].keymap_items
-                                if item.idname == 'axismeld.command' and item.properties.command == 'transform.move')
+                                if item.idname == 'wm.axismeld_command' and item.properties.command == 'transform.move')
                 self.assertEqual(move_key(), 'T')
                 config.preferences.use_file_overrides = False
                 self.assertEqual(move_key(), 'W')
@@ -253,7 +253,7 @@ class InstalledInputTest(unittest.TestCase):
                 self.assertTrue(bpy.utils.keyconfig_set(str(export)))
                 from axismeld.keymap import command_targets
                 saved = {(keymap.name, item.idname, item.properties.command) for keymap in keyconfigs.active.keymaps
-                         for item in keymap.keymap_items if item.idname.startswith('axismeld.') and
+                         for item in keymap.keymap_items if '.axismeld_' in item.idname and
                          hasattr(item.properties, 'command')}
                 self.assertEqual(saved, {(name, command_operator(command, name), command)
                                          for command in set(baseline_bindings()) | {'view.front'}
@@ -269,18 +269,18 @@ class InstalledInputTest(unittest.TestCase):
         previous = configs.active
         try:
             configs.active = configs.default
-            self.assertFalse(bpy.ops.axismeld.panel_display.poll())
+            self.assertFalse(bpy.ops.view3d.axismeld_panel_display.poll())
             self.assertTrue(bpy.utils.keyconfig_set(str(self.preset)))
             configs.update()
-            self.assertTrue(bpy.ops.axismeld.panel_display.poll())
-            self.assertEqual(bpy.ops.axismeld.panel_display(command='hotbox.open'), {'CANCELLED'})
+            self.assertTrue(bpy.ops.view3d.axismeld_panel_display.poll())
+            self.assertEqual(bpy.ops.view3d.axismeld_panel_display(command='hotbox.open'), {'CANCELLED'})
             for region_type in ('HEADER', 'UI', 'TOOLS', 'ASSET_SHELF'):
                 region = next(r for r in self.area.regions if r.type == region_type)
                 with bpy.context.temp_override(area=self.area, region=region):
-                    self.assertFalse(bpy.ops.axismeld.panel_display.poll(), region_type)
+                    self.assertFalse(bpy.ops.view3d.axismeld_panel_display.poll(), region_type)
             props = next(a for a in bpy.context.screen.areas if a.type == 'PROPERTIES')
             with bpy.context.temp_override(area=props, region=next(r for r in props.regions if r.type == 'WINDOW')):
-                self.assertFalse(bpy.ops.axismeld.panel_display.poll())
+                self.assertFalse(bpy.ops.view3d.axismeld_panel_display.poll())
 
             def matches(config, name, **modifiers):
                 expected = event_signature({'type': 'SPACE', **modifiers})
@@ -296,7 +296,7 @@ class InstalledInputTest(unittest.TestCase):
             zoom, shelf = matches(config, generic, shift=True)
             focus, = matches(config, generic, ctrl=True)
             for item, command in ((zoom, 'view.maximize_panel'), (focus, 'view.focus_panel')):
-                self.assertEqual((item.idname, item.properties.command), ('axismeld.panel_display', command))
+                self.assertEqual((item.idname, item.properties.command), ('view3d.axismeld_panel_display', command))
                 self.assertFalse(item.repeat)
             self.assertEqual(shelf.idname, 'wm.context_toggle')
             self.assertEqual(shelf.properties.data_path, 'space_data.show_region_asset_shelf')
@@ -304,7 +304,7 @@ class InstalledInputTest(unittest.TestCase):
                 'view.maximize_panel': {'type': 'F13'}, 'view.focus_panel': None}})
             configs.update()
             self.assertEqual([(i.type, i.properties.command) for i in config.keymaps[generic].keymap_items
-                              if i.idname == 'axismeld.panel_display'], [('F13', 'view.maximize_panel')])
+                              if i.idname == 'view3d.axismeld_panel_display'], [('F13', 'view.maximize_panel')])
             self.assertEqual([i.properties.data_path for i in matches(config, generic, shift=True)],
                              ['space_data.show_region_asset_shelf'])
             self.assertFalse(matches(config, generic, ctrl=True))
@@ -331,21 +331,21 @@ class InstalledInputTest(unittest.TestCase):
                 if mode == 'POSE':
                     bpy.ops.object.mode_set(mode='POSE')
                 self.assertEqual(bpy.context.mode, mode)
-                self.assertTrue(bpy.ops.axismeld.swap_attribute_channel.poll())
-                self.assertTrue(bpy.ops.axismeld.select_all_bones.poll())
+                self.assertTrue(bpy.ops.ui.axismeld_swap_attribute_channel.poll())
+                self.assertTrue(bpy.ops.pose.axismeld_select_all_bones.poll())
                 operation(action='DESELECT')
                 item, = [item for item in configs.active.keymaps[keymap].keymap_items
-                         if item.idname == 'axismeld.select_all_bones']
+                         if item.idname == 'pose.axismeld_select_all_bones']
                 self.assertEqual(item.properties.command, 'selection.select_all')
-                self.assertEqual(bpy.ops.axismeld.select_all_bones(command='selection.clear'), {'CANCELLED'})
+                self.assertEqual(bpy.ops.pose.axismeld_select_all_bones(command='selection.clear'), {'CANCELLED'})
                 for _ in range(2):
-                    self.assertEqual(bpy.ops.axismeld.select_all_bones(command=item.properties.command), {'FINISHED'})
+                    self.assertEqual(bpy.ops.pose.axismeld_select_all_bones(command=item.properties.command), {'FINISHED'})
                     current = rig.data.edit_bones if mode == 'EDIT_ARMATURE' else rig.pose.bones
                     self.assertEqual({b.name for b in current if b.select}, {'Bone', 'Second'})
                     self.assertEqual(bpy.context.mode, mode)
                 configs.active = configs.default
-                self.assertFalse(bpy.ops.axismeld.select_all_bones.poll())
-                self.assertFalse(bpy.ops.axismeld.swap_attribute_channel.poll())
+                self.assertFalse(bpy.ops.pose.axismeld_select_all_bones.poll())
+                self.assertFalse(bpy.ops.ui.axismeld_swap_attribute_channel.poll())
                 configs.active = configs[PRESET_NAME]
 
             # Blender allows the Pose keymap while weight-painting an armature-bound mesh.
@@ -356,13 +356,13 @@ class InstalledInputTest(unittest.TestCase):
             bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
             self.assertEqual(bpy.context.mode, 'PAINT_WEIGHT')
             self.assertTrue(bpy.ops.pose.select_all.poll())
-            self.assertFalse(bpy.ops.axismeld.select_all_bones.poll())
-            self.assertFalse(bpy.ops.axismeld.swap_attribute_channel.poll())
+            self.assertFalse(bpy.ops.pose.axismeld_select_all_bones.poll())
+            self.assertFalse(bpy.ops.ui.axismeld_swap_attribute_channel.poll())
             for shift, action in ((True, 'DESELECT'), (False, 'SELECT')):
                 entries = [item for item in configs.active.keymaps['Pose'].keymap_items
                            if event_signature(item) == event_signature({'type': 'A', 'ctrl': True, 'shift': shift})]
                 self.assertEqual([item.idname for item in entries], [
-                    'axismeld.select_all_bones' if shift else 'axismeld.swap_attribute_channel', 'pose.select_all'])
+                    'pose.axismeld_select_all_bones' if shift else 'ui.axismeld_swap_attribute_channel', 'pose.select_all'])
                 self.assertEqual(entries[-1].properties.action, action)
                 self.assertEqual(bpy.ops.pose.select_all(action=action), {'FINISHED'})
                 self.assertEqual({b.name for b in rig.pose.bones if b.select},
@@ -382,7 +382,7 @@ class InstalledInputTest(unittest.TestCase):
             configs.update()
             for name in ('Object Mode', 'Mesh', 'Armature', 'Pose'):
                 items = config.keymaps[name].keymap_items
-                self.assertEqual([i.type for i in items if i.idname == 'axismeld.swap_attribute_channel'], ['F13'])
+                self.assertEqual([i.type for i in items if i.idname == 'ui.axismeld_swap_attribute_channel'], ['F13'])
                 for shift, action in ((False, 'SELECT'), (True, 'DESELECT')):
                     item, = [i for i in items if event_signature(i) == event_signature(
                         {'type': 'A', 'ctrl': True, 'shift': shift})]
@@ -398,7 +398,7 @@ class InstalledInputTest(unittest.TestCase):
         keyconfigs.update()
         def user_move():
             return next(item for item in keyconfigs.user.keymaps['Mesh'].keymap_items
-                        if item.idname == 'axismeld.command' and item.properties.command == 'transform.move')
+                        if item.idname == 'wm.axismeld_command' and item.properties.command == 'transform.move')
         item = user_move()
         original = item.type
         try:
@@ -420,7 +420,7 @@ class InstalledInputTest(unittest.TestCase):
 
         def user_hotbox():
             return next(item for item in keyconfigs.user.keymaps['AxisMeld Hotbox'].keymap_items
-                        if item.idname == 'axismeld.command' and
+                        if item.idname == 'wm.axismeld_command' and
                         item.properties.command == 'hotbox.open')
 
         item = user_hotbox()
@@ -436,7 +436,7 @@ class InstalledInputTest(unittest.TestCase):
                 keyconfig_export_as_data(bpy.context.window_manager, config, str(export), all_keymaps=True)
                 self.assertTrue(bpy.utils.keyconfig_set(str(export)))
                 saved = next(item for item in keyconfigs.active.keymaps['AxisMeld Hotbox'].keymap_items
-                             if item.idname == 'axismeld.command' and
+                             if item.idname == 'wm.axismeld_command' and
                              item.properties.command == 'hotbox.open')
                 self.assertEqual(saved.type, 'F13')
         finally:
@@ -465,7 +465,7 @@ class InstalledInputTest(unittest.TestCase):
         active = keyconfigs.active
         user_map = keyconfigs.user.keymaps['AxisMeld Hotbox']
         item = next(item for item in user_map.keymap_items
-                    if item.idname == 'axismeld.command' and
+                    if item.idname == 'wm.axismeld_command' and
                     item.properties.command == 'hotbox.open')
         try:
             user_map.keymap_items.remove(item)
@@ -496,7 +496,7 @@ class InstalledInputTest(unittest.TestCase):
                 recreated = runtime.load()
                 self.assertFalse(recreated.preferences.use_file_overrides)
                 move = next(item.type for item in recreated.keymaps['Mesh'].keymap_items
-                            if item.idname == 'axismeld.command' and item.properties.command == 'transform.move')
+                            if item.idname == 'wm.axismeld_command' and item.properties.command == 'transform.move')
                 self.assertEqual(move, 'W')
         finally:
             runtime.profile_directory = old_directory

@@ -163,23 +163,10 @@ def _project(context, session):
     other = not xray and any(ob != context.edit_object and ob.type in {
         'MESH', 'CURVE', 'SURFACE', 'FONT', 'META'} for ob in context.visible_objects)
     depsgraph = context.evaluated_depsgraph_get() if other else None
-    for key, (guide, normal, origin) in session.markers.items():
-        base, co = proj @ origin.to_4d(), proj @ guide.to_4d()
-        if co.w <= 0.0 or base.w <= 0.0:
-            continue
-        dx = (base.x / base.w - co.x / co.w) * w * .5
-        dy = (base.y / base.w - co.y / co.w) * h * .5
-        distance_px = hypot(dx, dy)
-        if distance_px < .5:
-            continue
-        ratio = min(1.0, 18.0 * scale / distance_px)
-        # Interpolate in homogeneous coordinates so the ray hits the painted pixel.
-        weight = ratio * base.w / ((1.0 - ratio) * co.w + ratio * base.w)
-        point = origin.lerp(guide, weight)
-        co = proj @ point.to_4d()
-        if co.w <= 0.0 or max(abs(co.x), abs(co.y), abs(co.z)) > co.w:
-            continue
-        x, y = co.x / co.w, co.y / co.w
+    projected = bmesh.axismeld_project_corners(session.markers, tuple(map(tuple, proj)), w, h, scale)
+    for key, normal, point, pixel, tail in projected:
+        px, py, _ = pixel
+        x, y = 2 * px / w - 1, 2 * py / h - 1
         if not xray:
             near = inv @ Vector((x, y, -1.0, 1.0))
             if abs(near.w) < 1e-12:
@@ -197,10 +184,8 @@ def _project(context, session):
                 hit, _co, _no, _index, obj, _matrix = scene.ray_cast(depsgraph, start, ray, distance=length)
                 if hit and obj and obj != context.edit_object:
                     continue
-        px, py = (x + 1) * 0.5 * w, (y + 1) * 0.5 * h
-        visible[key] = (px, py, co.z / co.w)
-        tail = min(.8 * ratio, 11 * scale / distance_px)
-        tails[key] = (dx * tail, dy * tail)
+        visible[key] = pixel
+        tails[key] = tail
         grid.setdefault((floor(px / radius), floor(py / radius)), []).append(key)
     session.view, session.visible = view, visible
     session.radius, session.tails, session.grid = radius, tails, grid
@@ -210,18 +195,7 @@ def _project(context, session):
 
 
 def _point(session, pos):
-    x, y = pos
-    radius = session.radius
-    col, row = floor(x / radius), floor(y / radius)
-    best = None
-    for i in range(col - 1, col + 2):
-        for j in range(row - 1, row + 2):
-            for key in session.grid.get((i, j), ()):
-                px, py, z = session.visible[key]
-                d = (px - x) ** 2 + (py - y) ** 2
-                if d <= radius * radius and (best is None or (d, z, key) < best):
-                    best = d, z, key
-    return best[2] if best else None
+    return bmesh.axismeld_pick_corner(session.visible, session.grid, *pos, session.radius)
 
 
 def _pick(session, pos):
@@ -230,9 +204,7 @@ def _pick(session, pos):
     if (u - a) ** 2 + (v - b) ** 2 < (session.radius * 0.45) ** 2:
         hit = _point(session, pos)
         return {hit} if hit else set()
-    x1, x2 = sorted((a, u))
-    y1, y2 = sorted((b, v))
-    return {key for key, (x, y, _) in session.visible.items() if x1 <= x <= x2 and y1 <= y <= y2}
+    return bmesh.axismeld_box_corners(session.visible, a, b, u, v)
 
 
 def _combine(session, picks):
@@ -429,7 +401,7 @@ def set_loops(context, pairs):
                 return False
             keys.add((fi, bm.faces[fi].loops[offset].vert.index))
         if session is None:
-            if 'RUNNING_MODAL' not in bpy.ops.axismeld.face_corners('INVOKE_DEFAULT'):
+            if 'RUNNING_MODAL' not in bpy.ops.mesh.axismeld_face_corners('INVOKE_DEFAULT'):
                 return False
             session = _session
         session.selected = keys
@@ -505,7 +477,7 @@ def _handoff(context, event):
     if not keymap:
         return False
     for item in keymap.keymap_items:
-        if (item.active and item.idname == 'axismeld.command' and item.type == event.type and
+        if (item.active and item.idname == 'wm.axismeld_command' and item.type == event.type and
                 item.value in {'PRESS', 'ANY'} and item.key_modifier == 'NONE' and
                 getattr(item.properties, 'command', '') in {
                     *mask_menu.TOOLS, 'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'} and
@@ -515,8 +487,8 @@ def _handoff(context, event):
     return False
 
 
-class AXISMELD_OT_face_corners(bpy.types.Operator):
-    bl_idname = 'axismeld.face_corners'
+class MESH_OT_axismeld_face_corners(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_face_corners'
     bl_label = 'Vertex Face'
     bl_description = 'Pick corners per face. Shift toggles, Ctrl removes'
     bl_options = {'UNDO', 'BLOCKING'}
@@ -678,4 +650,4 @@ class AXISMELD_OT_face_corners(bpy.types.Operator):
 
 
 COMMAND_POLLS = {CONVERT: _can_convert}
-classes = (AXISMELD_OT_face_corners,)
+classes = (MESH_OT_axismeld_face_corners,)

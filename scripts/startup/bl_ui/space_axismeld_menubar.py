@@ -47,9 +47,9 @@ from axismeld import distribution_type
 from axismeld import cloud_instances, distribution_copy, distribution_edit, instance_distribution
 from axismeld import local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
-from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
-from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
-                                       AXISMELD_OT_image_plane_attributes)
+from axismeld.panel_views import ANIM_OT_axismeld_camera_frame_drag, VIEW3D_OT_axismeld_panel_view_values, clear_ignored_frames
+from axismeld.camera_background import (OBJECT_OT_axismeld_camera_background, AXISMELD_MT_image_plane,
+                                       OBJECT_OT_axismeld_image_plane_attributes)
 from axismeld.translations import iface, tip
 from axismeld.translations_maya import MENU_CONTEXT, MENU_LABELS, WORKSPACE_CONTEXT, WORKSPACE_LABELS
 
@@ -241,7 +241,7 @@ class AXISMELD_MT_camera_tools(Menu):
                 row.operator('view3d.axismeld_camera_tool', text=iface(label), translate=False).action = action
                 cell = row.row(align=True)
                 cell.alignment = 'RIGHT'
-                gear = cell.operator('axismeld.navigation_options', **gear_button(context, label, '*'))
+                gear = cell.operator('view3d.axismeld_navigation_options', **gear_button(context, label, '*'))
                 gear.command = action + '.options'
             if _compact_view_source(context):
                 self.layout.separator()
@@ -253,7 +253,7 @@ class AXISMELD_MT_camera_tools(Menu):
                     if key == 'view.walk':
                         cell = row.row(align=True)
                         cell.alignment = 'RIGHT'
-                        gear = cell.operator('axismeld.navigation_options', **gear_button(context, label, MENU_CONTEXT))
+                        gear = cell.operator('view3d.axismeld_navigation_options', **gear_button(context, label, MENU_CONTEXT))
                         gear.command = 'view.walk.options'
 
 
@@ -273,7 +273,7 @@ class AXISMELD_MT_view_along_axis(Menu):
             panel_repeat.mark_view(row, context, key, token)
             shelf.panel_row(row, context, key)
             row.enabled, reason = menubar_runtime.available(context, 'command', key, token)
-            op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=label, translate=False)
+            op = row.operator(WM_OT_axismeld_menubar_execute.bl_idname, text=label, translate=False)
             op.kind, op.key, op.token = 'command', key, token
             op.reason = reason or viewport_actions.COMMANDS[key][2]
 
@@ -298,7 +298,7 @@ def _view_command(layout, context, key, token, *, checked=False, label=None):
         state = menubar_runtime.state(context, 'command', key, token)
         kwargs['icon'] = 'CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT'
     _shortcut_context(row, menubar_runtime.shortcut_source(context, 'command', key, token))
-    op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=iface(label or path[-1], MENU_CONTEXT),
+    op = row.operator(WM_OT_axismeld_menubar_execute.bl_idname, text=iface(label or path[-1], MENU_CONTEXT),
                       translate=False, **kwargs)
     op.kind, op.key, op.token, op.reason = 'command', key, token, reason or hint
 
@@ -337,7 +337,7 @@ def _view_camera_editors(layout, context, source):
         row = layout.row()
         row.enabled = can_lock
         row.operator_context = 'EXEC_REGION_WIN'
-        op = row.operator('axismeld.lock_camera', text=iface('Lock Camera Transforms'), translate=False,
+        op = row.operator('view3d.axismeld_lock_camera', text=iface('Lock Camera Transforms'), translate=False,
                           icon='CHECKBOX_HLT' if locked else 'CHECKBOX_DEHLT')
         op.source = snapshot
         with menubar_runtime._override(source):
@@ -502,19 +502,19 @@ def draw_viewport_menu_choice(layout, context, *, additional=False):
             for key in (actions.CREATE_CAMERA, actions.CYCLE_CAMERAS, *actions.VIEW_STEPS, actions.VIEW_HOME,
                         actions.LOOK_AT_SELECTION, actions.ALIGN_TO_FACE):
                 _view_command(layout, context, key, token)
-    if AXISMELD_OT_mesh_context_menu.poll(context):
+    if MESH_OT_axismeld_mesh_context_menu.poll(context):
         from .space_axismeld_layout import _t
         row = layout.row()
         row.operator_context = 'INVOKE_REGION_WIN'
-        row.operator(AXISMELD_OT_mesh_context_menu.bl_idname,
+        row.operator(MESH_OT_axismeld_mesh_context_menu.bl_idname,
                      text=_t(context, 'Mesh Context Menu', '网格上下文菜单'),
                      translate=False, icon='MENU_PANEL')
 
 
-class AXISMELD_OT_mesh_context_menu(Operator):
+class MESH_OT_axismeld_mesh_context_menu(Operator):
     # Direct wm.call_menu rows advertise the fallback RMB binding, which
     # the component marking menu consumes in this layout.
-    bl_idname = 'axismeld.mesh_context_menu'
+    bl_idname = 'mesh.axismeld_mesh_context_menu'
     bl_label = 'Mesh Context Menu'
     bl_options = {'INTERNAL'}
 
@@ -725,8 +725,8 @@ def _feedback_chinese(context):
     return view.use_translate_interface and bpy.app.translations.locale in {'zh_CN', 'zh_HANS'}
 
 
-class AXISMELD_OT_feedback(Operator):
-    bl_idname = "axismeld.feedback"
+class WM_OT_axismeld_feedback(Operator):
+    bl_idname = "wm.axismeld_feedback"
     bl_label = "Feedback"
     bl_description = "Open the public AxisMeld issue editor on GitHub"
 
@@ -756,9 +756,9 @@ class AXISMELD_OT_feedback(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_menu_set(Operator):
+class WM_OT_axismeld_menu_set(Operator):
     """Select a menu set without changing the scene, tool or workspace."""
-    bl_idname = 'axismeld.menu_set'
+    bl_idname = 'wm.axismeld_menu_set'
     bl_label = 'Switch Maya Menu Set'
     bl_options = {'INTERNAL'}
 
@@ -779,8 +779,8 @@ class AXISMELD_OT_menu_set(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_menubar_execute(Operator):
-    bl_idname = 'axismeld.menubar_execute'
+class WM_OT_axismeld_menubar_execute(Operator):
+    bl_idname = 'wm.axismeld_menubar_execute'
     bl_label = 'AxisMeld Menu Command'
     # The trusted child operator owns Undo, exactly as the existing command dispatcher.
     bl_options = {'INTERNAL'}
@@ -868,14 +868,14 @@ def _recent_mesh_options(context, runtime, command):
             not dialog or dialog.replayable or len(dialog.calls) != 1):
         return None
     call = dialog.calls[0]
-    if (call.invoke and call.operator == 'axismeld.mesh_parameters' and
+    if (call.invoke and call.operator == 'mesh.axismeld_mesh_parameters' and
             call.kwargs == (('body', command),) and context.mode in call.modes):
         return option
     return None
 
 
-class AXISMELD_OT_recent_command(Operator):
-    bl_idname = 'axismeld.recent_command'
+class WM_OT_axismeld_recent_command(Operator):
+    bl_idname = 'wm.axismeld_recent_command'
     bl_label = 'Recent Commands List'
     bl_options = {'INTERNAL'}
 
@@ -953,13 +953,13 @@ class AXISMELD_MT_recent_commands(Menu):
                 else:
                     ok, reason = adapter.available(bpy.context, command)
                 row.enabled = ok
-                op = row.operator(AXISMELD_OT_recent_command.bl_idname, text=runtime.COMMANDS[command].label)
+                op = row.operator(WM_OT_axismeld_recent_command.bl_idname, text=runtime.COMMANDS[command].label)
                 op.slot, op.command, op.token, op.reason = slot, command, token, reason
                 if option:
                     gear = row.row(align=True)
                     if ok:
                         gear.enabled, reason = adapter.modeling_adapter.available(bpy.context, option, cache=cache)
-                    op = gear.operator(AXISMELD_OT_recent_command.bl_idname,
+                    op = gear.operator(WM_OT_axismeld_recent_command.bl_idname,
                                        **gear_button(context, runtime.COMMANDS[command].label))
                     op.slot, op.command, op.token, op.reason = slot, command, token, reason
                     op.show_options = True
@@ -1179,8 +1179,8 @@ class _QuickSetBase:
         return {'FINISHED'}
 
 
-class AXISMELD_OT_quick_set(_QuickSetBase, Operator):
-    bl_idname = 'axismeld.quick_set'
+class OBJECT_OT_axismeld_quick_set(_QuickSetBase, Operator):
+    bl_idname = 'object.axismeld_quick_set'
 
     @classmethod
     def register(cls):
@@ -1213,8 +1213,8 @@ class AXISMELD_OT_quick_set(_QuickSetBase, Operator):
     def poll(cls, context):
         return enabled(context) and set_management.route(context.mode) == 'OBJECT'
 
-class AXISMELD_OT_component_set(_QuickSetBase, Operator):
-    bl_idname = 'axismeld.component_set'
+class MESH_OT_axismeld_component_set(_QuickSetBase, Operator):
+    bl_idname = 'mesh.axismeld_component_set'
     component = True
 
     @classmethod
@@ -1235,8 +1235,8 @@ class AXISMELD_OT_component_set(_QuickSetBase, Operator):
         return enabled(context) and set_management.route(context.mode) == 'COMPONENT'
 
 
-class AXISMELD_OT_pose_set(_QuickSetBase, Operator):
-    bl_idname = 'axismeld.pose_set'
+class POSE_OT_axismeld_pose_set(_QuickSetBase, Operator):
+    bl_idname = 'pose.axismeld_pose_set'
     pose = True
 
     @classmethod
@@ -1245,7 +1245,7 @@ class AXISMELD_OT_pose_set(_QuickSetBase, Operator):
 
 
 def _set_operator(row, owners, *, pose=False, **kwargs):
-    command = 'axismeld.pose_set' if pose else ('axismeld.component_set' if owners else 'axismeld.quick_set')
+    command = 'pose.axismeld_pose_set' if pose else ('mesh.axismeld_component_set' if owners else 'object.axismeld_quick_set')
     op = row.operator(command, **kwargs)
     if owners:
         op.owners = owners
@@ -1354,7 +1354,7 @@ def _search_names(row, context, node, caption, *, options=False):
 
 
 def _command_button(layout, side, **kwargs):
-    return layout.operator(AXISMELD_OT_menubar_execute.bl_idname, **kwargs)
+    return layout.operator(WM_OT_axismeld_menubar_execute.bl_idname, **kwargs)
 
 
 def _draw_item(layout, context, node, *, command_button=_command_button, cache=None):
@@ -1391,7 +1391,7 @@ def _draw_item(layout, context, node, *, command_button=_command_button, cache=N
         row = layout.row()
         row.enabled = active
         if active:
-            op = row.operator('axismeld.dock_page', text=node['label'], icon=node['icon'], translate=False)
+            op = row.operator('screen.axismeld_dock_page', text=node['label'], icon=node['icon'], translate=False)
             op.page = node['label']
             op.token = menubar_runtime.source_token(context)
         else:
@@ -1416,8 +1416,8 @@ def _draw_item(layout, context, node, *, command_button=_command_button, cache=N
         from axismeld.skin_weight_ops import context_error
         row = layout.row(align=True)
         row.enabled = not context_error(context)
-        identifier = ('axismeld.skin_normalize_weights' if node['skin_operation'] == 'NORMALIZE'
-                      else 'axismeld.skin_prune_weights')
+        identifier = ('object.axismeld_skin_normalize_weights' if node['skin_operation'] == 'NORMALIZE'
+                      else 'object.axismeld_skin_prune_weights')
         body = row.row(align=True)
         body.operator_context = 'EXEC_REGION_WIN'
         with _search_names(body, context, node, node['label']):
@@ -1617,7 +1617,7 @@ def _menu_nodes(context, identifier):
     if identifier == 'menubar.rendering.render':
         return [dict(_rendering.ENGINE_SELECTOR_ROW) if n['id'] == _rendering.ENGINE_SELECTOR else n for n in nodes]
     if identifier == local_tutorials.ROOT and enabled(context):
-        return [dict(node, kind='help_operator', operator='axismeld.local_tutorial', icon='HELP',
+        return [dict(node, kind='help_operator', operator='wm.axismeld_local_tutorial', icon='HELP',
                      tutorial=local_tutorials.ROWS[node['id']])
                 if node['id'] in local_tutorials.ROWS and node['kind'] == 'disabled' else node
                 for node in nodes]
@@ -1630,7 +1630,7 @@ def _menu_nodes(context, identifier):
             if node['id'] == _HELP_ROOT + 'search':
                 node = dict(node, kind='help_operator', operator='wm.search_operator', icon='VIEWZOOM')
             elif node['id'] == _HELP_ROOT + 'feedback':
-                node = dict(node, kind='help_operator', operator='axismeld.feedback', icon='URL', children=[])
+                node = dict(node, kind='help_operator', operator='wm.axismeld_feedback', icon='URL', children=[])
             elif node['kind'] == 'disabled' and node['id'] in _HELP_LINKS:
                 node = dict(node, kind='help_operator', operator='wm.url_open', icon='URL',
                             label=_HELP_LINKS[node['id']][0], reason='')
@@ -1639,7 +1639,10 @@ def _menu_nodes(context, identifier):
     if identifier == _TEST_RESOLUTION and getattr(context, 'scene', None):
         return list(_resolution_rows(nodes, context.scene.render))
     native = _ANIMATION_MENUS.get(identifier)
-    if native and (_style(context) == 'ANIMATION' or _manual_set(context) == 'ANIMATION'):
+    # The global bar also draws from non-viewport areas in a tagged workspace.
+    if native and (_manual_set(context) == 'ANIMATION' or (
+            _style(context) == 'ANIMATION' and
+            getattr(getattr(context, 'workspace', None), 'get', lambda *_: None)('axismeld_maya_layout') == 1)):
         # Reuse the Object and Pose menus, including all native polls and add-on hooks.
         # Leave the shared catalog and every Maya placeholder intact.
         modes, host, label, icon = native
@@ -1863,12 +1866,12 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *local_tutorials.classes,
             *project_folder.classes, *recent_projects.classes, *scene_archive.classes, *selection_relationships.classes,
             AXISMELD_MT_export_selection,
-            AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
+            ANIM_OT_axismeld_camera_frame_drag, VIEW3D_OT_axismeld_panel_view_values, OBJECT_OT_axismeld_camera_background, OBJECT_OT_axismeld_image_plane_attributes, AXISMELD_MT_image_plane,
             AXISMELD_MT_film_fit_preview, AXISMELD_MT_camera_cuts,
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_pies, AXISMELD_MT_view_more,
-            AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
-            AXISMELD_OT_quick_set, *space_axismeld_partitions.classes, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
+            WM_OT_axismeld_recent_command, AXISMELD_MT_recent_commands,
+            OBJECT_OT_axismeld_quick_set, *space_axismeld_partitions.classes, MESH_OT_axismeld_component_set, POSE_OT_axismeld_pose_set, WM_OT_axismeld_feedback, WM_OT_axismeld_menu_set,
             *application_ui.classes, *application_subjects.operator_classes(), *application_fx.operator_classes(),
-            AXISMELD_OT_mesh_context_menu, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
+            MESH_OT_axismeld_mesh_context_menu, WM_OT_axismeld_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +
            tuple(_set_menu_class(key) for key in _SET_LABELS))

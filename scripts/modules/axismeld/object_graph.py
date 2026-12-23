@@ -51,7 +51,7 @@ def available(context, key):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.object_graph('INVOKE_REGION_WIN', True, menu_key=key)
+    return bpy.ops.object.axismeld_object_graph('INVOKE_REGION_WIN', True, menu_key=key)
 
 
 def _scope(context, key):
@@ -67,8 +67,8 @@ def _icon(graph, uid):
     return _ICONS.get(graph.types.get(uid), 'OBJECT_DATA')
 
 
-class AXISMELD_OT_object_graph(bpy.types.Operator):
-    bl_idname = 'axismeld.object_graph'
+class OBJECT_OT_axismeld_object_graph(bpy.types.Operator):
+    bl_idname = 'object.axismeld_object_graph'
     bl_label = 'Object Relationships'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -339,4 +339,4 @@ class AXISMELD_OT_object_graph(bpy.types.Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_object_graph,)
+classes = (OBJECT_OT_axismeld_object_graph,)

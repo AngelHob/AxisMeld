@@ -153,8 +153,8 @@ def choose(operator, context, event):
     return {'FINISHED'} if previous != indices or focus != old_active else {'CANCELLED'}
 
 
-class AXISMELD_OT_track_display(Operator):
-    bl_idname = 'axismeld.track_display'
+class ANIM_OT_axismeld_track_display(Operator):
+    bl_idname = 'anim.axismeld_track_display'
     bl_label = 'NLA Track Display'
     bl_options = {'INTERNAL'}
 
@@ -198,7 +198,7 @@ class AXISMELD_OT_track_display(Operator):
 def _button(layout, context, action, label, checked=None, icon='NONE'):
     if checked is not None:
         icon = 'CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT'
-    op = layout.operator('axismeld.track_display', text=label, icon=icon, translate=False)
+    op = layout.operator('anim.axismeld_track_display', text=label, icon=icon, translate=False)
     op.source, op.action = _target(context), action
 
 
@@ -316,7 +316,7 @@ def draw_rows(layout, context, source, data):
         choose_button = line.row(align=True)
         choose_button.enabled = bool(source)
         choose_button.operator_context = 'INVOKE_DEFAULT'
-        op = choose_button.operator('axismeld.animation_track', text='', depress=track.select,
+        op = choose_button.operator('anim.axismeld_animation_track', text='', depress=track.select,
                                     icon='RADIOBUT_ON' if track.active else 'RADIOBUT_OFF')
         op.index = index
         op.token = _animation_track_token(source, index, track)
@@ -332,6 +332,6 @@ def draw_rows(layout, context, source, data):
             track_name(row, track, index)
 
 
-classes = (*ops.classes, *batch.classes, *mix.classes, *row_order.classes, AXISMELD_OT_track_display,
+classes = (*ops.classes, *batch.classes, *mix.classes, *row_order.classes, ANIM_OT_axismeld_track_display,
            VIEW3D_MT_axismeld_anim_layers, VIEW3D_MT_axismeld_anim_options,
            VIEW3D_MT_axismeld_anim_show, VIEW3D_MT_axismeld_anim_bar)

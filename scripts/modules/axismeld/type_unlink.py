@@ -266,8 +266,8 @@ def _apply(operator, context, targets):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_type_unlink(bpy.types.Operator):
-    bl_idname = 'axismeld.type_unlink'
+class OBJECT_OT_axismeld_type_unlink(bpy.types.Operator):
+    bl_idname = 'object.axismeld_type_unlink'
     bl_label = 'Remove Objects from Scene'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -366,7 +366,7 @@ class AXISMELD_OT_type_unlink(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.type_unlink('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_type_unlink('INVOKE_DEFAULT', True, command=command)
 
 
-classes = (AXISMELD_OT_type_unlink,)
+classes = (OBJECT_OT_axismeld_type_unlink,)

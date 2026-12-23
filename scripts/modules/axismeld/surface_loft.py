@@ -62,8 +62,8 @@ def _mode(obj, mode):
         raise RuntimeError('Cannot change the new surface mode')
 
 
-class AXISMELD_OT_surface_loft_linear(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_loft_linear'
+class CURVE_OT_axismeld_surface_loft_linear(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_loft_linear'
     bl_label = 'Linear Loft from Two Open NURBS Profiles'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -157,4 +157,4 @@ def build_rows(self, context, inputs, title, *, v_order=None, preview_matrix=Non
     return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_surface_loft_linear,)
+classes = (CURVE_OT_axismeld_surface_loft_linear,)

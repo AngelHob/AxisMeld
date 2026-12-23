@@ -39,14 +39,14 @@ def _frames_per_pixel(region):
     return (right - left) / region.width
 
 
-class AXISMELD_OT_editor_scrub(bpy.types.Operator):
-    bl_idname = 'axismeld.editor_scrub'
+class ANIM_OT_axismeld_editor_scrub(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_editor_scrub'
     bl_label = 'Virtual Time Slider in Animation Editors'
     bl_description = 'Hold the shortcut and middle-drag horizontally to scrub time. Esc restores the starting frame'
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, event):
-        if (event.is_repeat or not editor_keys.owns_event(context, 'axismeld.editor_scrub', event)):
+        if (event.is_repeat or not editor_keys.owns_event(context, 'anim.axismeld_editor_scrub', event)):
             return {'PASS_THROUGH'}
         self._owner = _source(context)
         if not self._owner or not _inside(context, event):
@@ -144,4 +144,4 @@ class AXISMELD_OT_editor_scrub(bpy.types.Operator):
         return {'FINISHED', 'PASS_THROUGH'}
 
 
-classes = (AXISMELD_OT_editor_scrub,)
+classes = (ANIM_OT_axismeld_editor_scrub,)

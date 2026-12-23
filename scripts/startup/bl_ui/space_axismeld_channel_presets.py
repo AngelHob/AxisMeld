@@ -112,8 +112,8 @@ def _label(context, bits):
                       if bits & (1 << i))
 
 
-class AXISMELD_OT_channel_filter_preset(Operator):
-    bl_idname = 'axismeld.channel_filter_preset'
+class UI_OT_axismeld_channel_filter_preset(Operator):
+    bl_idname = 'ui.axismeld_channel_filter_preset'
     bl_label = 'Custom Transform Filter'
     bl_options = {'INTERNAL'}
 
@@ -215,7 +215,7 @@ class VIEW3D_MT_axismeld_channel_presets(Menu):
         def button(action, text, icon, bits=0, enabled=True):
             row = layout.row()
             row.enabled = enabled
-            op = row.operator('axismeld.channel_filter_preset', text=text, translate=False, icon=icon)
+            op = row.operator('ui.axismeld_channel_filter_preset', text=text, translate=False, icon=icon)
             op.source, op.revision, op.action, op.bits = stamp, revision, action, bits
 
         for bits, name in sorted(entries.items()):
@@ -241,4 +241,4 @@ def draw(layout, context, token, view):
              translate=False, icon='FILTER')
 
 
-classes = (AXISMELD_OT_channel_filter_preset, VIEW3D_MT_axismeld_channel_presets)
+classes = (UI_OT_axismeld_channel_filter_preset, VIEW3D_MT_axismeld_channel_presets)

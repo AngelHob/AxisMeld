@@ -141,7 +141,7 @@ struct HotboxData : HotboxVisual {
   gpu::FrameBuffer *draw_linear_fb = nullptr;
   gpu::FrameBuffer *draw_encoded_fb = nullptr;
   bool draw_failed = false;
-  bool awaiting_menu = false;
+  bool projected_space = false, space_released = false;
   int trigger;
   eContextObjectMode mode;
   unsigned int scene_uid;
@@ -208,56 +208,6 @@ template<typename T, std::size_t N> static constexpr Span<T> hotbox_choices(cons
 
 #include "view3d_axismeld_key_mark.inc"
 
-/* Only live regions are read here; no sibling pointers survive this calculation. */
-static MenuBounds hotbox_safe_bounds(const ScrArea &area, ARegion &region, const float scale)
-{
-  const rcti &visible = *ED_region_visible_rect(&region);
-  const rcti &window = region.winrct;
-  // Blender's pixel rectangles include xmax/ymax. Layout bounds are half-open.
-  MenuBounds bounds{float(std::max(0, visible.xmin)),
-                    float(std::max(0, visible.ymin)),
-                    float(std::min(int(region.winx), visible.xmax + 1)),
-                    float(std::min(int(region.winy), visible.ymax + 1))};
-  for (const ARegion &sibling : area.regionbase) {
-    if (&sibling == &region || !sibling.overlap || !sibling.runtime) {
-      continue;
-    }
-    // Hidden/poll-failed/collapsed regions cease obstructing only after animation ends.
-    if (!sibling.runtime->regiontimer &&
-        (!sibling.runtime->visible ||
-         (sibling.flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL | RGN_FLAG_POLL_FAILED))))
-    {
-      continue;
-    }
-    // Ordinary input routing still uses the full winrct during slide/fade animation.
-    // Intersect the original WINDOW, not an already clipped bound: order must not matter.
-    const rcti &obstacle = sibling.winrct;
-    if (obstacle.xmax < window.xmin || obstacle.xmin > window.xmax ||
-        obstacle.ymax < window.ymin || obstacle.ymin > window.ymax)
-    {
-      continue;
-    }
-    switch (RGN_ALIGN_ENUM_FROM_MASK(sibling.alignment)) {
-      case RGN_ALIGN_TOP:
-        bounds.ymax = std::min(bounds.ymax, float(obstacle.ymin - window.ymin));
-        break;
-      case RGN_ALIGN_BOTTOM:
-        bounds.ymin = std::max(bounds.ymin, float(obstacle.ymax - window.ymin + 1));
-        break;
-      case RGN_ALIGN_LEFT:
-        bounds.xmin = std::max(bounds.xmin, float(obstacle.xmax - window.xmin + 1));
-        break;
-      case RGN_ALIGN_RIGHT:
-        bounds.xmax = std::min(bounds.xmax, float(obstacle.xmin - window.xmin));
-        break;
-      default:
-        break;
-    }
-  }
-  return {bounds.xmin / scale, bounds.ymin / scale,
-           bounds.xmax / scale, bounds.ymax / scale};
-}
-
 static MenuBounds hotbox_window_bounds(const wmWindow &window,
                                       const ARegion &source,
                                       const float scale)
@@ -268,6 +218,20 @@ static MenuBounds hotbox_window_bounds(const wmWindow &window,
           (bounds.ymin - source.winrct.ymin) / scale,
           (bounds.xmax - source.winrct.xmin) / scale,
           (bounds.ymax - source.winrct.ymin) / scale};
+}
+
+static void hotbox_bind_source(bContext *C, HotboxData &data)
+{
+  data.window = CTX_wm_window(C);
+  data.screen = CTX_wm_screen(C);
+  data.area = CTX_wm_area(C);
+  data.region = CTX_wm_region(C);
+  data.space = data.graph_space ? nullptr : CTX_wm_view3d(C);
+  data.region_rect = data.region->winrct;
+  // Do not retain the invocation's store, Python override or scene pointers.
+  data.draw_context = CTX_create();
+  CTX_data_main_set(data.draw_context, CTX_data_main(C));
+  CTX_wm_manager_set(data.draw_context, CTX_wm_manager(C));
 }
 
 /* Validate each containing live list before inspecting the next captured pointer. */
@@ -299,8 +263,7 @@ static bool source_live(const bContext *C, const HotboxData &data)
          data.scale == UI_SCALE_FAC && rect.xmin == data.region_rect.xmin &&
          rect.xmax == data.region_rect.xmax && rect.ymin == data.region_rect.ymin &&
          rect.ymax == data.region_rect.ymax &&
-         hotbox_safe_bounds(*data.area, *data.region, data.scale) == data.safe_bounds &&
-         hotbox_window_bounds(*data.window, *data.region, data.scale) == data.overflow_bounds;
+         hotbox_window_bounds(*data.window, *data.region, data.scale) == data.safe_bounds;
 }
 
 static void remove_draw_callback(bContext *C, HotboxData &data)
@@ -383,7 +346,7 @@ static void cleanup(bContext *C, wmOperator *op)
   cleanup(C, op, true);
 }
 
-static void draw(const wmWindow *window, void *customdata)
+static void hotbox_window_draw(const wmWindow *window, void *customdata)
 {
   auto &data = *static_cast<HotboxData *>(customdata);
   if (window != data.window || !source_live(data.draw_context, data) ||
@@ -662,17 +625,17 @@ static bool capture_edit_target(bContext *C, const wmEvent *event, const int dom
 static wmOperatorStatus edit_target_call(bContext *C, const EditPreselection &target,
                                          const std::string &command)
 {
-  if (!edit_target_valid(C, target) || !WM_operatortype_find("AXISMELD_OT_edit_preselection", true)) {
+  if (!edit_target_valid(C, target) || !WM_operatortype_find("MESH_OT_axismeld_edit_preselection", true)) {
     return OPERATOR_CANCELLED;
   }
-  PointerRNA props = WM_operator_properties_create("AXISMELD_OT_edit_preselection");
+  PointerRNA props = WM_operator_properties_create("MESH_OT_axismeld_edit_preselection");
   RNA_string_set(&props, "object_uid", std::to_string(target.object_uid).c_str());
   RNA_string_set(&props, "mesh_uid", std::to_string(target.mesh_uid).c_str());
   RNA_int_set(&props, "domain", target.domain);
   RNA_int_set(&props, "index", target.index);
   RNA_int_set_array(&props, "topology", target.topology);
   RNA_string_set(&props, "command", command.c_str());
-  const auto result = WM_operator_name_call(C, "AXISMELD_OT_edit_preselection",
+  const auto result = WM_operator_name_call(C, "MESH_OT_axismeld_edit_preselection",
       wm::OpCallContext::ExecDefault, &props, nullptr);
   WM_operator_properties_free(&props);
   return result;
@@ -1105,9 +1068,10 @@ static bool source_context(bContext *C, const HotboxData &data)
                                            selected_modeling_context(C, data.tool_root)))));
 }
 
-static wmOperatorStatus close_guard(bContext *C, wmOperator *op, const bool trigger_down)
+static wmOperatorStatus close_guard(bContext *C, wmOperator *op, bool trigger_down)
 {
   const auto &data = *static_cast<HotboxData *>(op->customdata);
+  trigger_down &= !data.space_released;
   const int trigger = data.trigger;
   const bool direct = data.component_session || data.creation_session || data.modeling_session || data.direct_context_session;
   const int mouse = direct ? 0 : data.active_mouse;
@@ -1249,7 +1213,7 @@ static void cache_shortcuts(bContext *C, HotboxData &data)
           continue;
         }
         for (const wmKeyMapItem &item : map.items) {
-          if ((item.flag & KMI_INACTIVE) || !item.ptr || !STRPREFIX(item.idname, "AXISMELD_OT_")) {
+          if ((item.flag & KMI_INACTIVE) || !item.ptr || !strstr(item.idname, "_OT_axismeld_")) {
             continue;
           }
           PropertyRNA *prop = RNA_struct_find_property(item.ptr, "command");
@@ -1271,7 +1235,8 @@ static void cache_shortcuts(bContext *C, HotboxData &data)
   }
 }
 
-static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = false)
+static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = false,
+                    const char *page = nullptr)
 {
   MenuSnapshot next;
   std::string error;
@@ -1286,9 +1251,15 @@ static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = fal
     return data.menu_layout.supported;
   }
   const bool personal = personal_marking_root(data.tool_root);
+  const bool direct_page = data.tool_root == "tools.select" || data.tool_root == "tools.move" ||
+                           data.tool_root == "tools.rotate" || data.tool_root == "tools.scale" ||
+                           data.tool_root == "tools.component_mask" ||
+                           data.tool_root == "tools.polygon_mask" || data.tool_root == history_root;
   const std::string json = personal ?
                                axismeld_hotbox_refresh(C, false, false, 0, data.tool_root.c_str()) :
-                               axismeld_hotbox_refresh(C, data.tool_root.empty());
+                               axismeld_hotbox_refresh(C, data.tool_root.empty(), false, 0,
+                                                       nullptr, nullptr,
+                                                       direct_page ? data.tool_root.c_str() : page);
   if (!parse_menu_snapshot(json, next, error) || (personal && !source_context(C, data))) {
     return false;
   }
@@ -1503,8 +1474,8 @@ static wmOperatorStatus component_material_invoke(bContext *C,
                                                  const std::string &uid,
                                                  const std::string &name)
 {
-  const char *operator_id = faces ? "AXISMELD_OT_face_assign_material" :
-                                    "AXISMELD_OT_context_assign_material";
+  const char *operator_id = faces ? "MESH_OT_axismeld_face_assign_material" :
+                                    "OBJECT_OT_axismeld_context_assign_material";
   if (!WM_operatortype_find(operator_id, true)) {
     return OPERATOR_CANCELLED;
   }
@@ -1607,14 +1578,14 @@ static wmOperatorStatus dispatch_object_modeling(bContext *C,
   const bool settings = command.starts_with("tool.mesh_") && command.ends_with(".options");
   const bool inspect = command == "mesh.cleanup_selection.options";
   const bool unsmooth = command == "mesh.object_unsmooth" || command == "mesh.object_unsmooth.options";
-  const char *operator_id = unsmooth ? "AXISMELD_OT_object_unsmooth" :
-                            inspect ? "AXISMELD_OT_object_cleanup" :
-                            settings ? "AXISMELD_OT_mesh_tool_settings" :
-                            retopology ? "AXISMELD_OT_object_retopology" :
+  const char *operator_id = unsmooth ? "OBJECT_OT_axismeld_object_unsmooth" :
+                            inspect ? "OBJECT_OT_axismeld_object_cleanup" :
+                            settings ? "MESH_OT_axismeld_mesh_tool_settings" :
+                            retopology ? "OBJECT_OT_axismeld_object_retopology" :
                             command == "object.modeling_edge_display" ?
-                                "AXISMELD_OT_object_edge_display" :
-                            action ? "AXISMELD_OT_object_modeling_action" :
-                                     "AXISMELD_OT_object_modeling_tool";
+                                "VIEW3D_OT_axismeld_object_edge_display" :
+                            action ? "OBJECT_OT_axismeld_object_modeling_action" :
+                                     "OBJECT_OT_axismeld_object_modeling_tool";
   if (!WM_operatortype_find(operator_id, true)) {
     return OPERATOR_CANCELLED;
   }
@@ -2168,8 +2139,8 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
       }
       else {
         const bool attributes = item->command == "view.image_plane_attributes";
-        const char *idname = attributes ? "AXISMELD_OT_image_plane_attributes" :
-                                          "AXISMELD_OT_camera_background";
+        const char *idname = attributes ? "OBJECT_OT_axismeld_image_plane_attributes" :
+                                          "OBJECT_OT_axismeld_camera_background";
         if (!WM_operatortype_find(idname, true)) {
           return WM_UI_HANDLER_BREAK;
         }
@@ -2224,12 +2195,12 @@ static constexpr char loopcut_root[] = "tools.loopcut";
 static constexpr char offset_root[] = "tools.offset_loop";
 static constexpr char edge_slide_root[] = "tools.edge_slide";
 static constexpr char quad_draw_root[] = "tools.quad_draw";
-static constexpr char quad_draw_operator[] = "AXISMELD_OT_quad_draw";
+static constexpr char quad_draw_operator[] = "MESH_OT_axismeld_quad_draw";
 static constexpr char connect_root[] = "tools.connect";
-static constexpr char connect_operator[] = "AXISMELD_OT_connect_tool_commit";
+static constexpr char connect_operator[] = "MESH_OT_axismeld_connect_tool_commit";
 static constexpr char crease_root[] = "tools.crease";
-static constexpr char crease_operator[] = "AXISMELD_OT_crease_drag";
-static constexpr char crease_sets_operator[] = "AXISMELD_OT_crease_quick_set";
+static constexpr char crease_operator[] = "MESH_OT_axismeld_crease_drag";
+static constexpr char crease_sets_operator[] = "MESH_OT_axismeld_crease_quick_set";
 static constexpr char weld_root[] = "tools.target_weld";
 static constexpr char weld_operator[] = "MESH_OT_axismeld_target_weld";
 
@@ -2246,7 +2217,7 @@ static bool ring_can_browse(const std::string_view root, const wmEventHandler_Op
    * defaults underneath a native operation while it owns the pointer. */
   if (mesh_menu::supports(root)) {
     return root == "tools.append" && handler.op &&
-           STREQ(handler.op->type->idname, "AXISMELD_OT_append_polygon");
+           STREQ(handler.op->type->idname, "MESH_OT_axismeld_append_polygon");
   }
   return root != edge_slide_root && root != quad_draw_root && root != connect_root &&
          root != weld_root && root != crease_root;
@@ -3089,7 +3060,7 @@ static void knife_menu_build(MenuSnapshot &snapshot, const KnifeMenuState &state
 
 /* Private row, never accepted from a catalog or sent to the command dispatcher. */
 static constexpr char connect_complete_id[] = "context.component_menu.complete_connect";
-static constexpr char connect_complete_op[] = "AXISMELD_OT_complete_connect";
+static constexpr char connect_complete_op[] = "MESH_OT_axismeld_complete_connect";
 
 static bool connect_background(bContext *C, const wmEvent &event)
 {
@@ -3320,7 +3291,7 @@ static wmOperatorStatus submit(bContext *C,
                           command == "context.convert.uv.perimeter" ||
                           command == "context.convert_menu.uv_shell";
   if (uv_mask || uv_convert) {
-    constexpr const char *op_id = "AXISMELD_OT_uv_marking_selection";
+    constexpr const char *op_id = "UV_OT_axismeld_uv_marking_selection";
     const bool edit = data.mode == CTX_MODE_EDIT_MESH;
     bool valid = source_context(C, data) && leaf.id == command && leaf.enabled &&
                  leaf.kind == MenuKind::Command && WM_operatortype_find(op_id, true) &&
@@ -3671,12 +3642,13 @@ static wmOperatorStatus submit(bContext *C,
   if (!setting && hotbox_command_closes(command)) {
     const int trigger = data.trigger, mouse = data.component_session ? 0 : data.active_mouse;
     const bool tool_session = !data.tool_root.empty();
+    const bool guard_trigger = !data.space_released;
     cleanup(C, op);
     int file_release_token = 0;
     axismeld_hotbox_dispatch(
         C, command.c_str(), &file_release_token, nullptr, 0, title.c_str(), title_row.c_str());
     // No source-area/region access after dispatch: mode/quad commands can destroy them.
-    axismeld_hotbox_guard_begin(C, trigger, mouse, true, mouse != 0, tool_session,
+    axismeld_hotbox_guard_begin(C, trigger, mouse, guard_trigger, mouse != 0, tool_session,
                                file_release_token);
     return OPERATOR_FINISHED;
   }
@@ -3689,7 +3661,11 @@ static wmOperatorStatus submit(bContext *C,
                                                                0,
                                                                title.c_str(),
                                                                title_row.c_str());
+  if (data.space_released) {
+    return close_guard(C, op, false);
+  }
   if (result == OPERATOR_FINISHED) {
+    data.projected_space = false;
     data.open_path.clear();
   }
   if (!source_context(C, data) || (result == OPERATOR_FINISHED && !refresh(C, data))) {
@@ -4653,21 +4629,12 @@ static wmOperatorStatus start_hotbox(bContext *C,
   // Keyboard tool bindings may be remapped with modifiers, which must survive each rearmed stroke.
   // Primary Space keeps its independent modifier handling; component invokes are unmodified.
   data->required_modifiers = !tool_root.empty() ? event->modifier : wmEventModifierFlag(0);
-  data->awaiting_menu = deferred && tool_root.empty();
+  data->projected_space = deferred && tool_root.empty();
   data->tap_eligible = (tool_root.empty() && !extended_space && RNA_boolean_get(op->ptr, "tap_quad")) ||
                        (key_mark && !data->graph_space && RNA_boolean_get(op->ptr, "tap") &&
                         event->type == EVT_SKEY && event->modifier == KM_SHIFT);
   install_snapshot(*data, std::move(snapshot));
-  data->window = window;
-  data->screen = CTX_wm_screen(C);
-  data->area = CTX_wm_area(C);
-  data->region = CTX_wm_region(C);
-  data->space = data->graph_space ? nullptr : CTX_wm_view3d(C);
-  data->region_rect = data->region->winrct;
-  // Do not retain the invocation's store, Python override or scene pointers.
-  data->draw_context = CTX_create();
-  CTX_data_main_set(data->draw_context, CTX_data_main(C));
-  CTX_wm_manager_set(data->draw_context, CTX_wm_manager(C));
+  hotbox_bind_source(C, *data);
   data->trigger = event->type;
   data->mode = CTX_data_mode_enum(C);
   data->scene_uid = CTX_data_scene(C)->id.session_uid;
@@ -4678,8 +4645,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
     }
   }
   data->scale = UI_SCALE_FAC;
-  data->safe_bounds = hotbox_safe_bounds(*data->area, *data->region, data->scale);
-  data->overflow_bounds = hotbox_window_bounds(*window, *data->region, data->scale);
+  data->safe_bounds = hotbox_window_bounds(*window, *data->region, data->scale);
   data->center[0] = (event->xy[0] - data->region->winrct.xmin) / data->scale;
   data->center[1] = (event->xy[1] - data->region->winrct.ymin) / data->scale;
   if (!deferred) {
@@ -4695,8 +4661,13 @@ static wmOperatorStatus start_hotbox(bContext *C,
   }
   data->state.begin(BLI_time_now_seconds(), key_mark ? 0.4f : RNA_float_get(op->ptr, "tap_seconds"));
   op->customdata = data;
-  if (tool_root.empty() && !deferred && data->menu_layout.supported) {
-    data->draw_handle = WM_draw_cb_activate(data->window, draw, data);
+  if (data->projected_space &&
+      (!refresh(C, *data, false, "@titles") || !source_context(C, *data))) {
+    cleanup(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  if (tool_root.empty() && data->menu_layout.supported) {
+    data->draw_handle = WM_draw_cb_activate(data->window, hotbox_window_draw, data);
   }
   if (direct) {
     data->tool_shown = true;
@@ -4720,13 +4691,11 @@ static wmOperatorStatus start_hotbox(bContext *C,
       return OPERATOR_PASS_THROUGH;
     }
     cache_shortcuts(C, *data);
-    data->draw_handle = WM_draw_cb_activate(data->window, draw, data);
+    data->draw_handle = WM_draw_cb_activate(data->window, hotbox_window_draw, data);
   }
   data->timer = WM_event_timer_add(CTX_wm_manager(C), window, TIMER, .02);
   WM_event_add_modal_handler(C, op);
-  if (!data->awaiting_menu) {
-    ED_region_tag_redraw(data->region);
-  }
+  ED_region_tag_redraw(data->region);
   return OPERATOR_RUNNING_MODAL;
 }
 
@@ -5023,7 +4992,7 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     if (!refresh(C, data, true)) {
       return close_guard(C, op, true);
     }
-    data.draw_handle = WM_draw_cb_activate(data.window, draw, &data);
+    data.draw_handle = WM_draw_cb_activate(data.window, hotbox_window_draw, &data);
     ED_region_tag_redraw(data.region);
     return OPERATOR_RUNNING_MODAL;
   }
@@ -5113,7 +5082,7 @@ static wmOperatorStatus list_click(bContext *C, wmOperator *op, const wmEvent *e
   }
   if (tear) {
     const MenuNode *owner = hotbox_find_node(data.snapshot.menus, data.list_owner);
-    wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_tear_hotbox", true);
+    wmOperatorType *ot = WM_operatortype_find("SCREEN_OT_axismeld_tear_hotbox", true);
     if (!owner || !owner->enabled || !owner->tear_off || owner->kind != MenuKind::Menu ||
         !ot || !screen_maya_layout(data.window) ||
         CTX_data_view_layer(C) != data.component_view_layer ||
@@ -5132,7 +5101,7 @@ static wmOperatorStatus list_click(bContext *C, wmOperator *op, const wmEvent *e
     return result;
   }
   const MenuNode *node = hotbox_find_node(data.snapshot.menus, data.list_row);
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_hotbox_shelf", true);
+  wmOperatorType *ot = WM_operatortype_find("WM_OT_axismeld_hotbox_shelf", true);
   if (!node || !node->enabled || node->kind != MenuKind::Command ||
       CTX_data_view_layer(C) != data.component_view_layer ||
       std::find(data.open_path.begin(), data.open_path.end(), data.list_owner) ==
@@ -5239,28 +5208,14 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   if (previous_escape) {
     return OPERATOR_RUNNING_MODAL;
   }
-  if (data.awaiting_menu && event->type != data.trigger) {
-    const bool press = event->val == KM_PRESS && ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE);
-    const bool tick = event->type == TIMER && event->customdata == data.timer;
-    if (tick) {
-      data.state.advance(BLI_time_now_seconds());
-    }
-    if (press || (tick && data.state.phase() == HotboxPhase::Held)) {
-      /* Execute the first mouse press against the newly built menu in this same
-       * event. No event replay or stale catalog shared between regions. */
-      if (!refresh(C, data) || !source_context(C, data)) {
-        BKE_report(op->reports, RPT_WARNING, "Cannot open the hotbox in this viewport");
-        return close_guard(C, op, true);
-      }
-      data.awaiting_menu = false;
-      data.draw_handle = WM_draw_cb_activate(data.window, draw, &data);
-      ED_region_tag_redraw(data.region);
-    }
-    else if (!ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE, WHEELINMOUSE, WHEELOUTMOUSE,
-                   MOUSEPAN, MOUSEZOOM))
-    {
-      return OPERATOR_RUNNING_MODAL;
-    }
+  if (event->type == EVT_SPACEKEY && data.trigger == EVT_SPACEKEY &&
+      event->val == KM_RELEASE && data.active_mouse == RIGHTMOUSE &&
+      data.tool_root.empty() && !data.navigation_consumed && !data.open_path.empty() &&
+      data.open_path.front() == "center" && (data.marking || active_radial_menu(data)))
+  {
+    data.space_released = true;
+    data.tap_eligible = false;
+    return OPERATOR_RUNNING_MODAL;
   }
   if (!data.repeat_title.id.empty() &&
       (event->modifier || (event->keymodifier && event->keymodifier != data.trigger) ||
@@ -5369,6 +5324,22 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     }
     else {
       data.zone_click_id.clear();
+    }
+  }
+  // Materialize the title before taking any pointers into its snapshot.
+  if (data.projected_space && hover && hover->depth == 0 && hover->interactive &&
+      hover->id != "views" && event->val == KM_PRESS &&
+      ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE) && !data.active_mouse)
+  {
+    const std::string title = hover->id;
+    const bool full = title == "center.controls";
+    if (!refresh(C, data, false, full ? nullptr : title.c_str()) || !source_context(C, data)) {
+      return close_guard(C, op, true);
+    }
+    data.projected_space = !full;
+    hover = pointer_menu_hit(data, x, y);
+    if (!hover || hover->id != title) {
+      return close_guard(C, op, true);
     }
   }
   // Copy before open_menu/scroll can rebuild the owning rect vector.
@@ -5601,6 +5572,9 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
           return OPERATOR_FINISHED;
         }
       }
+      if (data.space_released) {
+        return close_guard(C, op, false);
+      }
     }
   }
   ED_region_tag_redraw(data.region);
@@ -5611,22 +5585,11 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
 namespace axismeld {
 
 struct CompletionRing {
-  HotboxVisual visual{};
+  HotboxData visual{};
   PivotMenu *pivot = nullptr;
-  ARegion *region;
-  ARegionType *region_type;
-  void *draw_handle = nullptr;
   int press[2];
   bool moved = false;
 };
-
-static void draw_completion(const bContext *C, ARegion *region, void *arg)
-{
-  const auto &ring = *static_cast<CompletionRing *>(arg);
-  if (region == ring.region) {
-    hotbox_draw(C, ring.visual);
-  }
-}
 
 CompletionRing *completion_begin(bContext *C, const wmEvent *event, PivotMenu *pivot)
 {
@@ -5637,7 +5600,7 @@ CompletionRing *completion_begin(bContext *C, const wmEvent *event, PivotMenu *p
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_layout(CTX_wm_window(C)) ||
       BKE_area_find_region_xy(area, RGN_TYPE_ANY, event->xy) != region ||
       (!pivot &&
-       (!WM_modal_tool_command_matches(C, event, "AXISMELD_OT_command", "context.component_hotbox") ||
+       (!WM_modal_tool_command_matches(C, event, "WM_OT_axismeld_command", "context.component_hotbox") ||
         !empty_object_selection(C))))
   {
     return nullptr;
@@ -5648,16 +5611,16 @@ CompletionRing *completion_begin(bContext *C, const wmEvent *event, PivotMenu *p
   }
 
   auto *ring = MEM_new<CompletionRing>(__func__);
-  ring->region = region;
-  ring->region_type = region->runtime->type;
   copy_v2_v2_int(ring->press, event->xy);
-  HotboxVisual &data = ring->visual;
+  HotboxData &data = ring->visual;
+  hotbox_bind_source(C, data);
+  data.scene_uid = CTX_data_scene(C)->id.session_uid;
   ring->pivot = pivot;
   data.tool_root = pivot ? "context.pivot" : empty_rmb_root;
   data.open_path = {data.tool_root};
   data.active_mouse = RIGHTMOUSE;
   data.scale = UI_SCALE_FAC;
-  data.safe_bounds = hotbox_safe_bounds(*area, *region, data.scale);
+  data.safe_bounds = hotbox_window_bounds(*data.window, *region, data.scale);
   for (int i = 0; i < 2; i++) {
     data.origin[i] = data.press_position[i] = data.pointer_position[i] = data.center[i] =
         mval[i] / data.scale;
@@ -5724,23 +5687,23 @@ CompletionRing *completion_begin(bContext *C, const wmEvent *event, PivotMenu *p
   hotbox_measure(data);
   hotbox_layout(data);
   if (!data.menu_layout.supported) {
+    CTX_free(data.draw_context);
     MEM_delete(ring);
     return nullptr;
   }
-  ring->draw_handle = ED_region_draw_cb_activate(
-      ring->region_type, draw_completion, ring, REGION_DRAW_POST_PIXEL);
+  data.draw_handle = WM_draw_cb_activate(data.window, hotbox_window_draw, &data);
   ED_region_tag_redraw(region);
   return ring;
 }
 
 CompletionPick completion_event(bContext *C, CompletionRing &ring, const wmEvent *event)
 {
-  HotboxVisual &data = ring.visual;
+  HotboxData &data = ring.visual;
   if (event->type == WINDEACTIVATE || (event->type == EVT_ESCKEY && event->val == KM_PRESS)) {
     return CompletionPick::Cancel;
   }
-  if (ring.region != CTX_wm_region(C) || data.scale != UI_SCALE_FAC ||
-      hotbox_safe_bounds(*CTX_wm_area(C), *ring.region, data.scale) != data.safe_bounds)
+  if (data.region != CTX_wm_region(C) || data.draw_failed || !source_live(C, data) ||
+      data.scene_uid != CTX_data_scene(C)->id.session_uid)
   {
     return CompletionPick::Resume;
   }
@@ -5749,8 +5712,8 @@ CompletionPick completion_event(bContext *C, CompletionRing &ring, const wmEvent
     return CompletionPick::Stay;
   }
   ring.moved |= WM_event_drag_test(event, ring.press);
-  const float x = (event->xy[0] - ring.region->winrct.xmin) / data.scale;
-  const float y = (event->xy[1] - ring.region->winrct.ymin) / data.scale;
+  const float x = (event->xy[0] - data.region->winrct.xmin) / data.scale;
+  const float y = (event->xy[1] - data.region->winrct.ymin) / data.scale;
   data.pointer_position[0] = x;
   data.pointer_position[1] = y;
   const float dx = x - data.origin[0], dy = y - data.origin[1];
@@ -5765,12 +5728,12 @@ CompletionPick completion_event(bContext *C, CompletionRing &ring, const wmEvent
       hit = row;
     }
     data.pending_leaf = hit && hit->interactive && ring.moved ? hit->id : "";
-    ED_region_tag_redraw(ring.region);
+    ED_region_tag_redraw(data.region);
     if (!release) {
       return CompletionPick::Stay;
     }
-    if (event->modifier || data.pending_leaf.empty() ||
-        BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) != ring.region)
+    if (event->modifier || data.pending_leaf.empty() || x < data.safe_bounds.xmin ||
+        y < data.safe_bounds.ymin || x >= data.safe_bounds.xmax || y >= data.safe_bounds.ymax)
     {
       return CompletionPick::Resume;
     }
@@ -5779,7 +5742,7 @@ CompletionPick completion_event(bContext *C, CompletionRing &ring, const wmEvent
   }
   const bool complete = hit && hit->interactive && hit->id == "context.empty.complete_tool";
   data.pending_leaf = complete ? hit->id : "";
-  ED_region_tag_redraw(ring.region);
+  ED_region_tag_redraw(data.region);
   if (!release) {
     return CompletionPick::Stay;
   }
@@ -5793,7 +5756,11 @@ CompletionPick completion_event(bContext *C, CompletionRing &ring, const wmEvent
 void completion_end(CompletionRing *&ring)
 {
   if (ring) {
-    ED_region_draw_cb_exit(ring->region_type, ring->draw_handle);
+    HotboxData &data = ring->visual;
+    // Owned by the pivot/placement modal and closed before its window is freed.
+    WM_draw_cb_exit(data.window, data.draw_handle);
+    free_draw_surface(data);
+    CTX_free(data.draw_context);
     MEM_delete(ring);
     ring = nullptr;
   }

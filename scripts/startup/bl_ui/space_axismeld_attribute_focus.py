@@ -130,8 +130,8 @@ def _recent(context, history):
             yield obj
 
 
-class AXISMELD_OT_attribute_focus(bpy.types.Operator):
-    bl_idname = 'axismeld.attribute_focus'
+class UI_OT_axismeld_attribute_focus(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_attribute_focus'
     bl_label = 'Attribute Editor Focus'
     bl_options = {'INTERNAL'}
 
@@ -169,7 +169,7 @@ class AXISMELD_OT_attribute_focus(bpy.types.Operator):
 
 def _button(layout, context, text, choice, icon, obj=None):
     layout.operator_context = 'EXEC_DEFAULT'
-    op = layout.operator('axismeld.attribute_focus', text=text, icon=icon, translate=False)
+    op = layout.operator('ui.axismeld_attribute_focus', text=text, icon=icon, translate=False)
     op.source = _stamp(context, _history(context))
     op.choice = choice
     if obj:
@@ -199,4 +199,4 @@ def draw(layout, context):
         _button(layout, context, _t(context, 'Clear History', '清空历史'), 'CLEAR', 'X')
 
 
-classes = (AXISMELD_OT_attribute_focus,)
+classes = (UI_OT_axismeld_attribute_focus,)

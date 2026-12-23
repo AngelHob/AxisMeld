@@ -177,8 +177,8 @@ def _create(context, obj, coords, offset, moved=None):
         raise
 
 
-class AXISMELD_OT_tension_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.tension_copy'
+class OBJECT_OT_axismeld_tension_copy(bpy.types.Operator):
+    bl_idname = 'object.axismeld_tension_copy'
     bl_label = 'One-Time Edge Length Correction Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -248,4 +248,4 @@ class AXISMELD_OT_tension_copy(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_tension_copy,)
+classes = (OBJECT_OT_axismeld_tension_copy,)

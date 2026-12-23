@@ -276,8 +276,8 @@ def _set(obj, field, value):
         raise
 
 
-class AXISMELD_OT_muscle_relative(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_relative'
+class OBJECT_OT_axismeld_muscle_relative(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_relative'
     bl_label = 'Relative Surface Offset'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -343,8 +343,8 @@ class AXISMELD_OT_muscle_relative(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_relative('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_relative('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {key: (lambda ctx, command=key: available(ctx, command)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_muscle_relative,)
+classes = (OBJECT_OT_axismeld_muscle_relative,)

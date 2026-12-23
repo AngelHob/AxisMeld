@@ -37,8 +37,8 @@ def _assignment_count(settings, incoming, zone):
                for button in BUTTONS)
 
 
-class AXISMELD_OT_marking_import_preview(bpy.types.Operator):
-    bl_idname = 'axismeld.marking_import_preview'
+class WM_OT_axismeld_marking_import_preview(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_marking_import_preview'
     bl_label = 'Import Marking Menus'
     bl_options = {'INTERNAL'}
 
@@ -144,8 +144,8 @@ class AXISMELD_OT_marking_import_preview(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_marking_import(bpy.types.Operator):
-    bl_idname = 'axismeld.marking_import'
+class WM_OT_axismeld_marking_import(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_marking_import'
     bl_label = 'Import Marking Menus'
     bl_options = {'INTERNAL'}
 
@@ -158,12 +158,12 @@ class AXISMELD_OT_marking_import(bpy.types.Operator):
 
     def execute(self, context):
         # The file browser finishes here. Only the independent preview dialog can apply.
-        result = bpy.ops.axismeld.marking_import_preview('INVOKE_DEFAULT', filepath=self.filepath)
+        result = bpy.ops.wm.axismeld_marking_import_preview('INVOKE_DEFAULT', filepath=self.filepath)
         return {'CANCELLED'} if 'CANCELLED' in result else {'FINISHED'}
 
 
-class AXISMELD_OT_marking_export(bpy.types.Operator):
-    bl_idname = 'axismeld.marking_export'
+class WM_OT_axismeld_marking_export(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_marking_export'
     bl_label = 'Export Marking Menus'
     bl_options = {'INTERNAL'}
 
@@ -199,11 +199,11 @@ class AXISMELD_MT_marking_files(bpy.types.Menu):
         layout = self.layout
         zh = _zh(context)
         layout.operator_context = 'INVOKE_DEFAULT'
-        layout.operator('axismeld.marking_import', icon='IMPORT', translate=False,
+        layout.operator('wm.axismeld_marking_import', icon='IMPORT', translate=False,
                         text='导入标记菜单…' if zh else 'Import Marking Menus…')
-        layout.operator('axismeld.marking_export', icon='EXPORT', translate=False,
+        layout.operator('wm.axismeld_marking_export', icon='EXPORT', translate=False,
                         text='导出已应用的菜单…' if zh else 'Export Applied Menus…')
 
 
-classes = (AXISMELD_OT_marking_import_preview, AXISMELD_OT_marking_import,
-           AXISMELD_OT_marking_export, AXISMELD_MT_marking_files)
+classes = (WM_OT_axismeld_marking_import_preview, WM_OT_axismeld_marking_import,
+           WM_OT_axismeld_marking_export, AXISMELD_MT_marking_files)

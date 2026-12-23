@@ -265,8 +265,8 @@ def _fail(op, context, error):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_pc2_file(bpy.types.Operator):
-    bl_idname = 'axismeld.pc2_file'
+class OBJECT_OT_axismeld_pc2_file(bpy.types.Operator):
+    bl_idname = 'object.axismeld_pc2_file'
     bl_label = 'Choose PC2 Path'
     bl_options = {'INTERNAL'}
 
@@ -306,7 +306,7 @@ class AXISMELD_OT_pc2_file(bpy.types.Operator):
                 create = self.command in _CREATE
                 path = _path(self.filepath, create)
                 info = None if create else _header(path, stamp[2][0])
-                op = bpy.ops.axismeld.pc2_create if create else bpy.ops.axismeld.pc2_replace
+                op = bpy.ops.object.axismeld_pc2_create if create else bpy.ops.object.axismeld_pc2_replace
                 return _dispatch(op, (stamp, path, info), undo=not create)
         except Exception as exc:
             return _fail(self, context, exc)
@@ -398,7 +398,7 @@ class _Review:
                     if (self.start > self.end or _size(stamp, self.start, self.end) > _LIMIT or
                             (self._command == CREATE and (self.start, self.end) != stamp[0][9])):
                         raise ValueError
-                    return _dispatch(bpy.ops.axismeld.pc2_sample, (stamp, path, self.start, self.end))
+                    return _dispatch(bpy.ops.object.axismeld_pc2_sample, (stamp, path, self.start, self.end))
                 if _header(path, stamp[2][0]) != self._info:
                     raise ValueError(_STALE)
                 _obj, mod = _subject(bpy.context, self._command)
@@ -408,8 +408,8 @@ class _Review:
             return _fail(self, context, exc)
 
 
-class AXISMELD_OT_pc2_create(_Review, bpy.types.Operator):
-    bl_idname = 'axismeld.pc2_create'
+class OBJECT_OT_axismeld_pc2_create(_Review, bpy.types.Operator):
+    bl_idname = 'object.axismeld_pc2_create'
     bl_label = 'Create Local Mesh PC2'
     bl_options = {'INTERNAL'}
     _create = True
@@ -420,8 +420,8 @@ class AXISMELD_OT_pc2_create(_Review, bpy.types.Operator):
     unsaved_ok: BoolProperty(options={'SKIP_SAVE'})
 
 
-class AXISMELD_OT_pc2_replace(_Review, bpy.types.Operator):
-    bl_idname = 'axismeld.pc2_replace'
+class OBJECT_OT_axismeld_pc2_replace(_Review, bpy.types.Operator):
+    bl_idname = 'object.axismeld_pc2_replace'
     bl_label = 'Replace PC2 File Binding'
     bl_options = {'INTERNAL', 'UNDO'}
     _create = False
@@ -431,8 +431,8 @@ class AXISMELD_OT_pc2_replace(_Review, bpy.types.Operator):
     unsaved_ok: BoolProperty(options={'SKIP_SAVE'})
 
 
-class AXISMELD_OT_pc2_sample(bpy.types.Operator):
-    bl_idname = 'axismeld.pc2_sample'
+class OBJECT_OT_axismeld_pc2_sample(bpy.types.Operator):
+    bl_idname = 'object.axismeld_pc2_sample'
     bl_label = 'Write PC2 Samples'
     bl_options = {'INTERNAL', 'BLOCKING'}
 
@@ -576,8 +576,8 @@ class AXISMELD_OT_pc2_sample(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.pc2_file('INVOKE_DEFAULT', False, command=command)
+    return bpy.ops.object.axismeld_pc2_file('INVOKE_DEFAULT', False, command=command)
 
 
-classes = (AXISMELD_OT_pc2_file, AXISMELD_OT_pc2_create, AXISMELD_OT_pc2_replace,
-           AXISMELD_OT_pc2_sample)
+classes = (OBJECT_OT_axismeld_pc2_file, OBJECT_OT_axismeld_pc2_create, OBJECT_OT_axismeld_pc2_replace,
+           OBJECT_OT_axismeld_pc2_sample)

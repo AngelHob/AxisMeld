@@ -124,8 +124,8 @@ def _can_separate(context):
                 for c in context.edit_object.users_collection))
 
 
-class AXISMELD_OT_curve_endpoint_options(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_endpoint_options'
+class CURVE_OT_axismeld_curve_endpoint_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_endpoint_options'
     bl_label = 'Curve and Surface Endpoint Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -192,4 +192,4 @@ COMMAND_POLLS = {
     'curve.detach.options': lambda c: _target(c, 'CURVE') is not None,
     'surface.detach.options': lambda c: _target(c, 'SURFACE') is not None,
 }
-classes = (AXISMELD_OT_curve_endpoint_options,)
+classes = (CURVE_OT_axismeld_curve_endpoint_options,)

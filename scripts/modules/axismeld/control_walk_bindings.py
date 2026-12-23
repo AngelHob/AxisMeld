@@ -10,7 +10,7 @@ DIRECTIONS = {
     'IN': ('PAGE_UP', 'Walk Lattice Points In'),
     'OUT': ('PAGE_DOWN', 'Walk Lattice Points Out'),
 }
-OPS = {key: 'axismeld.walk_control_' + key.lower() for key in DIRECTIONS}
+OPS = {key: 'view3d.axismeld_walk_control_' + key.lower() for key in DIRECTIONS}
 _FALLBACKS = {'UP': 'select_more', 'DOWN': 'select_less'}
 
 

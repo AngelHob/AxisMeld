@@ -66,7 +66,7 @@ def _samples(api):
         key = guides._key(ctx)
         before = guides._views.get(key) or guides._View()
         original = before.sample_settings, before.attribute_owner
-        result = bpy.ops.axismeld.attribute_sample_options(
+        result = bpy.ops.ui.axismeld_attribute_sample_options(
             'INVOKE_DEFAULT', limit=2, size=11, mode='MANUAL', low=-4.0, high=8.0)
         assert result == {'RUNNING_MODAL'}, ('sample dialog', result)
     yield from api['wait'](6)
@@ -109,7 +109,7 @@ def _paint(api):
         mod.factor = 0.5
         mod.vertex_group = mask.name
         bpy.context.view_layer.update()
-        result = bpy.ops.axismeld.deformer_paint('INVOKE_DEFAULT', target='nonlinear')
+        result = bpy.ops.object.axismeld_deformer_paint('INVOKE_DEFAULT', target='nonlinear')
         assert result == {'RUNNING_MODAL'}, ('paint dialog', result)
     yield from api['wait'](6)
     assert obj.mode == 'OBJECT' and obj.vertex_groups.active == other, 'paint changed before confirmation'

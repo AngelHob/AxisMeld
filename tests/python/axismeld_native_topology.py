@@ -191,7 +191,7 @@ def benchmark(obj, owner, token, bits, pairs):
 
                 with patch.object(ev, '_native_read', read):
                     start = perf_counter()
-                    assert bpy.ops.axismeld.component_set(
+                    assert bpy.ops.mesh.axismeld_component_set(
                         'EXEC_DEFAULT', False, action=action, token=token,
                         source=menu.source_token(C)) == {'FINISHED'}
                     elapsed = (perf_counter() - start) * 1000

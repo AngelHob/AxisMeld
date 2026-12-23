@@ -96,8 +96,8 @@ def _stamp(context, targets):
                    obj.name, key.mute, tag) for obj, key, tag in targets))
 
 
-class AXISMELD_OT_stitch_evaluation(bpy.types.Operator):
-    bl_idname = 'axismeld.stitch_evaluation'
+class OBJECT_OT_axismeld_stitch_evaluation(bpy.types.Operator):
+    bl_idname = 'object.axismeld_stitch_evaluation'
     bl_label = 'Stitch Shape Keys on Selected Copies'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -162,4 +162,4 @@ class AXISMELD_OT_stitch_evaluation(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_stitch_evaluation,)
+classes = (OBJECT_OT_axismeld_stitch_evaluation,)

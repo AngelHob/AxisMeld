@@ -118,7 +118,7 @@ class Adapter(unittest.TestCase):
         tree = ast.parse(path.read_text(encoding='utf8'))
         wanted = {'toolbox_key_available', '_mode_tools', '_mode_button', '_mode_tool_valid', 'toolbox_region',
                   '_shelf_builtin_key', '_selection_menu', 'AXISMELD_MT_toolbox_group', 'TOPBAR_PT_axismeld_toolbox'}
-        action = next(node for node in tree.body if getattr(node, 'name', '') == 'AXISMELD_OT_shelf_action')
+        action = next(node for node in tree.body if getattr(node, 'name', '') == 'WM_OT_axismeld_shelf_action')
         execute = next(method for method in action.body if getattr(method, 'name', '') == 'execute')
         wanted.add('_double_click_hint')
         self.action_label = next(ast.literal_eval(field.value) for field in action.body
@@ -258,7 +258,7 @@ class Adapter(unittest.TestCase):
     def test_legacy_toggle_and_shelf_copy_search_instead_of_opening_another_column(self):
         calls = []
         self.ui['_toolbox_origin'] = lambda ctx: (self.source, 'stamp')
-        self.ui['bpy'].ops = NS(axismeld=NS(toolbox_search=lambda *a, **kw: calls.append(kw) or {'INTERFACE'}))
+        self.ui['bpy'].ops = NS(wm=NS(axismeld_toolbox_search=lambda *a, **kw: calls.append(kw) or {'INTERFACE'}))
         for index in (-1, 3):
             props = NS(key='toggle', axismeld_shelf_index=index, axismeld_handoff_source='', toolbox_id='')
             self.assertEqual(self.ui['execute'](props, self.ctx), {'FINISHED'})

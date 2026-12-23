@@ -118,8 +118,8 @@ def _boundary(context):
 COMMAND_POLLS = {'surface.boundary_linear': lambda context: _boundary(context) is not None}
 
 
-class AXISMELD_OT_surface_boundary_linear(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_boundary_linear'
+class CURVE_OT_axismeld_surface_boundary_linear(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_boundary_linear'
     bl_label = 'Four-Curve Boundary with Straight Sides'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -137,4 +137,4 @@ class AXISMELD_OT_surface_boundary_linear(bpy.types.Operator):
         return surface_loft.build_rows(self, context, inputs, 'Four-Curve Boundary')
 
 
-classes = (AXISMELD_OT_surface_boundary_linear,)
+classes = (CURVE_OT_axismeld_surface_boundary_linear,)

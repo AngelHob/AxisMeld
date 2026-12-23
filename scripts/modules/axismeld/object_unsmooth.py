@@ -155,8 +155,8 @@ def _wire(context, obj, levels, uid, stamp):
                 bpy.data.meshes.remove(mesh, do_unlink=False)
 
 
-class AXISMELD_OT_object_unsmooth(Operator):
-    bl_idname = 'axismeld.object_unsmooth'
+class OBJECT_OT_axismeld_object_unsmooth(Operator):
+    bl_idname = 'object.axismeld_object_unsmooth'
     bl_label = 'Unsmooth'
     bl_description = 'Reduce viewport subdivision or un-subdivide a separate wire copy'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -238,4 +238,4 @@ class AXISMELD_OT_object_unsmooth(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_object_unsmooth,)
+classes = (OBJECT_OT_axismeld_object_unsmooth,)

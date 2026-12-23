@@ -139,8 +139,8 @@ def _surface(matrix, rings, plane=None):
     return origin, normal, points, triangles
 
 
-class AXISMELD_OT_m3_make_hole_copy(Operator):
-    bl_idname = 'axismeld.m3_make_hole_copy'
+class MESH_OT_axismeld_m3_make_hole_copy(Operator):
+    bl_idname = 'mesh.axismeld_m3_make_hole_copy'
     bl_label = 'Make Hole Copy from Two Faces'
     bl_options = {'INTERNAL', 'UNDO'}
 

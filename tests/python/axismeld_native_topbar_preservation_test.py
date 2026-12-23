@@ -158,7 +158,7 @@ class NativeTopbarPreservationTests(unittest.TestCase):
                     layout = Layout()
                     draw(SimpleNamespace(layout=layout), ctx)
                     entries = [event[2]['text'] for event in layout.events
-                               if event[:2] == ('operator', 'axismeld.maya_layout')]
+                               if event[:2] == ('operator', 'workspace.axismeld_maya_layout')]
                     self.assertEqual(entries, [caption] if visible else [])
 
     def test_native_project_menu_uses_current_settings_operator(self):

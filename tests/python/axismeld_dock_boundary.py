@@ -26,7 +26,7 @@ def verify_route(case, text):
     else:
         assert not {edge, dock}.intersection(calls), calls
         if case == 'locked-view':
-            assert {'AXISMELD_OT_command', 'VIEW3D_OT_axismeld_hotbox'}.intersection(calls), calls
+            assert {'WM_OT_axismeld_command', 'VIEW3D_OT_axismeld_hotbox'}.intersection(calls), calls
         else:
             assert 'WM_OT_call_menu' in calls and 'VIEW3D_MT_object_context_menu' in text, calls
     return calls
@@ -118,7 +118,7 @@ def suite():
     prefs.view.use_translate_interface = True
     prefs.view.ui_scale = 1.0
     yield from dock.preset(MAYA)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from dock.settle(20)
     area = dock.area_of(win, 'VIEW_3D')
     yield from dock.dock(win, area, 'DUPLICATE')
@@ -132,7 +132,7 @@ def suite():
     for case in CASES:
         if case == 'locked-edge':
             with C.temp_override(window=win, area=area):
-                assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+                assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
             yield from dock.settle(10)
         if case == 'blender-edge':
             yield from dock.preset('Blender')

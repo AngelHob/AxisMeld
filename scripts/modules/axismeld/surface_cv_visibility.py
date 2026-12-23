@@ -51,8 +51,8 @@ def _batch(snapshot):
     return record[1] if record and record[0] == snapshot else None
 
 
-class AXISMELD_OT_m3_surface_cv_visibility(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_surface_cv_visibility'
+class VIEW3D_OT_axismeld_m3_surface_cv_visibility(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_m3_surface_cv_visibility'
     bl_label = 'Surface Control Point Visibility'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -163,4 +163,4 @@ class AXISMELD_OT_m3_surface_cv_visibility(bpy.types.Operator):
         return result
 
 
-classes = (AXISMELD_OT_m3_surface_cv_visibility,)
+classes = (VIEW3D_OT_axismeld_m3_surface_cv_visibility,)

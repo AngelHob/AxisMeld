@@ -89,8 +89,8 @@ def _referenced(obj):
                for strip in layer.strips for bag in strip.channelbags for curve in bag.fcurves)
 
 
-class AXISMELD_OT_track_ops(Operator):
-    bl_idname = 'axismeld.track_ops'
+class ANIM_OT_axismeld_track_ops(Operator):
+    bl_idname = 'anim.axismeld_track_ops'
     bl_label = 'NLA Track Actions'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -163,7 +163,7 @@ class AXISMELD_OT_track_ops(Operator):
         source, tracks, indices = request
         if self.action in {'UP', 'DOWN'}:
             index = indices[0]
-            return bpy.ops.axismeld.animation_track(
+            return bpy.ops.anim.axismeld_animation_track(
                 'EXEC_DEFAULT', False, index=index, token=_animation_track_token(source, index, tracks[index]))
         if self.action in _DELETE and getattr(self, '_confirm', None) != (self.token, self.action, indices):
             return {'CANCELLED'}
@@ -219,15 +219,15 @@ def draw_layers(layout, context):
     column.operator_context = 'INVOKE_DEFAULT'
     column.enabled = bool(snapshot)
     source, token, _, choices = snapshot or ('', '', (), {})
-    column.operator('axismeld.animation_track', text=_t(context, 'New Empty NLA Track', '新建空 NLA 轨道'),
+    column.operator('anim.axismeld_animation_track', text=_t(context, 'New Empty NLA Track', '新建空 NLA 轨道'),
                     translate=False, icon='ADD').token = source
     for action, en, zh, icon in sorted(_ACTIONS, key=lambda entry: entry[0] in _DELETE):
         if action == 'DELETE':
             column.separator()
         row = column.row()
         row.enabled = bool(choices.get(action))
-        op = row.operator('axismeld.track_ops', text=_t(context, en, zh), translate=False, icon=icon)
+        op = row.operator('anim.axismeld_track_ops', text=_t(context, en, zh), translate=False, icon=icon)
         op.action, op.token = action, token
 
 
-classes = (AXISMELD_OT_track_ops,)
+classes = (ANIM_OT_axismeld_track_ops,)

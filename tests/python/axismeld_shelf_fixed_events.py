@@ -29,7 +29,7 @@ class Probe:
             self.help = value
 
     def operator(self, name, **kwargs):
-        assert name == 'axismeld.shelf_action'
+        assert name == 'wm.axismeld_shelf_action'
         self.appearance = kwargs['text'], kwargs.get('icon'), kwargs.get('icon_value')
         self.props = SimpleNamespace()
         return self.props
@@ -118,7 +118,7 @@ def suite():
     assert len(surfaces) == 12 and len(curves) == 11
     with ctx.temp_override(**override):
         # Wrong page, stale viewport and slot mismatch must never reach a CAD tool.
-        action = bpy.ops.axismeld.shelf_action
+        action = bpy.ops.wm.axismeld_shelf_action
         line = curves['cad_draw_line']
         assert action(**surfaces['cad_loft']) == {'CANCELLED'}
         assert action(**dict(line, axismeld_handoff_source='stale')) == {'CANCELLED'}

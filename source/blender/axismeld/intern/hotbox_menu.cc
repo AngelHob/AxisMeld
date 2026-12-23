@@ -860,8 +860,10 @@ class LayoutBuilder {
     /* Keep the Views inner edges and compact N-to-NE pitch. A long diagonal
      * label needs just enough vertical clearance for its center to stay inside
      * its own sector. No label width enters the gesture classification. */
+    const bool views = view_ring && owner.id == "views";
+    const bool modeling = owner.id == "context.modeling_object";
     float diagonal_rise = 0;
-    if (view_ring) {
+    if (view_ring && !views && !modeling) {
       const bool tool = owner.presentation == "radial";
       for (const EllipseItem &item : items) {
         if (!item.nx || !item.ny) {
@@ -900,13 +902,19 @@ class LayoutBuilder {
         const bool tool_ring = owner.presentation == "radial";
         const float fit_width = tool_ring ? std::max(84.0f, item.width) :
                                            item.node ? button_width : item.width;
-        const float h = tool_ring ? marking_height : secondary_height;
+        const float h = views ? 21.0f : tool_ring ? marking_height : secondary_height;
         const auto position = marking_position(item.nx, item.ny,
                                                 tool_ring ? fit_width : button_width,
                                                 center_width, center_height, compact, tool_ring,
                                                 diagonal_rise);
         const float px = view_ring ? position[0] : item.nx * rx;
-        const float py = view_ring ? position[1] : item.ny * ry;
+        float py = view_ring ? position[1] : item.ny * ry;
+        if (views && item.ny != 0) {
+          py = std::copysign(item.nx == 0 ? 55.0f : 29.0f, item.ny);
+        }
+        if (modeling && item.ny != 0) {
+          py = std::copysign(item.nx == 0 ? 120.0f : 60.0f, item.ny);
+        }
         const MenuRect candidate{item.id,
                                  px - fit_width / 2,
                                  py - h / 2,
@@ -917,6 +925,10 @@ class LayoutBuilder {
                                  item.direction,
                                  compact};
         for (const MenuRect &other : local) {
+          // The center is an invisible return target. Views overlays its parent.
+          if (views && &other == &local.front()) {
+            continue;
+          }
           clear &= candidate.x + candidate.width + secondary_gap <= other.x ||
                    other.x + other.width + secondary_gap <= candidate.x ||
                    candidate.y + candidate.height + secondary_gap <= other.y ||
@@ -1188,7 +1200,10 @@ class LayoutBuilder {
           }
           const float w = 84;
           auto position = marking_position(vector[0], vector[1], w, center_width, 24, false, true);
-          if (vector[0] && vector[1]) {
+          if (owner.id == "context.modeling_object" && vector[1]) {
+            position[1] = std::copysign(vector[0] ? 60.0f : 120.0f, vector[1]);
+          }
+          else if (vector[0] && vector[1]) {
             const float y = std::ceil(std::abs(position[0]) * sector_tangent + 2.0f);
             position[1] = std::copysign(std::max(std::abs(position[1]), y), vector[1]);
           }
@@ -1840,6 +1855,21 @@ const MenuRect *hit_marking_menu_rect(const MenuLayout &layout, const std::strin
   if (const MenuRect *hit = hit_menu_rect(layout, x, y)) {
     if (!hit->direction_label) {
       return nullptr;
+    }
+    // The fixed five-row object layout cannot raise long diagonals into their
+    // sector. Honor the visible button there. Other rings keep their original
+    // ray semantics, including components and selection masks near bisectors.
+    if (owner == "context.modeling_object" && hit->depth == center.depth) {
+      return hit;
+    }
+  }
+  // A direct pointer query (no stroke origin) must not select the neighboring
+  // camera when the compact layout intentionally leaves the NE slot empty.
+  if (!gesture_origin && owner == "views") {
+    for (const MenuRect &gap : layout.marking_gaps) {
+      if (x >= gap.x && x < gap.x + gap.width && y >= gap.y && y < gap.y + gap.height) {
+        return &gap;
+      }
     }
   }
   return nearest_marking_rect_impl(layout, x, y, gesture_origin, &center);

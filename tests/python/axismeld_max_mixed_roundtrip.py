@@ -95,7 +95,7 @@ def blender():
     b.select_set(False)
     c.view_layer.objects.active = a
     (token, _, _), = quick_sets.rows(c.scene)
-    assert bpy.ops.axismeld.quick_set('EXEC_DEFAULT', action='UPDATE', token=token,
+    assert bpy.ops.object.axismeld_quick_set('EXEC_DEFAULT', action='UPDATE', token=token,
                                       source=menubar_runtime.source_token(c)) == {'FINISHED'}
     (current, _, _), = quick_sets.rows(c.scene)
     assert quick_sets.members(c.scene, current) == (a,)

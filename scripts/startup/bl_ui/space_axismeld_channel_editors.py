@@ -50,8 +50,8 @@ def _subject(context, key, source):
     return menubar_runtime.editor_stamp(context, key, source)
 
 
-class AXISMELD_OT_channel_editor(Operator):
-    bl_idname = 'axismeld.channel_editor'
+class UI_OT_axismeld_channel_editor(Operator):
+    bl_idname = 'ui.axismeld_channel_editor'
     bl_label = 'Channel Box Editor'
     bl_options = {'INTERNAL'}
 
@@ -93,7 +93,7 @@ class AXISMELD_OT_channel_editor(Operator):
                 result = menubar_runtime.run(context, 'action', self.key, self.source)
         if self.page:
             # The native Properties page belongs to the host, even in a child window.
-            result = bpy.ops.axismeld.attribute_tab('EXEC_DEFAULT', False, page=self.page,
+            result = bpy.ops.ui.axismeld_attribute_tab('EXEC_DEFAULT', False, page=self.page,
                                                      token=dock._attribute_token(context), channel_source=self.token)
         # The editor owns its own modal handler and data undo step.
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
@@ -118,10 +118,10 @@ def draw(layout, context, token, view):
         row.operator_context = 'INVOKE_REGION_WIN'
         action = menubar_actions.ACTIONS[key]
         row.enabled = enabled
-        op = row.operator('axismeld.channel_editor', text=_t(context, *_LABELS[key]), translate=False, icon=action['icon'])
+        op = row.operator('ui.axismeld_channel_editor', text=_t(context, *_LABELS[key]), translate=False, icon=action['icon'])
         op.key, op.source, op.token, op.display = key, source, token, repr(view)
         op.subject = subject
         op.page, op.reason = page, reason or action['reason']
 
 
-classes = (AXISMELD_OT_channel_editor,)
+classes = (UI_OT_axismeld_channel_editor,)

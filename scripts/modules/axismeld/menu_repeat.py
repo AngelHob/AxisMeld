@@ -134,9 +134,9 @@ def mark_title(layout, context, identifier, name, source=None):
     return title
 
 
-class AXISMELD_OT_note_menu(Operator):
+class WM_OT_axismeld_note_menu(Operator):
     """Internal completion notification from an actual menu button."""
-    bl_idname = 'axismeld.note_menu'
+    bl_idname = 'wm.axismeld_note_menu'
     bl_label = 'Remember Menu Selection'
     bl_options = {'INTERNAL'}
     identifier: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -155,8 +155,8 @@ class AXISMELD_OT_note_menu(Operator):
             return {'CANCELLED'}
 
 
-class AXISMELD_OT_repeat_menu(Operator):
-    bl_idname = 'axismeld.repeat_menu'
+class WM_OT_axismeld_repeat_menu(Operator):
+    bl_idname = 'wm.axismeld_repeat_menu'
     bl_label = 'Repeat Last Menu Command'
     bl_options = {'INTERNAL'}
     identifier: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -204,4 +204,4 @@ class AXISMELD_OT_repeat_menu(Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_note_menu, AXISMELD_OT_repeat_menu)
+classes = (WM_OT_axismeld_note_menu, WM_OT_axismeld_repeat_menu)

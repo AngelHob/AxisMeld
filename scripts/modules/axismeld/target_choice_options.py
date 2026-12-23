@@ -159,8 +159,8 @@ def _retarget(op, context, mod, curve):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_target_choice_options(bpy.types.Operator):
-    bl_idname = 'axismeld.target_choice_options'
+class OBJECT_OT_axismeld_target_choice_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_target_choice_options'
     bl_label = 'Choose Deformation Target'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -237,4 +237,4 @@ class AXISMELD_OT_target_choice_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: partial(_allowed, key) for key in OPTIONS}
-classes = (AXISMELD_OT_target_choice_options,)
+classes = (OBJECT_OT_axismeld_target_choice_options,)

@@ -73,7 +73,7 @@ class KeymapUILabelTests(unittest.TestCase):
         self.override.__exit__(None, None, None)
         self.keyconfigs.remove(self.config)
 
-    def item(self, command=None, operator='axismeld.command', key='W', **kwargs):
+    def item(self, command=None, operator='wm.axismeld_command', key='W', **kwargs):
         item = self.keymap.keymap_items.new(operator, key, 'PRESS', **kwargs)
         if command is not None:
             item.properties.command = command
@@ -94,9 +94,9 @@ class KeymapUILabelTests(unittest.TestCase):
 
     def test_semantic_commands_draw_the_central_label(self):
         item = self.item()
-        menu_set = self.item(operator='axismeld.menu_set', key='F2')
-        swap = self.item(operator='axismeld.swap_attribute_channel', key='A', ctrl=True)
-        panel = self.item(operator='axismeld.panel_display', key='SPACE', shift=True)
+        menu_set = self.item(operator='wm.axismeld_menu_set', key='F2')
+        swap = self.item(operator='ui.axismeld_swap_attribute_channel', key='A', ctrl=True)
+        panel = self.item(operator='view3d.axismeld_panel_display', key='SPACE', shift=True)
         self.assertEqual(item.name, 'AxisMeld Workflow Command')
         for command in COMMANDS.values():
             with self.subTest(command=command.id):
@@ -109,8 +109,8 @@ class KeymapUILabelTests(unittest.TestCase):
                 self.assertIn(command.label, self.draw(entry).labels())
 
     def test_panel_display_search_separates_modifiers_from_plain_space(self):
-        zoom = self.item('view.maximize_panel', operator='axismeld.panel_display', key='SPACE', shift=True)
-        focus = self.item('view.focus_panel', operator='axismeld.panel_display', key='SPACE', ctrl=True)
+        zoom = self.item('view.maximize_panel', operator='view3d.axismeld_panel_display', key='SPACE', shift=True)
+        focus = self.item('view.focus_panel', operator='view3d.axismeld_panel_display', key='SPACE', ctrl=True)
         self.item('hotbox.open', key='SPACE')
         self.assertEqual(self.filtered('maximize panel')[1], [zoom])
         self.assertEqual(self.filtered('focus panel')[1], [focus])
@@ -120,8 +120,8 @@ class KeymapUILabelTests(unittest.TestCase):
         self.assertEqual(keymap_ui._keymap_item_name(zoom), zoom.name)
 
     def test_attribute_channel_and_bone_selection_are_searchable(self):
-        swap = self.item('view.swap_attribute_channel', operator='axismeld.swap_attribute_channel', key='A', ctrl=True)
-        bones = self.item('selection.select_all', operator='axismeld.select_all_bones', key='A', ctrl=True, shift=True)
+        swap = self.item('view.swap_attribute_channel', operator='ui.axismeld_swap_attribute_channel', key='A', ctrl=True)
+        bones = self.item('selection.select_all', operator='pose.axismeld_select_all_bones', key='A', ctrl=True, shift=True)
         self.assertEqual(self.filtered('channel box')[1], [swap])
         self.assertIn('Select All', self.draw(bones).labels())
         self.assertEqual(self.filtered('select all')[1], [bones])
@@ -129,8 +129,8 @@ class KeymapUILabelTests(unittest.TestCase):
         self.assertNotIn('Move Tool', self.draw(bones).labels())
 
     def test_menu_set_names_use_the_dedicated_operator_in_search(self):
-        item = self.item('view.menu_set_rigging', operator='axismeld.menu_set', key='F3')
-        self.item('view.menu_set_modeling', operator='axismeld.menu_set', key='F2')
+        item = self.item('view.menu_set_rigging', operator='wm.axismeld_menu_set', key='F3')
+        self.item('view.menu_set_modeling', operator='wm.axismeld_menu_set', key='F2')
         wrong = self.item('view.menu_set_rigging')
         self.assertIn(wrong.name, self.draw(wrong).labels())
         self.assertEqual(self.filtered('rigging menu set')[1], [item])
@@ -150,7 +150,7 @@ class KeymapUILabelTests(unittest.TestCase):
     def test_name_filter_keeps_operator_identifier_and_generic_name(self):
         move = self.item('transform.move')
         rotate = self.item('transform.rotate', key='E')
-        for query in ('axismeld.command', 'axismeld workflow command'):
+        for query in ('wm.axismeld_command', 'axismeld workflow command'):
             with self.subTest(query=query):
                 self.assertEqual(self.filtered(query)[1], [move, rotate])
 

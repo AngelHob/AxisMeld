@@ -185,8 +185,8 @@ def _guard(context, stamp):
         raise ValueError(pc2._STALE)
 
 
-class AXISMELD_OT_cache_edit_path(bpy.types.Operator):
-    bl_idname = 'axismeld.cache_edit_path'
+class OBJECT_OT_axismeld_cache_edit_path(bpy.types.Operator):
+    bl_idname = 'object.axismeld_cache_edit_path'
     bl_label = 'Save Edited PC2 Copy'
     bl_options = {'INTERNAL'}
 
@@ -227,7 +227,7 @@ class AXISMELD_OT_cache_edit_path(bpy.types.Operator):
             with menubar_runtime._override(source):
                 _guard(bpy.context, stamp)
                 path = pc2._path(self.filepath, True)
-                return pc2._dispatch(bpy.ops.axismeld.cache_edit_review, (stamp, path, _files(stamp)))
+                return pc2._dispatch(bpy.ops.object.axismeld_cache_edit_review, (stamp, path, _files(stamp)))
         except Exception as exc:
             return pc2._fail(self, context, exc)
 
@@ -236,8 +236,8 @@ def _reset(self, context):
     self.confirmed = False
 
 
-class AXISMELD_OT_cache_edit_review(bpy.types.Operator):
-    bl_idname = 'axismeld.cache_edit_review'
+class OBJECT_OT_axismeld_cache_edit_review(bpy.types.Operator):
+    bl_idname = 'object.axismeld_cache_edit_review'
     bl_label = 'Review PC2 Copy'
     bl_options = {'INTERNAL'}
 
@@ -335,13 +335,13 @@ class AXISMELD_OT_cache_edit_review(bpy.types.Operator):
             if not source:
                 raise ValueError(pc2._STALE)
             with menubar_runtime._override(source):
-                return pc2._dispatch(bpy.ops.axismeld.cache_edit_copy, (stamp, self._dest, self._files, plan))
+                return pc2._dispatch(bpy.ops.object.axismeld_cache_edit_copy, (stamp, self._dest, self._files, plan))
         except Exception as exc:
             return pc2._fail(self, context, exc)
 
 
-class AXISMELD_OT_cache_edit_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.cache_edit_copy'
+class OBJECT_OT_axismeld_cache_edit_copy(bpy.types.Operator):
+    bl_idname = 'object.axismeld_cache_edit_copy'
     bl_label = 'Write PC2 Copy'
     bl_options = {'INTERNAL', 'BLOCKING'}
 
@@ -493,7 +493,7 @@ class AXISMELD_OT_cache_edit_copy(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.cache_edit_path('INVOKE_DEFAULT', False, command=command)
+    return bpy.ops.object.axismeld_cache_edit_path('INVOKE_DEFAULT', False, command=command)
 
 
-classes = (AXISMELD_OT_cache_edit_path, AXISMELD_OT_cache_edit_review, AXISMELD_OT_cache_edit_copy)
+classes = (OBJECT_OT_axismeld_cache_edit_path, OBJECT_OT_axismeld_cache_edit_review, OBJECT_OT_axismeld_cache_edit_copy)

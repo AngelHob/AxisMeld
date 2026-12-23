@@ -80,7 +80,7 @@ def replace(obj, domain, items):
     assert sorted(hits) == items
     bm.select_flush_mode()
     bmesh.update_edit_mesh(obj.data, destructive=False, loop_triangles=False)
-    assert bpy.ops.axismeld.component_set('EXEC_DEFAULT', action='UPDATE', token=token,
+    assert bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', action='UPDATE', token=token,
                                          source=menubar_runtime.source_token(c)) == {'FINISHED'}
     return token
 

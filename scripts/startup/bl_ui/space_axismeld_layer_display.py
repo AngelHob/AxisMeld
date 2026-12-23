@@ -67,8 +67,8 @@ def _batch(context, state):
     return _stamp(context, rows, (state.row, state.revision)), tuple(collections.values()), modes
 
 
-class AXISMELD_OT_layer_display_type(Operator):
-    bl_idname = 'axismeld.layer_display_type'
+class OUTLINER_OT_axismeld_layer_display_type(Operator):
+    bl_idname = 'outliner.axismeld_layer_display_type'
     bl_label = 'Display Layer Type'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -145,7 +145,7 @@ class VIEW3D_MT_axismeld_layer_display_type(Menu):
             selected = modes == {key}
             row = layout.row()
             row.enabled = not selected
-            op = row.operator('axismeld.layer_display_type', text=_t(context, en, zh), translate=False,
+            op = row.operator('outliner.axismeld_layer_display_type', text=_t(context, en, zh), translate=False,
                               icon='RADIOBUT_ON' if selected else 'RADIOBUT_OFF')
             op.target, op.source, op.token = key, source, ''
 
@@ -162,7 +162,7 @@ def draw_button(row, context, layer):
     button.operator_context = 'EXEC_DEFAULT'
     button.enabled = _allowed(context) and layer_display.writable(collection)
     _, _, label, target = _TYPES[mode]
-    op = button.operator('axismeld.layer_display_type', text=label, translate=False, emboss=True)
+    op = button.operator('outliner.axismeld_layer_display_type', text=label, translate=False, emboss=True)
     token = _identity(layer)
     op.token, op.target = token, target
     op.source = _stamp(context, _record(token, layer, mode))
@@ -178,4 +178,4 @@ def draw_menu(layout, context, state):
              text=_t(context, 'Selected Layer Type', '所选层类型'), translate=False)
 
 
-classes = (AXISMELD_OT_layer_display_type, VIEW3D_MT_axismeld_layer_display_type)
+classes = (OUTLINER_OT_axismeld_layer_display_type, VIEW3D_MT_axismeld_layer_display_type)

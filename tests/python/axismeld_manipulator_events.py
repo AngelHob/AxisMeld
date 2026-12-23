@@ -51,7 +51,7 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     bpy.utils.keyconfig_set(str(preset))
     # Fail clearly on the previous build, before attempting any mouse input.
-    check(bpy.ops.axismeld.axis_select.get_rna_type().identifier == 'AXISMELD_OT_axis_select',
+    check(bpy.ops.transform.axismeld_axis_select.get_rna_type().identifier == 'TRANSFORM_OT_axismeld_axis_select',
           'missing native axis-selection operator')
     obj = bpy.data.objects.get('Cube')
     check(obj is not None, 'factory cube missing')
@@ -95,7 +95,7 @@ def suite():
                   y=region.y + center.y + dy)
             yield from settle(2)
             with bpy.context.temp_override(window=win, area=area, region=region):
-                if bpy.ops.axismeld.axis_select.poll():
+                if bpy.ops.transform.axismeld_axis_select.poll():
                     return
         raise AssertionError(f'{tool}: no selectable native handle found')
 
@@ -119,7 +119,7 @@ def suite():
                       y=region.y + center.y + radius * math.sin(radians))
                 yield from settle(2)
                 with bpy.context.temp_override(window=win, area=area, region=region):
-                    if bpy.ops.axismeld.axis_select.poll():
+                    if bpy.ops.transform.axismeld_axis_select.poll():
                         return
         raise AssertionError(f'{label}: no selectable native axis')
 
@@ -163,7 +163,7 @@ def suite():
               y=region.y + initial_center.y - 160)
         yield from settle()
         with bpy.context.temp_override(window=win, area=area, region=region):
-            check(bpy.ops.axismeld.axis_drag.poll(), f'hotbox boundary {tool}: axis not armed')
+            check(bpy.ops.transform.axismeld_axis_drag.poll(), f'hotbox boundary {tool}: axis not armed')
     print('PASS hotbox immediate W/E/R and real axis clicks without scene refresh/undo', flush=True)
     yield from key('SPACE')
     yield from settle(5)
@@ -190,7 +190,7 @@ def suite():
                   y=region.y + region.height - 65)
             yield from settle()
             with bpy.context.temp_override(window=win, area=area, region=region):
-                check(bpy.ops.axismeld.axis_drag.poll(),
+                check(bpy.ops.transform.axismeld_axis_drag.poll(),
                       f'quad pane {pane_index} {tool}: axis not armed')
             before_quad = (obj.location.copy(), obj.rotation_euler.copy(), obj.scale.copy())
             yield from drag('MIDDLEMOUSE')
@@ -322,7 +322,7 @@ def suite():
         event('MOUSEMOVE', 'NOTHING', x=region.x + center.x + 250, y=region.y + center.y - 160)
         yield from settle()
         with bpy.context.temp_override(window=win, area=area, region=region):
-            check(bpy.ops.axismeld.axis_drag.poll(), f'{tool}: clicked axis did not persist')
+            check(bpy.ops.transform.axismeld_axis_drag.poll(), f'{tool}: clicked axis did not persist')
         yield from drag('MIDDLEMOUSE')
         if tool == 'move':
             check(abs(obj.location.x) > 0.01 and abs(obj.location.y) < 1e-5 and abs(obj.location.z) < 1e-5,
@@ -360,20 +360,20 @@ def suite():
     yield from click()
     yield from key('ESC')
     with bpy.context.temp_override(window=win, area=area, region=region):
-        check(not bpy.ops.axismeld.axis_drag.poll(), 'idle Escape did not clear the axis')
+        check(not bpy.ops.transform.axismeld_axis_drag.poll(), 'idle Escape did not clear the axis')
     yield from find_handle('scale', center)
     yield from drag('LEFTMOUSE')
     check(abs(obj.scale.x - 1) > 0.01 and abs(obj.scale.y - 1) < 1e-5,
           f'direct native handle drag broken: {tuple(obj.scale)}')
     yield from key('W')
     with bpy.context.temp_override(window=win, area=area, region=region):
-        check(not bpy.ops.axismeld.axis_drag.poll(), 'tool change retained a stale axis')
+        check(not bpy.ops.transform.axismeld_axis_drag.poll(), 'tool change retained a stale axis')
     yield from find_handle('move', center)
     yield from click()
     yield from key('F9')
     with bpy.context.temp_override(window=win, area=area, region=region):
         check(bpy.context.mode == 'EDIT_MESH', 'physical F9 did not enter edit mode')
-        check(not bpy.ops.axismeld.axis_drag.poll(), 'mode change retained a stale axis')
+        check(not bpy.ops.transform.axismeld_axis_drag.poll(), 'mode change retained a stale axis')
         bpy.ops.mesh.select_all(action='SELECT')
     yield from key('W')  # Blender stores active tools independently for Object and Edit modes.
     yield from settle()
@@ -402,7 +402,7 @@ def suite():
     bpy.utils.keyconfig_set(str(industry))
     yield from settle()
     with bpy.context.temp_override(window=win, area=area, region=region):
-        check(not bpy.ops.axismeld.axis_drag.poll() and not bpy.ops.axismeld.axis_select.poll(),
+        check(not bpy.ops.transform.axismeld_axis_drag.poll() and not bpy.ops.transform.axismeld_axis_select.poll(),
               'native axis commands leaked into original preset')
     print('PASS direct drag, idle clear, tool/mode invalidation, edit mesh, Alt navigation, preset isolation',
           flush=True)

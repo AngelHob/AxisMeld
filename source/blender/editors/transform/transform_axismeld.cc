@@ -530,7 +530,7 @@ bool axismeld_surface_project(TransInfo *t)
 
 static wmOperatorStatus axis_drag_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
-  const bool temporary_edge = STREQ(op->type->idname, "AXISMELD_OT_edge_drag");
+  const bool temporary_edge = STREQ(op->type->idname, "TRANSFORM_OT_axismeld_edge_drag");
   const bool snap_held = !temporary_edge &&
                          ELEM(event->keymodifier, EVT_XKEY, EVT_CKEY, EVT_VKEY);
   if (event->type != MIDDLEMOUSE || event->val != KM_PRESS ||
@@ -555,7 +555,7 @@ static wmOperatorStatus axis_drag_invoke(bContext *C, wmOperator *op, const wmEv
                        (CTX_wm_view3d(C)->runtime.flag & V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE);
   /* Native vertex/edge slide does not accept an explicit transform axis. */
   const bool projected = surface || held_axis || mode != TFM_TRANSLATION;
-  const char *id = projected ? "AXISMELD_OT_move_surface_slide" : move_slide_operator(C);
+  const char *id = projected ? "TRANSFORM_OT_axismeld_move_surface_slide" : move_slide_operator(C);
   if (!id) {
     if (temporary_edge) {
       return OPERATOR_PASS_THROUGH;
@@ -584,40 +584,40 @@ static wmOperatorStatus axis_drag_invoke(bContext *C, wmOperator *op, const wmEv
                                                                   OPERATOR_CANCELLED;
 }
 
-static void AXISMELD_OT_axis_select(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_axis_select(wmOperatorType *ot)
 {
   ot->name = "Select Transform Axis";
-  ot->idname = "AXISMELD_OT_axis_select";
+  ot->idname = "TRANSFORM_OT_axismeld_axis_select";
   ot->description = "Keep the clicked transform axis for subsequent middle-mouse drags";
   ot->poll = axis_select_poll;
   ot->invoke = axis_select_invoke;
   ot->flag = OPTYPE_INTERNAL;
 }
 
-static void AXISMELD_OT_axis_clear(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_axis_clear(wmOperatorType *ot)
 {
   ot->name = "Clear Transform Axis";
-  ot->idname = "AXISMELD_OT_axis_clear";
+  ot->idname = "TRANSFORM_OT_axismeld_axis_clear";
   ot->description = "Clear the persistent transform axis without changing geometry";
   ot->poll = axis_selected_poll;
   ot->invoke = axis_clear_invoke;
   ot->flag = OPTYPE_INTERNAL;
 }
 
-static void AXISMELD_OT_edge_drag(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_edge_drag(wmOperatorType *ot)
 {
   ot->name = "Temporary Edge Slide";
-  ot->idname = "AXISMELD_OT_edge_drag";
+  ot->idname = "TRANSFORM_OT_axismeld_edge_drag";
   ot->description = "Constrain a single Move, Rotate or Scale middle drag to neighboring edges";
   ot->poll = slide_tool_active;
   ot->invoke = axis_drag_invoke;
   ot->flag = OPTYPE_INTERNAL;
 }
 
-static void AXISMELD_OT_axis_drag(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_axis_drag(wmOperatorType *ot)
 {
   ot->name = "Drag Selected Transform Axis";
-  ot->idname = "AXISMELD_OT_axis_drag";
+  ot->idname = "TRANSFORM_OT_axismeld_axis_drag";
   ot->description = "Use the selected transform axis from anywhere in this viewport";
   ot->poll = axis_drag_poll;
   ot->invoke = axis_drag_invoke;
@@ -691,20 +691,20 @@ static wmOperatorStatus tweak_move_invoke(bContext *C, wmOperator *, const wmEve
                                                                   OPERATOR_PASS_THROUGH;
 }
 
-static void AXISMELD_OT_tweak_hold(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_tweak_hold(wmOperatorType *ot)
 {
   ot->name = "Hold Tweak Mode";
-  ot->idname = "AXISMELD_OT_tweak_hold";
+  ot->idname = "TRANSFORM_OT_axismeld_tweak_hold";
   ot->description = "Use middle-drag without handles while holding the backtick key";
   ot->poll = tweak_poll;
   ot->invoke = tweak_hold_invoke;
   ot->flag = OPTYPE_INTERNAL;
 }
 
-static void AXISMELD_OT_tweak_move(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_tweak_move(wmOperatorType *ot)
 {
   ot->name = "Temporarily Move Selection";
-  ot->idname = "AXISMELD_OT_tweak_move";
+  ot->idname = "TRANSFORM_OT_axismeld_tweak_move";
   ot->description = "Move the current selection without switching away from Select";
   ot->poll = tweak_poll;
   ot->invoke = tweak_move_invoke;
@@ -771,7 +771,7 @@ static bool hull_hold_conflict(bContext *C)
         if (key.type == EVT_LKEY && !key.keymodifier &&
             key.shift != KM_MOD_HELD && key.ctrl != KM_MOD_HELD && key.alt != KM_MOD_HELD &&
             key.oskey != KM_MOD_HELD && key.hyper != KM_MOD_HELD &&
-            !STREQ(key.idname, "AXISMELD_OT_hold_hull_length"))
+            !STREQ(key.idname, "TRANSFORM_OT_axismeld_hold_hull_length"))
         {
           return true;
         }
@@ -814,10 +814,10 @@ static wmOperatorStatus hull_hold_invoke(bContext *C, wmOperator *, const wmEven
   return OPERATOR_FINISHED;
 }
 
-static void AXISMELD_OT_hold_hull_length(wmOperatorType *ot)
+static void TRANSFORM_OT_axismeld_hold_hull_length(wmOperatorType *ot)
 {
   ot->name = "Hold Curve Hull Length";
-  ot->idname = "AXISMELD_OT_hold_hull_length";
+  ot->idname = "TRANSFORM_OT_axismeld_hold_hull_length";
   ot->description = "Keep the control polygon length for transforms started while holding L";
   ot->invoke = hull_hold_invoke;
   ot->flag = OPTYPE_INTERNAL;
@@ -825,13 +825,13 @@ static void AXISMELD_OT_hold_hull_length(wmOperatorType *ot)
 
 void axismeld_transform_operatortypes()
 {
-  WM_operatortype_append(AXISMELD_OT_hold_hull_length);
-  WM_operatortype_append(AXISMELD_OT_tweak_hold);
-  WM_operatortype_append(AXISMELD_OT_tweak_move);
-  WM_operatortype_append(AXISMELD_OT_axis_select);
-  WM_operatortype_append(AXISMELD_OT_axis_clear);
-  WM_operatortype_append(AXISMELD_OT_axis_drag);
-  WM_operatortype_append(AXISMELD_OT_edge_drag);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_hold_hull_length);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_tweak_hold);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_tweak_move);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_axis_select);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_axis_clear);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_axis_drag);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_edge_drag);
 }
 
 }  // namespace blender::ed::transform

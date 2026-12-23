@@ -78,11 +78,11 @@ class CommonHeaderTest(unittest.TestCase):
         self.assertEqual((mode.icon, speed.text, curve.icon), ('MOUSE_MMB_DRAG', '1×', 'IPO_LINEAR'))
         for button, action in zip((mode, speed, curve), ('MODE', 'SPEED', 'CURVE')):
             self.assertIs(button.row.parent.parent, search.row.parent)
-            self.assertEqual((button.name, button.action), ('axismeld.channel_controls', action))
+            self.assertEqual((button.name, button.action), ('ui.axismeld_channel_controls', action))
             self.assertEqual(button.row.context['axismeld_control_action'], action)
             self.assertEqual(button.row.context['axismeld_control_source'], button.source)
         with patch.object(self.controls, 'save') as save:
-            invoke = self.controls.AXISMELD_OT_channel_controls.invoke
+            invoke = self.controls.UI_OT_axismeld_channel_controls.invoke
             self.assertEqual(invoke(speed, self.context, NS(shift=True)), {'FINISHED'})
             save.assert_called_once_with(self.context, self.controls.Settings(speed=0.1))
 

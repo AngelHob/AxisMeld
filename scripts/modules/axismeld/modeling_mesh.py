@@ -31,7 +31,7 @@ _specs = []
 for _key, _label, _identity, _hint in (
         (INTERACTIVE, 'Interactive Creation', 'ToggleCreatePolyPrimitivesAsTool', PLACEMENT_HINT),
         (EXIT_AFTER, 'Exit On Completion', 'TogglePolyPrimitivesAsToolExitOnComplete', EXIT_HINT)):
-    _specs.append(op(_key, _label, 'Create', 'axismeld.primitive_workflow',
+    _specs.append(op(_key, _label, 'Create', 'mesh.axismeld_primitive_workflow',
                      section=('Polygon Primitives',), maya=(_identity,), difference=_hint,
                      kwargs={'setting': _key}, undo=False, replayable=False,
                      source='scripts/modules/axismeld/primitive_workflow.py'))
@@ -53,7 +53,7 @@ def _edit(identifier, label, operator, *, category='Edit Mesh', requires='vertic
 for _option in (False, True):
     _edit('mesh.remesh_faces' + ('.options' if _option else ''),
           'Remesh Selected Faces as Wire Copy' + (' Options...' if _option else '...'),
-          'axismeld.m3_remesh_faces', category='Mesh', requires='faces', section=('Remesh',),
+          'mesh.axismeld_m3_remesh_faces', category='Mesh', requires='faces', section=('Remesh',),
           invoke=True, replayable=False, kwargs={'show_options': _option},
           maya=('PolyRemesh' + ('Options' if _option else ''),),
           source='source/blender/editors/mesh/mesh_axismeld_uniform_copy.cc',
@@ -65,7 +65,7 @@ for _option in (False, True):
           source='source/blender/editors/mesh/editmesh_axismeld_vertex_extrude.cc',
           difference='Extrude separate interior vertices along local normals. Width is measured along adjacent edges.')
     _edit('mesh.subdiv_hole_copy' + ('.options' if _option else ''),
-          'Subdivision Hole Copy' + (' Options' if _option else ''), 'axismeld.subdiv_hole_copy',
+          'Subdivision Hole Copy' + (' Options' if _option else ''), 'mesh.axismeld_subdiv_hole_copy',
           requires='faces', invoke=True, replayable=False,
           maya=('PolyAssignSubdivHole' + ('Options' if _option else ''),),
           source='scripts/modules/axismeld/subdiv_hole.py',
@@ -81,26 +81,26 @@ for _options in (False, True):
           difference='Mirror selected faces across a local plane outside the mesh or on its boundary. '
                      'Only matching open seam vertices exactly on the plane can be merged.')
 
-_edit('mesh.reorder_vertices', 'Reorder Vertices on Copy', 'axismeld.reorder_vertices',
+_edit('mesh.reorder_vertices', 'Reorder Vertices on Copy', 'mesh.axismeld_reorder_vertices',
       invoke=True, replayable=False, maya=('ReorderVertex',),
       source='scripts/modules/axismeld/reorder_vertices.py',
       difference='Select three consecutive vertices of one face in order. '
                  'Renumber a static mesh copy by depth-first face traversal. Keep editing the original.')
 
 
-_edit('mesh.make_hole_copy', 'Make Hole Copy from Two Faces', 'axismeld.m3_make_hole_copy',
+_edit('mesh.make_hole_copy', 'Make Hole Copy from Two Faces', 'mesh.axismeld_m3_make_hole_copy',
       category='Mesh Tools', requires='two_faces', invoke=True, replayable=False, maya=('MakeHoleTool',),
       source='scripts/modules/axismeld/make_hole_copy.py',
       difference='Select two nested coplanar faces. Creates a separate triangulated surface with rendering disabled.')
-_edit('mesh.make_hole_copy.options', 'Make Hole Options', 'axismeld.m3_make_hole_copy',
+_edit('mesh.make_hole_copy.options', 'Make Hole Options', 'mesh.axismeld_m3_make_hole_copy',
       category='Mesh Tools', requires='two_faces', invoke=True, replayable=False, maya=('MakeHoleToolOptions',),
       kwargs={'show_options': True}, source='scripts/modules/axismeld/make_hole_copy.py',
       difference='Project two parallel contours onto their outer, middle or inner plane. Keep the originals.')
-_edit('mesh.create_crease_set', 'Create Crease Selection Set...', 'axismeld.crease_set',
+_edit('mesh.create_crease_set', 'Create Crease Selection Set...', 'mesh.axismeld_crease_set',
       requires='', section=('Creases',), invoke=True, replayable=False, maya=('CreateCreaseSet',),
       kwargs={'page': 'CREATE'}, source='scripts/modules/axismeld/crease_sets.py',
       difference='Save selected vertices or edges as a component set without changing crease weights')
-_edit('mesh.crease_set_weight', 'Set Crease Weight by Selection Set...', 'axismeld.crease_set',
+_edit('mesh.crease_set_weight', 'Set Crease Weight by Selection Set...', 'mesh.axismeld_crease_set',
       requires='', section=('Creases',), invoke=True, replayable=False, maya=('OpenCreaseEditor',),
       kwargs={'page': 'WEIGHT'}, source='scripts/modules/axismeld/crease_sets.py',
       difference='Assign an absolute crease weight to an existing vertex or edge set without a live link')
@@ -120,7 +120,7 @@ SMOOTH_DISPLAY = {
                             'Enable viewport-only subdivision for the selected meshes. Leave render geometry unchanged.'),
 }
 for _key, (_mode, _label, _hint) in SMOOTH_DISPLAY.items():
-    _add(_key, _label, 'Mesh', 'axismeld.smooth_display', section=('Smooth Proxy',),
+    _add(_key, _label, 'Mesh', 'view3d.axismeld_smooth_display', section=('Smooth Proxy',),
          modes=('OBJECT', 'EDIT_MESH'), kwargs={'mode': _mode},
          key=SMOOTH_KEYS[_key], replayable=False, difference=_hint,
          source='scripts/modules/axismeld/smooth_display.py')
@@ -132,7 +132,7 @@ SUBDIV_COMPONENTS = {
     'display.subdiv_cage_centers': ('CENTERS', 'Preview Control Cage Face Centers', 'ToggleMeshFaces'),
 }
 for _key, (_part, _label, _rtc) in SUBDIV_COMPONENTS.items():
-    _add(_key, _label, 'Display', 'axismeld.subdiv_components',
+    _add(_key, _label, 'Display', 'mesh.axismeld_subdiv_components',
          modes=('OBJECT', 'EDIT_MESH'), section=('Subdivision Preview',),
          kwargs={'part': _part}, maya=(_rtc,), undo=False, replayable=False,
          source='scripts/modules/axismeld/subdiv_components.py',
@@ -145,7 +145,7 @@ PREVIEW_STEPS = {
     'display.preview_level_down': (-1, 'Decrease Existing Preview Level', 'SmoothingLevelDecrease', 'PAGE_DOWN'),
 }
 for _key, (_step, _label, _rtc, _shortcut) in PREVIEW_STEPS.items():
-    _add(_key, _label, 'Display', 'axismeld.subdiv_smoothness',
+    _add(_key, _label, 'Display', 'mesh.axismeld_subdiv_smoothness',
          modes=('OBJECT', 'EDIT_MESH'), section=('Subdivision Preview',),
          kwargs={'step': _step}, maya=(_rtc,), key=_shortcut, replayable=False,
          source='scripts/modules/axismeld/subdiv_smoothness.py',
@@ -159,7 +159,7 @@ SUBDIV_SMOOTHNESS = {
     'display.subdiv_fine': (3, 'Fine Preview (Level 3)', 'SubdivSmoothnessFine'),
 }
 for _key, (_level, _label, _rtc) in SUBDIV_SMOOTHNESS.items():
-    _add(_key, _label, 'Display', 'axismeld.subdiv_smoothness',
+    _add(_key, _label, 'Display', 'mesh.axismeld_subdiv_smoothness',
          modes=('OBJECT', 'EDIT_MESH'), section=('Subdivision Preview',),
          kwargs={'level': _level}, maya=(_rtc,), replayable=False,
          source='scripts/modules/axismeld/subdiv_smoothness.py',
@@ -170,7 +170,7 @@ for _key, (_level, _label, _rtc) in SUBDIV_SMOOTHNESS.items():
 for _verb in ('Hide', 'Show'):
     _add('display.' + _verb.lower() + '_subdiv_previews',
          _verb + ' Subdivision Preview Objects in Current View Layer…',
-         'Display', 'axismeld.subdiv_visibility', section=('Object Visibility',),
+         'Display', 'view3d.axismeld_subdiv_visibility', section=('Object Visibility',),
          kwargs={'show': _verb == 'Show'}, maya=(_verb + 'SubdivSurfaces',),
          invoke=True, replayable=False, source='scripts/modules/axismeld/subdiv_visibility.py',
          difference=('Hide whole preview objects in a single-view layer, including previewed originals.'
@@ -191,7 +191,7 @@ PROXY_DISPLAY = {
                                'Show both paired objects in this view layer. Delete the preview in the Outliner to remove it.'),
 }
 for _key, (_mode, _identity, _label, _hint) in PROXY_DISPLAY.items():
-    _add(_key, _label, 'Mesh', 'axismeld.smooth_proxy', section=('Smooth Proxy',),
+    _add(_key, _label, 'Mesh', 'object.axismeld_smooth_proxy', section=('Smooth Proxy',),
          kwargs={'mode': _mode}, maya=(_identity,) if _identity else (), replayable=False, difference=_hint,
          invoke=_mode in {'MIRROR', 'UNMIRROR'},
          key='ACCENT_GRAVE' if _mode in {'TOGGLE', 'BOTH'} else None,
@@ -199,7 +199,7 @@ for _key, (_mode, _identity, _label, _hint) in PROXY_DISPLAY.items():
          source='scripts/modules/axismeld/smooth_proxy.py')
 
 
-_add('mesh.smooth_proxy.options', 'Smooth Proxy Options', 'Mesh', 'axismeld.smooth_proxy',
+_add('mesh.smooth_proxy.options', 'Smooth Proxy Options', 'Mesh', 'object.axismeld_smooth_proxy',
      section=('Smooth Proxy',), kwargs={'mode': 'CREATE_OPTIONS'}, maya=('SmoothProxyOptions',),
      key='ACCENT_GRAVE', ctrl=True, shift=True,
      invoke=True, replayable=False, source='scripts/modules/axismeld/smooth_proxy.py',
@@ -207,7 +207,7 @@ _add('mesh.smooth_proxy.options', 'Smooth Proxy Options', 'Mesh', 'axismeld.smoo
 
 
 _add('mesh.unmirror_smooth_proxy.options', 'Turn Off Proxy Mirror Preview Options', 'Mesh',
-     'axismeld.smooth_proxy', section=('Smooth Proxy',), kwargs={'mode': 'UNMIRROR_OPTIONS'},
+     'object.axismeld_smooth_proxy', section=('Smooth Proxy',), kwargs={'mode': 'UNMIRROR_OPTIONS'},
      maya=('UnmirrorSmoothProxyOptions',), invoke=True, replayable=False,
      source='scripts/modules/axismeld/smooth_proxy.py',
      difference='After turning off the preview mirror, keep the current display, show only the original, '
@@ -223,28 +223,28 @@ FACE_MATERIAL_COMMANDS = {
                                  'Clear only the face material copied in this file.'),
 }
 for _key, (_identity, _label, _hint) in FACE_MATERIAL_COMMANDS.items():
-    _add(_key, _label, 'Mesh', 'axismeld.' + _key.removeprefix('mesh.'),
+    _add(_key, _label, 'Mesh', 'mesh.axismeld_' + _key.removeprefix('mesh.'),
          section=('Clipboard Actions',), maya=(_identity,), replayable=False,
          modes=('OBJECT', 'EDIT_MESH') if _identity == 'PolygonClearClipboard' else _M,
          undo=_identity == 'PolygonPaste', difference=_hint,
          source='scripts/modules/axismeld/face_material_clipboard.py')
     _add(_key + '.options', {'PolygonCopy': 'Copy Face Attributes', 'PolygonPaste': 'Paste Face Attributes',
                              'PolygonClearClipboard': 'Clear Face Clipboard'}[_identity],
-         'Mesh', 'axismeld.' + _key.removeprefix('mesh.') + '_options',
+         'Mesh', 'mesh.axismeld_' + _key.removeprefix('mesh.') + '_options',
          section=('Clipboard Actions',), maya=(_identity + 'Options',), invoke=True, replayable=False,
          modes=('OBJECT', 'EDIT_MESH') if _identity == 'PolygonClearClipboard' else _M,
          undo=_identity == 'PolygonPaste', source='scripts/modules/axismeld/face_material_clipboard.py',
          difference='Choose material or matching corner colors on visible faces. No UV or system clipboard changes.')
 
 
-_add('mesh.combine_objects.options', 'Combine Options', 'Mesh', 'axismeld.combine_options',
+_add('mesh.combine_objects.options', 'Combine Options', 'Mesh', 'mesh.axismeld_combine_options',
      requires='two_mesh', section=('Combine',), maya=('CombinePolygonsOptions',), invoke=True,
      source='scripts/modules/axismeld/combine_options.py',
      difference='Choose which selected mesh and origin survive the native Join operation.')
 for _key, _label, _materials in (
         ('mesh.transfer_attributes.options', 'Transfer Attributes Options', False),
         ('mesh.transfer_materials.options', 'Transfer Shading Sets Options', True)):
-    _add(_key, _label, 'Mesh', 'axismeld.mesh_transfer_options', kwargs={'materials': _materials},
+    _add(_key, _label, 'Mesh', 'object.axismeld_mesh_transfer_options', kwargs={'materials': _materials},
          invoke=True, requires='two_mesh', section=('Transfer',),
          source='scripts/modules/axismeld/mesh_transfer_options.py',
          difference=('Transfer face materials by polygon index. Optionally append missing materials.'
@@ -252,7 +252,7 @@ for _key, _label, _materials in (
 
 
 # Whole meshes, targeted modifiers and non-UV data transfer.
-_add('mesh.separate_shells', 'Separate Polygon Shells', 'Mesh', 'axismeld.m3_separate_shells',
+_add('mesh.separate_shells', 'Separate Polygon Shells', 'Mesh', 'mesh.axismeld_m3_separate_shells',
      section=('Combine',), requires='mesh', maya=('SeparatePolygon',),
      difference='Separate a single local mesh by loose parts in Object Mode. Use a complete mesh without loose edges or vertices.')
 for _name, _label, _maya, _hint in (
@@ -262,7 +262,7 @@ for _name, _label, _maya, _hint in (
          'Split one shared vertex, an interior edge chain or a connected face patch in place.'),
         ('delete_edge_vertex', 'Delete Edge/Vertex', 'DeletePolyElements',
          'Dissolve interior edges or separate interior vertices. Each face may participate only once.')):
-    _edit('mesh.' + _name, _label, 'axismeld.m3_' + _name, section=('Topology',),
+    _edit('mesh.' + _name, _label, 'mesh.axismeld_m3_' + _name, section=('Topology',),
           requires='', maya=(_maya,), difference=_hint)
 
 _add('mesh.combine_objects', 'Combine Mesh Objects', 'Mesh', 'object.join', requires='two_mesh',
@@ -293,7 +293,7 @@ _add('mesh.boolean_split_edges', 'Split Edges on a Wire Copy', 'Mesh', 'mesh.axi
 for suffix, label, operation in (
         ('slice', 'Slice', 'SLICE'), ('hole_punch', 'Hole Punch', 'HOLE_PUNCH'),
         ('cut_out', 'Cut Out', 'CUT_OUT'), ('split_edges', 'Split Edges', 'SPLIT')):
-    _add('mesh.boolean_' + suffix + '.options', label + ' Options', 'Mesh', 'axismeld.boolean_copy_options',
+    _add('mesh.boolean_' + suffix + '.options', label + ' Options', 'Mesh', 'object.axismeld_boolean_copy_options',
          requires='two_mesh', section=('Booleans',), invoke=True, replayable=False,
          maya=('PolygonBoolean' + label.replace(' ', '') + 'Options',), kwargs={'operation': operation},
          source='scripts/modules/axismeld/boolean_copy_options.py',
@@ -303,19 +303,19 @@ for name, operation, label, identity, reverse in (
         ('difference', 'DIFFERENCE', 'Difference (Active - Other)', 'PolygonBooleanDifference', False),
         ('intersection', 'INTERSECT', 'Intersection', 'PolygonBooleanIntersection', False),
         ('difference_reverse', 'DIFFERENCE', 'Difference (Other - Active)', 'PolygonBooleanDifferenceBA', True)):
-    _add('mesh.boolean_' + name, label, 'Mesh', 'axismeld.m3_mesh_boolean',
+    _add('mesh.boolean_' + name, label, 'Mesh', 'object.axismeld_m3_mesh_boolean',
          requires='two_mesh', section=('Booleans',), maya=(identity,),
          kwargs={'operation': operation, 'reverse': reverse},
          difference='Exactly two selected meshes; add an Exact Boolean with an explicit operand. '
                     'Original objects and visibility remain; reverse modifies the other mesh. '
                     'Modifier evaluation is checked before committing one undo step.')
-    _add('mesh.boolean_' + name + '.options', label + ' Options', 'Mesh', 'axismeld.boolean_options',
+    _add('mesh.boolean_' + name + '.options', label + ' Options', 'Mesh', 'object.axismeld_boolean_options',
          invoke=True, requires='two_mesh', section=('Booleans',), maya=(identity + 'Options',),
          kwargs={'operation': operation, 'reverse': reverse},
          difference='Choose Exact or Float and solver settings. The operand remains visible.',
          source='scripts/modules/axismeld/boolean_options.py')
 for _key, (_label, _identity, _command, _hint) in MODIFIER_OPTIONS.items():
-    _add(_key, _label, 'Mesh', 'axismeld.object_modeling_action', invoke=True, requires='mesh',
+    _add(_key, _label, 'Mesh', 'object.axismeld_object_modeling_action', invoke=True, requires='mesh',
          section=('Modifiers',), kwargs={'command': _command, 'target_uid': ''}, difference=_hint,
          maya=(_identity, 'CreateSubdivSurfacePolyOptions') if _key == 'mesh.subdivision_modifier.options'
          else (_identity,), source='scripts/modules/axismeld/object_modeling_ops.py')
@@ -329,13 +329,13 @@ for name, operator, props, identity, requires in (
         ('symmetrize', 'mesh.symmetrize', {'direction': 'NEGATIVE_X'}, 'Symmetrize', 'vertices')):
     _edit('mesh.' + name, name.replace('_', ' ').title(), operator, category='Mesh',
           section=('Remesh',), kwargs=props, maya=(identity,), requires=requires)
-_add('mesh.remesh_surface', 'Remesh Surface as Wire Copy...', 'Mesh', 'axismeld.m3_remesh_surface',
+_add('mesh.remesh_surface', 'Remesh Surface as Wire Copy...', 'Mesh', 'mesh.axismeld_m3_remesh_surface',
      requires='mesh', section=('Remesh',), maya=('PolyRemesh',), invoke=True,
      kwargs={'show_options': False}, replayable=False,
      source='source/blender/editors/mesh/mesh_axismeld_uniform_copy.cc',
      difference='Create a separate non-rendering wire mesh from one manifold surface. '
                 'UVs, materials and attributes stay on the original.')
-_add('mesh.remesh_surface.options', 'Remesh Wire Copy Options', 'Mesh', 'axismeld.m3_remesh_surface',
+_add('mesh.remesh_surface.options', 'Remesh Wire Copy Options', 'Mesh', 'mesh.axismeld_m3_remesh_surface',
      requires='mesh', section=('Remesh',), maya=('PolyRemeshOptions',), invoke=True, replayable=False,
      kwargs={'show_options': True}, source='source/blender/editors/mesh/mesh_axismeld_uniform_copy.cc',
      difference='Adjust target edge length and iterations before creating a separate wire mesh.')
@@ -344,7 +344,7 @@ _add('mesh.remesh_voxel', 'Voxel Remesh', 'Mesh', 'object.voxel_remesh', require
      difference='Destructive Blender voxel remeshing using the mesh voxel-size setting; attributes may be lost.')
 for _options in (False, True):
     _add('mesh.retopologize_copy' + ('.options' if _options else ''),
-         'Retopologize as Wire Copy' + (' Options' if _options else ''), 'Mesh', 'axismeld.object_retopology',
+         'Retopologize as Wire Copy' + (' Options' if _options else ''), 'Mesh', 'object.axismeld_object_retopology',
          section=('Remesh',), requires='mesh', invoke=True, replayable=False,
          maya=('PolyRetopoOptions' if _options else 'PolyRetopo',), kwargs={'show_options': _options},
          source='scripts/modules/axismeld/object_retopology.py',
@@ -365,7 +365,7 @@ for name, label, kind, identity in (
         ('modifier_weld', 'Weld Modifier', 'weld', ''),
         ('modifier_skin', 'Skin Modifier', 'skin', ''),
         ('modifier_build', 'Build Modifier', 'build', '')):
-    _add('mesh.' + name, label, 'Mesh', 'axismeld.m3_mesh_modifier_' + kind,
+    _add('mesh.' + name, label, 'Mesh', 'object.axismeld_m3_mesh_modifier_' + kind,
          requires='mesh', section=('Modifiers',),
          maya=((identity, 'CreateSubdivSurfacePoly') if name == 'subdivision_modifier' else
                (identity,) if identity else ()),
@@ -382,13 +382,13 @@ for name, operator, props, requires in (
           section=('Clean Up',), requires=requires, kwargs=props, maya=('CleanupPolygon',),
           difference='One explicit Blender cleanup operation; does not implement all Maya Cleanup checks.')
 _specs.append(op('select.polygon_filter', 'Filter Polygon Components Once...', 'Select',
-                 'axismeld.polygon_filter', modes=_M, requires='mesh', section=('Mesh Components',),
+                 'view3d.axismeld_polygon_filter', modes=_M, requires='mesh', section=('Mesh Components',),
                  invoke=True, replayable=False, maya=('PolygonSelectionConstraints',),
                  difference='Filter visible faces or edges of one edit mesh once. No persistent selection constraint.',
                  source='scripts/modules/axismeld/polygon_filter.py'))
 for _options in (False, True):
     _add('mesh.object_unsmooth' + ('.options' if _options else ''),
-         'Unsmooth' + (' Options...' if _options else '...'), 'Mesh', 'axismeld.object_unsmooth',
+         'Unsmooth' + (' Options...' if _options else '...'), 'Mesh', 'object.axismeld_object_unsmooth',
          modes=('OBJECT',), requires='mesh', section=('Remesh',), invoke=True, replayable=False,
          kwargs={'show_options': _options}, maya=('UnsmoothPolygon' + ('Options' if _options else ''),),
          source='scripts/modules/axismeld/object_unsmooth.py',
@@ -396,22 +396,22 @@ for _options in (False, True):
                     'on a separate non-rendering wire copy of a regular quad mesh.')
 
 
-_add('mesh.cleanup_selection.options', 'Cleanup — Select Problem Components...', 'Mesh', 'axismeld.object_cleanup',
+_add('mesh.cleanup_selection.options', 'Cleanup — Select Problem Components...', 'Mesh', 'object.axismeld_object_cleanup',
      modes=('OBJECT', 'EDIT_MESH'), requires='', section=('Clean Up',), invoke=True, replayable=False,
      kwargs={'show_options': True},
      maya=('CleanupPolygonOptions',), source='scripts/modules/axismeld/object_cleanup.py',
      difference='Select matching elements in one domain of one complete local mesh. '
                 'Enter Edit Mode only on a match. No automatic geometry repair.')
-_edit('mesh.cleanup_selection', 'Select Problem Components', 'axismeld.cleanup_selection', category='Mesh',
+_edit('mesh.cleanup_selection', 'Select Problem Components', 'mesh.axismeld_cleanup_selection', category='Mesh',
       requires='', section=('Clean Up',), invoke=True, replayable=False, maya=('CleanupPolygon',),
       difference='Select problem components only. No geometry is removed. Use one mesh without hidden components or Local View.')
-_add('mesh.transfer_vertex_order', 'Transfer Vertex Order to Copy', 'Mesh', 'axismeld.transfer_vertex_order',
+_add('mesh.transfer_vertex_order', 'Transfer Vertex Order to Copy', 'Mesh', 'mesh.axismeld_transfer_vertex_order',
      requires='two_mesh', section=('Transfer',), maya=('TransferVertexOrder',), invoke=True, replayable=False,
      source='scripts/modules/axismeld/transfer_vertex_order.py',
      difference='Use the active mesh as the numbering reference. Enter matching triples of consecutive '
                 'vertices on both meshes. Only a new non-rendering target copy is renumbered.')
 
-_add('mesh.transfer_attributes', 'Transfer Attributes', 'Mesh', 'axismeld.transfer_attributes',
+_add('mesh.transfer_attributes', 'Transfer Attributes', 'Mesh', 'mesh.axismeld_transfer_attributes',
      requires='two_mesh', section=('Transfer',), maya=('TransferAttributes',), invoke=True, replayable=False,
      difference='Replace the matching color layer on the other mesh from the active mesh. Requires identical indexed topology.')
 for suffix, label, data_type in (
@@ -540,15 +540,15 @@ _edit('mesh.project_cut', 'Knife Project', 'mesh.knife_project', requires='face_
 for _key, _action, _label, _rtc in (
         ('mesh.duplicate_faces.options', 'DUPLICATE', 'Duplicate Face Options', 'DuplicateFaceOptions'),
         ('mesh.extract_faces.options', 'EXTRACT', 'Extract Faces Options', 'ExtractFaceOptions')):
-    _edit(_key, _label, 'axismeld.face_output_options', requires='faces', kwargs={'action': _action},
+    _edit(_key, _label, 'mesh.axismeld_face_output_options', requires='faces', kwargs={'action': _action},
           maya=(_rtc,), section=('Components',), invoke=True, replayable=False,
           source='scripts/modules/axismeld/face_output_options.py',
           difference='Separate into a new object or keep an independent shell in this mesh.')
-_edit('mesh.extrude_region.options', 'Extrude Options', 'axismeld.extrude_options',
+_edit('mesh.extrude_region.options', 'Extrude Options', 'mesh.axismeld_extrude_options',
       requires='edges', section=('Extrude',), invoke=True, replayable=False,
       source='scripts/modules/axismeld/extrude_options.py',
       difference='Extrude faces along normals or a world axis. Boundary and loose edges use a world axis.')
-_edit('mesh.connect_path.options', 'Connect Components Options', 'axismeld.connect_options',
+_edit('mesh.connect_path.options', 'Connect Components Options', 'mesh.axismeld_connect_options',
       requires='two_vertices', section=('Components',), maya=('ConnectComponentsOptions',),
       invoke=True, replayable=False, source='scripts/modules/axismeld/connect_options.py',
       difference='Choose a vertex path or adjust slide, segments and pinch on a quad strip.')
@@ -562,7 +562,7 @@ _add('tool.mesh_connect', 'Connect Tool', 'Mesh Tools', 'wm.tool_set_by_id', mod
      section=('Tools',), requires='mesh', kwargs={'name': 'builtin.axismeld_connect'}, undo=False,
      replayable=False, maya=('EnterConnectTool',), source='scripts/modules/axismeld/connect_tool.py',
      difference='Select vertices, an edge or a quad strip. Middle-drag to adjust, Enter to connect.')
-_add('mesh.connect_edges', 'Connect Selected Edges', 'Mesh Tools', 'axismeld.connect_edges',
+_add('mesh.connect_edges', 'Connect Selected Edges', 'Mesh Tools', 'mesh.axismeld_connect_edges',
      modes=_M, section=('Tools',), requires='edges', invoke=True, replayable=False,
      maya=('EnterConnectTool',), source='scripts/modules/axismeld/connect_edges.py',
      difference='Choose equal cuts across preselected opposite edges on a single visible quad strip. '
@@ -573,7 +573,7 @@ _add('mesh.create_polygon', 'Create Polygon', 'Mesh Tools', 'mesh.axismeld_creat
      maya=('CreatePolygonTool',), source='source/blender/editors/mesh/editmesh_add.cc',
      difference='Click corners on a plane through the 3D cursor facing the view. '
                 'Enter creates one polygon, Esc cancels. Options apply to one outline.')
-_add('mesh.create_polygon.options', 'Create Polygon Options', 'Mesh Tools', 'axismeld.create_polygon_options',
+_add('mesh.create_polygon.options', 'Create Polygon Options', 'Mesh Tools', 'mesh.axismeld_create_polygon_options',
      modes=('OBJECT',), section=('Tools',), invoke=True, replayable=False, undo=False,
      maya=('CreatePolygonToolOptions',), source='scripts/modules/axismeld/create_polygon_options.py',
      difference='Choose a drawing plane or project corners onto a mesh on confirmation. '
@@ -581,7 +581,7 @@ _add('mesh.create_polygon.options', 'Create Polygon Options', 'Mesh Tools', 'axi
 
 from . import modeling_tool_entries as _tool_options
 for _body, _settings in _tool_options.ENTRIES.items():
-    _add(_body + '.options', _settings.name + ' Tool Settings', 'Mesh Tools', 'axismeld.mesh_tool_settings',
+    _add(_body + '.options', _settings.name + ' Tool Settings', 'Mesh Tools', 'mesh.axismeld_mesh_tool_settings',
          modes=('OBJECT', 'EDIT_MESH') if _settings.object_command else _M, section=('Tools',),
          kwargs={'command': _body + '.options'}, replayable=False, invoke=True,
          maya=tuple(row[2] for row in _settings.rows if row[2]),
@@ -624,7 +624,7 @@ _add('tool.mesh_crease', 'Crease Tool', 'Mesh Tools', 'wm.tool_set_by_id', modes
      difference='Activate without changing weights. Select vertices or edges and drag with MMB.')
 for _domain, _kind, _label in (('POINT', 'vertices', 'Vertex'), ('EDGE', 'edges', 'Edge')):
     _edit('mesh.interactive_crease_' + _kind + '.options', _label + ' Crease Options',
-          'axismeld.crease_components', category='Mesh Tools', section=('Immediate Tools',),
+          'mesh.axismeld_crease_components', category='Mesh Tools', section=('Immediate Tools',),
           requires=_kind, invoke=True, replayable=False, kwargs={'domain': _domain},
           source='scripts/modules/axismeld/crease_tool.py',
           difference='Set or offset each selected component crease within the Blender range of 0 to 1.')
@@ -651,11 +651,11 @@ for name, label, identity, toggle, detail in (
          'Show or hide the Modeling Toolkit in the viewport sidebar.'),
         ('show_modeling_toolkit', 'Show Modeling Toolkit', 'OpenModelingToolkit', False,
          'Open the Modeling Toolkit in the viewport sidebar without hiding it.')):
-    _add('display.' + name, label, 'Mesh Tools', 'axismeld.m3_modeling_toolkit',
+    _add('display.' + name, label, 'Mesh Tools', 'view3d.axismeld_m3_modeling_toolkit',
          modes=('OBJECT', 'EDIT_MESH'), section=('Tools',), kwargs={'toggle': toggle},
          undo=False, replayable=False, maya=(identity,), difference=detail,
          source='scripts/startup/bl_ui/space_axismeld_dock.py')
-_add('display.modeling_toolbar', 'Show Modeling Toolbar', 'Mesh Tools', 'axismeld.m3_modeling_toolbar',
+_add('display.modeling_toolbar', 'Show Modeling Toolbar', 'Mesh Tools', 'view3d.axismeld_m3_modeling_toolbar',
      modes=('OBJECT', 'EDIT_MESH'), section=('Tools',), undo=False, replayable=False,
      difference='Toggle the window tool box in Maya layouts or the local toolbar in Blender views.')
 
@@ -672,8 +672,8 @@ for name, label, operator, props, requires, identity in (
         ('conform_inside', 'Recalculate Inside', 'mesh.normals_make_consistent', {'inside': True}, 'faces', ''),
         ('reverse', 'Reverse Normals', 'mesh.flip_normals', {}, 'faces', 'ReversePolygonNormals'),
         ('set_from_faces', 'Set Normals from Faces', 'mesh.set_normals_from_faces', {}, 'faces', 'SetToFaceNormals'),
-        ('harden_edges', 'Harden Edge', 'axismeld.edge_shading', {'soften': False}, 'edges', 'PolygonHardenEdge'),
-        ('soften_edges', 'Soften Edge', 'axismeld.edge_shading', {'soften': True}, 'edges', 'PolygonSoftenEdge'),
+        ('harden_edges', 'Harden Edge', 'mesh.axismeld_edge_shading', {'soften': False}, 'edges', 'PolygonHardenEdge'),
+        ('soften_edges', 'Soften Edge', 'mesh.axismeld_edge_shading', {'soften': True}, 'edges', 'PolygonSoftenEdge'),
         ('harden_by_angle', 'Set Sharpness by Angle', 'mesh.set_sharpness_by_angle', {'angle': pi / 6}, 'edges', 'PolygonSoftenHarden'),
         ('merge', 'Merge Custom Normals', 'mesh.merge_normals', {}, 'vertices', ''),
         ('split', 'Split Custom Normals', 'mesh.split_normals', {}, 'vertices', ''),
@@ -684,7 +684,7 @@ for name, label, operator, props, requires, identity in (
     _edit('normals.' + name, label, operator, category='Mesh Display', section=('Normals',),
           kwargs=props, requires=requires, maya=(identity,) if identity else (),
           replayable=name != 'copy_vector', undo=name != 'copy_vector',
-          source=('scripts/modules/axismeld/normal_options.py' if operator == 'axismeld.edge_shading'
+          source=('scripts/modules/axismeld/normal_options.py' if operator == 'mesh.axismeld_edge_shading'
                   else _SOURCE['Mesh Display']),
           difference='Blender split/custom normals and sharp-edge attributes; sharp flags do not override '
                      'all custom normals, and split/merge are not Maya persistent normal locks.')
@@ -695,26 +695,26 @@ for name, value in (('custom', 'CUSTOM_NORMAL'), ('area', 'FACE_AREA'), ('corner
 from . import mesh_parameter_entries as _parameters
 for _params_body, _params_entry in _parameters.ENTRIES.items():
     _identity = _parameters.option_identity(_params_entry)
-    _edit(_params_body + '.options', _params_entry.title, 'axismeld.mesh_parameters',
+    _edit(_params_body + '.options', _params_entry.title, 'mesh.axismeld_mesh_parameters',
           category='Mesh' if _params_body in {'mesh.quadrangulate', 'mesh.reduce', 'mesh.smooth_subdivide', 'mesh.unsubdivide'} else 'Edit Mesh',
           requires=_params_entry.requires, section=('Components',), kwargs={'body': _params_body},
           invoke=True, replayable=False, maya=(_identity,) if _identity else (),
           source='scripts/modules/axismeld/mesh_parameters.py',
           difference='Adjust native mesh parameters before applying to the current selection.')
 
-_add('color.set_value.options', 'Apply Color Options', 'Mesh Display', 'axismeld.apply_color_options',
+_add('color.set_value.options', 'Apply Color Options', 'Mesh Display', 'material.axismeld_apply_color_options',
      modes=('OBJECT', 'EDIT_MESH'), invoke=True, requires='mesh', section=('Color Attributes',),
      maya=('PolygonApplyColorOptions',), source='scripts/modules/axismeld/color_set_options.py',
      difference='Set chosen RGBA channels on the active color layer. Edit mode uses visible selected components.')
 _add('color.attribute_add.options', 'Create Color Attribute Options', 'Mesh Display',
-     'axismeld.create_color_set_options', invoke=True, requires='mesh', section=('Color Attributes',),
+     'mesh.axismeld_create_color_set_options', invoke=True, requires='mesh', section=('Color Attributes',),
      maya=('CreateEmptySetOptions',), source='scripts/modules/axismeld/color_set_options.py',
      difference='Start a uniform layer or duplicate the active color attribute with its original storage type.')
 _add('color.paint_mode.options', 'Paint Vertex Color Tool Options', 'Mesh Display',
-     'axismeld.vertex_paint_settings', invoke=True, requires='mesh', section=('Color Attributes',),
+     'paint.axismeld_vertex_paint_settings', invoke=True, requires='mesh', section=('Color Attributes',),
      maya=('PaintVertexColorToolOptions',), source='scripts/modules/axismeld/mesh_display_tools.py',
      difference='Enter Vertex Paint on an independent mesh and show its brush settings.')
-_edit('normals.rotate.options', 'Vertex Normal Edit Tool Options', 'axismeld.rotate_normal_options',
+_edit('normals.rotate.options', 'Vertex Normal Edit Tool Options', 'mesh.axismeld_rotate_normal_options',
       category='Mesh Display', invoke=True, requires='vertices', section=('Edit Normals',),
       source='scripts/modules/axismeld/mesh_display_tools.py',
       difference='Rotate selected vertex normals by an angle around a local axis.')
@@ -727,7 +727,7 @@ NORMAL_OPTIONS = {
     'normals.harden_by_angle': ('soften_harden_edges', 'PolygonSoftenHarden', 'Sharpness by Angle Options', 'edges'),
 }
 for _body, (_slug, _maya, _title, _requires) in NORMAL_OPTIONS.items():
-    _edit(_body + '.options', _title, 'axismeld.normal_options', category='Mesh Display',
+    _edit(_body + '.options', _title, 'mesh.axismeld_normal_options', category='Mesh Display',
           requires=_requires, section=('Normals',), kwargs={'action': _slug}, invoke=True,
           replayable=False, maya=(_maya + 'Options',), source='scripts/modules/axismeld/normal_options.py',
           difference='Adjust Blender normal settings before applying to the edit selection.')
@@ -747,16 +747,16 @@ def normal_option(reference, command):
 for name, label, clear, maya in (
         ('store_free', 'Store Free Corner Normals on Entire Mesh...', False, 'LockNormals'),
         ('clear_free', 'Clear Free Corner Normals on Entire Mesh...', True, 'UnlockNormals')):
-    _add('normals.' + name, label, 'Mesh Display', 'axismeld.explicit_normals',
+    _add('normals.' + name, label, 'Mesh Display', 'mesh.axismeld_explicit_normals',
          section=('Edit Normals',), maya=(maya,), kwargs={'clear': clear}, requires='selection',
          modes=('OBJECT',), invoke=True, replayable=False, source='scripts/modules/axismeld/explicit_normals.py',
          difference='Confirm one whole static mesh. Free corner vectors have no per-corner lock state.')
 
-_edit('normals.set_vector.options', 'Set Vertex Normal Options', 'axismeld.set_vertex_normal_options',
+_edit('normals.set_vector.options', 'Set Vertex Normal Options', 'mesh.axismeld_set_vertex_normal_options',
       category='Mesh Display', section=('Edit Normals',), invoke=True, replayable=False,
       maya=('SetVertexNormalOptions',), source='scripts/modules/axismeld/vertex_normal.py',
       difference='Set a normal direction in local or world space on selected vertices.')
-_edit('normals.set_vector', 'Set Vertex Normal', 'axismeld.set_vertex_normal', category='Mesh Display',
+_edit('normals.set_vector', 'Set Vertex Normal', 'mesh.axismeld_set_vertex_normal', category='Mesh Display',
       section=('Edit Normals',), invoke=True, replayable=False, maya=('SetVertexNormal',),
       difference='Set all normals of the selected vertices to one local direction. Keep adjacent faces visible.')
 for name, operator in (('rotate', 'transform.rotate_normal'), ('point_to_target', 'mesh.point_normals')):
@@ -781,7 +781,7 @@ _add('normals.shade_auto_smooth', 'Auto Smooth Modifier', 'Mesh Display', 'objec
      difference='Native Smooth by Angle geometry-node modifier; requires the bundled Essentials asset.')
 for name, kind in (('weighted_modifier', 'weighted_normal'), ('edit_modifier', 'normal_edit')):
     _add('normals.' + name, name.replace('_', ' ').title(), 'Mesh Display',
-         'axismeld.m3_mesh_modifier_' + kind, requires='mesh', section=('Normal Modifiers',),
+         'object.axismeld_m3_mesh_modifier_' + kind, requires='mesh', section=('Normal Modifiers',),
          difference='One configured Blender normal modifier; does not provide Maya normal lock state.')
 for name, label, attribute in (
         ('vertex_normals', 'Show Vertex Normals', 'show_vertex_normals'),
@@ -791,7 +791,7 @@ for name, label, attribute in (
         ('edge_angle', 'Show Edge Angle', 'show_extra_edge_angle'),
         ('face_area', 'Show Face Area', 'show_extra_face_area'),
         ('face_angle', 'Show Face Corner Angles', 'show_extra_face_angle')):
-    _add('display.' + name, label, 'Mesh Display', 'axismeld.m3_mesh_overlay',
+    _add('display.' + name, label, 'Mesh Display', 'view3d.axismeld_m3_mesh_overlay',
          modes=('OBJECT', 'EDIT_MESH'), section=('Viewport Analysis',),
          kwargs={'attribute': attribute}, undo=False, replayable=False,
          maya={'vertex_normals': ('ToggleVertexNormalDisplay',),
@@ -801,23 +801,23 @@ for _command, _label, _action, _maya, _hint in (
         (LIMIT, 'Limit to Selected', 'LIMIT', 'TogglePolyDisplayLimitToSelected', LIMIT_HINT),
         (CUSTOM, 'Custom Polygon Display', 'APPLY', 'CustomPolygonDisplay', CUSTOM_HINT),
         (CUSTOM_OPTION, 'Custom Polygon Display Options', 'OPTIONS', 'CustomPolygonDisplayOptions', CUSTOM_OPTION_HINT)):
-    _add(_command, _label, 'Display', 'axismeld.polygon_display_preferences', section=('Polygons',),
+    _add(_command, _label, 'Display', 'view3d.axismeld_polygon_display_preferences', section=('Polygons',),
          kwargs={'action': _action}, maya=(_maya,), invoke=_action != 'LIMIT', undo=False, replayable=False,
          difference=_hint, source='scripts/modules/axismeld/polygon_preferences.py')
 for _command, (_label, _maya) in POLYGON_ACTIONS.items():
     if _command == ATTRIBUTE_SAMPLES:
-        _add(_command, _label, 'Display', 'axismeld.polygon_guides', section=('Polygons', 'Metadata'),
+        _add(_command, _label, 'Display', 'view3d.axismeld_polygon_guides', section=('Polygons', 'Metadata'),
              modes=('OBJECT',), kwargs={'command': _command}, maya=(_maya,),
              undo=False, replayable=False, difference=ATTRIBUTE_HINT,
              source='scripts/modules/axismeld/polygon_attributes.py')
         continue
     if _command in CULLING_ACTIONS:
-        _add(_command, _label, 'Display', 'axismeld.polygon_guides', section=('Culling Options',),
+        _add(_command, _label, 'Display', 'view3d.axismeld_polygon_guides', section=('Culling Options',),
              modes=('OBJECT',), kwargs={'command': _command}, maya=(_maya,),
              undo=False, replayable=False, difference=CULLING_HINT,
              source='scripts/modules/axismeld/polygon_culling.py')
         continue
-    _add(_command, _label, 'Display', 'axismeld.polygon_guides', section=('Polygons',),
+    _add(_command, _label, 'Display', 'view3d.axismeld_polygon_guides', section=('Polygons',),
          modes=_M if _command in {'display.tangents', 'display.hole_faces'} else ('OBJECT', 'EDIT_MESH'),
          kwargs={'command': _command}, maya=(_maya,),
          undo=False, replayable=False, difference=('Highlight marked hole faces on one subdivision hole copy in Edit Mode.'
@@ -827,40 +827,40 @@ for _command, (_label, _maya) in POLYGON_ACTIONS.items():
 for _id, _title, _rtc, _centers in (
         ('surface_edit_points', 'Surface Edit Points', 'ToggleEditPoints', False),
         ('surface_patch_centers', 'Surface Patch Centers', 'ToggleSurfaceFaceCenters', True)):
-    _add('display.' + _id, _title, 'Display', 'axismeld.surface_points',
+    _add('display.' + _id, _title, 'Display', 'curve.axismeld_surface_points',
          modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), maya=(_rtc,),
          kwargs={'patch_centers': _centers}, undo=False, replayable=False,
          difference='Display the knot intersections or parameter-span centers of one open NURBS surface in this view.',
          source='scripts/modules/axismeld/surface_display.py')
 
-_add('display.custom_nurbs', 'Custom NURBS Surface Display...', 'Display', 'axismeld.nurbs_control',
+_add('display.custom_nurbs', 'Custom NURBS Surface Display...', 'Display', 'curve.axismeld_nurbs_control',
      modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), invoke=True, undo=False, replayable=False,
      maya=('ToggleCustomNURBSComponents',),
      source='scripts/modules/axismeld/nurbs_control.py',
      difference='Configure available surface guides in this viewport. Editing CVs also affects picking. '
                 'No global or new-object defaults.')
 
-_add('display.custom_nurbs.options', 'Custom NURBS Display Options', 'Display', 'axismeld.nurbs_control',
+_add('display.custom_nurbs.options', 'Custom NURBS Display Options', 'Display', 'curve.axismeld_nurbs_control',
      modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), invoke=True, undo=False, replayable=False,
      maya=('CustomNURBSComponentsOptions',), kwargs={'as_options': True},
      source='scripts/modules/axismeld/nurbs_control.py',
      difference='Choose surface guides and optionally reuse them in this mode until a file is opened.')
 
-_add('display.surface_origin', 'Surface Origin Curves', 'Display', 'axismeld.surface_origin',
+_add('display.surface_origin', 'Surface Origin Curves', 'Display', 'curve.axismeld_surface_origin',
      modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), maya=('ToggleSurfaceOrigin',),
      undo=False, replayable=False, difference='Draw U and V origins of the selected single NURBS patch in this view.',
      source='scripts/modules/axismeld/surface_display.py')
-_add('display.edge_width', 'Edge Width...', 'Display', 'axismeld.m3_edge_width',
+_add('display.edge_width', 'Edge Width...', 'Display', 'view3d.axismeld_m3_edge_width',
      modes=('OBJECT', 'EDIT_MESH'), section=('Polygons',), invoke=True, undo=False,
      maya=('ChangeEdgeWidth',), replayable=False,
      source='rna_userdef.cc: ThemeView3D.edge_width',
      difference='Change the global theme edge width for all 3D views after confirmation.')
-_add('display.vertex_size', 'Vertex Size...', 'Mesh Display', 'axismeld.m3_vertex_size',
+_add('display.vertex_size', 'Vertex Size...', 'Mesh Display', 'view3d.axismeld_m3_vertex_size',
      modes=('OBJECT', 'EDIT_MESH'), section=('Viewport Analysis',), invoke=True, undo=False,
      maya=('ChangeVertexSize',), replayable=False,
      source='rna_userdef.cc: ThemeView3D.vertex_size; Maya 2026 initHUDScripts.mel: setVertexSize',
      difference='Change the global theme vertex size for all 3D views after confirmation.')
-_add('display.normal_length', 'Normal Display Length...', 'Mesh Display', 'axismeld.m3_normal_length',
+_add('display.normal_length', 'Normal Display Length...', 'Mesh Display', 'view3d.axismeld_m3_normal_length',
      modes=('OBJECT', 'EDIT_MESH'), section=('Viewport Analysis',), invoke=True, undo=False,
      maya=('ChangeNormalSize',),
      difference='Change current 3D View normal overlay length only.')
@@ -880,13 +880,13 @@ for name, label, attribute, identities, difference in (
         ('component_indices', 'Show Selected Component Indices', 'show_extra_indices',
          ('ToggleVertIDs', 'ToggleEdgeIDs', 'ToggleFaceIDs'),
          'One Blender Edit Mesh switch shows selected vertex/edge/face indices together; indices are not persistent Maya component identities.')):
-    _add('display.' + name, label, 'Mesh Display', 'axismeld.m3_mesh_overlay',
+    _add('display.' + name, label, 'Mesh Display', 'view3d.axismeld_m3_mesh_overlay',
          modes=('EDIT_MESH',), requires='mesh', section=('Viewport Analysis',),
          kwargs={'attribute': attribute}, undo=False, replayable=False, maya=identities,
          source=_SOURCE['Mesh Display'] + '; native rna_space.cc:5495-5583; Maya buildDisplayMenu.mel:1786-1872',
          difference=difference)
 _add('display.distortion_analysis', 'Show Face Distortion Analysis', 'Mesh Display',
-     'axismeld.m3_mesh_distortion', modes=('EDIT_MESH',), requires='mesh',
+     'view3d.axismeld_m3_mesh_distortion', modes=('EDIT_MESH',), requires='mesh',
      section=('Viewport Analysis',), undo=False, replayable=False,
      maya=('TogglePolyNonPlanarFaceDisplay',),
      source=_SOURCE['Mesh Display'] + '; native space_view3d.py:7453-7481; Maya buildDisplayMenu.mel:1878',
@@ -903,7 +903,7 @@ for name, label, identity, invoke in (
         ('active', 'Choose Active Color Attribute...', '', True),
         ('set', 'Set Color Value...', 'PolygonApplyColor', True)):
     _add('color.attribute_' + name if name != 'set' else 'color.set_value', label, 'Mesh Display',
-         'axismeld.m3_color_' + name, requires='mesh', section=('Color Attributes',),
+         'mesh.axismeld_m3_color_' + name, requires='mesh', section=('Color Attributes',),
          modes=('OBJECT', 'EDIT_MESH') if name == 'set' else ('OBJECT',),
          invoke=invoke, maya=(identity,) if identity else (),
          difference='Blender POINT/CORNER color attributes, not Maya per-instance color sets. '
@@ -914,7 +914,7 @@ _add('color.attribute_editor', 'Color Set Editor', 'Mesh Display', 'wm.call_pane
      maya=('OpenColorSetEditor',), source='scripts/startup/bl_ui/space_view3d_toolbar.py',
      difference='Manage active and render colors on the selected unshared mesh. For shared data use Mesh Data Properties.')
 _add('color.link_preview', 'Create One-Way Color Preview Copy...', 'Mesh Display',
-     'axismeld.color_link_preview', requires='mesh', section=('Per Instance Sharing',),
+     'object.axismeld_color_link_preview', requires='mesh', section=('Per Instance Sharing',),
      invoke=True, replayable=False, maya=('ShareColorInstances',),
      source='scripts/modules/axismeld/color_link.py; Maya polyColorShareInstances.mel',
      difference='Live named color on an independent geometry snapshot with matching indices. '
@@ -925,7 +925,7 @@ _add('color.select_shared_instances', 'Select Mesh Instances Sharing the Active 
      source='source/blender/editors/object/object_select.cc; Maya polyColorSelectSharedInstances.mel',
      difference='Select visible selectable objects sharing the entire mesh and its active color attribute. '
                 'Separate per-instance color sets are unavailable.')
-_edit('color.key_selected', 'Set Keyframe for Selected Vertex Colors...', 'axismeld.vertex_keys',
+_edit('color.key_selected', 'Set Keyframe for Selected Vertex Colors...', 'anim.axismeld_vertex_keys',
       category='Mesh Display', requires='selection', section=('Color Attributes',),
       invoke=True, replayable=False, maya=('SetKeyframeForVertexColor',),
       source='scripts/modules/axismeld/vertex_keys.py',
@@ -936,7 +936,7 @@ VERTEX_BAKE = VERTEX_PRELIGHT | {'color.bake_set_new', 'color.bake_set_assign', 
 for _options in (False, True):
     _add('color.prelight_options' if _options else 'color.prelight',
          'Vertex Prelight Options (Cycles)...' if _options else 'Vertex Prelight (Cycles)...',
-         'Mesh Display', 'axismeld.vertex_prelight', requires='mesh', section=('Vertex Bake Sets',),
+         'Mesh Display', 'mesh.axismeld_vertex_prelight', requires='mesh', section=('Vertex Bake Sets',),
          invoke=True, replayable=False, kwargs={'options': _options},
          maya=('PreflightPolygonOptions' if _options else 'PreflightPolygon',),
          source='scripts/modules/axismeld/vertex_prelight.py',
@@ -951,17 +951,17 @@ for _key, _action, _rtc, _label, _hint in (
          'Assign an existing scene bake preset to selected mesh objects without baking.'),
         ('color.bake_set_edit', 'EDIT', 'EditAssignedSet', 'Edit Assigned Vertex Bake Set...',
          'Edit the assigned scene bake preset without baking or replacing vertex colors.')):
-    _add(_key, _label, 'Mesh Display', 'axismeld.vertex_bake_set', requires='mesh',
+    _add(_key, _label, 'Mesh Display', 'mesh.axismeld_vertex_bake_set', requires='mesh',
          section=('Vertex Bake Sets',), invoke=True, replayable=False, kwargs={'action': _action},
          maya=(_rtc,) if _rtc else (), source='scripts/modules/axismeld/vertex_bake_ui.py', difference=_hint)
 
-_add('color.display_active', 'Display Active Vertex Colors', 'Mesh Display', 'axismeld.m3_color_display',
+_add('color.display_active', 'Display Active Vertex Colors', 'Mesh Display', 'mesh.axismeld_m3_color_display',
      modes=('OBJECT', 'EDIT_MESH'), requires='mesh', section=('Vertex Colors',), undo=False,
      replayable=False, maya=('ToggleDisplayColorsAttr',),
      difference='Toggle vertex and material colors. Turning vertex colors off restores viewport lighting.')
 for _preview_key, (_value, _rtc, _label) in color_preview.CHOICES.items():
     _lighting = _preview_key in color_preview.LIGHTING
-    _add(_preview_key, _label, 'Mesh Display', 'axismeld.m3_color_display',
+    _add(_preview_key, _label, 'Mesh Display', 'mesh.axismeld_m3_color_display',
          modes=('OBJECT', 'EDIT_MESH'), requires='mesh', undo=False, replayable=False,
          section=('Color Material Channel' if _lighting else 'Material Blend Setting',),
          maya=(_rtc,) if _rtc else (), kwargs={'command': _preview_key},
@@ -971,7 +971,7 @@ for _preview_key, (_value, _rtc, _label) in color_preview.CHOICES.items():
                      color_preview.LIGHT_HINT if _lighting else
                      color_preview.BLEND_HINT if _value else color_preview.OVERWRITE_HINT))
 _add('color.attribute_convert', 'Convert Active Color Attribute...', 'Mesh Display',
-     'axismeld.m3_color_convert', requires='mesh', section=('Color Attributes',),
+     'mesh.axismeld_m3_color_convert', requires='mesh', section=('Color Attributes',),
      invoke=True, maya=('ModifyCurrentSet',),
      difference='Convert the active Blender color attribute between POINT/CORNER and FLOAT_COLOR/BYTE_COLOR; '
                 'not Maya color-set representation/per-instance options.')
@@ -990,33 +990,33 @@ for domain in ('edge', 'face'):
 for _options in (False, True):
     _suffix = '.options' if _options else ''
     _add('mesh.conform' + _suffix, 'Conform to Live Surface' + (' Options' if _options else ''),
-         'Mesh', 'axismeld.mesh_conform', requires='mesh', section=('Remesh',),
+         'Mesh', 'object.axismeld_mesh_conform', requires='mesh', section=('Remesh',),
          invoke=_options, replayable=False, kwargs={'show_options': _options},
          maya=('ConformPolygonOptions' if _options else 'ConformPolygon',),
          source='scripts/modules/axismeld/mesh_conform.py',
          difference='Project onto the Live surface with a dynamic Shrinkwrap modifier. The effect also applies to rendering.')
     _add('mesh.paint_reduce_weights' + _suffix, 'Paint Reduce Weights' + (' Options' if _options else ''),
-         'Mesh Tools', 'axismeld.paint_reduce_weights', requires='mesh',
+         'Mesh Tools', 'object.axismeld_paint_reduce_weights', requires='mesh',
          invoke=True, replayable=False, kwargs={'show_options': _options},
          maya=('PaintReduceWeightsToolOptions' if _options else 'PaintReduceWeightsTool',),
          source='scripts/modules/axismeld/paint_reduce_weights.py',
          difference='Paint the existing Collapse vertex group on the base mesh. View reduction in Object Mode.')
     _add('mesh.paint_transfer_attributes' + _suffix,
          'Paint Data Transfer Weights (Color Attributes)' + (' Options' if _options else ''),
-         'Mesh Tools', 'axismeld.paint_transfer_attributes', requires='mesh', invoke=True, replayable=False,
+         'Mesh Tools', 'object.axismeld_paint_transfer_attributes', requires='mesh', invoke=True, replayable=False,
          kwargs={'show_options': _options}, maya=() if _options else ('PaintTransferAttributes',),
          source='scripts/modules/axismeld/transfer_weight_paint.py',
          difference=('Paint the existing Data Transfer color mask and open Tool Settings.' if _options else
                      'Paint the existing Data Transfer color mask. Return to Object Mode to view colors.'))
 
-_edit('mesh.flip', 'Flip Components Across Symmetry Seam', 'axismeld.flip_mesh',
+_edit('mesh.flip', 'Flip Components Across Symmetry Seam', 'mesh.axismeld_flip_mesh',
       section=('Components',), requires='vertices', replayable=False, maya=('FlipMesh',),
       source='scripts/modules/axismeld/mesh_flip.py',
       difference='Swap selected vertices and their opposite partners using one local mirror axis and topology')
 
 for _options in (False, True):
     _edit('mesh.wedge_face' + ('.options' if _options else ''),
-          'Wedge Face Options' if _options else 'Wedge Face', 'axismeld.wedge_face',
+          'Wedge Face Options' if _options else 'Wedge Face', 'mesh.axismeld_wedge_face_options',
           category='Edit Mesh', requires='faces', invoke=True, replayable=False,
           maya=('WedgePolygonOptions' if _options else 'WedgePolygon',),
           kwargs={'show_options': _options}, source='scripts/modules/axismeld/wedge_face.py',
@@ -1024,7 +1024,7 @@ for _options in (False, True):
 
 for _options in (False, True):
     _edit('mesh.bridge_faces' + ('.options' if _options else ''),
-          'Bridge Faces Options' if _options else 'Bridge Faces', 'axismeld.bridge_faces',
+          'Bridge Faces Options' if _options else 'Bridge Faces', 'mesh.axismeld_bridge_faces_options',
           category='Edit Mesh', requires='faces', section=('Components',), invoke=_options, replayable=False,
           kwargs={'show_options': _options},
           source='scripts/modules/axismeld/bridge_faces.py',
@@ -1033,7 +1033,7 @@ for _options in (False, True):
 for _options in (False, True):
     _edit('mesh.transform_components' + ('.options' if _options else ''),
           'Transform Component Options' if _options else 'Transform Component',
-          'axismeld.transform_components', section=('Components',), invoke=True, replayable=False,
+          'transform.axismeld_transform_components', section=('Components',), invoke=True, replayable=False,
           maya=('MovePolygonComponent' + ('Options' if _options else ''),),
           kwargs={'show_options': _options}, source='scripts/modules/axismeld/transform_components.py',
           difference='Local offsets per vertex, edge or face. Separate edges and faces also rotate '
@@ -1042,7 +1042,7 @@ for _options in (False, True):
 for _options in (False, True):
     _add('mesh.split_projected_copy' + ('.options' if _options else ''),
          'Split Mesh with Projected Curve on Copy' + (' Options...' if _options else '...'),
-         'Edit Mesh', 'axismeld.split_projected_copy', section=('Projected Cutting',),
+         'Edit Mesh', 'curve.axismeld_split_projected_copy', section=('Projected Cutting',),
          requires='two_objects', invoke=True, replayable=False, kwargs={'show_options': _options},
          maya=('SplitMeshWithProjectedCurve' + ('Options' if _options else ''),),
          source='scripts/modules/axismeld/split_projected_copy.py; '

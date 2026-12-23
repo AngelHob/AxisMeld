@@ -114,7 +114,7 @@ def check(native, *, first=False):
         with C.temp_override(window=win, area=area):
             assert view.compact(C) and layout.is_maya(C)
             assert area.spaces.active.show_region_header and area.spaces.active.show_region_tool_header
-            assert not bpy.ops.axismeld.interface_mode.poll()
+            assert not bpy.ops.wm.axismeld_interface_mode.poll()
     print('DISPLAY', STEP, win.workspace.name, C.window_manager.keyconfigs.active.name, draws[:2], flush=True)
 
 
@@ -134,7 +134,7 @@ def switch(native):
             yield from settle(3)
     else:
         with C.temp_override(window=prefs, area=area):
-            assert bpy.ops.axismeld.interface_mode(native=native) == {'FINISHED'}
+            assert bpy.ops.wm.axismeld_interface_mode(native=native) == {'FINISHED'}
     yield from settle()
     assert C.preferences.is_dirty
     check(native)

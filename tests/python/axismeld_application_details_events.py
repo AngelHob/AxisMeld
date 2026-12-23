@@ -62,7 +62,7 @@ def suite():
         assert report['compositor']['active'] is False
         assert 'builtin.select_box' in app._tools(ctx, 'OBJECT')
         object_stamp = app._stamp(app.runtime.resolve_source(ctx))
-        assert bpy.ops.axismeld.application_tool(key='builtin.knife', mode='EDIT_MESH',
+        assert bpy.ops.wm.axismeld_application_tool(key='builtin.knife', mode='EDIT_MESH',
                                                 stamp=object_stamp) == {'CANCELLED'}
         center = (region.x + region.width // 2, region.y + region.height // 2)
     yield from gesture(win, center, click=False)

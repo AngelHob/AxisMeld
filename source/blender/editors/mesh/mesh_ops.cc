@@ -218,6 +218,11 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_circularize);
   WM_operatortype_append(MESH_OT_flatten);
   WM_operatortype_append(MESH_OT_space_edge_loops_evenly);
+  WM_operatortype_append(MESH_OT_axismeld_edge_smooth);
+  WM_operatortype_append(MESH_OT_axismeld_straighten_vertices);
+  WM_operatortype_append(MESH_OT_axismeld_circle_vertices);
+  WM_operatortype_append(MESH_OT_axismeld_select_loop_ring);
+  WM_operatortype_append(MESH_OT_axismeld_modeling_capture);
   WM_operatortype_append(MESH_OT_relax_edge_loops);
   WM_operatortype_append(MESH_OT_curve_edge_loops_between_selected);
   WM_operatortype_append(MESH_OT_fit_edge_loops_to_annotation);

@@ -112,7 +112,7 @@ class CreationHotboxTest(unittest.TestCase):
         self.assertEqual(generate_keymaps(active, bindings), active)
         for name, _args, content in active[:1]:
             own = next(index for index, item in enumerate(content['items'])
-                       if item[0] == 'axismeld.command' and
+                       if item[0] == 'wm.axismeld_command' and
                        ('command', CREATE_HOTBOX) in item[2]['properties'])
             self.assertLess(own, content['items'].index(cursor), name)
         self.assertIn(cursor, active[2][2]['items'])
@@ -123,7 +123,7 @@ class CreationHotboxTest(unittest.TestCase):
             for name, _args, content in changed[:2]:
                 self.assertIn(cursor, content['items'])
                 self.assertIn(native, content['items'])
-                own = [item for item in content['items'] if item[0] == 'axismeld.command' and
+                own = [item for item in content['items'] if item[0] == 'wm.axismeld_command' and
                        ('command', CREATE_HOTBOX) in item[2]['properties']]
                 self.assertEqual(len(own), int(event is not None and name == 'Object Mode'))
                 if own:

@@ -11,21 +11,21 @@ from axismeld.uv_editor import (
     materials, options, overlay, picking, precision, presets, save, search, sets, settings, shelf, shortcuts,
     snapshot, solvers, surface, texture_links, toolkit, viewport, warp,
 )
-from axismeld.uv_editor.lightmap import AXISMELD_OT_uv_lightmap
-from axismeld.uv_editor.pack import AXISMELD_OT_uv_pack_pixels
+from axismeld.uv_editor.lightmap import UV_OT_axismeld_uv_lightmap
+from axismeld.uv_editor.pack import UV_OT_axismeld_uv_pack_pixels
 
 _classes = (
     settings.AXISMELD_PG_uv_row, settings.AXISMELD_PG_uv_fields,
-    actions.AXISMELD_OT_uv_view, actions.AXISMELD_OT_uv_command, shelf.AXISMELD_OT_uv_shelf,
-    isolate.AXISMELD_OT_uv_isolate_set, *options.classes, *solvers.classes,
-    AXISMELD_OT_uv_pack_pixels, AXISMELD_OT_uv_lightmap, brush.AXISMELD_OT_uv_stroke,
+    actions.UV_OT_axismeld_uv_view, actions.UV_OT_axismeld_uv_command, shelf.UV_OT_axismeld_uv_shelf,
+    isolate.UV_OT_axismeld_uv_isolate_set, *options.classes, *solvers.classes,
+    UV_OT_axismeld_uv_pack_pixels, UV_OT_axismeld_uv_lightmap, brush.UV_OT_axismeld_uv_stroke,
     materials.IMAGE_MT_axismeld_uv_materials, materials.IMAGE_MT_axismeld_uv_id_filter, *material_control.classes,
-    colors.AXISMELD_OT_uv_colors, display.AXISMELD_GT_uv_pointer, display.AXISMELD_GGT_uv_pointer,
-    precision.AXISMELD_OT_uv_hold_step, precision.AXISMELD_OT_uv_precision,
-    picking.AXISMELD_OT_uv_pick, presets.AXISMELD_OT_uv_preset, search.AXISMELD_OT_uv_find,
-    snapshot.AXISMELD_OT_uv_snapshot, warp.AXISMELD_OT_uv_warp, texture_links.AXISMELD_OT_uv_link_texture,
-    sets.AXISMELD_OT_uv_sets, shortcuts.AXISMELD_OT_uv_shortcut, marking.AXISMELD_OT_uv_marking,
-    viewport.AXISMELD_OT_uv_viewport, viewport.AXISMELD_OT_uv_preview, surface.AXISMELD_OT_uv_surface,
+    colors.UV_OT_axismeld_uv_colors, display.AXISMELD_GT_uv_pointer, display.AXISMELD_GGT_uv_pointer,
+    precision.UV_OT_axismeld_uv_hold_step, precision.UV_OT_axismeld_uv_precision,
+    picking.UV_OT_axismeld_uv_pick, presets.UV_OT_axismeld_uv_preset, search.UV_OT_axismeld_uv_find,
+    snapshot.UV_OT_axismeld_uv_snapshot, warp.UV_OT_axismeld_uv_warp, texture_links.UV_OT_axismeld_uv_link_texture,
+    sets.UV_OT_axismeld_uv_sets, shortcuts.UV_OT_axismeld_uv_shortcut, marking.UV_OT_axismeld_uv_marking,
+    viewport.UV_OT_axismeld_uv_viewport, viewport.UV_OT_axismeld_uv_preview, surface.UV_OT_axismeld_uv_surface,
     *header.classes, toolkit.AXISMELD_UL_uv_tools, toolkit.AXISMELD_UL_uv_objects, toolkit.AXISMELD_UL_uv_layers,
     toolkit.IMAGE_PT_axismeld_uv_sets, toolkit.IMAGE_PT_axismeld_uv_materials, toolkit.IMAGE_PT_axismeld_uv_tools,
 )
@@ -76,7 +76,7 @@ def register():
         ('AxisMeldUV', 'UV Editor View'): 'UV 编辑器视图',
         ('AxisMeldUV', 'Filter by Material ID'): '按材质 ID 过滤',
         ('AxisMeldUV', 'Lightmap Pack'): '光照贴图打包',
-        ('AxisMeldUV', AXISMELD_OT_uv_pack_pixels.bl_label): '按像素间距打包 UV 壳',
+        ('AxisMeldUV', UV_OT_axismeld_uv_pack_pixels.bl_label): '按像素间距打包 UV 壳',
     }
     try:
         bpy.app.translations.register(__name__, {'zh_HANS': dictionary})

@@ -280,7 +280,7 @@ def suite():
     locked(state)
     ws.check_old_view(other, destination)
     ws.note('REQUEST_BLOCK', windows=family(), target=destination, scene=second.session_uid)
-    choose = bpy.ops.axismeld.choose_workspace
+    choose = bpy.ops.workspace.axismeld_choose_workspace
     assert choose.poll()
     result = choose('EXEC_DEFAULT', False, name=other.name)
     ws.note('DISPATCH', result=sorted(result))

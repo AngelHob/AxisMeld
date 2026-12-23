@@ -19,7 +19,7 @@ from axismeld import context_history_table, face_material_assign, interaction_ke
 from axismeld.commands import PRESET_NAME, VIEW_MODE_KEYS
 from axismeld.modeling_mesh import SMOOTH_KEYS
 from axismeld.hotbox_catalog import registered_menu_choices
-from axismeld.media_preview import AXISMELD_OT_view_media
+from axismeld.media_preview import VIEW3D_OT_axismeld_view_media
 from axismeld.hotbox_profiles import DEFAULT_APPEARANCE
 from axismeld.tool_hotbox import TOOL_ROOTS
 from axismeld import empty_tool_select, look_through, modeling_common_ops, modeling_mesh_ops, modeling_shapes_ops
@@ -31,9 +31,9 @@ from axismeld.history_hotbox import HISTORY_TRIGGER
 from axismeld import crash_ui, navigation_options, property_navigation, translations
 
 
-class AXISMELD_OT_panel_display(Operator):
+class VIEW3D_OT_axismeld_panel_display(Operator):
     """Use Blender's own maximize/restore pair and never hold area pointers across the swap."""
-    bl_idname = 'axismeld.panel_display'
+    bl_idname = 'view3d.axismeld_panel_display'
     bl_label = 'Toggle Panel Display'
     bl_description = 'Maximize the current 3D View or hide its panels. Press the same shortcut to restore'
     bl_options = {'INTERNAL'}
@@ -63,8 +63,8 @@ class AXISMELD_OT_panel_display(Operator):
         return toggle('EXEC_DEFAULT', False, use_hide_panels=self.command == 'view.focus_panel')
 
 
-class AXISMELD_OT_swap_attribute_channel(Operator):
-    bl_idname = 'axismeld.swap_attribute_channel'
+class UI_OT_axismeld_swap_attribute_channel(Operator):
+    bl_idname = 'ui.axismeld_swap_attribute_channel'
     bl_label = 'Swap Attribute Editor and Channel Box'
     bl_description = 'Switch between active object or bone properties and the 3D View Item sidebar'
     bl_options = {'INTERNAL'}
@@ -85,8 +85,8 @@ class AXISMELD_OT_swap_attribute_channel(Operator):
         return result
 
 
-class AXISMELD_OT_object_transform_properties(Operator):
-    bl_idname = 'axismeld.object_transform_properties'
+class OBJECT_OT_axismeld_object_transform_properties(Operator):
+    bl_idname = 'object.axismeld_object_transform_properties'
     bl_label = 'Object Transform Properties'
     bl_description = 'Show the active selected object in an existing Properties editor'
     # No REGISTER/UNDO: navigation is UI state, not a scene or Recent command.
@@ -103,8 +103,8 @@ class AXISMELD_OT_object_transform_properties(Operator):
         return property_navigation.run(context, 'OBJECT')
 
 
-class AXISMELD_OT_modifier_properties(Operator):
-    bl_idname = 'axismeld.modifier_properties'
+class OBJECT_OT_axismeld_modifier_properties(Operator):
+    bl_idname = 'object.axismeld_modifier_properties'
     bl_label = 'Modifier Properties'
     bl_description = 'Show native modifiers in an existing Properties editor'
     bl_options = set()
@@ -120,8 +120,8 @@ class AXISMELD_OT_modifier_properties(Operator):
         return property_navigation.run(context, 'MODIFIER')
 
 
-class AXISMELD_OT_select_all_bones(Operator):
-    bl_idname = 'axismeld.select_all_bones'
+class POSE_OT_axismeld_select_all_bones(Operator):
+    bl_idname = 'pose.axismeld_select_all_bones'
     bl_label = 'Select All Bones'
     bl_options = {'INTERNAL'}
 
@@ -138,8 +138,8 @@ class AXISMELD_OT_select_all_bones(Operator):
         return adapter.run(context, self.command, invoke=False)
 
 
-class AXISMELD_OT_playback_fallback(Operator):
-    bl_idname = 'axismeld.playback_fallback'
+class ANIM_OT_axismeld_playback_fallback(Operator):
+    bl_idname = 'anim.axismeld_playback_fallback'
     bl_label = 'Play or Pause in Other 3D Modes'
     bl_options = {'INTERNAL'}
 
@@ -160,9 +160,9 @@ class AXISMELD_OT_playback_fallback(Operator):
         return viewport_time.run(context, PLAYBACK)
 
 
-class AXISMELD_OT_bone_command(Operator):
+class POSE_OT_axismeld_bone_command(Operator):
     """Restrict Pose shortcuts to bone commands, timeline navigation and native pies."""
-    bl_idname = 'axismeld.bone_command'
+    bl_idname = 'pose.axismeld_bone_command'
     bl_label = 'AxisMeld Bone Command'
     bl_options = {'INTERNAL'}
 
@@ -184,8 +184,8 @@ class AXISMELD_OT_bone_command(Operator):
         return adapter.run(context, self.command, invoke=True)
 
 
-class AXISMELD_OT_command(Operator):
-    bl_idname = 'axismeld.command'
+class WM_OT_axismeld_command(Operator):
+    bl_idname = 'wm.axismeld_command'
     bl_label = 'AxisMeld Workflow Command'
     bl_description = 'Run a Maya-style modeling command through the AxisMeld adapter'
     # Native operators own undo; wrapping modal navigation must not add another undo entry.
@@ -353,8 +353,8 @@ class AXISMELD_OT_command(Operator):
         return self._run(context, True, keyboard_tool_session=keyboard)
 
 
-class AXISMELD_OT_reload_profile(Operator):
-    bl_idname = 'axismeld.reload_profile'
+class WM_OT_axismeld_reload_profile(Operator):
+    bl_idname = 'wm.axismeld_reload_profile'
     bl_label = 'Reload AxisMeld Profiles'
     bl_description = 'Reload studio.json and user.json; native keymap edits remain managed by Blender'
 
@@ -384,9 +384,9 @@ def _title_history(title):
 _HISTORY_ERRORS = (AttributeError, ImportError, KeyError, RuntimeError, ReferenceError, TypeError, ValueError)
 
 
-class AXISMELD_OT_hotbox_history(Operator):
+class WM_OT_axismeld_hotbox_history(Operator):
     """Resolve an existing menu record without invoking its action"""
-    bl_idname = 'axismeld.hotbox_history'
+    bl_idname = 'wm.axismeld_hotbox_history'
     bl_label = 'Resolve Hotbox Menu History'
     bl_options = {'INTERNAL'}
 
@@ -413,8 +413,8 @@ class AXISMELD_OT_hotbox_history(Operator):
             return {'CANCELLED'}
 
 
-class AXISMELD_OT_hotbox_dispatch(Operator):
-    bl_idname = 'axismeld.hotbox_dispatch'
+class WM_OT_axismeld_hotbox_dispatch(Operator):
+    bl_idname = 'wm.axismeld_hotbox_dispatch'
     bl_label = 'AxisMeld Hotbox Command'
     bl_options = {'INTERNAL'}
     command: StringProperty(name='Semantic command')
@@ -453,8 +453,8 @@ class AXISMELD_OT_hotbox_dispatch(Operator):
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
-class AXISMELD_OT_hotbox_setting(Operator):
-    bl_idname = 'axismeld.hotbox_setting'
+class WM_OT_axismeld_hotbox_setting(Operator):
+    bl_idname = 'wm.axismeld_hotbox_setting'
     bl_label = 'AxisMeld Hotbox Setting'
     bl_options = {'INTERNAL'}
     setting: StringProperty(name='Setting')
@@ -471,11 +471,11 @@ class AXISMELD_OT_hotbox_setting(Operator):
         domain = self.setting.removeprefix('row.')
         if (self.value == 'only' and domain in hotbox_runtime.MENU_SET_ROWS and
                 getattr(context.window_manager, 'axismeld_viewport_menus', 'BLENDER') != 'BLENDER' and
-                bpy.ops.axismeld.menu_set.poll()):
+                bpy.ops.wm.axismeld_menu_set.poll()):
             rows = hotbox_runtime.current_settings()['rows']
             if [key for key in rows if key in hotbox_runtime.MENU_SET_ROWS] == [domain]:
                 try:
-                    result = bpy.ops.axismeld.menu_set(
+                    result = bpy.ops.wm.axismeld_menu_set(
                         'EXEC_DEFAULT', False, command='view.menu_set_' + domain)
                 except RuntimeError:
                     result = {'CANCELLED'}
@@ -484,14 +484,15 @@ class AXISMELD_OT_hotbox_setting(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_hotbox_refresh(Operator):
-    bl_idname = 'axismeld.hotbox_refresh'
+class WM_OT_axismeld_hotbox_refresh(Operator):
+    bl_idname = 'wm.axismeld_hotbox_refresh'
     bl_label = 'Refresh AxisMeld Hotbox'
     bl_options = {'INTERNAL'}
     include_workflows: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
     component_rmb: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     control_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     personal_menu: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    requested_page: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     modeling_menu: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
@@ -501,7 +502,18 @@ class AXISMELD_OT_hotbox_refresh(Operator):
         end_select_sequence()
         wm.axismeld_hotbox_snapshot = ''
         try:
-            if self.modeling_menu:
+            if self.requested_page:
+                if self.component_rmb or self.control_uid or self.modeling_menu or self.personal_menu:
+                    return {'CANCELLED'}
+                if self.include_workflows:
+                    wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(context, space_page=self.requested_page)
+                else:
+                    if self.requested_page not in {'tools.select', 'tools.move', 'tools.rotate', 'tools.scale',
+                                                    'tools.component_mask', 'tools.polygon_mask', 'context.history'}:
+                        return {'CANCELLED'}
+                    wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(
+                        context, include_workflows=False, direct_root=self.requested_page)
+            elif self.modeling_menu:
                 if (self.include_workflows or self.component_rmb or self.control_uid or self.personal_menu or
                         self.modeling_menu != (OBJECT_ROOT if context.mode == 'OBJECT' else
                                                modeling_root(context, allow_empty=True))):
@@ -538,8 +550,8 @@ class AXISMELD_OT_hotbox_refresh(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_hotbox_reset_appearance(Operator):
-    bl_idname = 'axismeld.hotbox_reset_appearance'
+class WM_OT_axismeld_hotbox_reset_appearance(Operator):
+    bl_idname = 'wm.axismeld_hotbox_reset_appearance'
     bl_label = 'Restore Appearance Defaults'
     bl_description = 'Restore public hotbox colors and 75% opacity; keep keymaps, layout and mouse mappings'
 
@@ -629,7 +641,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         name='Primary Hotbox Opacity', items=tuple((str(value), f'{100-value}%', '')
                                                 for value in (100, 75, 50, 25, 0)),
         default='25', options={'SKIP_SAVE'},
-        description='Opacity of primary backgrounds; Controls Transparency uses the inverse value; secondary stays opaque',
+        description='Legacy profile setting retained for compatibility. Hotbox buttons are always opaque',
         update=_hotbox_update('transparency', 'hotbox_transparency'))
     hotbox_theme_background: BoolProperty(
         name='Use Theme Background', default=True, options={'SKIP_SAVE'},
@@ -694,7 +706,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         layout.prop(self, 'hotbox_tap_quad')
         layout.prop(self, 'hotbox_tap_seconds')
         layout.prop(self, 'use_file_overrides')
-        layout.operator('axismeld.reload_profile')
+        layout.operator('wm.axismeld_reload_profile')
         layout.label(text=str(runtime.profile_directory() or 'No configuration directory'))
         layout.label(text=hotbox_runtime.settings_storage_note(bpy.context))
         layout.prop(self, 'hotbox_style')
@@ -702,7 +714,6 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         appearance.label(text='Hotbox Appearance', icon='COLOR')
         appearance.use_property_split = True
         appearance.use_property_decorate = False
-        appearance.prop(self, 'hotbox_transparency')
         appearance.prop(self, 'hotbox_theme_background')
         color = appearance.column()
         color.enabled = not self.hotbox_theme_background
@@ -714,7 +725,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         color = appearance.column()
         color.enabled = not self.hotbox_theme_hover_text
         color.prop(self, 'hotbox_hover_text')
-        appearance.operator('axismeld.hotbox_reset_appearance', icon='LOOP_BACK')
+        appearance.operator('wm.axismeld_hotbox_reset_appearance', icon='LOOP_BACK')
         appearance.label(text='Next hotbox open applies changes; secondary menus use the opaque Blender theme')
         row = layout.row(align=True)
         row.prop(self, 'hotbox_row_common')
@@ -729,25 +740,25 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         layout.prop(self, 'hotbox_center_rmb_popups')
         buttons = layout.row(align=True)
         buttons.operator_context = 'INVOKE_DEFAULT'
-        buttons.operator('axismeld.marking_editor', icon='PREFERENCES')
+        buttons.operator('wm.axismeld_marking_editor', icon='PREFERENCES')
         buttons.menu('AXISMELD_MT_marking_files', text='', icon='FILE_FOLDER')
         layout.label(text='Modeling menus use Blender operations; unavailable Maya features link to plans')
         targets = {}
         for index, message in enumerate(runtime.current_diagnostics(bpy.context, targets=targets)):
             row = layout.row(align=True)
             if index in targets:
-                row.operator('axismeld.hotkey_related', text='', icon='VIEWZOOM').conflict = targets[index]
+                row.operator('wm.axismeld_hotkey_related', text='', icon='VIEWZOOM').conflict = targets[index]
             row.label(text=message, icon='ERROR')
 
 
 classes = (*append_polygon.classes, *quad_draw.classes, *tab_stroke.classes, *editor_scrub.classes, *graph_insert.classes, *key_mark.classes, *node_editor_ops.classes,
            *pick_walk_control.classes, *render_view_keys.classes,
            *interaction_keys.displacement_preview.classes,
-           *interaction_keys.step_selected_key.classes, *control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
-           AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
-           AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_playback_fallback, AXISMELD_OT_command,
-           AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch, AXISMELD_OT_hotbox_history,
-           AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
+           *interaction_keys.step_selected_key.classes, *control_target.classes, *pick_angle.classes, VIEW3D_OT_axismeld_view_media, VIEW3D_OT_axismeld_panel_display, UI_OT_axismeld_swap_attribute_channel,
+           OBJECT_OT_axismeld_object_transform_properties, OBJECT_OT_axismeld_modifier_properties,
+           POSE_OT_axismeld_select_all_bones, POSE_OT_axismeld_bone_command, ANIM_OT_axismeld_playback_fallback, WM_OT_axismeld_command,
+           WM_OT_axismeld_reload_profile, WM_OT_axismeld_hotbox_dispatch, WM_OT_axismeld_hotbox_history,
+           WM_OT_axismeld_hotbox_setting, WM_OT_axismeld_hotbox_refresh, WM_OT_axismeld_hotbox_reset_appearance,
            *hotkey_keyboard.classes, *hotkey_assign.classes, *marking_files.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_clips.classes, *context_history.classes, *context_history_table.classes,
            *context_instances.classes, *context_materials.classes, *face_material_assign.classes,

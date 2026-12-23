@@ -33,7 +33,7 @@ class ObjectModelingTest(unittest.TestCase):
                 base = [(name, {}, {'items': [native]}) for name in ('Object Mode', 'Mesh', '3D View')]
                 generated = generate_keymaps(base, resolved.bindings)
                 for name, _, content in generated:
-                    items = [item for item in content['items'] if item[0] == 'axismeld.command' and
+                    items = [item for item in content['items'] if item[0] == 'wm.axismeld_command' and
                              item[2] and ('command', command) in item[2].get('properties', ())]
                     if name == 'Object Mode':
                         self.assertEqual(len(items), 1)
@@ -49,7 +49,7 @@ class ObjectModelingTest(unittest.TestCase):
             for event in ({'type': 'F14'}, None):
                 resolved = resolve_profiles([('user', {'schema_version': 1, 'bindings': {command: event}})])
                 self.assertFalse(resolved.diagnostics)
-                legacy = ('axismeld.command', {'type': 'F13', 'value': 'PRESS'},
+                legacy = ('wm.axismeld_command', {'type': 'F13', 'value': 'PRESS'},
                           {'properties': [('command', command)]})
                 native13 = ('native.f13', {'type': 'F13', 'value': 'PRESS'}, None)
                 native14 = ('native.f14', {'type': 'F14', 'value': 'PRESS'}, None)
@@ -62,7 +62,7 @@ class ObjectModelingTest(unittest.TestCase):
                         self.assertIn(native13, content['items'], name)
                         if name != 'Object Mode' or event is None:
                             self.assertIn(native14, content['items'], name)
-                    matches = [item for item in content['items'] if item[0] == 'axismeld.command' and
+                    matches = [item for item in content['items'] if item[0] == 'wm.axismeld_command' and
                                item[2] and ('command', command) in item[2].get('properties', ())]
                     self.assertEqual(len(matches), int(name == 'Object Mode' and event is not None), name)
                 self.assertEqual(generate_keymaps(generated, resolved.bindings), generated)
@@ -78,6 +78,33 @@ class ObjectModelingTest(unittest.TestCase):
             self.assertEqual(hotbox_runtime.dispatch(context, 'tool.object_mesh_knife'), {'FINISHED'})
         self.assertEqual(calls, ['tool.object_mesh_knife'])
         self.assertEqual(hotbox_runtime.recent.items(), before)
+
+    def test_polygon_object_entries_preserve_edit_calls(self):
+        from axismeld import shelf_mesh_entry
+        from axismeld.modeling_registry import SPECS
+        with patch.dict(sys.modules, {'bpy': NS()}):
+            adapter = importlib.import_module('axismeld.modeling_adapter')
+            obj, edit = NS(mode='OBJECT'), NS(mode='EDIT_MESH')
+            for key, action, interactive in (
+                    ('mesh.fill_holes', 'object.modeling_fill_holes', False),
+                    ('mesh.extrude_region', 'object.modeling_extrude', True),
+                    ('tool.mesh_loopcut', 'tool.object_mesh_loopcut', False),
+                    ('tool.mesh_offset_loop', 'tool.object_mesh_offset_loop', False)):
+                call = adapter.resolve(obj, key)
+                self.assertEqual(dict(call.kwargs), {'command': action, 'target_uid': ''})
+                self.assertTrue(call.undo)
+                self.assertEqual(call.invoke, interactive)
+                self.assertEqual(adapter.resolve(edit, key), SPECS[key].calls[0])
+
+            self.assertEqual(set(shelf_mesh_entry.MENU_TOOLS.values()), set(shelf_mesh_entry.TOOLS))
+            for command, key in shelf_mesh_entry.MENU_TOOLS.items():
+                call = adapter.resolve(obj, command)
+                self.assertTrue(call.undo)
+                self.assertEqual(call.operator, 'object.axismeld_object_modeling_tool')
+                self.assertEqual(shelf_mesh_entry.KEYS[dict(call.kwargs)['command']], key)
+                native = adapter.resolve(edit, command)
+                self.assertEqual(native, SPECS[command].calls[0])
+                self.assertEqual(dict(native.kwargs)['name'], 'builtin.' + key)
 
     def test_fixed_object_root(self):
         roots = [n for n in walk(hotbox_catalog.default_catalog()) if n['id'] == 'context.modeling_object']
@@ -117,7 +144,7 @@ class ObjectModelingTest(unittest.TestCase):
                 continue
             # Direct native operators (pivot, soft selection, etc.) have no command properties.
             items = [(dict(props['properties'])['command'], event)
-                     for op, event, props in data['items'] if op == 'axismeld.command']
+                     for op, event, props in data['items'] if op == 'wm.axismeld_command']
             owners[name] = [(key, event) for key, event in items if key in {modeling, creation}]
         self.assertEqual(owners, {name: [(key, gesture) for key in keys] for name, keys in expected.items()})
 
@@ -237,7 +264,7 @@ class ObjectToolTransactionTest(unittest.TestCase):
                                       ('StringProperty', 'IntProperty', 'FloatProperty', 'BoolProperty', 'EnumProperty')}),
                                      'bpy.types': NS(Operator=Operator)}):
             spec.loader.exec_module(module)
-        self.op = module.AXISMELD_OT_object_modeling_tool()
+        self.op = module.OBJECT_OT_axismeld_object_modeling_tool()
         self.module = module
         self.op.command = 'tool.object_mesh_knife'
         self.op.target_uid = ''

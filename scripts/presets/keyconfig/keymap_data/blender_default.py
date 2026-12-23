@@ -8109,7 +8109,7 @@ def km_3d_view_tool_edit_mesh_crease(_params):
         "3D View Tool: Edit Mesh, Crease Tool",
         {"space_type": 'VIEW_3D', "region_type": 'WINDOW'},
         {"items": [
-            ("axismeld.crease_drag", {"type": 'MIDDLEMOUSE', "value": 'CLICK_DRAG'}, None),
+            ("mesh.axismeld_crease_drag", {"type": 'MIDDLEMOUSE', "value": 'CLICK_DRAG'}, None),
         ]},
     )
 

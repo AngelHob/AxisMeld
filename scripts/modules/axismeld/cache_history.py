@@ -175,8 +175,8 @@ def _create(ctx, obj, stamp, separate):
         raise
 
 
-class AXISMELD_OT_cache_history(bpy.types.Operator):
-    bl_idname = 'axismeld.cache_history'
+class OBJECT_OT_axismeld_cache_history(bpy.types.Operator):
+    bl_idname = 'object.axismeld_cache_history'
     bl_label = 'Fold Pre-Cache History on a Copy (PC2)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -245,7 +245,7 @@ class AXISMELD_OT_cache_history(bpy.types.Operator):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.cache_history('INVOKE_DEFAULT', True)
+    return bpy.ops.object.axismeld_cache_history('INVOKE_DEFAULT', True)
 
 
-classes = (AXISMELD_OT_cache_history,)
+classes = (OBJECT_OT_axismeld_cache_history,)

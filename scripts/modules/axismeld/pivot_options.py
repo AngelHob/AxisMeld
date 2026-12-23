@@ -70,8 +70,8 @@ def _dialog(operator, context):
         operator, width=500, title=iface(operator.bl_label), confirm_text=iface('Apply'), translate=False)
 
 
-class AXISMELD_OT_match_pivots_options(bpy.types.Operator):
-    bl_idname = 'axismeld.match_pivots_options'
+class TRANSFORM_OT_axismeld_match_pivots_options(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_match_pivots_options'
     bl_label = 'Match Pivot Position Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -111,8 +111,8 @@ def _cursor_target(context):
     return None
 
 
-class AXISMELD_OT_bake_pivot_options(bpy.types.Operator):
-    bl_idname = 'axismeld.bake_pivot_options'
+class TRANSFORM_OT_axismeld_bake_pivot_options(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_bake_pivot_options'
     bl_label = 'Bake Pivot Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -172,12 +172,12 @@ class AXISMELD_OT_bake_pivot_options(bpy.types.Operator):
         if self.mode == 'POSITION' and position:
             return _position(context, self, context.active_object, position[-1])
         if self.mode == 'ORIENTATION' and orientation:
-            return bpy.ops.axismeld.bake_pivot_axis('EXEC_DEFAULT', False, axismeld_pivot_owner=orientation[1])
+            return bpy.ops.transform.axismeld_bake_pivot_axis('EXEC_DEFAULT', False, axismeld_pivot_owner=orientation[1])
         return {'CANCELLED'}
 
 
 COMMAND_POLLS = {
-    'transform.match_pivots.options': AXISMELD_OT_match_pivots_options.poll,
-    'transform.bake_pivot.options': AXISMELD_OT_bake_pivot_options.poll,
+    'transform.match_pivots.options': TRANSFORM_OT_axismeld_match_pivots_options.poll,
+    'transform.bake_pivot.options': TRANSFORM_OT_axismeld_bake_pivot_options.poll,
 }
-classes = (AXISMELD_OT_match_pivots_options, AXISMELD_OT_bake_pivot_options)
+classes = (TRANSFORM_OT_axismeld_match_pivots_options, TRANSFORM_OT_axismeld_bake_pivot_options)

@@ -194,7 +194,7 @@ def add_windows():
     yield from settle()
     (other,) = [w for w in C.window_manager.windows if w != win]
     with C.temp_override(window=other):
-        done(bpy.ops.axismeld.workspace_profile('EXEC_DEFAULT', False, action='PRESET', target='UV'))
+        done(bpy.ops.workspace.axismeld_workspace_profile('EXEC_DEFAULT', False, action='PRESET', target='UV'))
     yield from settle()
     assert win.workspace != other.workspace and any(a.ui_type == 'UV' for a in other.screen.areas)
     origins, dual = display_origins()

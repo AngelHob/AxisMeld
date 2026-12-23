@@ -304,8 +304,8 @@ def _hooks():
             (h.undo_post, _names), (h.redo_post, _names))
 
 
-class AXISMELD_OT_subdiv_components(bpy.types.Operator):
-    bl_idname = 'axismeld.subdiv_components'
+class MESH_OT_axismeld_subdiv_components(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_subdiv_components'
     bl_label = 'Subdivision Preview Control Cage Guides'
     bl_options = {'INTERNAL'}
 

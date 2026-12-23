@@ -60,8 +60,8 @@ def show_call(context, calls):
         return None
 
 
-class AXISMELD_OT_m3_default_manipulator(Operator):
-    bl_idname = 'axismeld.m3_default_manipulator'
+class VIEW3D_OT_axismeld_m3_default_manipulator(Operator):
+    bl_idname = 'view3d.axismeld_m3_default_manipulator'
     bl_label = 'Default Object Manipulator'
     bl_description = 'Set or clear the default tool for selected objects for this session only'
     bl_options = {'INTERNAL'}

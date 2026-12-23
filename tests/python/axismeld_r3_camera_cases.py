@@ -157,7 +157,7 @@ def _stereo(api):
             previous = stereo_camera.snapshot(c)
             assert previous and actions.available(c, key)[0], actions.available(c, key)
             # Blender defaults match the dialog defaults. Distinct values prove RNA assignment.
-            assert bpy.ops.axismeld.stereo_camera(
+            assert bpy.ops.object.axismeld_stereo_camera(
                 'INVOKE_DEFAULT', True, lens=62, separation=0.09, convergence='TOE',
                 distance=4.25, pivot='RIGHT') == {'RUNNING_MODAL'}
         yield from api['wait'](6)

@@ -207,8 +207,8 @@ def _corners(obj):
     return map(Vector, obj.bound_box)
 
 
-class AXISMELD_OT_color_link_preview(bpy.types.Operator):
-    bl_idname = 'axismeld.color_link_preview'
+class OBJECT_OT_axismeld_color_link_preview(bpy.types.Operator):
+    bl_idname = 'object.axismeld_color_link_preview'
     bl_label = 'Create One-Way Color Preview Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -258,4 +258,4 @@ class AXISMELD_OT_color_link_preview(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_color_link_preview,)
+classes = (OBJECT_OT_axismeld_color_link_preview,)

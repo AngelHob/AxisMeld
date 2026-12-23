@@ -144,8 +144,8 @@ def _draw():
         gpu.state.blend_set(blend)
 
 
-class AXISMELD_OT_channel_ticks(bpy.types.Operator):
-    bl_idname = 'axismeld.channel_ticks'
+class ANIM_OT_axismeld_channel_ticks(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_channel_ticks'
     bl_label = 'Mark Highlighted Channel Keys on Timeline'
     bl_options = {'INTERNAL'}
     source: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -199,9 +199,9 @@ def draw(layout, context, token):
     text = _t(context, 'Mark Highlighted Channel Keys on Timeline', '在时间轴标出高亮通道的键')
     if session and (_destination(pair) != session['destination'] or session['source'] != _area(context.area)):
         text += _t(context, ' (Paused)', '（暂停）')
-    op = row.operator(AXISMELD_OT_channel_ticks.bl_idname, text=text, translate=False,
+    op = row.operator(ANIM_OT_axismeld_channel_ticks.bl_idname, text=text, translate=False,
                       icon='CHECKBOX_HLT' if session else 'CHECKBOX_DEHLT')
     op.source, op.enable = repr((token, _destination(pair), session and session['source'])), not session
 
 
-classes = (AXISMELD_OT_channel_ticks,)
+classes = (ANIM_OT_axismeld_channel_ticks,)

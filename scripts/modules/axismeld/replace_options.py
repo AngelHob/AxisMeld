@@ -142,8 +142,8 @@ def _replace(context, op):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_replace_options(bpy.types.Operator):
-    bl_idname = 'axismeld.replace_options'
+class OBJECT_OT_axismeld_replace_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_replace_options'
     bl_label = 'Replace Object Data Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -196,4 +196,4 @@ class AXISMELD_OT_replace_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'object.replace_data.options': allowed}
-classes = (AXISMELD_OT_replace_options,)
+classes = (OBJECT_OT_axismeld_replace_options,)

@@ -48,8 +48,8 @@ def _capture(context):
     return context.workspace.as_pointer(), obj.session_uid, data.session_uid, obj.name, data.body, values
 
 
-class AXISMELD_OT_type_layout(bpy.types.Operator):
-    bl_idname = 'axismeld.type_layout'
+class OBJECT_OT_axismeld_type_layout(bpy.types.Operator):
+    bl_idname = 'object.axismeld_type_layout'
     bl_label = 'Text Layout and Offset'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -131,4 +131,4 @@ class AXISMELD_OT_type_layout(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'transform.type_layout': _allowed}
-classes = (AXISMELD_OT_type_layout,)
+classes = (OBJECT_OT_axismeld_type_layout,)

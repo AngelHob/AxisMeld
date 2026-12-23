@@ -102,7 +102,7 @@ def record(stage, owner=None, shot=False):
                selection=sorted(o.session_uid for o in C.selected_objects),
                loc=list(obj.location), local=[tuple(v.co) for v in obj.data.vertices],
                world=[tuple(obj.matrix_world @ v.co) for v in obj.data.vertices],
-               reset=bpy.ops.axismeld.reset_pivot.poll(),
+               reset=bpy.ops.transform.axismeld_reset_pivot.poll(),
                options=[ts.use_transform_data_origin, ts.transform_pivot_point, tuple(C.scene.cursor.location),
                         ts.use_snap, sorted(ts.snap_elements), ts.snap_target, ts.proportional_edit_falloff,
                         ts.use_proportional_edit, ts.use_proportional_connected, ts.use_proportional_projected],
@@ -188,7 +188,7 @@ def pivot():
     saved = mesh.vertices[1].co.copy()
     mesh.vertices[1].co.z += 0.125
     mesh.update()
-    assert bpy.ops.axismeld.reset_pivot('INVOKE_DEFAULT') == {'CANCELLED'}
+    assert bpy.ops.transform.axismeld_reset_pivot('INVOKE_DEFAULT') == {'CANCELLED'}
     assert list(C.active_object.location) == last
     mesh.vertices[1].co = saved
     mesh.update()

@@ -237,8 +237,8 @@ def _create(context, objects):
         raise
 
 
-class AXISMELD_OT_inner_shrinkwrap(bpy.types.Operator):
-    bl_idname = 'axismeld.inner_shrinkwrap'
+class OBJECT_OT_axismeld_inner_shrinkwrap(bpy.types.Operator):
+    bl_idname = 'object.axismeld_inner_shrinkwrap'
     bl_label = 'Inner Projection'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -299,4 +299,4 @@ COMMAND_POLLS = {
     'deform.shrinkwrap_inner': lambda context: bool(_inputs(context)),
     'deform.shrinkwrap_inner_clear': lambda context: bool(_preview(context)),
 }
-classes = (AXISMELD_OT_inner_shrinkwrap,)
+classes = (OBJECT_OT_axismeld_inner_shrinkwrap,)

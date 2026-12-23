@@ -85,8 +85,8 @@ def _write(view, key, values):
         raise RuntimeError('Cannot apply the requested surface display settings')
 
 
-class AXISMELD_OT_nurbs_control(bpy.types.Operator):
-    bl_idname = 'axismeld.nurbs_control'
+class CURVE_OT_axismeld_nurbs_control(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_nurbs_control'
     bl_label = 'Custom NURBS Surface Display'
     bl_options = {'INTERNAL'}
 

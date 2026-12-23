@@ -144,7 +144,7 @@ class BindingDecisionTest(unittest.TestCase):
         spec = SPECS['selection.similar']
         call, objects = spec.calls
         self.assertEqual((objects.operator, objects.modes, objects.kwargs),
-                         ('axismeld.similar_objects', ('OBJECT',), ()))
+                         ('object.axismeld_similar_objects', ('OBJECT',), ()))
         self.assertTrue(objects.invoke and objects.undo)
         self.assertEqual(call.modes, ('EDIT_MESH',))
         self.assertEqual(call.operator, 'wm.call_menu')

@@ -1499,7 +1499,7 @@ static void wm_dialog_exec_owned(bContext *C, wmOperator *op, const bool free_op
    * poll returns before wm_operator_exec takes ownership. Record the owner
    * before calling: a handled operator may no longer exist afterwards. */
   const bool owned = free_op && op && op->type &&
-                     StringRef(op->type->idname).startswith("AXISMELD_OT_");
+                     strstr(op->type->idname, "_OT_axismeld_");
   const wmOperatorStatus status = WM_operator_call_ex(C, op, true);
   if (owned && status == OPERATOR_CANCELLED) {
     if (op->type->cancel) {
@@ -1731,10 +1731,10 @@ static ui::Block *wm_operator_ui_create(bContext *C, ARegion *region, void *user
 
   /* These popups edit ID properties immediately, outside operator execution.
    * Preserve the native buttons' undo flags. Never enable this in redo panels. */
-  const bool edits_data = STREQ(op->type->idname, "AXISMELD_OT_attribute_spreadsheet") ||
-                          STREQ(op->type->idname, "AXISMELD_OT_light_editor") ||
-                          STREQ(op->type->idname, "AXISMELD_OT_light_linking") ||
-                          STREQ(op->type->idname, "AXISMELD_OT_image_plane_attributes");
+  const bool edits_data = STREQ(op->type->idname, "UI_OT_axismeld_attribute_spreadsheet") ||
+                          STREQ(op->type->idname, "OBJECT_OT_axismeld_light_editor") ||
+                          STREQ(op->type->idname, "OBJECT_OT_axismeld_light_linking") ||
+                          STREQ(op->type->idname, "OBJECT_OT_axismeld_image_plane_attributes");
   uiTemplateOperatorPropertyButs(C,
                                  &layout,
                                  op,

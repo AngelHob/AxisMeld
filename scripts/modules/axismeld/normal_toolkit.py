@@ -23,12 +23,12 @@ def draw(layout, context, group):
     box = layout.row(align=True) if group in {'fixed', 'display'} else layout.column(align=True)
     box.operator_context = 'INVOKE_REGION_WIN'
     for key, en, zh in ACTIONS[group]:
-        button = box.operator('axismeld.normal_toolkit', text=_text(context, en, zh), translate=False)
+        button = box.operator('mesh.axismeld_normal_toolkit', text=_text(context, en, zh), translate=False)
         button.action = key
 
 
-class AXISMELD_OT_normal_toolkit(bpy.types.Operator):
-    bl_idname = 'axismeld.normal_toolkit'
+class MESH_OT_axismeld_normal_toolkit(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_normal_toolkit'
     bl_label = 'Normal Toolkit'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -51,7 +51,7 @@ class AXISMELD_OT_normal_toolkit(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_normal_toolkit,)
+classes = (MESH_OT_axismeld_normal_toolkit,)
 
 
 _remembered = None
@@ -180,40 +180,16 @@ def _copy_sources(context, bm, keys, loops, values):
 
 
 def _edge_directions(context, bm, loops, action):
-    choices = defaultdict(list)
-    for edge in bm.edges:
-        if not edge.select or edge.hide:
-            continue
-        faces = [f for f in edge.link_faces if not f.hide]
-        if len(faces) != 2:
-            continue
-        pick = min if action == 'SMALL_FACE' else max
-        source = pick(faces, key=lambda f: (f.calc_area(), f.index))
-        for face in faces:
-            for v in edge.verts:
-                choices[face.index, v].append(source.normal)
-    _check(context, choices, 'Select shared edges between visible faces', '请选择两个可见面之间的共享边')
-    return {key: _mean(choices[key[0], l.vert]) for key, l in loops.items() if (key[0], l.vert) in choices}
+    directions = bmesh.axismeld_face_directions(bm, action)
+    _check(context, directions, 'Select shared edges between visible faces', '请选择两个可见面之间的共享边')
+    return {key: directions[loop] for key, loop in loops.items() if loop in directions}
 
 
 def _face_directions(context, loops, action):
-    selected = {k: l for k, l in loops.items() if l.face.select}
-    _check(context, selected, 'Select faces', '请选择面')
-    if action == 'FLAT':
-        return {key: loop.face.normal.copy() for key, loop in selected.items()}
-    if action == 'INFLATE':
-        verts = {l.vert for l in selected.values()}
-        center = sum((v.co for v in verts), Vector()) / len(verts)
-        return {key: l.vert.co - center for key, l in selected.items()}
-    result = {}
-    for vert in {loop.vert for loop in selected.values()}:
-        neighbors = [l for l in vert.link_loops if not l.face.hide]
-        if action == 'BEVEL':
-            sides = [l for l in neighbors if not l.face.select]
-            if sides:
-                neighbors = sides
-        result[vert] = _mean(l.face.normal * l.calc_angle() for l in neighbors)
-    return {key: result[loop.vert] for key, loop in selected.items()}
+    _check(context, loops, 'Select faces', '请选择面')
+    directions = bmesh.axismeld_face_directions(next(iter(loops.values())), action)
+    _check(context, directions, 'Select faces', '请选择面')
+    return {key: directions[loop] for key, loop in loops.items() if loop in directions}
 
 
 def _display(context, action):

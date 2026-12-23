@@ -23,11 +23,41 @@
 #  include <cstddef>
 
 #  include "BKE_fcurve.hh"
+#  include "../../axismeld/AXM_scale_keys.hh"
 #  include "BKE_report.hh"
 
 #  include "WM_api.hh"
 
 namespace blender {
+
+static bool rna_FCurve_axismeld_scale_selected_times(ID *id,
+                                                      FCurve *fcu,
+                                                      Main *bmain,
+                                                      float pivot,
+                                                      float factor)
+{
+  if (!id || id->lib || ID_IS_OVERRIDE_LIBRARY(id) || !fcu->bezt || fcu->totvert <= 0 || fcu->totvert > 4096 ||
+      (fcu->flag & (FCURVE_PROTECTED | FCURVE_MUTED)) || !fcu->modifiers.is_empty() || fcu->driver)
+  {
+    return false;
+  }
+  std::vector<float> keys;
+  keys.reserve(fcu->totvert * 2);
+  for (int i = 0; i < fcu->totvert; ++i) {
+    const BezTriple &key = fcu->bezt[i];
+    keys.push_back(key.vec[1][0]);
+    keys.push_back((key.f2 & SELECT) ? 1.0f : 0.0f);
+  }
+  const auto plan = axismeld::scale_key_times({keys.data(), int(keys.size())}, pivot, factor);
+  if (plan.size() < 3) {
+    return false;
+  }
+  for (size_t i = 0; i < plan.size(); i += 3) {
+    BKE_fcurve_keyframe_move_time_with_handles(&fcu->bezt[int(plan[i])], plan[i + 2]);
+  }
+  rna_FKeyframe_points_handles_recalc(id, fcu, bmain);
+  return true;
+}
 
 static void rna_FCurve_convert_to_samples(FCurve *fcu, ReportList *reports, int start, int end)
 {
@@ -115,6 +145,16 @@ void RNA_api_fcurves(StructRNA *srna)
 {
   FunctionRNA *func;
   PropertyRNA *parm;
+
+  func = RNA_def_function(srna, "axismeld_scale_selected_times", "rna_FCurve_axismeld_scale_selected_times");
+  RNA_def_function_flag(func, FUNC_USE_SELF_ID | FUNC_USE_MAIN);
+  RNA_def_function_ui_description(func, "Scale selected key times and move handles without merging keys");
+  parm = RNA_def_float(func, "pivot", 0, -FLT_MAX, FLT_MAX, "", "Time pivot", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float(func, "factor", 1, -FLT_MAX, FLT_MAX, "", "Time scale", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_boolean(func, "applied", false, "", "Applied without a key collision");
+  RNA_def_function_return(func, parm);
 
   func = RNA_def_function(srna, "convert_to_samples", "rna_FCurve_convert_to_samples");
   RNA_def_function_ui_description(

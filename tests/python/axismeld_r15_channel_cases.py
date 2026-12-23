@@ -40,7 +40,7 @@ def _duplicate(api):
             stamp, *_ = dock._duplicate_values(ctx, mask)
             request = dict(operation='DUPLICATE_VALUES', token=token, mask=mask, targets=stamp,
                            display=dock._channel_stamp(ctx, token))
-            execute = bpy.ops.axismeld.channel_action
+            execute = bpy.ops.ui.axismeld_channel_action
             source.location.x = 6
             assert execute(**request) == {'CANCELLED'}
             source.location.x = 3

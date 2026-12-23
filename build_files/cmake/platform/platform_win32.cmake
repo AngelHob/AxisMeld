@@ -1184,6 +1184,10 @@ if((WITH_EMBREE AND EMBREE_SYCL_SUPPORT) OR (WITH_CYCLES AND WITH_CYCLES_DEVICE_
   unset(_sycl_unified_runtime_libraries_glob)
 
   list(APPEND PLATFORM_BUNDLED_LIBRARIES ${_sycl_runtime_libraries})
+  if(AXISMELD_CYCLES_PREBUILT_DIR AND WITH_CYCLES_DEVICE_ONEAPI)
+    # The Level Zero adapter imports this loader through the blender.shared assembly.
+    list(APPEND PLATFORM_BUNDLED_LIBRARIES "${LIBDIR}/level-zero/bin/ze_loader.dll")
+  endif()
   unset(_sycl_runtime_libraries)
 
   set(SYCL_LIBRARIES

@@ -131,7 +131,7 @@ def _show_common(context, key, host):
         if key != 'common.channels':
             animation = key == 'common.animation_layers'
             if animation != (dock._attribute_view(context) in dock._anim_views):
-                status = bpy.ops.axismeld.layer_tab('EXEC_DEFAULT', False, animation=animation,
+                status = bpy.ops.outliner.axismeld_layer_tab('EXEC_DEFAULT', False, animation=animation,
                                                     token=dock._panel_token(context, area))
                 if 'FINISHED' not in status:
                     return {'CANCELLED'}
@@ -253,7 +253,7 @@ def draw(layout, context, key, label, *, cache=None):
     else:
         hint = tip(reason, 'Operator') if reason else title
     row.context_string_set('axismeld_help', hint)
-    op = row.operator('axismeld.application_subject', text=title, translate=False)
+    op = row.operator('wm.axismeld_application_subject', text=title, translate=False)
     op.key, op.token, op.proof, op.hint = key, token, proof, hint
 
 
@@ -261,8 +261,8 @@ def operator_classes():
     import bpy
     from bpy.props import StringProperty
 
-    class AXISMELD_OT_application_subject(bpy.types.Operator):
-        bl_idname = 'axismeld.application_subject'
+    class WM_OT_axismeld_application_subject(bpy.types.Operator):
+        bl_idname = 'wm.axismeld_application_subject'
         bl_label = ''
         bl_options = {'INTERNAL'}
         key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -277,4 +277,4 @@ def operator_classes():
         def execute(self, context):
             return run(context, self.key, self.token, self.proof)
 
-    return (AXISMELD_OT_application_subject,)
+    return (WM_OT_axismeld_application_subject,)

@@ -9,8 +9,8 @@ from .commands import PRESET_NAME
 _BISECT = '3D View Tool: Edit Mesh, Bisect'
 _BOX = '3D View Tool: Select Box (fallback)'
 _LASSO = '3D View Tool: Select Lasso (fallback)'
-_ID = 'axismeld.empty_tool_select'
-_LASSO_ID = 'axismeld.empty_tool_lasso'
+_ID = 'mesh.axismeld_empty_tool_select'
+_LASSO_ID = 'mesh.axismeld_empty_tool_lasso'
 
 
 def _ordinary(item):
@@ -90,7 +90,7 @@ def _can_select(context, *, lasso):
                 _original_drag(configs.user, name, {action}))
 
 
-class AXISMELD_OT_empty_tool_select(bpy.types.Macro):
+class MESH_OT_axismeld_empty_tool_select(bpy.types.Macro):
     bl_idname = _ID
     bl_label = 'Box Select Before Bisect'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -104,7 +104,7 @@ class AXISMELD_OT_empty_tool_select(bpy.types.Macro):
         return _can_select(context, lasso=False)
 
 
-class AXISMELD_OT_empty_tool_lasso(bpy.types.Macro):
+class MESH_OT_axismeld_empty_tool_lasso(bpy.types.Macro):
     bl_idname = _LASSO_ID
     bl_label = 'Lasso Select Before Bisect'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -118,4 +118,4 @@ class AXISMELD_OT_empty_tool_lasso(bpy.types.Macro):
         return _can_select(context, lasso=True)
 
 
-classes = (AXISMELD_OT_empty_tool_select, AXISMELD_OT_empty_tool_lasso)
+classes = (MESH_OT_axismeld_empty_tool_select, MESH_OT_axismeld_empty_tool_lasso)

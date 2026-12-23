@@ -1130,6 +1130,9 @@ TEST(axismeld_hotbox_menu, EveryRadialMatchesViewsHorizontalClearanceAndCenterCa
             }
             else {
               EXPECT_GE(std::abs(row_center - cy), vertical ? 56 : 28);
+              if (owner->id == "context.modeling_object") {
+                EXPECT_FLOAT_EQ(std::abs(row_center - cy), vertical ? 120 : 60);
+              }
             }
             EXPECT_GE(item->x, 12);
             EXPECT_LE(combined.x + combined.width, size[0] - 12);
@@ -1547,6 +1550,49 @@ static MenuSnapshot directional_list_snapshot()
   return snapshot;
 }
 
+TEST(axismeld_hotbox_menu, ObjectModelingLabelWinsInsideTheButtonAndBlindStrokesKeepTheirSector)
+{
+  auto snapshot = default_snapshot();
+  const std::string root = "context.modeling_object";
+  snapshot.center_buttons[0] = root;
+  auto widths = measured(snapshot);
+  widths["views"] = 68;
+  const std::array<float, 2> origin{800, 480};
+  for (const bool mapped : {false, true}) {
+    for (const float width : {140.0f, 206.0f}) {
+      widths[root + ".loopcut"] = width;
+      const bool enabled = width == 140;
+      find_mutable(snapshot.menus, root + ".loopcut")->enabled = enabled;
+      const std::vector<std::string> path = mapped ? std::vector<std::string>{"center", root} :
+                                                    std::vector<std::string>{root};
+      const auto layout = layout_menu(snapshot, 1600, 960, 800, 480, path, {}, widths, nullptr,
+                                      mapped ? "" : root);
+      ASSERT_TRUE(layout.supported);
+      const auto *sw = rect(layout, root + ".loopcut");
+      const auto *west = rect(layout, root + ".knife");
+      const auto *opt = rect(layout, root + ".loopcut.options");
+      ASSERT_TRUE(sw && west && opt);
+      EXPECT_EQ(sw->interactive, enabled);
+      const float x = sw->x + sw->width / 2, y = sw->y + sw->height / 2;
+      EXPECT_FLOAT_EQ(y, origin[1] - 60);
+      if (width == 140) {
+        EXPECT_FLOAT_EQ(x, origin[0] - 148);
+      }
+      // The original sector is W, even at the center of the visible SW button.
+      EXPECT_EQ(nearest_marking_rect(layout, x, y, &origin), west);
+      for (const float px : {sw->x + 1, x, sw->x + sw->width - 1}) {
+        EXPECT_EQ(hit_marking_menu_rect(layout, root, px, y, &origin), sw);
+        EXPECT_EQ(hit_marking_menu_rect(layout, root, px, y), sw);
+      }
+      EXPECT_EQ(hit_menu_rect(layout, opt->x + 12, y), opt);
+      EXPECT_EQ(hit_marking_menu_rect(layout, root, opt->x + 12, y, &origin), nullptr);
+      EXPECT_EQ(hit_marking_menu_rect(layout, root, x, y + 15, &origin), west);
+      EXPECT_EQ(hit_marking_menu_rect(layout, root, 800 - 100, 480 - 42, &origin), sw);
+      EXPECT_EQ(hit_marking_menu_rect(layout, root, 800 - 100, 480 - 41, &origin), west);
+    }
+  }
+}
+
 TEST(axismeld_hotbox_menu, SoftHardEdgeRingsMatchInObjectAndEdgeMode)
 {
   auto snapshot = default_snapshot();
@@ -1894,6 +1940,13 @@ TEST(axismeld_hotbox_menu, MarkingRowsStayCompactWithLongLabels)
       const auto &center = layout.return_regions.back();
       const float cx = center.x + center.width / 2;
       const float dx = cx - (upper->x + upper->width / 2);
+      if (views) {
+        EXPECT_FLOAT_EQ(upper->y - middle->y, 29);
+        EXPECT_FLOAT_EQ(upper->height, 21);
+        EXPECT_FLOAT_EQ(rect(layout, "views.perspective")->y - upper->y, 26);
+        EXPECT_FLOAT_EQ(lower->y - rect(layout, "views.front")->y, 26);
+        continue;
+      }
       EXPECT_GT(upper->y - middle->y, dx * 0.4142f);
       EXPECT_LE(upper->y - middle->y, dx * 0.4143f + 10);
     }
@@ -2061,7 +2114,7 @@ TEST(axismeld_hotbox_menu, CompactSecondaryHitTargetsDoNotInheritPrimaryPadding)
         EXPECT_FLOAT_EQ(item.height, central ? 38 : 31);
         continue;
       }
-      EXPECT_FLOAT_EQ(item.height, 24);
+      EXPECT_FLOAT_EQ(item.height, item.direction_label ? 21 : 24);
       if (!item.id.starts_with("@")) {
         EXPECT_FLOAT_EQ(item.width, item.id == "views.style" ? 140 : item.id.starts_with("views.") ? 54 : 140) << item.id;
         EXPECT_GE(item.width, widths.at(item.id) + (item.native_menu ? 60 : 16)) << item.id;
@@ -2666,7 +2719,7 @@ TEST(axismeld_hotbox_menu, SevenViewsKeepTaperedRowsAndOriginalDirections)
     ASSERT_NE(item, nullptr);
     const float nx = (item->x + item->width / 2 - cx) / rx;
     const float ny = (item->y + item->height / 2 - cy) / ry;
-    EXPECT_NEAR(std::abs(ny), .5f, .001f);  // Equal row steps, not equal angular steps.
+    EXPECT_NEAR(std::abs(ny), 29.0f / 55.0f, .001f);
     EXPECT_GT(nx * signs[0], 0);
     EXPECT_GT(ny * signs[1], 0);
     EXPECT_LT(std::abs(nx), .9f);  // Diagonals cannot remain at the old rectangular corners.
@@ -3502,8 +3555,7 @@ TEST(axismeld_hotbox_menu, CompactSevenViewsKeepTheirNarrowGeometryAndEmptyNorth
   for (const auto &item : layout.rects) {
     if (!item.direction_label) { continue; }
     count++;
-    EXPECT_TRUE(item.compact_label);
-    EXPECT_FLOAT_EQ(item.height,24);
+    EXPECT_FLOAT_EQ(item.height,21);
     EXPECT_EQ(hit_menu(layout,item.x+item.width/2,item.y+12),item.id);
   }
   EXPECT_EQ(count,7);

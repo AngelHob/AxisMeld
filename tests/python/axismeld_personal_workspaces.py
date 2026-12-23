@@ -84,7 +84,7 @@ def wait(count=8):
 
 def run(action, target='', name='', expect='FINISHED'):
     with C.temp_override(window=parent()):
-        result = bpy.ops.axismeld.workspace_profile('EXEC_DEFAULT', False, action=action, target=target, name=name)
+        result = bpy.ops.workspace.axismeld_workspace_profile('EXEC_DEFAULT', False, action=action, target=target, name=name)
         assert result == {expect}, (action, target, result)
     print('ACTION', action, target, name, flush=True)
 
@@ -170,7 +170,7 @@ def suite():
         run('SAVE', name='我的布局', expect='CANCELLED')
         for action in ('SAVE', 'UPDATE', 'RENAME', 'DELETE'):
             with C.temp_override(window=window):
-                assert bpy.ops.axismeld.workspace_profile(
+                assert bpy.ops.workspace.axismeld_workspace_profile(
                     'INVOKE_DEFAULT', False, action=action, target='我的布局') == {'RUNNING_MODAL'}
             yield from wait(2)
             window.event_simulate(type='ESC', value='PRESS')
@@ -249,7 +249,7 @@ def suite():
         second = next(w for w in C.window_manager.windows if w != window and not w.parent)
         for w in (window, second):
             with C.temp_override(window=w):
-                assert bpy.ops.axismeld.workspace_profile(
+                assert bpy.ops.workspace.axismeld_workspace_profile(
                     'EXEC_DEFAULT', False, action='PRESET', target='UV') == {'FINISHED'}
             yield from wait()
             assert any(a.ui_type == 'UV' for a in w.screen.areas)

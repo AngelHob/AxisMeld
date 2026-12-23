@@ -235,7 +235,7 @@ def window_resave(bpy, root):
         for key in ('ANIMATION', 'UV', 'RENDERING', 'GENERAL'):
             win, = (w for w in context.window_manager.windows if not w.parent)
             with context.temp_override(window=win):
-                assert bpy.ops.axismeld.workspace_profile(
+                assert bpy.ops.workspace.axismeld_workspace_profile(
                     'EXEC_DEFAULT', False, action='PRESET', target=key) == {'FINISHED'}
             yield 1.0
             assert not workspaces._pending and workspaces._builtin(win.workspace) == key

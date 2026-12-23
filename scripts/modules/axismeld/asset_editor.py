@@ -49,7 +49,7 @@ def available(context, key):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.asset_editor('INVOKE_REGION_WIN', True)
+    return bpy.ops.object.axismeld_asset_editor('INVOKE_REGION_WIN', True)
 
 
 class _Asset(NamedTuple):
@@ -181,8 +181,8 @@ def _page(data, number, size):
     return data[(number - 1) * size:number * size], number, pages
 
 
-class AXISMELD_OT_asset_editor(bpy.types.Operator):
-    bl_idname = 'axismeld.asset_editor'
+class OBJECT_OT_axismeld_asset_editor(bpy.types.Operator):
+    bl_idname = 'object.axismeld_asset_editor'
     bl_label = 'Asset Editor'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -443,4 +443,4 @@ class AXISMELD_OT_asset_editor(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_asset_editor,)
+classes = (OBJECT_OT_axismeld_asset_editor,)

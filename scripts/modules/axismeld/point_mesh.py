@@ -195,8 +195,8 @@ def _publish(ctx, points, origin, size, sphere, op):
             raise _Incomplete
 
 
-class AXISMELD_OT_point_mesh(bpy.types.Operator):
-    bl_idname = 'axismeld.point_mesh'
+class OBJECT_OT_axismeld_point_mesh(bpy.types.Operator):
+    bl_idname = 'object.axismeld_point_mesh'
     bl_label = 'Point Cloud to Surface Mesh Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -274,4 +274,4 @@ class AXISMELD_OT_point_mesh(bpy.types.Operator):
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context)[0]}
-classes = (AXISMELD_OT_point_mesh,)
+classes = (OBJECT_OT_axismeld_point_mesh,)

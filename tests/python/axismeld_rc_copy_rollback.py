@@ -46,7 +46,7 @@ def _snapshot(ctx, names, token, tag):
 
 
 def _interrupt(ctx, kind, log):
-    op = bpy.ops.axismeld.m3_duplicate_special
+    op = bpy.ops.object.axismeld_m3_duplicate_special
     assert op.poll()
     code = special._build.__code__
     lines, first = inspect.getsourcelines(special._build)

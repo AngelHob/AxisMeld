@@ -125,8 +125,8 @@ def _create(context, op):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_create_camera(bpy.types.Operator):
-    bl_idname = 'axismeld.create_camera'
+class OBJECT_OT_axismeld_create_camera(bpy.types.Operator):
+    bl_idname = 'object.axismeld_create_camera'
     bl_label = 'Create Camera'
     bl_options = {'UNDO'}
 
@@ -184,4 +184,4 @@ class AXISMELD_OT_create_camera(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_create_camera,)
+classes = (OBJECT_OT_axismeld_create_camera,)

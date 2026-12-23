@@ -104,14 +104,14 @@ def create_shot(window, view):
         space.use_local_camera = True
         space.camera = camera
         space.region_3d.view_perspective = 'CAMERA'
-        assert bpy.ops.axismeld.view_bookmark(action='CREATE', name=LABEL) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_bookmark(action='CREATE', name=LABEL) == {'FINISHED'}
         space.region_3d.view_perspective = 'PERSP'
         space.use_local_camera = False
         for obj in C.view_layer.objects:
             obj.select_set(obj == cube)
         C.view_layer.objects.active = cube
         assert bpy.ops.view3d.localview(frame_selected=False, allow_empty=True) == {'FINISHED'}
-        assert bpy.ops.axismeld.isolation_bookmark(action='CREATE', name=LABEL) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolation_bookmark(action='CREATE', name=LABEL) == {'FINISHED'}
         assert bpy.ops.view3d.localview(frame_selected=False, allow_empty=True) == {'FINISHED'}
     assert scene.camera != camera
     assert bpy.ops.wm.save_as_mainfile(filepath=str(FILE)) == {'FINISHED'}
@@ -142,7 +142,7 @@ def suite():
         assert bpy.ops.action.axismeld_use_time_selection() == {'FINISHED'}
         assert (scene.frame_preview_start, scene.frame_preview_end) == (28, 39)
     with area_context(window, view):
-        assert bpy.ops.axismeld.view_recall(token=row.token) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_recall(token=row.token) == {'FINISHED'}
         assert C.space_data.camera.name == 'Scouting' and C.space_data.use_local_camera
         assert C.region_data.view_perspective == 'CAMERA'
         assert camera_state(scene) == before
@@ -151,7 +151,7 @@ def suite():
         C.view_layer.objects.active = prop
         assert bpy.ops.view3d.localview(frame_selected=False, allow_empty=True) == {'FINISHED'}
         assert set(view_isolation.current(C)) == {prop}
-        assert bpy.ops.axismeld.isolation_recall(token=tag) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolation_recall(token=tag) == {'FINISHED'}
         assert set(view_isolation.current(C)) == {cube}
         assert bpy.ops.view3d.localview(frame_selected=False, allow_empty=True) == {'FINISHED'}
     yield

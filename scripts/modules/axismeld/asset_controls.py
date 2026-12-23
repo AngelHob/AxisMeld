@@ -38,8 +38,8 @@ def _caption(context, role):
     return text(context, *asset_nodes._LABELS.get(role, ('Attribute', '属性')))
 
 
-class AXISMELD_OT_asset_focus(bpy.types.Operator):
-    bl_idname = 'axismeld.asset_focus'
+class OBJECT_OT_axismeld_asset_focus(bpy.types.Operator):
+    bl_idname = 'object.axismeld_asset_focus'
     bl_label = 'Select Published Member'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -81,7 +81,7 @@ def _draw_entry(ui, ctx, owner, name, role, record, selectable, active):
     obj = record.obj
     select = row.row(align=True)
     select.enabled = obj in selectable
-    op = select.operator('axismeld.asset_focus', text=obj.name_full, icon=_ICONS[role], translate=False)
+    op = select.operator('object.axismeld_asset_focus', text=obj.name_full, icon=_ICONS[role], translate=False)
     op.token, op.asset_uid, op.object_uid = record.token, str(owner.session_uid), str(obj.session_uid)
     op.role = role
     if role == 'FIELD':
@@ -96,7 +96,7 @@ def _draw_entry(ui, ctx, owner, name, role, record, selectable, active):
             continue
         cell = row.row(align=True)
         cell.enabled = asset_attach.available(ctx, owner, record, as_parent)[0]
-        op = cell.operator('axismeld.asset_attach', text=text(ctx, en, zh), translate=False)
+        op = cell.operator('object.axismeld_asset_attach', text=text(ctx, en, zh), translate=False)
         op.token, op.asset_uid, op.as_parent = record.token, str(owner.session_uid), as_parent
 
 
@@ -104,8 +104,8 @@ def _search(props, _context):
     props.page = 1
 
 
-class AXISMELD_OT_asset_controls(bpy.types.Operator):
-    bl_idname = 'axismeld.asset_controls'
+class OBJECT_OT_axismeld_asset_controls(bpy.types.Operator):
+    bl_idname = 'object.axismeld_asset_controls'
     bl_label = 'Published Asset Controls'
     bl_options = {'INTERNAL'}
 
@@ -195,4 +195,4 @@ class AXISMELD_OT_asset_controls(bpy.types.Operator):
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context)[0]}
-classes = (AXISMELD_OT_asset_focus, AXISMELD_OT_asset_controls)
+classes = (OBJECT_OT_axismeld_asset_focus, OBJECT_OT_axismeld_asset_controls)

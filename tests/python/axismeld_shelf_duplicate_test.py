@@ -29,13 +29,13 @@ class DuplicateShelf(unittest.TestCase):
         entries = [e for e in layout.log if e[0] == 'operator' and getattr(e[3], 'action', None) == 'duplicate']
         self.assertEqual(len(entries), 1)
         _, op, args, props, available = entries[0]
-        self.assertEqual((op, args['text'], available), ('axismeld.shelf_edit', label, enabled))
+        self.assertEqual((op, args['text'], available), ('wm.axismeld_shelf_edit', label, enabled))
         return props
 
     def execute(self, op, name=''):
         op.report = lambda level, message: self.warnings.append(message)
         op.name = name
-        return self.shelf.AXISMELD_OT_shelf_edit.execute(op, self.ctx)
+        return self.shelf.WM_OT_axismeld_shelf_edit.execute(op, self.ctx)
 
     def seed(self, **tabs):
         shelves = {**self.shelf._DEFAULTS, **tabs}
@@ -52,7 +52,7 @@ class DuplicateShelf(unittest.TestCase):
         self.ctx.chinese = True
         op = self.entry('复制本页为…')
         self.wm.invoke_props_dialog = lambda operator, **kwargs: {'RUNNING_MODAL'}
-        self.assertEqual(self.shelf.AXISMELD_OT_shelf_edit.invoke(op, self.ctx, None), {'RUNNING_MODAL'})
+        self.assertEqual(self.shelf.WM_OT_axismeld_shelf_edit.invoke(op, self.ctx, None), {'RUNNING_MODAL'})
         self.assertEqual(self.path.read_bytes(), before)
         self.assertEqual(self.execute(op, '  建模二  '), {'FINISHED'})
         shelf = self.shelf
@@ -112,7 +112,7 @@ class DuplicateShelf(unittest.TestCase):
         stub = NS(_bar_switch=lambda *args: None)
         with menu_modules(), patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': stub}):
             menu.draw(NS(layout=layout), self.ctx)
-        operator = 'axismeld.shelf_drop' if action is None else 'axismeld.shelf_edit'
+        operator = 'wm.axismeld_shelf_drop' if action is None else 'wm.axismeld_shelf_edit'
         return next(e[3] for e in layout.log if e[:2] == ('operator', operator)
                     and getattr(e[3], 'action', None) == action
                     and (index is None or e[3].index == index))
@@ -120,13 +120,13 @@ class DuplicateShelf(unittest.TestCase):
     def pending(self, action):
         op = self.menu(self.shelf.AXISMELD_MT_shelf, action)
         self.wm.invoke_confirm = self.wm.invoke_props_dialog = lambda *args, **kw: {'RUNNING_MODAL'}
-        self.assertEqual(self.shelf.AXISMELD_OT_shelf_edit.invoke(op, self.ctx, None), {'RUNNING_MODAL'})
+        self.assertEqual(self.shelf.WM_OT_axismeld_shelf_edit.invoke(op, self.ctx, None), {'RUNNING_MODAL'})
         return op
 
     def other_window(self, action, tab, name=''):
         ctx = NS(**vars(self.ctx))
         op = NS(action=action, tab=tab, name=name, index=-1, expected='', revision='')
-        self.assertEqual(self.shelf.AXISMELD_OT_shelf_edit.execute(op, ctx), {'FINISHED'})
+        self.assertEqual(self.shelf.WM_OT_axismeld_shelf_edit.execute(op, ctx), {'FINISHED'})
 
     def snapshot(self):
         return (self.path.read_bytes(), self.backup.read_bytes() if self.backup.exists() else None,
@@ -197,10 +197,10 @@ class DuplicateShelf(unittest.TestCase):
                 before = self.snapshot()
                 props = NS(source=-1, index=-1, destination='', origin='', drag_token='')
                 vars(props).update(vars(op))
-                self.assertEqual(self.shelf.AXISMELD_OT_shelf_drop.execute(props, self.ctx), {'CANCELLED'})
+                self.assertEqual(self.shelf.WM_OT_axismeld_shelf_drop.execute(props, self.ctx), {'CANCELLED'})
                 self.assertEqual(self.snapshot(), before)
                 self.wm.axismeld_shelf = 'Mine'
-                self.assertEqual(self.shelf.AXISMELD_OT_shelf_drop.execute(props, self.ctx), {'FINISHED'})
+                self.assertEqual(self.shelf.WM_OT_axismeld_shelf_drop.execute(props, self.ctx), {'FINISHED'})
                 self.assertEqual(self.shelf.pages()['Mine'], ['move', 'move'])
 
 

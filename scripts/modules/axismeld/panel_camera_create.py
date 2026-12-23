@@ -59,7 +59,7 @@ def run(context, command):
     from bl_ui.space_axismeld_view import _view_origin
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.panel_camera_create('EXEC_DEFAULT', True, command=command,
+    return bpy.ops.view3d.axismeld_panel_camera_create('EXEC_DEFAULT', True, command=command,
                                                 source=_view_origin(context))
 
 
@@ -99,8 +99,8 @@ def _align(context, obj, source, command):
     rv.view_camera_roll = 0.0
 
 
-class AXISMELD_OT_panel_camera_create(bpy.types.Operator):
-    bl_idname = 'axismeld.panel_camera_create'
+class VIEW3D_OT_axismeld_panel_camera_create(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_panel_camera_create'
     bl_label = 'Create Camera in This Panel'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -166,4 +166,4 @@ class AXISMELD_OT_panel_camera_create(bpy.types.Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_panel_camera_create,)
+classes = (VIEW3D_OT_axismeld_panel_camera_create,)

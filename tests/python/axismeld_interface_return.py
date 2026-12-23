@@ -53,7 +53,7 @@ def suite():
 
     def request(native):
         with ctx.temp_override(window=pref, area=area):
-            assert bpy.ops.axismeld.interface_mode(native=native) == {'FINISHED'}
+            assert bpy.ops.wm.axismeld_interface_mode(native=native) == {'FINISHED'}
 
     def interface(native):
         request(native)
@@ -71,7 +71,7 @@ def suite():
 
     for key in ('GENERAL', 'RENDERING', 'MODELING', 'UV', 'RIGGING', 'ANIMATION', 'FX'):
         with ctx.temp_override(window=main):
-            assert bpy.ops.axismeld.workspace_profile(
+            assert bpy.ops.workspace.axismeld_workspace_profile(
                 'EXEC_DEFAULT', False, action='PRESET', target=key) == {'FINISHED'}
         yield .6
         assert not workspaces._pending and workspaces._builtin(main.workspace) == key
@@ -95,7 +95,7 @@ def suite():
     yield .5
     other, = (w for w in manager.windows if w != main and not w.parent)
     with ctx.temp_override(window=other):
-        assert bpy.ops.axismeld.workspace_profile(
+        assert bpy.ops.workspace.axismeld_workspace_profile(
             'EXEC_DEFAULT', False, action='PRESET', target='UV') == {'FINISHED'}
     yield .6
     assert other.workspace != main.workspace

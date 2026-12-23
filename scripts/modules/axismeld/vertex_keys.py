@@ -241,8 +241,8 @@ def _detach(context, source, track):
         raise _rollback_failure(context) from exc
 
 
-class AXISMELD_OT_vertex_keys(bpy.types.Operator):
-    bl_idname = 'axismeld.vertex_keys'
+class ANIM_OT_axismeld_vertex_keys(bpy.types.Operator):
+    bl_idname = 'anim.axismeld_vertex_keys'
     bl_label = 'Vertex Color Keys'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -400,4 +400,4 @@ class AXISMELD_OT_vertex_keys(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_vertex_keys,)
+classes = (ANIM_OT_axismeld_vertex_keys,)

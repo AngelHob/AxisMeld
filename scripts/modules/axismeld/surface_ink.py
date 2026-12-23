@@ -83,8 +83,8 @@ def _assign(settings, values):
         raise ValueError('Stroke placement changed')
 
 
-class AXISMELD_OT_surface_ink(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_ink'
+class CURVE_OT_axismeld_surface_ink(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_ink'
     bl_label = 'Grease Pencil Surface Placement'
     bl_options = {'INTERNAL'}
 
@@ -181,9 +181,9 @@ def run(context, command=KEY, *, cache=None):
     def open_dialog(ctx, _token):
         if target(ctx, command) != source:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.surface_ink('INVOKE_DEFAULT')
+        return bpy.ops.curve.axismeld_surface_ink('INVOKE_DEFAULT')
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
 
-classes = (AXISMELD_OT_surface_ink,)
+classes = (CURVE_OT_axismeld_surface_ink,)

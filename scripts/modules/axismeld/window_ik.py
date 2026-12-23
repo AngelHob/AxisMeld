@@ -91,8 +91,8 @@ def _locatable(ctx, obj, bone):
             not bone.hide and not bone.bone.hide_select and bone in (ctx.visible_pose_bones or ()))
 
 
-class AXISMELD_OT_ik_locate(bpy.types.Operator):
-    bl_idname = 'axismeld.ik_locate'
+class POSE_OT_axismeld_ik_locate(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_ik_locate'
     bl_label = 'Select IK Owner Bone'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -190,8 +190,8 @@ def _reference(layout, label, obj, subtarget=''):
     layout.label(text=f'{iface(label)} · {name}', icon='LINKED' if obj else 'INFO', translate=False)
 
 
-class AXISMELD_OT_ik_editor(bpy.types.Operator):
-    bl_idname = 'axismeld.ik_editor'
+class POSE_OT_axismeld_ik_editor(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_ik_editor'
     bl_label = 'Armature IK Editor'
     bl_options = {'INTERNAL'}
 
@@ -258,7 +258,7 @@ class AXISMELD_OT_ik_editor(bpy.types.Operator):
         if ctx.mode == 'POSE':
             button = layout.row()
             button.enabled = _locatable(ctx, obj, bone)
-            op = button.operator('axismeld.ik_locate', icon='RESTRICT_SELECT_OFF')
+            op = button.operator('pose.axismeld_ik_locate', icon='RESTRICT_SELECT_OFF')
             op.source, op.stamp = self._token, repr((self._stamp, row))
             op.owner, op.constraint = bone.name, con.name
         else:
@@ -275,7 +275,7 @@ class AXISMELD_OT_ik_editor(bpy.types.Operator):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.ik_editor('INVOKE_DEFAULT', False)
+    return bpy.ops.pose.axismeld_ik_editor('INVOKE_DEFAULT', False)
 
 
-classes = (AXISMELD_OT_ik_locate, AXISMELD_OT_ik_editor)
+classes = (POSE_OT_axismeld_ik_locate, POSE_OT_axismeld_ik_editor)

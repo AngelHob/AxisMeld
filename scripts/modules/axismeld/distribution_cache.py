@@ -133,8 +133,8 @@ def _capture(context):
     return source, pc2._time(scene), topology, state, blake2b(coords, digest_size=24).digest()
 
 
-class AXISMELD_OT_distribution_file(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_file'
+class OBJECT_OT_axismeld_distribution_file(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_file'
     bl_label = 'Choose New Distribution PC2'
     bl_options = {'INTERNAL'}
 
@@ -167,13 +167,13 @@ class AXISMELD_OT_distribution_file(bpy.types.Operator):
                 if _capture(bpy.context) != stamp:
                     raise ValueError(pc2._STALE)
                 path = pc2._path(self.filepath, True)
-                return pc2._dispatch(bpy.ops.axismeld.distribution_review, (stamp, path))
+                return pc2._dispatch(bpy.ops.object.axismeld_distribution_review, (stamp, path))
         except Exception as exc:
             return pc2._fail(self, context, exc)
 
 
-class AXISMELD_OT_distribution_review(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_review'
+class OBJECT_OT_axismeld_distribution_review(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_review'
     bl_label = 'Cache Distribution to PC2'
     bl_options = {'INTERNAL'}
     # Display the existing editable PC2 range, file budget and consent controls.
@@ -225,22 +225,22 @@ class AXISMELD_OT_distribution_review(bpy.types.Operator):
                 if self.start > self.end or pc2._size(stamp, self.start, self.end) > pc2._LIMIT:
                     raise ValueError
                 path = pc2._path(self._path, True)
-                return pc2._dispatch(bpy.ops.axismeld.distribution_sample,
+                return pc2._dispatch(bpy.ops.object.axismeld_distribution_sample,
                                      (stamp, path, self.start, self.end))
         except Exception as exc:
             return pc2._fail(self, context, exc)
 
 
-class AXISMELD_OT_distribution_sample(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_sample'
+class OBJECT_OT_axismeld_distribution_sample(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_sample'
     bl_label = 'Write Distribution PC2'
     bl_options = {'INTERNAL', 'BLOCKING'}
 
     # Share the PC2 writer's single session, timer, progress, frame ownership and cleanup.
-    invoke = pc2.AXISMELD_OT_pc2_sample.invoke
-    modal = pc2.AXISMELD_OT_pc2_sample.modal
-    cancel = pc2.AXISMELD_OT_pc2_sample.cancel
-    _restore = pc2.AXISMELD_OT_pc2_sample._restore
+    invoke = pc2.OBJECT_OT_axismeld_pc2_sample.invoke
+    modal = pc2.OBJECT_OT_axismeld_pc2_sample.modal
+    cancel = pc2.OBJECT_OT_axismeld_pc2_sample.cancel
+    _restore = pc2.OBJECT_OT_axismeld_pc2_sample._restore
 
     def _step(self, context):
         source, _, topology = self._stamp[:3]
@@ -284,8 +284,8 @@ class AXISMELD_OT_distribution_sample(bpy.types.Operator):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.distribution_file('INVOKE_DEFAULT', False)
+    return bpy.ops.object.axismeld_distribution_file('INVOKE_DEFAULT', False)
 
 
-classes = (AXISMELD_OT_distribution_file, AXISMELD_OT_distribution_review,
-           AXISMELD_OT_distribution_sample)
+classes = (OBJECT_OT_axismeld_distribution_file, OBJECT_OT_axismeld_distribution_review,
+           OBJECT_OT_axismeld_distribution_sample)

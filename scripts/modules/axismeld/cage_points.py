@@ -90,4 +90,4 @@ def run(context):
             # One undoable domain change for every edit mesh, never one call per object.
             return bpy.ops.mesh.select_mode('EXEC_DEFAULT', True, type='VERT',
                                             use_extend=False, use_expand=False)
-    return bpy.ops.axismeld.mask_points('EXEC_DEFAULT', True, show_lattice=False)
+    return bpy.ops.view3d.axismeld_mask_points('EXEC_DEFAULT', True, show_lattice=False)

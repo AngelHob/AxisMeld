@@ -159,8 +159,8 @@ def _create(context, operator, source):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_surface_sculpt_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_sculpt_copy'
+class CURVE_OT_axismeld_surface_sculpt_copy(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_sculpt_copy'
     bl_label = 'Sculpt on a Mesh Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -224,4 +224,4 @@ class AXISMELD_OT_surface_sculpt_copy(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'surface.sculpt_mesh_copy': _allowed, 'surface.sculpt_mesh_copy.options': _allowed}
-classes = (AXISMELD_OT_surface_sculpt_copy,)
+classes = (CURVE_OT_axismeld_surface_sculpt_copy,)

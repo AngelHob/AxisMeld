@@ -135,7 +135,7 @@ def suite():
                     objects=sorted(o.name for o in bpy.data.objects))
 
     invoked = []
-    original_invoke = skin_weight_ops.AXISMELD_OT_skin_normalize_weights.invoke
+    original_invoke = skin_weight_ops.OBJECT_OT_axismeld_skin_normalize_weights.invoke
 
     def traced_invoke(self, context, event):
         options = self.show_options
@@ -144,7 +144,7 @@ def suite():
         print('ACTUAL_SKIN_OPTIONS_INVOKE', json.dumps(invoked[-1]), flush=True)
         return result
 
-    skin_weight_ops.AXISMELD_OT_skin_normalize_weights.invoke = traced_invoke
+    skin_weight_ops.OBJECT_OT_axismeld_skin_normalize_weights.invoke = traced_invoke
     initial = snapshot()
     shot('skin-before')
     event('MOUSEMOVE', 'NOTHING')
@@ -165,7 +165,7 @@ def suite():
     save_evidence()
 
     described = []
-    original_description = ui.AXISMELD_OT_menubar_execute.description
+    original_description = ui.WM_OT_axismeld_menubar_execute.description
 
     @classmethod
     def traced_description(cls, context, properties):
@@ -173,7 +173,7 @@ def suite():
         described.append(text)
         return text
 
-    ui.AXISMELD_OT_menubar_execute.description = traced_description
+    ui.WM_OT_axismeld_menubar_execute.description = traced_description
     event('MOUSEMOVE', 'NOTHING', (600, 650))
     yield from settle(4)
     baseline = shot('gray-before-menu')

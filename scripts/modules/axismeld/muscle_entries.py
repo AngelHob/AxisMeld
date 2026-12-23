@@ -209,7 +209,7 @@ ROWS = {ROOT + '.' + row: key for row, key, *_ in _DETAILS}
 BACKENDS = {key: module for _, key, module, *_ in _DETAILS}
 ICONS = {key: icon for _, key, _, icon, *_ in _DETAILS}
 SPECS = tuple(
-    op(key, label, 'Deform', 'axismeld.' + module,
+    op(key, label, 'Deform', 'object.axismeld_' + module,
        modes=('EDIT_MESH',) if module == 'muscle_attach' else ('OBJECT',),
        kwargs={} if module == 'muscle_attach' else {'command': key}, section=('Muscle',),
        invoke=True, undo=module != 'muscle_cache', replayable=False,

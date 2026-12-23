@@ -64,10 +64,10 @@ def binding_command(km, item):
 
     if (gesture := gesture_command(item)) is not None:
         return COMMANDS.get(gesture)
-    if item.idname not in {'axismeld.command', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
-                           'axismeld.select_all_bones', 'axismeld.bone_command', 'axismeld.panel_display',
-                           'axismeld.bone_invert', 'axismeld.object_mesh_entry',
-                           'axismeld.mask_return', 'axismeld.control_clear', 'axismeld.control_select'}:
+    if item.idname not in {'wm.axismeld_command', 'wm.axismeld_menu_set', 'ui.axismeld_swap_attribute_channel',
+                           'pose.axismeld_select_all_bones', 'pose.axismeld_bone_command', 'view3d.axismeld_panel_display',
+                           'pose.axismeld_bone_invert', 'object.axismeld_object_mesh_entry',
+                           'view3d.axismeld_mask_return', 'view3d.axismeld_control_clear', 'view3d.axismeld_control_select'}:
         return None
     try:
         command = COMMANDS.get(item.properties.command)
@@ -206,8 +206,8 @@ def _entries(display_keymaps, scope, modifiers, *, only=None, edited=False):
                 yield active, item
 
 
-class AXISMELD_OT_hotkey_lookup(bpy.types.Operator):
-    bl_idname = 'axismeld.hotkey_lookup'
+class WM_OT_axismeld_hotkey_lookup(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_hotkey_lookup'
     bl_label = 'Find Key Bindings'
     bl_options = {'INTERNAL'}
 
@@ -290,8 +290,8 @@ def _listen_source(context):
             id(draft) if draft else 0)
 
 
-class AXISMELD_OT_hotkey_listen(bpy.types.Operator):
-    bl_idname = 'axismeld.hotkey_listen'
+class WM_OT_axismeld_hotkey_listen(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_hotkey_listen'
     bl_label = 'Find by Pressing a Shortcut'
     bl_description = 'Look up one exact shortcut in the current filter without changing any bindings'
     bl_options = {'INTERNAL', 'BLOCKING'}
@@ -389,17 +389,17 @@ def draw(context, layout, display_keymaps):
     keyboard = layout.box()
     bar = keyboard.row(align=True)
     for name, pressed in zip(_MODS, modifiers):
-        bar.operator('axismeld.hotkey_lookup', text=name.title(), translate=False,
+        bar.operator('wm.axismeld_hotkey_lookup', text=name.title(), translate=False,
                      depress=bool(pressed)).event = name
     bar.separator()
     bar.prop(prefs, 'hotkey_extra', text='Numpad', toggle=True)
-    bar.operator('axismeld.hotkey_lookup', text='', icon='LOOP_BACK').event = 'clear'
-    listening = any(op.bl_idname == 'AXISMELD_OT_hotkey_listen' and
+    bar.operator('wm.axismeld_hotkey_lookup', text='', icon='LOOP_BACK').event = 'clear'
+    listening = any(op.bl_idname == 'WM_OT_axismeld_hotkey_listen' and
                     op.properties.owner == str(context.space_data.as_pointer())
                     for op in context.window.modal_operators)
     listen = bar.row(align=True)
     listen.operator_context = 'INVOKE_REGION_WIN'
-    listen.operator('axismeld.hotkey_listen', text='', icon='KEY_EMPTY1', depress=listening)
+    listen.operator('wm.axismeld_hotkey_listen', text='', icon='KEY_EMPTY1', depress=listening)
     info = keyboard.row(align=True)
     if listening:
         info.label(text='Press a shortcut (Esc or click to cancel)', icon='INFO')
@@ -423,7 +423,7 @@ def draw_keys(keyboard, *, narrow, extra, current, active, assigning=False):
     if assigning:
         from . import profiles
 
-    operator = 'axismeld.hotkey_candidate' if assigning else 'axismeld.hotkey_lookup'
+    operator = 'wm.axismeld_hotkey_candidate' if assigning else 'wm.axismeld_hotkey_lookup'
     for keys in (*_MAIN, *(_EXTRA if extra else ())):
         size = (len(keys) + 1) // 2 if narrow and len(keys) > 8 else len(keys)
         for start in range(0, len(keys), size):
@@ -538,8 +538,8 @@ def open_bindings(context, command):
     return result
 
 
-class AXISMELD_OT_hotkey_related(bpy.types.Operator):
-    bl_idname = 'axismeld.hotkey_related'
+class WM_OT_axismeld_hotkey_related(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_hotkey_related'
     bl_label = 'Related Bindings'
     bl_options = {'INTERNAL'}
 
@@ -549,7 +549,7 @@ class AXISMELD_OT_hotkey_related(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return AXISMELD_OT_hotkey_lookup.poll(context)
+        return WM_OT_axismeld_hotkey_lookup.poll(context)
 
     @classmethod
     def description(cls, context, properties):
@@ -599,7 +599,7 @@ def draw_related_header(context, layout):
     path = _route(context)
     if path:
         row = layout.row(align=True)
-        row.operator('axismeld.hotkey_related', text='Back', icon='BACK')
+        row.operator('wm.axismeld_hotkey_related', text='Back', icon='BACK')
         if path[0] is None:
             from .keymap import live_conflicts
             locations = {}
@@ -627,7 +627,7 @@ def draw_related_item(row, path, km, item):
     if not path:
         command = binding_command(km, item)
         if command:
-            row.operator('axismeld.hotkey_related', text='', icon='LINKED').command = command.id
+            row.operator('wm.axismeld_hotkey_related', text='', icon='LINKED').command = command.id
         return
     phase = bpy.types.KeyMapItem.bl_rna.properties['value'].enum_items.get(item.value)
     row.label(text=iface(phase.name, 'WindowManager') if phase else item.value, translate=False)
@@ -635,9 +635,9 @@ def draw_related_item(row, path, km, item):
         from . import hotkey_assign
         hotkey_assign.button(row, path, km, item)
     if len(path) == 1 and (chord := _exact_key(item)):
-        op = row.operator('axismeld.hotkey_related', text='', icon='VIEWZOOM')
+        op = row.operator('wm.axismeld_hotkey_related', text='', icon='VIEWZOOM')
         op.command = path[0]
         op.chord = chord
 
 
-classes = (AXISMELD_OT_hotkey_lookup, AXISMELD_OT_hotkey_related, AXISMELD_OT_hotkey_listen)
+classes = (WM_OT_axismeld_hotkey_lookup, WM_OT_axismeld_hotkey_related, WM_OT_axismeld_hotkey_listen)

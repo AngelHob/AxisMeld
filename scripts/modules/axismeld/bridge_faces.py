@@ -39,8 +39,8 @@ def _capture(context):
             obj.session_uid, obj.data.session_uid, len(bm.verts), len(bm.edges), len(bm.faces), faces)
 
 
-class AXISMELD_OT_bridge_faces(bpy.types.Operator):
-    bl_idname = 'axismeld.bridge_faces'
+class MESH_OT_axismeld_bridge_faces_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_bridge_faces_options'
     bl_label = 'Bridge Faces'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -85,4 +85,4 @@ class AXISMELD_OT_bridge_faces(bpy.types.Operator):
                                                   twist=self.twist if self.show_options else 0)
 
 
-classes = (AXISMELD_OT_bridge_faces,)
+classes = (MESH_OT_axismeld_bridge_faces_options,)

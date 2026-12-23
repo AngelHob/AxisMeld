@@ -292,8 +292,8 @@ def _connect(ctx, skin, proxy, falloff):
 
 
 
-class AXISMELD_OT_muscle_bind(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_bind'
+class OBJECT_OT_axismeld_muscle_bind(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_bind'
     bl_label = 'Surface Driver and Skin Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -375,8 +375,8 @@ class AXISMELD_OT_muscle_bind(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_bind('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_bind('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_muscle_bind,)
+classes = (OBJECT_OT_axismeld_muscle_bind,)

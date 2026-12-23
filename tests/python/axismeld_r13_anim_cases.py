@@ -24,7 +24,7 @@ def _tracks(api):
                 obj.select_set(True, view_layer=layer)
             source, peer = created
             layer.objects.active = source
-            run = bpy.ops.axismeld.animation_track
+            run = bpy.ops.anim.axismeld_animation_track
             token = dock._animation_track_source(ctx)
             assert token and source.animation_data is None
             layer.objects.active = peer

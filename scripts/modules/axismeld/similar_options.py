@@ -75,8 +75,8 @@ def _snapshot(context):
     return source, sorted(meshes)
 
 
-class AXISMELD_OT_similar_options(Operator):
-    bl_idname = 'axismeld.similar_options'
+class OBJECT_OT_axismeld_similar_options(Operator):
+    bl_idname = 'object.axismeld_similar_options'
     bl_label = 'Select Similar Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -166,8 +166,8 @@ def _reference(context, obj):
             frozenset(item.session_uid for item in context.selected_objects))
 
 
-class AXISMELD_OT_similar_objects(Operator):
-    bl_idname = 'axismeld.similar_objects'
+class OBJECT_OT_axismeld_similar_objects(Operator):
+    bl_idname = 'object.axismeld_similar_objects'
     bl_label = 'Select Similar Objects'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -231,4 +231,4 @@ class AXISMELD_OT_similar_objects(Operator):
             return select('EXEC_DEFAULT', False, type=kind, extend=True)
 
 
-classes = (AXISMELD_OT_similar_options, AXISMELD_OT_similar_objects)
+classes = (OBJECT_OT_axismeld_similar_options, OBJECT_OT_axismeld_similar_objects)

@@ -267,8 +267,8 @@ class KeymapTest(unittest.TestCase):
             expected[3][2]['properties'] = [('mode', 'ADD')]
             if operator == 'view3d.select_box':
                 if entry == name:
-                    expected.insert(0, ('axismeld.connect_drag', dict(drag, type='MIDDLEMOUSE'), None))
-                expected.append(('axismeld.tab_stroke', {'type': 'TAB', 'value': 'PRESS'}, None))
+                    expected.insert(0, ('mesh.axismeld_connect_drag', dict(drag, type='MIDDLEMOUSE'), None))
+                expected.append(('screen.axismeld_tab_stroke', {'type': 'TAB', 'value': 'PRESS'}, None))
             self.assertEqual(content['items'], expected)
         self.assertEqual(data[2:len(base)], base[2:])
         self.assertTrue(all(km[2]['items'] == items for km in base))
@@ -286,7 +286,7 @@ class KeymapTest(unittest.TestCase):
         for data in (base, original):
             updated = generate_keymaps(data, rebound.bindings)
             self.assertEqual(updated[0][2]['items'], [
-                ('axismeld.panel_display', rebound.bindings['view.maximize_panel'],
+                ('view3d.axismeld_panel_display', rebound.bindings['view.maximize_panel'],
                  {'properties': [('command', 'view.maximize_panel')]}), shelf])
             self.assertEqual(updated[1], original[1])
         self.assertEqual(base[0][2]['items'], [shelf])
@@ -311,7 +311,7 @@ class KeymapTest(unittest.TestCase):
             maps = generate_keymaps(base, result.bindings)
             kept = [i for i in maps[0][2]['items'] if i[0] == 'object.select_hierarchy']
             self.assertEqual(kept, [i for i in parents if i[1].get('shift') or i[1]['type'] not in active])
-            events = {evt['type'] for op, evt, data in maps[1][2]['items'] if op == 'axismeld.command'
+            events = {evt['type'] for op, evt, data in maps[1][2]['items'] if op == 'wm.axismeld_command'
                       and any(name == 'command' and key in (previous, following) for name, key in data['properties'])}
             self.assertEqual(events, set(active) | set(aliases))
             for old, new in zip(base[2:], maps[2:]):
@@ -339,7 +339,7 @@ class KeymapTest(unittest.TestCase):
             for i, (name, args, items) in enumerate(result[:len(base)]):
                 self.assertIn(native, items['items'], (name, args))
                 found = [(key, event['type']) for op, event, props in items['items']
-                         if op == 'axismeld.command' for prop, key in props['properties']
+                         if op == 'wm.axismeld_command' for prop, key in props['properties']
                          if prop == 'command' and key in expected]
                 self.assertCountEqual(found, list(commands.items()) if i == 0 else [])
             self.assertEqual(result[4], base[4])
@@ -360,7 +360,7 @@ class KeymapTest(unittest.TestCase):
         self.assertNotIn(native, result[0][2]['items'])
         for name, args, content in result[1:len(base)]:
             self.assertIn(native, content['items'], (name, args))
-            self.assertNotIn('axismeld.menu_set', [op for op, *_ in content['items']], (name, args))
+            self.assertNotIn('wm.axismeld_menu_set', [op for op, *_ in content['items']], (name, args))
 
     def test_axis_events_precede_fallback_without_touching_navigation(self):
         items = [('transform.translate', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None),
@@ -373,12 +373,12 @@ class KeymapTest(unittest.TestCase):
         original = copy.deepcopy(base)
         result = generate_keymaps(base, baseline_bindings())
         self.assertEqual(result[0][2]['items'][0],
-                         ('axismeld.axis_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None))
-        self.assertTrue(any(op == 'axismeld.command' and event['type'] == 'MIDDLEMOUSE'
+                         ('transform.axismeld_axis_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None))
+        self.assertTrue(any(op == 'wm.axismeld_command' and event['type'] == 'MIDDLEMOUSE'
                             and event.get('alt') and data['properties'] == [('command', 'view.pan')]
                             for op, event, data in result[3][2]['items']))
         self.assertEqual(result[1][2]['items'][0],
-                         ('axismeld.axis_select', {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None))
+                         ('transform.axismeld_axis_select', {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None))
         self.assertIn(original[1][2]['items'][0], result[1][2]['items'])
         self.assertEqual(result[2], original[2])
         self.assertEqual(base, original)
@@ -496,14 +496,14 @@ class KeymapTest(unittest.TestCase):
         self.assertEqual(len(hotbox), 1)
         self.assertEqual(hotbox[0][1], {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'})
         self.assertEqual(hotbox[0][2]['items'], [
-            ('axismeld.command', baseline_bindings()['hotbox.open'],
+            ('wm.axismeld_command', baseline_bindings()['hotbox.open'],
              {'properties': [('command', 'hotbox.open')]})])
         items = generated[0][2]['items']
         self.assertNotIn('mesh.old', [item[0] for item in items])
         self.assertNotIn('mesh.wild', [item[0] for item in items])
         self.assertNotIn('mesh.old_space', [item[0] for item in items])
         self.assertIn('mesh.shift_w', [item[0] for item in items])
-        events = [event for op, event, data in items if op == 'axismeld.command']
+        events = [event for op, event, data in items if op == 'wm.axismeld_command']
         self.assertTrue(any(event['type'] == 'T' for event in events))
         self.assertFalse(any(event['type'] == 'W' for event in events))
 
@@ -659,7 +659,7 @@ class PoseSpaceDiagnosticsTest(unittest.TestCase):
 
         self.play = item(17, 'screen.animation_play')
         self.play.active = False
-        self.hotbox = item(6, 'axismeld.command', command='hotbox.open')
+        self.hotbox = item(6, 'wm.axismeld_command', command='hotbox.open')
         self.peer = item(42, 'wm.search_menu')
         self.frames = mapping('Frames', self.play)
         self.hotkeys = mapping('AxisMeld Hotbox', self.hotbox)

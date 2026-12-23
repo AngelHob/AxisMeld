@@ -69,8 +69,8 @@ def _move_track(operator, context):
                 source_name=tracks[i].name, target_name=tracks[j].name)
 
 
-class AXISMELD_OT_row_reorder(Operator):
-    bl_idname = 'axismeld.row_reorder'
+class OUTLINER_OT_axismeld_row_reorder(Operator):
+    bl_idname = 'outliner.axismeld_row_reorder'
     bl_label = 'Move Layer'
     # Display changes are view-only. Native ANIM_OT_axismeld_track_move owns the undo step.
     bl_options = {'INTERNAL'}
@@ -127,9 +127,9 @@ def draw_moves(layout, context):
         row.enabled = bool(stamp and current >= 0 and 0 <= target < len(tracks) and
                            not tracks[current].lock and not tracks[target].lock)
         row.operator_context = 'EXEC_DEFAULT'
-        op = row.operator('axismeld.row_reorder', text=_t(context, en, zh), translate=False, icon=icon)
+        op = row.operator('outliner.axismeld_row_reorder', text=_t(context, en, zh), translate=False, icon=icon)
         op.kind, op.source, op.target = 'TRACK', str(current), str(target)
         op.before, op.stamp = up, stamp
 
 
-classes = (AXISMELD_OT_row_reorder,)
+classes = (OUTLINER_OT_axismeld_row_reorder,)

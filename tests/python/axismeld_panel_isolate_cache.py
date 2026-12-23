@@ -283,14 +283,14 @@ def suite():
     if CASE == 'loop':
         with context():
             assert tuple(C.space_data.axismeld_isolate_faces()) == (0,)
-            assert bpy.ops.axismeld.isolation_bookmark('EXEC_DEFAULT', kind='FACE_BOOKMARK',
+            assert bpy.ops.view3d.axismeld_isolation_bookmark('EXEC_DEFAULT', kind='FACE_BOOKMARK',
                                                        action='CREATE', name='Rear') == {'FINISHED'}
         yield from panel.settle(12)
         with context():
             row, = face_bookmarks.rows(C)
             token = row[0]
             assert token and face_isolation.members(C, token) == (0,)
-            assert bpy.ops.axismeld.isolation_recall('EXEC_DEFAULT', kind='FACE_BOOKMARK',
+            assert bpy.ops.view3d.axismeld_isolation_recall('EXEC_DEFAULT', kind='FACE_BOOKMARK',
                                                      token=token) == {'FINISHED'}
         yield from panel.settle(14)
         with context():

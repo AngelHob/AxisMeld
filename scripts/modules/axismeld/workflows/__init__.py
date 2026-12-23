@@ -86,6 +86,7 @@ def validate_shortcuts(targets, fixed_icons=()):
         raise ValueError('Conflicting primitive and tool IDs')
     icons = {key: item[2] for key, item in {**PRIMITIVES, **TOOLS}.items()}
     icons.update({'@' + key: item[2] for key, item in targets.items()})
+    icons.update(modeling.SHELF_COMMAND_ICONS)
     assigned = dict(fixed_icons)
     for owner, keys in [('Toolbox', shared.TOOLBOX), *((en, keys) for en, _, keys in SHELVES)]:
         items = keys.split()

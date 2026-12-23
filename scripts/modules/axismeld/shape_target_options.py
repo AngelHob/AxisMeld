@@ -108,8 +108,8 @@ def append_targets(operator, context, obj, targets, influence, *, world=True):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_shape_target_options(bpy.types.Operator):
-    bl_idname = 'axismeld.shape_target_options'
+class OBJECT_OT_axismeld_shape_target_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_shape_target_options'
     bl_label = 'Selected Targets to Shape Keys Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -184,4 +184,4 @@ class AXISMELD_OT_shape_target_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {COMMAND: _allowed}
-classes = (AXISMELD_OT_shape_target_options,)
+classes = (OBJECT_OT_axismeld_shape_target_options,)

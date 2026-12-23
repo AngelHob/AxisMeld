@@ -45,7 +45,7 @@ class MenuShortcut(unittest.TestCase):
             self.assertIn(token, message)
         maps = generate_keymaps(self.base, result.bindings)
         view = next(c['items'] for n, _, c in maps if n == '3D View')
-        self.assertTrue(any(op == 'axismeld.menu_set' and e['type'] == 'F13' for op, e, _ in view))
+        self.assertTrue(any(op == 'wm.axismeld_menu_set' and e['type'] == 'F13' for op, e, _ in view))
         self.assertTrue(any(op == 'view3d.view_axis' and e == {'type': 'F3', 'value': 'PRESS'}
                             for op, e, _ in view))
         objects = next(c['items'] for n, _, c in maps if n == 'Object Mode')

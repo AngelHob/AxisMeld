@@ -124,8 +124,8 @@ def _enter(context, operator, snapshot):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_paint_reduce_weights(bpy.types.Operator):
-    bl_idname = 'axismeld.paint_reduce_weights'
+class OBJECT_OT_axismeld_paint_reduce_weights(bpy.types.Operator):
+    bl_idname = 'object.axismeld_paint_reduce_weights'
     bl_label = 'Paint Reduce Weights'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -182,4 +182,4 @@ COMMAND_POLLS = {
     'mesh.paint_reduce_weights.options': lambda context: allowed(context, True),
 }
 
-classes = (AXISMELD_OT_paint_reduce_weights,)
+classes = (OBJECT_OT_axismeld_paint_reduce_weights,)

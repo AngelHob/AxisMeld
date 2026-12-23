@@ -67,8 +67,8 @@ def _snapshot(context, *, hierarchy=False):
     return (source, *stamps), pair, points
 
 
-class AXISMELD_OT_m3_point_to_point(Operator):
-    bl_idname = 'axismeld.m3_point_to_point'
+class TRANSFORM_OT_axismeld_m3_point_to_point(Operator):
+    bl_idname = 'transform.axismeld_m3_point_to_point'
     bl_label = 'Point to Point'
     bl_options = {'UNDO'}
 
@@ -279,8 +279,8 @@ class _OrderedPointSnap:
         return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_two_points(_OrderedPointSnap, Operator):
-    bl_idname = 'axismeld.m3_two_points'
+class TRANSFORM_OT_axismeld_m3_two_points(_OrderedPointSnap, Operator):
+    bl_idname = 'transform.axismeld_m3_two_points'
     bl_label = '2 Points to 2 Points'
     bl_options = {'UNDO'}
     point_count = 2
@@ -289,8 +289,8 @@ class AXISMELD_OT_m3_two_points(_OrderedPointSnap, Operator):
                          options={'SKIP_SAVE'})
 
 
-class AXISMELD_OT_m3_three_points(_OrderedPointSnap, Operator):
-    bl_idname = 'axismeld.m3_three_points'
+class TRANSFORM_OT_axismeld_m3_three_points(_OrderedPointSnap, Operator):
+    bl_idname = 'transform.axismeld_m3_three_points'
     bl_label = '3 Points to 3 Points'
     bl_options = {'UNDO'}
     point_count = 3
@@ -369,8 +369,8 @@ def _in_parent_space(obj, groups, count):
     return tuple(tuple(inverse @ p for p in group) for group in groups)
 
 
-class AXISMELD_OT_point_pair_options(Operator):
-    bl_idname = 'axismeld.point_pair_options'
+class TRANSFORM_OT_axismeld_point_pair_options(Operator):
+    bl_idname = 'transform.axismeld_point_pair_options'
     bl_label = 'Snap Align Objects'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -478,4 +478,4 @@ COMMAND_POLLS = {
     'snap.two_points.options': lambda context: _options_allowed(context, 2),
     'snap.three_points.options': lambda context: _options_allowed(context, 3),
 }
-classes = (AXISMELD_OT_point_pair_options,)
+classes = (TRANSFORM_OT_axismeld_point_pair_options,)

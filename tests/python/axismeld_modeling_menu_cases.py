@@ -33,7 +33,7 @@ def fit_curve(win, area, region, invoke, wait, click):
         ctx.view_layer.update()
         src = obj.name
         before = set(ctx.scene.objects.keys()), len(bpy.data.curves)
-        assert bpy.ops.axismeld.fit_bspline('EXEC_DEFAULT') == {'CANCELLED'}
+        assert bpy.ops.curve.axismeld_fit_bspline_options('EXEC_DEFAULT') == {'CANCELLED'}
         bpy.ops.ed.undo_push(message='Linear curve baseline')
     assert 'RUNNING_MODAL' in invoke('curve.fit_bspline', hot=True)
     yield from wait(4)
@@ -259,7 +259,7 @@ def polygon_extras(win, area, region, invoke, wait, root):
         before = state()
         bpy.ops.ed.undo_push(message='Before new polygon primitives')
         for kind, args in (('PIPE', dict(wall=2.0)), ('HELIX', dict(wire=0.7)), ('GEAR', dict(bore=1.0))):
-            assert bpy.ops.axismeld.m3_polygon_extra(kind=kind, **args) == {'CANCELLED'}
+            assert bpy.ops.mesh.axismeld_m3_polygon_extra(kind=kind, **args) == {'CANCELLED'}
             assert state() == before
     for kind, counts in (('pipe', (80, 80)), ('helix', (1208, 1202)), ('gear', (256, 256))):
         key = 'mesh.create_' + kind
@@ -458,7 +458,7 @@ def snap_points(win, area, region, invoke, wait, click):
             bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
         before = state()
         assert before[0][1] != before[1][1]
-        assert bpy.ops.axismeld.m3_point_to_point.poll()
+        assert bpy.ops.transform.axismeld_m3_point_to_point.poll()
         bpy.ops.ed.undo_push(message='Snap pair')
     assert 'RUNNING_MODAL' in invoke('snap.point_to_point')
     yield from wait(4)
@@ -477,7 +477,7 @@ def snap_points(win, area, region, invoke, wait, click):
     with match():
         assert state() == after
         ctx.active_object.lock_location[0] = True
-        assert not bpy.ops.axismeld.m3_point_to_point.poll()
+        assert not bpy.ops.transform.axismeld_m3_point_to_point.poll()
         ctx.active_object.lock_location[0] = False
         bpy.ops.object.mode_set(mode='OBJECT')
     print('SNAP_POINTS_OK', flush=True)

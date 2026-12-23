@@ -62,7 +62,7 @@ def suite():
           and appearance['placeholder'] == [230, 51, 77] and appearance['hover_text'] == [51, 230, 230],
           'color picker values did not persist as RGB bytes')
     check((directory / 'hotbox_user.json').read_bytes() == saved, 'reload unexpectedly rewrote profile')
-    check(bpy.ops.axismeld.hotbox_reset_appearance() == {'FINISHED'}, 'appearance reset failed')
+    check(bpy.ops.wm.axismeld_hotbox_reset_appearance() == {'FINISHED'}, 'appearance reset failed')
     check(prefs.hotbox_style == 'zones' and prefs.hotbox_center_rightmouse == 'pane.shading',
           'appearance reset changed layout or mouse bindings')
     check(prefs.hotbox_theme_background and prefs.hotbox_theme_hover_text and
@@ -163,7 +163,7 @@ def suite():
         event('SPACE', 'RELEASE')
         yield from settle()
 
-    check(bpy.ops.axismeld.hotbox_reset_appearance() == {'FINISHED'}, 'session reset failed')
+    check(bpy.ops.wm.axismeld_hotbox_reset_appearance() == {'FINISHED'}, 'session reset failed')
     check((directory / 'hotbox_user.json').read_bytes() == before, 'session reset wrote personal file')
     event('MOUSEMOVE', 'NOTHING', (cx, cy))
     event('SPACE')

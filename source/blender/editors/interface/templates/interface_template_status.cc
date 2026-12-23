@@ -383,7 +383,7 @@ void uiTemplateInputStatus(Layout *layout, bContext *C)
         if (item && item->name) {
           row.label(fmt::format("{} · {}", hint->c_str(), item->name), ICON_INFO);
         }
-        else if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") &&
+        else if (but->optype && STREQ(but->optype->idname, "WM_OT_axismeld_shelf_action") &&
                  but->context && CTX_store_ptr_lookup(but->context, "axismeld_shortcut_area"))
         {
           /* Same live lookup as the full tooltip. Don't cache user bindings in the button. */

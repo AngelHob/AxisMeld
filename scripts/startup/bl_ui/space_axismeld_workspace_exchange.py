@@ -27,7 +27,7 @@ def _rules():
 
 
 def _ready(context):
-    return bool(context.window and ws.AXISMELD_OT_workspace_profile.poll(context))
+    return bool(context.window and ws.WORKSPACE_OT_axismeld_workspace_profile.poll(context))
 
 
 def _token(context, state):
@@ -78,7 +78,7 @@ def run(context, key):
         return {'CANCELLED'}
     if _KEYS[key] == 'EXPORT':
         return bpy.ops.wm.call_menu(name=AXISMELD_MT_workspace_export.__name__)
-    return bpy.ops.axismeld.workspace_file('INVOKE_DEFAULT', action='IMPORT')
+    return bpy.ops.workspace.axismeld_workspace_file('INVOKE_DEFAULT', action='IMPORT')
 
 
 def label(context, key):
@@ -94,7 +94,7 @@ def draw_action(layout, context, key, *, compact=False):
                  text=_t(context, 'Export Saved…', '导出已存工作区…') if compact else label(context, key),
                  translate=False, icon='EXPORT')
     else:
-        op = row.operator('axismeld.workspace_file',
+        op = row.operator('workspace.axismeld_workspace_file',
                           text=_t(context, 'Import Workspace…', '导入工作区…') if compact else label(context, key),
                           translate=False, icon='IMPORT')
         op.action = 'IMPORT'
@@ -128,12 +128,12 @@ class AXISMELD_MT_workspace_export(Menu):
         origin = _token(context, state)
         layout.operator_context = 'INVOKE_DEFAULT'
         for name in state['profiles']:
-            op = layout.operator('axismeld.workspace_file', text=name, translate=False)
+            op = layout.operator('workspace.axismeld_workspace_file', text=name, translate=False)
             op.action, op.target, op.origin = 'EXPORT', name, origin
 
 
-class AXISMELD_OT_workspace_file(Operator):
-    bl_idname = 'axismeld.workspace_file'
+class WORKSPACE_OT_axismeld_workspace_file(Operator):
+    bl_idname = 'workspace.axismeld_workspace_file'
     bl_label = 'Workspace (.axmworkspace)'
     bl_options = {'INTERNAL'}
 
@@ -176,7 +176,7 @@ class AXISMELD_OT_workspace_file(Operator):
                 self.report({'INFO'}, _t(context, 'Saved workspace exported.', '已导出保存的工作区。'))
             elif self.action == 'IMPORT':
                 name, layout, digest = exchange.read(self.filepath, **_rules())
-                result = bpy.ops.axismeld.workspace_import_confirm(
+                result = bpy.ops.workspace.axismeld_workspace_import_confirm(
                     'INVOKE_DEFAULT', origin=self.origin, filepath=self.filepath, expected=digest,
                     name=name, source_name=name, windows=len(layout['windows']))
                 if 'CANCELLED' in result:
@@ -188,8 +188,8 @@ class AXISMELD_OT_workspace_file(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_workspace_import_confirm(Operator):
-    bl_idname = 'axismeld.workspace_import_confirm'
+class WORKSPACE_OT_axismeld_workspace_import_confirm(Operator):
+    bl_idname = 'workspace.axismeld_workspace_import_confirm'
     bl_label = 'Import Workspace'
     bl_options = {'INTERNAL'}
 
@@ -244,4 +244,4 @@ class AXISMELD_OT_workspace_import_confirm(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_workspace_file, AXISMELD_OT_workspace_import_confirm, AXISMELD_MT_workspace_export)
+classes = (WORKSPACE_OT_axismeld_workspace_file, WORKSPACE_OT_axismeld_workspace_import_confirm, AXISMELD_MT_workspace_export)

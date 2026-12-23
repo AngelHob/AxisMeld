@@ -24,7 +24,7 @@ for _body, _row, _rtc, _title, _hint in _ROWS:
     _category = 'Surfaces' if _surface else 'Curves'
     _key = _body + '.options'
     OPTIONS[_key] = (_body, 'maya.modeling.' + _category.lower() + '.' + _row, _rtc)
-    _specs.append(op(_key, _title + ' Options', _category, 'axismeld.curve_direction_options',
+    _specs.append(op(_key, _title + ' Options', _category, 'curve.axismeld_curve_direction_options',
                      modes=('EDIT_SURFACE',) if _surface else ('EDIT_CURVE',),
                      section=('Control Points' if _body == 'surface.duplicate' else 'Topology',),
                      kwargs={'action': _body}, invoke=True, replayable=False, maya=(_rtc + 'Options',),

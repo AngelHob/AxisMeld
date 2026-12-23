@@ -295,7 +295,7 @@ def load(name):
 
 def recall(name, collapsed, *, undo=False, reject=False):
     domain = name.split('-')[0]
-    status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', undo, action='SELECT', token=rows()[name],
+    status = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', undo, action='SELECT', token=rows()[name],
                                            owners=component_sets.signature(C), source=menubar_runtime.source_token(C))
     print('RECALL', name, status, flush=True)
     if reject:

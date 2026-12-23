@@ -195,8 +195,8 @@ def _mark(item, description='', author=''):
     return True
 
 
-class AXISMELD_OT_scene_assembly(bpy.types.Operator):
-    bl_idname = 'axismeld.scene_assembly'
+class OBJECT_OT_axismeld_scene_assembly(bpy.types.Operator):
+    bl_idname = 'object.axismeld_scene_assembly'
     bl_label = 'Collection Assets'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -289,7 +289,7 @@ class AXISMELD_OT_scene_assembly(bpy.types.Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_scene_assembly,)
+classes = (OBJECT_OT_axismeld_scene_assembly,)
 COMMAND_POLLS = {
     'object.assembly_definition': lambda context: _allowed(context, 'DEFINITION'),
     'object.assembly_definition.options': lambda context: _allowed(context, 'DEFINITION'),

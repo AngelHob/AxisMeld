@@ -266,7 +266,7 @@ def handle_cases(win):
         win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x + radius, y=y)
         yield from wait(2)
         with override(win, 'WINDOW'):
-            if bpy.ops.axismeld.axis_select.poll():
+            if bpy.ops.transform.axismeld_axis_select.poll():
                 break
     else:
         raise AssertionError('No move handle')
@@ -362,7 +362,7 @@ def native_interface(win):
     yield from wait(12)
     prefs_win, area = next((w, a) for w in C.window_manager.windows for a in w.screen.areas if a.type == 'PREFERENCES')
     with C.temp_override(window=prefs_win, area=area):
-        assert bpy.ops.axismeld.interface_mode(native=True) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_interface_mode(native=True) == {'FINISHED'}
     yield from wait(12)
     with C.temp_override(window=prefs_win, area=area):
         assert bpy.ops.wm.window_close() == {'FINISHED'}

@@ -164,8 +164,8 @@ def _commit(op, ctx, changes):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_rigid_view(bpy.types.Operator):
-    bl_idname = 'axismeld.rigid_view'
+class OBJECT_OT_axismeld_rigid_view(bpy.types.Operator):
+    bl_idname = 'object.axismeld_rigid_view'
     bl_label = 'Rigid Body Evaluation'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -257,4 +257,4 @@ class AXISMELD_OT_rigid_view(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, command=key: available(context, command)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_rigid_view,)
+classes = (OBJECT_OT_axismeld_rigid_view,)

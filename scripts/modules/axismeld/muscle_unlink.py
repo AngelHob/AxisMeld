@@ -179,8 +179,8 @@ def _archive(op, ctx, group):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_muscle_unlink(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_unlink'
+class OBJECT_OT_axismeld_muscle_unlink(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_unlink'
     bl_label = 'Archive Stretch Proxy and Unlink from Scene'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -236,8 +236,8 @@ class AXISMELD_OT_muscle_unlink(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_unlink('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_unlink('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context, KEY)[0]}
-classes = (AXISMELD_OT_muscle_unlink,)
+classes = (OBJECT_OT_axismeld_muscle_unlink,)

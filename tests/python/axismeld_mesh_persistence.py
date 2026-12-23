@@ -201,7 +201,7 @@ def transfer(win, region, key):
     ctx.view_layer.update()
     a, b = fingerprint(src), fingerprint(dst)
     names = src.name, dst.name
-    op = bpy.ops.axismeld.transfer_attributes
+    op = bpy.ops.mesh.axismeld_transfer_attributes
     assert op.poll()
     if corner:
         # Fully transparent byte values have no lossless native transfer.
@@ -227,7 +227,7 @@ def transfer(win, region, key):
     assert op.poll()
     assert bpy.ops.ed.undo_push(message='Before large color transfer') == {'FINISHED'}
 
-    cls = transfer_attributes.AXISMELD_OT_transfer_attributes
+    cls = transfer_attributes.MESH_OT_axismeld_transfer_attributes
     original = cls.invoke
     pending = []
 
@@ -277,7 +277,7 @@ def normals(win, region, key):
     assert before['normal'] is None
     keep = read(mesh.corner_normals, 'vector', 3)
     assert np.ptp(keep[0::3]) > .5
-    action = bpy.ops.axismeld.explicit_normals
+    action = bpy.ops.mesh.axismeld_explicit_normals
     mesh.polygons[12].hide = True
     assert action('INVOKE_DEFAULT', clear=False) == {'CANCELLED'}
     mesh.polygons[12].hide = False

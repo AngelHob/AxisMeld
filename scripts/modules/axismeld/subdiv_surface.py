@@ -124,8 +124,8 @@ def _read(context):
     return obj, stamp, rows, extents[0], extents[0] + 0.1 * max(extents)
 
 
-class AXISMELD_OT_subdiv_surface_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.subdiv_surface_copy'
+class MESH_OT_axismeld_subdiv_surface_copy(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_subdiv_surface_copy'
     bl_label = 'Subdivision Cage to Approximate NURBS Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -189,4 +189,4 @@ class AXISMELD_OT_subdiv_surface_copy(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'surface.from_subdiv': _allowed, 'surface.from_subdiv.options': _allowed}
-classes = (AXISMELD_OT_subdiv_surface_copy,)
+classes = (MESH_OT_axismeld_subdiv_surface_copy,)

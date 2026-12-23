@@ -24,8 +24,8 @@ def _shown(view):
     return view.overlay.show_overlays and view.overlay.show_bones
 
 
-class AXISMELD_OT_select_visible_bones(bpy.types.Operator):
-    bl_idname = 'axismeld.select_visible_bones'
+class POSE_OT_axismeld_select_visible_bones(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_select_visible_bones'
     bl_label = 'Select Visible Bones'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -78,8 +78,8 @@ def ik_target_objects(layer):
     return controllers
 
 
-class AXISMELD_OT_select_ik_targets(bpy.types.Operator):
-    bl_idname = 'axismeld.select_ik_targets'
+class POSE_OT_axismeld_select_ik_targets(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_select_ik_targets'
     bl_label = 'Select IK Target Objects'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -117,8 +117,8 @@ class AXISMELD_OT_select_ik_targets(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_toggle_bone_names(bpy.types.Operator):
-    bl_idname = 'axismeld.toggle_bone_names'
+class POSE_OT_axismeld_toggle_bone_names(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_toggle_bone_names'
     bl_label = 'Toggle Active Armature Bone Names'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -154,9 +154,9 @@ def command_state(context, command):
     return None
 
 
-classes = (AXISMELD_OT_select_visible_bones, AXISMELD_OT_select_ik_targets, AXISMELD_OT_toggle_bone_names)
+classes = (POSE_OT_axismeld_select_visible_bones, POSE_OT_axismeld_select_ik_targets, POSE_OT_axismeld_toggle_bone_names)
 COMMAND_POLLS = {
-    BONES: AXISMELD_OT_select_visible_bones.poll,
-    TARGETS: AXISMELD_OT_select_ik_targets.poll,
-    NAMES: AXISMELD_OT_toggle_bone_names.poll,
+    BONES: POSE_OT_axismeld_select_visible_bones.poll,
+    TARGETS: POSE_OT_axismeld_select_ik_targets.poll,
+    NAMES: POSE_OT_axismeld_toggle_bone_names.poll,
 }

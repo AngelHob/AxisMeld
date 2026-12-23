@@ -142,13 +142,13 @@ def suite():
             row=column.row(align=True)
             for icon in ('PLAY','PLAY','PREFERENCES'):
                 cell=row.row(align=True);cell.enabled=False
-                op=cell.operator('axismeld.menubar_execute',text='',icon=icon)
+                op=cell.operator('wm.axismeld_menubar_execute',text='',icon=icon)
                 op.kind='disabled'
             row=column.row(align=True)
             body=row.row(align=True);body.enabled=False
-            op=body.operator('axismeld.menubar_execute',text='Ordinary trailing control',icon='MESH_CUBE');op.kind='disabled'
+            op=body.operator('wm.axismeld_menubar_execute',text='Ordinary trailing control',icon='MESH_CUBE');op.kind='disabled'
             cell=row.row(align=True);cell.enabled=False
-            op=cell.operator('axismeld.menubar_execute',text='',icon='PLAY');op.kind='disabled'
+            op=cell.operator('wm.axismeld_menubar_execute',text='',icon='PLAY');op.kind='disabled'
     bpy.utils.register_class(AXISMELD_MT_options_geometry)
     yield from settle(12)
     preset=next(Path(p)/'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig') if (Path(p)/'AxisMeld_Maya_2026.py').exists())

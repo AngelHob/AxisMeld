@@ -89,8 +89,8 @@ def available(context, action):
     return data is not None, reason
 
 
-class AXISMELD_OT_curve_length_lock(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_length_lock'
+class CURVE_OT_axismeld_curve_length_lock(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_length_lock'
     bl_label = 'Control Polygon Length Lock'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -116,4 +116,4 @@ class AXISMELD_OT_curve_length_lock(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_curve_length_lock,)
+classes = (CURVE_OT_axismeld_curve_length_lock,)

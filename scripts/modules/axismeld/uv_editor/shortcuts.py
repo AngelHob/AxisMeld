@@ -37,8 +37,8 @@ def reserved(context, event, held='NONE', tool_map=None):
                 continue
             for item in km.keymap_items:
                 if (item.type != event.type or item.idname in {
-                        'axismeld.uv_shortcut', 'axismeld.uv_marking', 'axismeld.uv_pick', 'axismeld.uv_precision',
-                        'axismeld.uv_hold_step'}
+                        'uv.axismeld_uv_shortcut', 'uv.axismeld_uv_marking', 'uv.axismeld_uv_pick', 'uv.axismeld_uv_precision',
+                        'uv.axismeld_uv_hold_step'}
                         or item.key_modifier not in {'NONE', held}):
                     continue
                 if not item.any and any(getattr(item, k) not in {-1, getattr(event, k)}
@@ -68,8 +68,8 @@ def run(context, key, *, direct=False, value=0):
     return op('INVOKE_REGION_WIN' if invoke else 'EXEC_REGION_WIN', True, **args)
 
 
-class AXISMELD_OT_uv_shortcut(Operator):
-    bl_idname = 'axismeld.uv_shortcut'
+class UV_OT_axismeld_uv_shortcut(Operator):
+    bl_idname = 'uv.axismeld_uv_shortcut'
     bl_label = 'UV Toolkit'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -218,15 +218,15 @@ def register():
                             region_type='WINDOW', tool=True)
     for event, mods in (('CLICK', ''), ('CLICK', 'S'), ('CLICK_DRAG', ''), ('CLICK_DRAG', 'S'), ('CLICK_DRAG', 'C')):
         target = box if event == 'CLICK_DRAG' else km
-        item = target.keymap_items.new('axismeld.uv_pick', 'LEFTMOUSE', event, shift='S' in mods, ctrl='C' in mods)
+        item = target.keymap_items.new('uv.axismeld_uv_pick', 'LEFTMOUSE', event, shift='S' in mods, ctrl='C' in mods)
         _items.append((target, item))
     from .precision import TOOLS
-    _items.append((km, km.keymap_items.new('axismeld.uv_hold_step', 'J', 'PRESS')))
+    _items.append((km, km.keymap_items.new('uv.axismeld_uv_hold_step', 'J', 'PRESS')))
     for name in TOOLS.values():
         target = addon.keymaps.new(name='Image Editor Tool: Uv, ' + name, space_type='IMAGE_EDITOR',
                                    region_type='WINDOW', tool=True)
         for held in ('NONE', 'J'):
-            item = target.keymap_items.new('axismeld.uv_precision', 'LEFTMOUSE', 'CLICK_DRAG', key_modifier=held)
+            item = target.keymap_items.new('uv.axismeld_uv_precision', 'LEFTMOUSE', 'CLICK_DRAG', key_modifier=held)
             item.properties.temporary = held == 'J'
             _items.append((target, item))
     for key, mods, action in uv.SHORTCUTS:
@@ -234,7 +234,7 @@ def register():
         # The default Alt F12 render action is dispatched before the UV map.
         # Like Space in Frames below, poll locally and preserve the host item.
         target = addon.keymaps.new(name='Screen Editing') if key == 'F12' and mods == 'A' else km
-        item = target.keymap_items.new(AXISMELD_OT_uv_shortcut.bl_idname, key, event,
+        item = target.keymap_items.new(UV_OT_axismeld_uv_shortcut.bl_idname, key, event,
                                        ctrl='C' in mods, shift='S' in mods, alt='A' in mods)
         _items.append((target, item))
         item.properties.action = action
@@ -242,7 +242,7 @@ def register():
         # The image region runs Frames before UV Editor. Add a polled Space
         # binding there, never remove or edit the native playback shortcut.
         target = addon.keymaps.new(name='Frames') if key == 'SPACE' else km
-        item = target.keymap_items.new('axismeld.uv_marking', held if held != 'NONE' else key, 'PRESS',
+        item = target.keymap_items.new('uv.axismeld_uv_marking', held if held != 'NONE' else key, 'PRESS',
                                        ctrl='C' in mods, shift='S' in mods)
         _items.append((target, item))
         item.properties.root = root

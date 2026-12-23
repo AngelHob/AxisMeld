@@ -16,8 +16,8 @@ def _panel(context, *, show=False):
     return property_navigation.menu_panel(context, 'TOOL', hotbox=True, show=show)[0]
 
 
-class AXISMELD_OT_vertex_paint_settings(bpy.types.Operator):
-    bl_idname = 'axismeld.vertex_paint_settings'
+class PAINT_OT_axismeld_vertex_paint_settings(bpy.types.Operator):
+    bl_idname = 'paint.axismeld_vertex_paint_settings'
     bl_label = 'Enter Vertex Paint and Show Brush Settings'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -68,8 +68,8 @@ class AXISMELD_OT_vertex_paint_settings(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_rotate_normal_options(bpy.types.Operator):
-    bl_idname = 'axismeld.rotate_normal_options'
+class MESH_OT_axismeld_rotate_normal_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_rotate_normal_options'
     bl_label = 'Rotate Vertex Normals'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -78,7 +78,7 @@ class AXISMELD_OT_rotate_normal_options(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return (vertex_normal.AXISMELD_OT_set_vertex_normal.poll(context) and
+        return (vertex_normal.MESH_OT_axismeld_set_vertex_normal.poll(context) and
                 context.edit_object.data.total_vert_sel > 0 and bpy.ops.transform.rotate_normal.poll())
 
     def invoke(self, context, event):
@@ -115,7 +115,7 @@ class AXISMELD_OT_rotate_normal_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {
-    'color.paint_mode.options': AXISMELD_OT_vertex_paint_settings.poll,
-    'normals.rotate.options': AXISMELD_OT_rotate_normal_options.poll,
+    'color.paint_mode.options': PAINT_OT_axismeld_vertex_paint_settings.poll,
+    'normals.rotate.options': MESH_OT_axismeld_rotate_normal_options.poll,
 }
-classes = (AXISMELD_OT_vertex_paint_settings, AXISMELD_OT_rotate_normal_options)
+classes = (PAINT_OT_axismeld_vertex_paint_settings, MESH_OT_axismeld_rotate_normal_options)

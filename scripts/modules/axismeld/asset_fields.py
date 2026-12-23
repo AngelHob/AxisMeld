@@ -267,7 +267,7 @@ def target(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.asset_fields('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_asset_fields('INVOKE_DEFAULT', True, command=command)
 
 
 def _message(exc):
@@ -324,8 +324,8 @@ def _save(collection, obj, choice, alias):
         raise ValueError(*_STALE) from exc
 
 
-class AXISMELD_OT_asset_fields(bpy.types.Operator):
-    bl_idname = 'axismeld.asset_fields'
+class OBJECT_OT_axismeld_asset_fields(bpy.types.Operator):
+    bl_idname = 'object.axismeld_asset_fields'
     bl_label = 'Published Asset Attributes'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -410,4 +410,4 @@ class AXISMELD_OT_asset_fields(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_asset_fields,)
+classes = (OBJECT_OT_axismeld_asset_fields,)

@@ -46,12 +46,12 @@ tree.links.new(node.outputs['Color'], tree.nodes.get('Principled BSDF').inputs['
 before = digest(texture)
 for ext in ('ma', 'mb'):
     path = work / ('scene.' + ext)
-    assert bpy.ops.axismeld.export_maya(filepath=str(path)) == {'FINISHED'}
+    assert bpy.ops.export_scene.axismeld_export_maya(filepath=str(path)) == {'FINISHED'}
 for ext in ('ma', 'mb'):
     path = work / ('scene.' + ext)
     signature = digest(path)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    assert bpy.ops.axismeld.import_maya(filepath=str(path), trusted=True) == {'FINISHED'}
+    assert bpy.ops.import_scene.axismeld_import_maya(filepath=str(path), trusted=True) == {'FINISHED'}
     check(bpy.context.scene, texture)
     blend = work / ('received_' + ext + '.blend')
     assert bpy.ops.wm.save_as_mainfile(filepath=str(blend)) == {'FINISHED'}

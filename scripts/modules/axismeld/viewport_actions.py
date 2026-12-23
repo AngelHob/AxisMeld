@@ -768,9 +768,9 @@ def _run_extra(context, command):
         import bpy
         from bl_ui import space_axismeld_view as ui
         panel = ui._isolation_panel(context)
-        if not panel or not bpy.ops.axismeld.isolation_recall.poll():
+        if not panel or not bpy.ops.view3d.axismeld_isolation_recall.poll():
             return {'CANCELLED'}
-        return bpy.ops.axismeld.isolation_recall('EXEC_DEFAULT', False, kind='ISOLATE', token='',
+        return bpy.ops.view3d.axismeld_isolation_recall('EXEC_DEFAULT', False, kind='ISOLATE', token='',
                                                 source=ui._isolation_source(panel))
     if command == PREVIEW_MATERIAL:
         # The header changes only the shading mode. Shortcut 6 also disables scene lights.
@@ -805,8 +805,8 @@ def _call(context, command, *, execute):
         if not allowed:
             return {'CANCELLED'}
         if command == PAN_ZOOM:
-            return bpy.ops.axismeld.camera_frame_drag('INVOKE_DEFAULT', False)
-        return bpy.ops.axismeld.panel_view_values('INVOKE_DEFAULT', False, camera=camera)
+            return bpy.ops.anim.axismeld_camera_frame_drag('INVOKE_DEFAULT', False)
+        return bpy.ops.view3d.axismeld_panel_view_values('INVOKE_DEFAULT', False, camera=camera)
     if command in VIEW_STEPS or command in {VIEW_HOME, LOOK_AT_SELECTION, ALIGN_TO_FACE} or command in AXIS_VIEWS:
         if getattr(context, 'mode', None) not in {'OBJECT', 'EDIT_MESH'}:
             return {'CANCELLED'} if execute else False
@@ -914,7 +914,7 @@ def _call(context, command, *, execute):
     if command in CAMERA_SEARCH:
         import bpy
         from bl_ui.space_axismeld_view import _view_origin
-        operator = bpy.ops.axismeld.find_panel_camera
+        operator = bpy.ops.view3d.axismeld_find_panel_camera
         if not execute:
             return operator.poll()
         source = _view_origin(context)
@@ -928,7 +928,7 @@ def _call(context, command, *, execute):
         if not execute:
             return camera_views.can_create(context)
         import bpy
-        op = bpy.ops.axismeld.camera_from_view
+        op = bpy.ops.view3d.axismeld_camera_from_view
         return op('EXEC_DEFAULT', True) if op.poll() else {'CANCELLED'}
     if command == SELECT_CAMERA:
         # Match object.select_camera before it clears the old selection.
@@ -1413,7 +1413,7 @@ def run(context, command):
                 import bpy
                 if not available(ctx, command)[0] or str(ctx.active_object.session_uid) != uid:
                     return {'CANCELLED'}
-                return bpy.ops.axismeld.look_through_options('INVOKE_DEFAULT', False,
+                return bpy.ops.view3d.axismeld_look_through_options('INVOKE_DEFAULT', False,
                                                             source_panel=token, target_uid=uid)
 
             return dock._after_hotbox_release(context, open_clipping, defer=True)

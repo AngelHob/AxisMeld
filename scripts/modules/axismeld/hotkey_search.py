@@ -70,7 +70,7 @@ def draw(context, layout, query, bound):
     col.label(text=iface('Commands without bindings'), icon='KEYINGSET', translate=False)
     for key in visible:
         row = col.split(factor=0.52, align=True)
-        row.operator('axismeld.hotkey_related', text=keys.binding_title(COMMANDS[key]),
+        row.operator('wm.axismeld_hotkey_related', text=keys.binding_title(COMMANDS[key]),
                      icon='LINKED', translate=False).command = key
         row.label(text=key, translate=False)
     if more:

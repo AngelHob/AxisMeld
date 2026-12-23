@@ -46,7 +46,7 @@ def selection_scope(ctx, win, obj, view, props, body, image):
         return sorted(o.name for o in objects)
 
     def reset(token, targets):
-        return bpy.ops.axismeld.channel_action('EXEC_DEFAULT', False, token=token,
+        return bpy.ops.ui.axismeld_channel_action('EXEC_DEFAULT', False, token=token,
                                                 operation='RESET', mask=1, targets=targets)
 
     def values():
@@ -166,7 +166,7 @@ def suite(draws):
     yield from wait(12)
     assert ctx.window_manager.keyconfigs.active.name == 'AxisMeld_Maya_2026'
     if not win.workspace.get('axismeld_maya_layout'):
-        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
         yield from wait(22)
     assert win.workspace.get('axismeld_maya_layout')
     view, = [a for a in win.screen.areas if a.type == 'VIEW_3D' and not a.axismeld_outliner_tool_active]

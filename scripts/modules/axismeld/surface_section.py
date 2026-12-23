@@ -171,8 +171,8 @@ def _publish(context, sources, paths, keep_selection, *, projection=None):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_surface_section(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_section'
+class CURVE_OT_axismeld_surface_section(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_section'
     bl_label = 'Surface Intersection as 3D Polyline'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -233,4 +233,4 @@ def _can(context):
 
 
 COMMAND_POLLS = {'surface.intersect_polyline': _can, 'surface.intersect_polyline.options': _can}
-classes = (AXISMELD_OT_surface_section,)
+classes = (CURVE_OT_axismeld_surface_section,)

@@ -113,7 +113,7 @@ def run():
         call = spec.calls[0]
         if spec.id.endswith('.options'):
             body = specs[spec.id.removesuffix('.options')]
-            check(call.operator == 'axismeld.mesh_tool_settings' and call.invoke and
+            check(call.operator == 'mesh.axismeld_mesh_tool_settings' and call.invoke and
                   dict(call.kwargs) == {'command': spec.id} and
                   body.calls[0].operator == 'wm.tool_set_by_id', ('tool settings', spec.id))
         else:
@@ -129,7 +129,7 @@ def run():
         bpy.context.view_layer.objects.active = target
         before = len(target.modifiers)
         bpy.ops.ed.undo_push(message='Boolean before')
-        result = bpy.ops.axismeld.m3_mesh_boolean('EXEC_DEFAULT', True, operation=operation)
+        result = bpy.ops.object.axismeld_m3_mesh_boolean('EXEC_DEFAULT', True, operation=operation)
         check(result == {'FINISHED'}, ('boolean', operation, result))
         check(len(target.modifiers) == before + 1, 'one targeted modifier')
         modifier = target.modifiers[-1]
@@ -143,11 +143,11 @@ def run():
         check(math.isclose(volume(bpy.data.objects[target_name]), expected, abs_tol=.001), 'redo evaluation')
     reset()
     target = cube()
-    check(not bpy.ops.axismeld.m3_mesh_boolean.poll(), 'boolean rejects missing operand')
+    check(not bpy.ops.object.axismeld_m3_mesh_boolean.poll(), 'boolean rejects missing operand')
     other = cube((1, 0, 0))
     target.select_set(True)
     bpy.context.view_layer.objects.active = target
-    check(bpy.ops.axismeld.m3_mesh_boolean(operation='DIFFERENCE', reverse=True) == {'FINISHED'},
+    check(bpy.ops.object.axismeld_m3_mesh_boolean(operation='DIFFERENCE', reverse=True) == {'FINISHED'},
           'reverse boolean')
     check(len(target.modifiers) == 0 and other.modifiers[-1].object == target, 'B minus A target')
     check(math.isclose(volume(other), 4, abs_tol=.001), 'reverse evaluated volume')
@@ -163,14 +163,14 @@ def run():
     modeling_mesh_ops._evaluated_mesh = reject_evaluation
     before = (len(target.modifiers), len(other.modifiers), len(bpy.data.objects))
     try:
-        check(bpy.ops.axismeld.m3_mesh_boolean(operation='UNION') == {'CANCELLED'}, 'failed boolean cancels')
+        check(bpy.ops.object.axismeld_m3_mesh_boolean(operation='UNION') == {'CANCELLED'}, 'failed boolean cancels')
         check(before == (len(target.modifiers), len(other.modifiers), len(bpy.data.objects)),
               'failed boolean leaves no new modifier or object')
         check(len(evaluations) == 1, 'failure injected after modifier creation and before commit')
     finally:
         modeling_mesh_ops._evaluated_mesh = saved_evaluator
     other.hide_set(True)
-    check(not bpy.ops.axismeld.m3_mesh_boolean.poll(), 'hidden operand cannot execute')
+    check(not bpy.ops.object.axismeld_m3_mesh_boolean.poll(), 'hidden operand cannot execute')
     other.hide_set(False)
     for kind in modeling_mesh_ops._MODIFIERS:
         reset()
@@ -184,7 +184,7 @@ def run():
         else:
             obj = cube()
         bpy.ops.ed.undo_push(message='Modifier before')
-        check(native('axismeld.m3_mesh_modifier_' + kind)('EXEC_DEFAULT', True) == {'FINISHED'},
+        check(native('object.axismeld_m3_mesh_modifier_' + kind)('EXEC_DEFAULT', True) == {'FINISHED'},
               ('configured modifier', kind))
         check(len(obj.modifiers) == 1, ('one modifier', kind))
         evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
@@ -194,16 +194,16 @@ def run():
         check(len(bpy.data.objects[name].modifiers) == 0, ('modifier single undo', kind))
     reset()
     obj = cube()
-    check(bpy.ops.axismeld.m3_mesh_modifier_subsurf() == {'FINISHED'}, 'subdivision modifier')
+    check(bpy.ops.object.axismeld_m3_mesh_modifier_subsurf() == {'FINISHED'}, 'subdivision modifier')
     evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
     check(len(evaluated.data.polygons) > len(obj.data.polygons), 'subdivision actually evaluated')
     bpy.ops.ed.undo_push(message='Color before')
-    check(bpy.ops.axismeld.m3_color_add('EXEC_DEFAULT', True, name='Test Colors') == {'FINISHED'}, 'color add')
+    check(bpy.ops.mesh.axismeld_m3_color_add('EXEC_DEFAULT', True, name='Test Colors') == {'FINISHED'}, 'color add')
     check(obj.data.color_attributes.active_color.name == 'Test Colors', 'active color attribute')
     check(bpy.ops.ed.undo() == {'FINISHED'} and not bpy.context.object.data.color_attributes, 'color add one undo')
     bpy.ops.ed.redo()
     obj = bpy.context.object
-    check(bpy.ops.axismeld.m3_color_set('EXEC_DEFAULT', True, color=(.2, .4, .6, 1)) == {'FINISHED'}, 'color value')
+    check(bpy.ops.mesh.axismeld_m3_color_set('EXEC_DEFAULT', True, color=(.2, .4, .6, 1)) == {'FINISHED'}, 'color value')
     check(all(abs(value.color[1] - .4) < .001 for value in obj.data.color_attributes.active_color.data),
           'actual color data')
     bpy.ops.ed.undo()
@@ -215,20 +215,20 @@ def run():
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='DESELECT')
     bm = bmesh.from_edit_mesh(obj.data)
-    check(not bpy.ops.axismeld.m3_color_set.poll(), 'CORNER zero selection disabled')
+    check(not bpy.ops.mesh.axismeld_m3_color_set.poll(), 'CORNER zero selection disabled')
     bm.edges.ensure_lookup_table()
     bm.edges[0].select_set(True)
-    check(not bpy.ops.axismeld.m3_color_set.poll(), 'CORNER selected edge without face disabled')
+    check(not bpy.ops.mesh.axismeld_m3_color_set.poll(), 'CORNER selected edge without face disabled')
     bpy.ops.mesh.select_all(action='DESELECT')
     bm.faces.ensure_lookup_table()
     bm.faces[0].select_set(True)
-    check(bpy.ops.axismeld.m3_color_set(color=(1, 0, 0, 1)) == {'FINISHED'}, 'selected edit colors')
+    check(bpy.ops.mesh.axismeld_m3_color_set(color=(1, 0, 0, 1)) == {'FINISHED'}, 'selected edit colors')
     layer = bm.loops.layers.float_color['Test Colors']
     check(all(loop[layer][0] == 1 for loop in bm.faces[0].loops), 'selected face colors changed')
     check(all(abs(loop[layer][0] - .2) < .001 for face in list(bm.faces)[1:] for loop in face.loops),
           'unselected colors unchanged')
     bpy.ops.object.mode_set(mode='OBJECT')
-    check(bpy.ops.axismeld.m3_color_rename('EXEC_DEFAULT', True, name='Renamed') == {'FINISHED'}, 'color rename')
+    check(bpy.ops.mesh.axismeld_m3_color_rename('EXEC_DEFAULT', True, name='Renamed') == {'FINISHED'}, 'color rename')
     check(obj.data.color_attributes.active_color.name == 'Renamed', 'renamed attribute')
     bpy.ops.ed.undo()
     check(bpy.context.object.data.color_attributes.active_color.name == 'Test Colors', 'rename one undo')
@@ -240,21 +240,21 @@ def run():
           obj.data.color_attributes.active_color.data_type == 'BYTE_COLOR', 'converted attribute')
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='DESELECT')
-    check(not bpy.ops.axismeld.m3_color_set.poll(), 'POINT zero selection disabled')
+    check(not bpy.ops.mesh.axismeld_m3_color_set.poll(), 'POINT zero selection disabled')
     bm = bmesh.from_edit_mesh(obj.data)
     bm.verts.ensure_lookup_table()
     bm.verts[0].select_set(True)
-    check(bpy.ops.axismeld.m3_color_set.poll(), 'POINT selected vertex enabled')
+    check(bpy.ops.mesh.axismeld_m3_color_set.poll(), 'POINT selected vertex enabled')
     bm.verts[0].hide_set(True)
-    check(not bpy.ops.axismeld.m3_color_set.poll(), 'POINT hidden vertex disabled')
+    check(not bpy.ops.mesh.axismeld_m3_color_set.poll(), 'POINT hidden vertex disabled')
     bm.verts[0].hide_set(False)
     bm.verts[0].select_set(True)
-    check(bpy.ops.axismeld.m3_color_set(color=(.1, .3, .5, .7)) == {'FINISHED'}, 'BYTE edit color set')
+    check(bpy.ops.mesh.axismeld_m3_color_set(color=(.1, .3, .5, .7)) == {'FINISHED'}, 'BYTE edit color set')
     bpy.ops.object.mode_set(mode='OBJECT')
     actual = obj.data.color_attributes.active_color.data[0].color
     check(all(abs(a - b) < .005 for a, b in zip(actual, (.1, .3, .5, .7))),
           ('BYTE Edit/Object linear color agreement', tuple(actual)))
-    check(bpy.ops.axismeld.m3_color_remove('EXEC_DEFAULT', True) == {'FINISHED'}, 'color remove')
+    check(bpy.ops.mesh.axismeld_m3_color_remove('EXEC_DEFAULT', True) == {'FINISHED'}, 'color remove')
     check(len(obj.data.color_attributes) == 0, 'removed only active attribute')
     bpy.ops.ed.undo()
     check(len(bpy.context.object.data.color_attributes) == 1, 'remove one undo')

@@ -134,7 +134,7 @@ def suite():
             y = int(region.y + center_2d.y - center[1]) + (offset if tool == 'rotate' else 0)
             yield from move(x, y)
             with override():
-                if bpy.ops.axismeld.axis_select.poll():
+                if bpy.ops.transform.axismeld_axis_select.poll():
                     return
         raise AssertionError(f'{tool}: no selectable manipulator handle')
 

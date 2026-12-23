@@ -63,8 +63,8 @@ def _source(context):
     return repr((*key, context.mode)) if key else ''
 
 
-class AXISMELD_OT_cad_mode(Operator):
-    bl_idname = 'axismeld.cad_mode'
+class CURVE_OT_axismeld_cad_mode(Operator):
+    bl_idname = 'curve.axismeld_cad_mode'
     bl_label = 'CAD Mode'
     bl_description = 'Show CAD tools in this viewport without changing the current object or edit mode'
     bl_options = {'INTERNAL'}
@@ -144,7 +144,7 @@ class VIEW3D_MT_axismeld_modes(Menu):
                 item = prop.enum_items[mode]
                 args = dict(text=item.name, text_ctxt=prop.translation_context, icon=item.icon)
                 if mode == current:
-                    op = layout.operator('axismeld.cad_mode', **args)
+                    op = layout.operator('curve.axismeld_cad_mode', **args)
                     op.source, op.enable = _source(context), False
                 else:
                     layout.operator('object.mode_set', **args).mode = mode
@@ -152,13 +152,13 @@ class VIEW3D_MT_axismeld_modes(Menu):
             layout.operator_enum('object.mode_set', 'mode')
             if not _supports_mode(context):
                 return
-        op = layout.operator('axismeld.cad_mode', text=_t(context, 'CAD Mode', 'CAD 模式'),
+        op = layout.operator('curve.axismeld_cad_mode', text=_t(context, 'CAD Mode', 'CAD 模式'),
                              icon='CURVE_NCURVE', translate=False, depress=enabled)
         op.source, op.enable = _source(context), True
 
 
-class AXISMELD_OT_cad_open(Operator):
-    bl_idname = 'axismeld.cad_open'
+class CURVE_OT_axismeld_cad_open(Operator):
+    bl_idname = 'curve.axismeld_cad_open'
     bl_label = 'CAD Tools'
     bl_description = 'Open CAD tools in the source 3D viewport'
     bl_options = {'INTERNAL'}
@@ -171,9 +171,9 @@ class AXISMELD_OT_cad_open(Operator):
             return {'CANCELLED'}
         with menubar_runtime._override(source):
             ctx = bpy.context
-            if not bpy.ops.axismeld.cad_mode.poll():
+            if not bpy.ops.curve.axismeld_cad_mode.poll():
                 return {'CANCELLED'}
-            if not active(ctx) and 'FINISHED' not in bpy.ops.axismeld.cad_mode(enable=True, source=_source(ctx)):
+            if not active(ctx) and 'FINISHED' not in bpy.ops.curve.axismeld_cad_mode(enable=True, source=_source(ctx)):
                 return {'CANCELLED'}
             result = bpy.ops.wm.call_menu('INVOKE_REGION_WIN', name='VIEW3D_MT_axismeld_cad')
             return {'CANCELLED'} if 'CANCELLED' in result else {'FINISHED'}
@@ -185,8 +185,8 @@ def draw_entry(layout, context):
     row.enabled = False
     if source:
         with menubar_runtime._override(source):
-            row.enabled = bpy.ops.axismeld.cad_mode.poll()
-    op = row.operator('axismeld.cad_open', text=_t(context, 'CAD Tools', 'CAD 工具'),
+            row.enabled = bpy.ops.curve.axismeld_cad_mode.poll()
+    op = row.operator('curve.axismeld_cad_open', text=_t(context, 'CAD Tools', 'CAD 工具'),
                       icon='CURVE_NCURVE', translate=False)
     op.token = menubar_runtime.source_token(context)
 
@@ -198,9 +198,9 @@ def _input_stamp(context):
             frozenset((o.session_uid, getattr(o.data, 'session_uid', 0)) for o in context.selected_objects))
 
 
-class AXISMELD_OT_cad_confirm_join(Operator):
+class CURVE_OT_axismeld_cad_confirm_join(Operator):
     """Require an explicit decision before a history-free join consumes its inputs."""
-    bl_idname = 'axismeld.cad_confirm_join'
+    bl_idname = 'curve.axismeld_cad_confirm_join'
     bl_label = 'Join'
     bl_options = {'INTERNAL'}
     key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -224,9 +224,9 @@ class AXISMELD_OT_cad_confirm_join(Operator):
         return cad_commands.invoke(context, self.key, report=self.report, confirmed_join=True)
 
 
-class AXISMELD_OT_cad_replacement(Operator):
+class CURVE_OT_axismeld_cad_replacement(Operator):
     """Resolve a saved command after the old approximation has been removed."""
-    bl_idname = 'axismeld.cad_replacement'
+    bl_idname = 'curve.axismeld_cad_replacement'
     bl_label = 'NURBS Modeling'
     bl_options = {'INTERNAL'}
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -253,8 +253,8 @@ class AXISMELD_OT_cad_replacement(Operator):
         return cad_commands.invoke(context, key, report=self.report)
 
 
-class AXISMELD_OT_cad_command(Operator):
-    bl_idname = 'axismeld.cad_command'
+class CURVE_OT_axismeld_cad_command(Operator):
+    bl_idname = 'curve.axismeld_cad_command'
     bl_label = 'CAD Command'
     bl_options = {'INTERNAL'}
     key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -296,7 +296,7 @@ def _commands(layout, context, keys, *, icons_only=False):
         en, zh, icon, _ = cad_commands.ITEMS[key]
         row = layout.row(align=True)
         row.enabled = cad_commands.allowed(context, key, cache)
-        op = row.operator('axismeld.cad_command', text='' if icons_only else _t(context, en, zh),
+        op = row.operator('curve.axismeld_cad_command', text='' if icons_only else _t(context, en, zh),
                           icon=icon, translate=False)
         op.key, op.source = key, _source(context)
 
@@ -359,7 +359,7 @@ class VIEW3D_MT_axismeld_cad_control(_CADMenu, Menu):
             layout.prop(view, 'show_spans')
             if context.active_object and 'nproto_cage_of' in context.active_object:
                 for key, en, zh in (('cvs_done', 'Done', '完成'), ('cvs_cancel', 'Cancel', '取消')):
-                    op = layout.operator('axismeld.cad_command', text=_t(context, en, zh), translate=False)
+                    op = layout.operator('curve.axismeld_cad_command', text=_t(context, en, zh), translate=False)
                     op.key, op.source = key, _source(context)
             else:
                 _commands(layout, context, ('cad_edit_cvs',))
@@ -440,7 +440,7 @@ class VIEW3D_MT_axismeld_cad(Menu):
             return
         layout.menu('VIEW3D_MT_nproto_tools', text='NURBS Proto', icon='CURVE_NCURVE', translate=False)
         if not context.window.parent and dock.nurbs_available():
-            op = layout.operator('axismeld.dock_page', text=_t(context, 'NURBS Proto Sidebar', 'NURBS Proto 侧栏'),
+            op = layout.operator('screen.axismeld_dock_page', text=_t(context, 'NURBS Proto Sidebar', 'NURBS Proto 侧栏'),
                                  icon='MENU_PANEL', translate=False)
             op.page, op.token = dock.NURBS_PAGE, menubar_runtime.source_token(context)
 
@@ -480,7 +480,7 @@ def draw_buttons(layout, context):
     row.prop(context.space_data.shading, 'type', text='', expand=True)
 
 
-classes = (cad_pick.AXISMELD_OT_cad_pick, AXISMELD_OT_cad_mode, AXISMELD_OT_cad_open,
-           AXISMELD_OT_cad_confirm_join, AXISMELD_OT_cad_replacement, AXISMELD_OT_cad_command,
+classes = (cad_pick.CURVE_OT_axismeld_cad_pick, CURVE_OT_axismeld_cad_mode, CURVE_OT_axismeld_cad_open,
+           CURVE_OT_axismeld_cad_confirm_join, CURVE_OT_axismeld_cad_replacement, CURVE_OT_axismeld_cad_command,
            VIEW3D_MT_axismeld_modes,
            *(cls for cls, _ in _GROUPS), VIEW3D_MT_axismeld_cad)

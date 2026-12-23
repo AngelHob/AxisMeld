@@ -264,7 +264,7 @@ def panel_maps(win, area, region, wait):
         if editor == 'IMAGE_EDITOR':
             assert area.spaces.active.image == bpy.data.images['Render Result']
         with ctx.temp_override(window=win, area=area):
-            assert bpy.ops.axismeld.change_panel(
+            assert bpy.ops.screen.axismeld_change_panel(
                 editor='VIEW_3D', token=dock._panel_token(ctx, area)) == {'FINISHED'}
         yield from wait(6)
         assert area.type == 'VIEW_3D' and area.spaces.active.as_pointer() == initial
@@ -404,7 +404,7 @@ def image_attributes(win, area, region, wait, page, point, root):
         bg.image, bg.alpha, bg.show_expanded = media, .25, False
         token = camera_background._token(cam)
         origin = menubar_runtime.source_token(ctx)
-        op = bpy.ops.axismeld.image_plane_attributes
+        op = bpy.ops.object.axismeld_image_plane_attributes
         assert viewport_actions.available(ctx, command)[0]
         assert op('INVOKE_DEFAULT', camera_token=camera_background._token(other),
                   source=origin) == {'CANCELLED'}
@@ -466,7 +466,7 @@ def image_plane(win, area, region, cases, wait, page, point, root):
     def start(movie):
         with scope():
             camera = ctx.space_data.camera
-            op = bpy.ops.axismeld.camera_background
+            op = bpy.ops.object.axismeld_camera_background
             result = op('INVOKE_DEFAULT', camera_token=camera_background._token(camera),
                         source=menubar_runtime.source_token(ctx), movie=movie)
             assert 'RUNNING_MODAL' in result, result
@@ -477,7 +477,7 @@ def image_plane(win, area, region, cases, wait, page, point, root):
                         if a.type == 'FILE_BROWSER' and a.spaces.active.active_operator), None)
         assert browser, [(a.type, a.ui_type) for w in ctx.window_manager.windows for a in w.screen.areas]
         picker, target = browser
-        assert target.spaces.active.active_operator.bl_idname == 'AXISMELD_OT_camera_background'
+        assert target.spaces.active.active_operator.bl_idname == 'OBJECT_OT_axismeld_camera_background'
         if filename:
             params = target.spaces.active.params
             params.directory = os.fsencode(str(root) + os.sep)
@@ -570,7 +570,7 @@ def view_manage(win, area, region, wait, dialog_click, root):
     with scope():
         original = win.scene
         source = ui._view_origin(ctx)
-        edit = bpy.ops.axismeld.view_bookmark
+        edit = bpy.ops.view3d.axismeld_view_bookmark
         for name, distance in (('Long bookmark A', 12), ('View B', 19)):
             view.view_distance = distance
             assert edit(action='CREATE', source=source, name=name) == {'FINISHED'}
@@ -589,7 +589,7 @@ def view_manage(win, area, region, wait, dialog_click, root):
         view.view_distance = 22
         assert edit(action='UPDATE', source=source, token=token) == {'FINISHED'}
         view.view_distance = 7
-        assert bpy.ops.axismeld.view_recall(source=source, token=token) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_recall(source=source, token=token) == {'FINISHED'}
         assert view.view_distance == 22
         bpy.ops.ed.undo_push(message='Before view bookmark delete')
     yield from popup()
@@ -617,7 +617,7 @@ def view_manage(win, area, region, wait, dialog_click, root):
     with scope():
         assert getattr(other, bookmarks.BOOKMARKS)[0].token == token
         assert edit(action='DELETE', token=token, source=source) == {'CANCELLED'}
-        assert bpy.ops.axismeld.view_recall(token=token, source=source) == {'CANCELLED'}
+        assert bpy.ops.view3d.axismeld_view_recall(token=token, source=source) == {'CANCELLED'}
         assert names() == ['View A', 'View B']
     win.scene = original
     yield from wait(4)
@@ -629,7 +629,7 @@ def view_manage(win, area, region, wait, dialog_click, root):
     yield from wait(5)
     with scope():
         assert not edit.poll() and names() == ['View A', 'View B']
-        assert bpy.ops.axismeld.view_recall(token=token) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_recall(token=token) == {'FINISHED'}
     win.scene = original
     yield from wait(5)
     print('VIEW_ORIGIN_AND_LINK_OK', flush=True)

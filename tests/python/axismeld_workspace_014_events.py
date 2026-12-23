@@ -57,7 +57,7 @@ def suite():
     initial = state()
     for key in ws.PRESETS:
         with view():
-            assert bpy.ops.axismeld.workspace_profile('EXEC_DEFAULT', False, action='PRESET',
+            assert bpy.ops.workspace.axismeld_workspace_profile('EXEC_DEFAULT', False, action='PRESET',
                                                        target=key) == {'FINISHED'}, key
         yield from wait(12)
         for _ in range(60):
@@ -91,7 +91,7 @@ def suite():
                 stamp, reason = fx.capture(ctx, 'fx.cloth')
                 assert stamp, reason
                 cube.select_set(False)
-                op = bpy.ops.axismeld.application_fx
+                op = bpy.ops.wm.axismeld_application_fx
                 assert op(key='fx.cloth', stamp=stamp) == {'CANCELLED'}
                 cube.select_set(True)
                 assert op(key='fx.cloth', stamp=stamp) == {'FINISHED'}

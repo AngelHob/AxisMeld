@@ -27,9 +27,9 @@ def clear(*_):
         bpy.app.handlers.load_pre.remove(clear)
 
 
-class AXISMELD_OT_uv_hold_step(Operator):
+class UV_OT_axismeld_uv_hold_step(Operator):
     """CLICK_DRAG can arrive without the non-modifier key held at press time."""
-    bl_idname = 'axismeld.uv_hold_step'
+    bl_idname = 'uv.axismeld_uv_hold_step'
     bl_label = 'Temporary UV Step Snap'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -62,8 +62,8 @@ class AXISMELD_OT_uv_hold_step(Operator):
         return {'PASS_THROUGH'}
 
 
-class AXISMELD_OT_uv_precision(Operator):
-    bl_idname = 'axismeld.uv_precision'
+class UV_OT_axismeld_uv_precision(Operator):
+    bl_idname = 'uv.axismeld_uv_precision'
     bl_label = 'UV Step Snap'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'UNDO', 'BLOCKING', 'INTERNAL'}

@@ -81,7 +81,7 @@ assert Path(bpy.utils.user_resource('CONFIG')).resolve().is_relative_to(FOLDER)
 C.preferences.use_preferences_save = False
 C.preferences.view.show_splash = False
 C.preferences.edit.use_global_undo = True
-OPS = (bpy.ops.axismeld.quick_set, bpy.ops.axismeld.component_set)
+OPS = (bpy.ops.object.axismeld_quick_set, bpy.ops.mesh.axismeld_component_set)
 ACTIONS = {op.idname(): [x.identifier for x in op.get_rna_type().properties['action'].enum_items] for op in OPS}
 print('ACTION_ENUMS', ACTIONS, flush=True)
 assert all({'ADD', 'REMOVE'} <= set(actions) for actions in ACTIONS.values()), 'ADD or REMOVE unavailable'

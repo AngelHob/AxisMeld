@@ -159,8 +159,8 @@ def _new_object(context, operator, obj):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_face_output_options(bpy.types.Operator):
-    bl_idname = 'axismeld.face_output_options'
+class MESH_OT_axismeld_face_output_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_face_output_options'
     bl_label = 'Face Output Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -248,4 +248,4 @@ class AXISMELD_OT_face_output_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'mesh.duplicate_faces.options': allowed, 'mesh.extract_faces.options': allowed}
-classes = (AXISMELD_OT_face_output_options,)
+classes = (MESH_OT_axismeld_face_output_options,)

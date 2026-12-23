@@ -205,8 +205,8 @@ def _apply(op, ctx, key, percent):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_stroke_preview(bpy.types.Operator):
-    bl_idname = 'axismeld.stroke_preview'
+class GREASE_PENCIL_OT_axismeld_stroke_preview(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_stroke_preview'
     bl_label = 'Stroke Segment Preview'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -288,10 +288,10 @@ def run(context, command, *, cache=None):
     def open_preview(ctx, _token):
         if target(ctx, command) != stamp:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.stroke_preview('INVOKE_DEFAULT', True, command=command)
+        return bpy.ops.grease_pencil.axismeld_stroke_preview('INVOKE_DEFAULT', True, command=command)
 
     return _after_hotbox_release(context, open_preview, defer=True)
 
 
 COMMAND_POLLS = {key: (lambda context, k=key: available(context, k)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_stroke_preview,)
+classes = (GREASE_PENCIL_OT_axismeld_stroke_preview,)

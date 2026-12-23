@@ -223,7 +223,7 @@ def suite():
         yield from queued_taps('SPACE', trailing_key=True)
 
     km = wm.keyconfigs.user.keymaps['AxisMeld Hotbox']
-    binding = next(i for i in km.keymap_items if i.idname == 'axismeld.command'
+    binding = next(i for i in km.keymap_items if i.idname == 'wm.axismeld_command'
                    and i.properties.command == 'hotbox.open')
     binding.type = 'F20'
     yield from settle()
@@ -288,7 +288,7 @@ def suite():
 
     def maximize_binding():
         km = wm.keyconfigs.user.keymaps['3D View Generic']
-        return next(i for i in km.keymap_items if i.idname == 'axismeld.panel_display'
+        return next(i for i in km.keymap_items if i.idname == 'view3d.axismeld_panel_display'
                     and i.properties.command == 'view.maximize_panel')
 
     maximize_binding().type = 'F20'

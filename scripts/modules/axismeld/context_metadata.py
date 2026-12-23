@@ -56,7 +56,7 @@ def available(context, command, *, cache=None):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.inspect_attribute('INVOKE_DEFAULT', False, histogram=command == DISTRIBUTION)
+    return bpy.ops.ui.axismeld_inspect_attribute('INVOKE_DEFAULT', False, histogram=command == DISTRIBUTION)
 
 
 def _number(value):
@@ -89,8 +89,8 @@ def _distribution(layout, context, values, total):
         row.progress(factor=count / len(finite), text=str(count), translate=False)
 
 
-class AXISMELD_OT_inspect_attribute(bpy.types.Operator):
-    bl_idname = 'axismeld.inspect_attribute'
+class UI_OT_axismeld_inspect_attribute(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_inspect_attribute'
     bl_label = 'Inspect Mesh Attribute'
     bl_options = {'INTERNAL'}
 
@@ -189,4 +189,4 @@ class AXISMELD_OT_inspect_attribute(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_inspect_attribute,)
+classes = (UI_OT_axismeld_inspect_attribute,)

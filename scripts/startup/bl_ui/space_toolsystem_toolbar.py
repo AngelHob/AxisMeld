@@ -983,7 +983,7 @@ class _defs_edit_mesh:
 
         return dict(
             idname="builtin.axismeld_crease",
-            operator="axismeld.crease_drag",
+            operator="mesh.axismeld_crease_drag",
             label="Crease Tool",
             description="Select vertices or edges, then drag with the middle mouse button to adjust creases",
             icon="ops.mesh.axismeld_crease",
@@ -1003,7 +1003,7 @@ class _defs_edit_mesh:
             label="Connect Tool",
             description="Select vertices, an edge or a quad strip. Middle-drag to adjust, Enter to connect.",
             icon="ops.mesh.axismeld_connect",
-            operator="axismeld.connect_tool_commit",
+            operator="mesh.axismeld_connect_tool_commit",
             keymap="3D View Tool: Select Box",
             draw_settings=draw_settings,
         )
@@ -1038,7 +1038,7 @@ class _defs_edit_mesh:
             label="Append to Polygon",
             description="Click an open edge, add corners or boundary edges, then press Enter to append a face",
             icon="ops.mesh.axismeld_append",
-            operator="axismeld.append_polygon",
+            operator="mesh.axismeld_append_polygon",
             draw_settings=draw_settings,
             keymap=(),
         )
@@ -1054,7 +1054,7 @@ class _defs_edit_mesh:
             label="Quad Draw",
             description="Click to drop dots. Shift-click to fill.",
             icon="ops.mesh.axismeld_quad_draw",
-            operator="axismeld.quad_draw",
+            operator="mesh.axismeld_quad_draw",
             draw_settings=draw_settings,
             keymap=(),
         )
@@ -1576,7 +1576,7 @@ class _defs_edit_mesh:
                     elif (name == 'Mesh' and key not in fallback and
                           ((key == 'BACK_SPACE' and item.idname == 'wm.call_menu' and
                             item.properties.name == 'VIEW3D_MT_edit_mesh_delete') or
-                           (key == 'DEL' and item.idname == 'axismeld.command' and
+                           (key == 'DEL' and item.idname == 'wm.axismeld_command' and
                             item.properties.command == 'edit.delete'))):
                         fallback.add(key)
                     else:

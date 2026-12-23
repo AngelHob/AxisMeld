@@ -38,8 +38,8 @@ class _Solve:
             return {'CANCELLED'}
 
 
-class AXISMELD_OT_uv_unwrap(_Solve, Operator):
-    bl_idname = 'axismeld.uv_unwrap'
+class UV_OT_axismeld_uv_unwrap(_Solve, Operator):
+    bl_idname = 'uv.axismeld_uv_unwrap'
     bl_label = 'Unfold UV Shells'
     operation = 'unwrap'
 
@@ -74,8 +74,8 @@ class AXISMELD_OT_uv_unwrap(_Solve, Operator):
             row.prop(self, field)
 
 
-class AXISMELD_OT_uv_automatic(_Solve, Operator):
-    bl_idname = 'axismeld.uv_automatic'
+class UV_OT_axismeld_uv_automatic(_Solve, Operator):
+    bl_idname = 'uv.axismeld_uv_automatic'
     bl_label = 'Automatic UV Projection'
     operation = 'smart_project'
 
@@ -94,8 +94,8 @@ class AXISMELD_OT_uv_automatic(_Solve, Operator):
         return context.window_manager.invoke_props_dialog(self)
 
 
-class AXISMELD_OT_uv_follow_quads(_Solve, Operator):
-    bl_idname = 'axismeld.uv_follow_quads'
+class UV_OT_axismeld_uv_follow_quads(_Solve, Operator):
+    bl_idname = 'uv.axismeld_uv_follow_quads'
     bl_label = 'Follow Active Quads'
     operation = 'follow_active_quads'
 
@@ -107,8 +107,8 @@ class AXISMELD_OT_uv_follow_quads(_Solve, Operator):
         return context.window_manager.invoke_props_dialog(self)
 
 
-class AXISMELD_OT_uv_arrange(_Solve, Operator):
-    bl_idname = 'axismeld.uv_arrange'
+class UV_OT_axismeld_uv_arrange(_Solve, Operator):
+    bl_idname = 'uv.axismeld_uv_arrange'
     bl_label = 'Arrange UV Shells'
     operation = 'arrange_islands'
 
@@ -123,8 +123,8 @@ class AXISMELD_OT_uv_arrange(_Solve, Operator):
         ('ACTIVE_UDIM', 'Active UDIM', ''), ('CURSOR', 'Cursor', '')))
 
 
-class AXISMELD_OT_uv_stitch(Operator):
-    bl_idname = 'axismeld.uv_stitch'
+class UV_OT_axismeld_uv_stitch(Operator):
+    bl_idname = 'uv.axismeld_uv_stitch'
     bl_label = 'Stitch UV Borders'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -150,8 +150,8 @@ class AXISMELD_OT_uv_stitch(Operator):
         return self._start(context, 'EXEC_REGION_WIN')
 
 
-class AXISMELD_OT_uv_linear(Operator):
-    bl_idname = 'axismeld.uv_linear'
+class UV_OT_axismeld_uv_linear(Operator):
+    bl_idname = 'uv.axismeld_uv_linear'
     bl_label = 'Linear Align'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'REGISTER', 'UNDO'}
@@ -164,5 +164,5 @@ class AXISMELD_OT_uv_linear(Operator):
         return solve(context, 'align', axis='ALIGN_S')
 
 
-classes = (AXISMELD_OT_uv_unwrap, AXISMELD_OT_uv_automatic, AXISMELD_OT_uv_follow_quads,
-           AXISMELD_OT_uv_arrange, AXISMELD_OT_uv_stitch, AXISMELD_OT_uv_linear)
+classes = (UV_OT_axismeld_uv_unwrap, UV_OT_axismeld_uv_automatic, UV_OT_axismeld_uv_follow_quads,
+           UV_OT_axismeld_uv_arrange, UV_OT_axismeld_uv_stitch, UV_OT_axismeld_uv_linear)

@@ -214,8 +214,8 @@ def _fail(op, context, error):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_hair_mesh(bpy.types.Operator):
-    bl_idname = 'axismeld.hair_mesh'
+class OBJECT_OT_axismeld_hair_mesh(bpy.types.Operator):
+    bl_idname = 'object.axismeld_hair_mesh'
     bl_label = 'Hair Curves to Mesh Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -282,4 +282,4 @@ class AXISMELD_OT_hair_mesh(bpy.types.Operator):
 
 
 COMMAND_POLLS = dict.fromkeys(COMMANDS, _poll)
-classes = (AXISMELD_OT_hair_mesh,)
+classes = (OBJECT_OT_axismeld_hair_mesh,)

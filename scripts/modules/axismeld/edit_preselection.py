@@ -117,8 +117,8 @@ def execute_target(context, target, command):
     return result
 
 
-class AXISMELD_OT_edit_preselection(Operator):
-    bl_idname = 'axismeld.edit_preselection'
+class MESH_OT_axismeld_edit_preselection(Operator):
+    bl_idname = 'mesh.axismeld_edit_preselection'
     bl_label = 'Captured Component Action'
     bl_options = {'INTERNAL'}
     object_uid: StringProperty(options={'HIDDEN'})
@@ -155,4 +155,4 @@ class AXISMELD_OT_edit_preselection(Operator):
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
-classes = (AXISMELD_OT_edit_preselection,)
+classes = (MESH_OT_axismeld_edit_preselection,)

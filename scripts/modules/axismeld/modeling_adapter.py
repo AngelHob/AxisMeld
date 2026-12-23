@@ -8,7 +8,7 @@ from .modeling_registry import SPECS
 from .modeling_mesh import VERTEX_BAKE, VERTEX_PRELIGHT
 from .modeling_common import CAMERA_CLEAR, CAMERA_VISIBILITY, WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
-from . import muscle_entries
+from . import muscle_entries, shelf_mesh_entry
 from . import asset_control_entries
 from . import cad_catalog, color_preview, select_bones_entries
 
@@ -21,6 +21,12 @@ def menu_context(context):
 
 
 _OBJECT_CONVERSIONS = {
+    'normals.soften_edges': 'object.modeling_soften_edges',
+    'normals.harden_edges': 'object.modeling_harden_edges',
+    'normals.harden_by_angle': 'object.modeling_edge_angle',
+    'normals.harden_by_angle.options': 'object.modeling_edge_angle_options',
+    'mesh.fill_holes': 'object.modeling_fill_holes',
+    'mesh.extrude_region': 'object.modeling_extrude',
     'mesh.triangulate': 'object.modeling_triangulate',
     'mesh.quadrangulate': 'object.modeling_quadrangulate',
     'mesh.quadrangulate.options': 'object.modeling_quadrangulate_options',
@@ -43,19 +49,23 @@ def _mode_command(context, command):
 _CAD_PREVIOUS = cad_catalog.REPLACEMENTS.keys() | cad_catalog.RETIRED
 
 
+_OBJECT_ENTRY_TOOLS = frozenset(('tool.mesh_poly_build', 'tool.mesh_append',
+                                 'tool.mesh_loopcut', 'tool.mesh_offset_loop'))
+
+
 def resolve(context, command):
     command = _mode_command(context, command)
     if command in cad_catalog.REPLACEMENTS:
-        return NativeCall('axismeld.cad_replacement', tuple(sorted(MODES)), (('command', command),),
+        return NativeCall('curve.axismeld_cad_replacement', tuple(sorted(MODES)), (('command', command),),
                           invoke=True, undo=False)
     if command.removesuffix('.options') in _CAD_PREVIOUS:
         return None
     if context.mode == 'OBJECT' and command == 'mesh.cleanup_selection':
-        return NativeCall('axismeld.object_cleanup', ('OBJECT',), (('show_options', False),), invoke=True)
+        return NativeCall('object.axismeld_object_cleanup', ('OBJECT',), (('show_options', False),), invoke=True)
     if context.mode == 'OBJECT' and command in _OBJECT_CONVERSIONS:
-        return NativeCall('axismeld.object_modeling_action', ('OBJECT',),
+        return NativeCall('object.axismeld_object_modeling_action', ('OBJECT',),
                           (('command', _OBJECT_CONVERSIONS[command]), ('target_uid', '')),
-                          invoke=command.endswith('.options'))
+                          invoke=command.endswith('.options') or command == 'mesh.extrude_region')
     if command == 'transform.show_manipulator':
         from .default_manipulator import show_call
         return show_call(context, SPECS[command].calls)
@@ -65,22 +75,26 @@ def resolve(context, command):
     if command in POLYGON_COMMANDS:
         from . import polygon_display
         if polygon_display.applies(context, command) and polygon_display.in_maya(context):
-            return NativeCall('axismeld.polygon_guides', (context.mode,), (('command', command),), undo=False)
+            return NativeCall('view3d.axismeld_polygon_guides', (context.mode,), (('command', command),), undo=False)
     if context.mode == 'EDIT_MESH' and command == 'tool.mesh_append':
         from .modeling_tool_entries import append_tool
         return NativeCall('wm.tool_set_by_id', ('EDIT_MESH',), (('name', append_tool(context)),), undo=False)
     # Keep the declared shortcut scopes unchanged. Only adapt explicit dispatch.
-    if context.mode == 'OBJECT' and command in {'tool.mesh_poly_build', 'tool.mesh_append'}:
+    if context.mode == 'OBJECT' and command in shelf_mesh_entry.MENU_TOOLS:
+        key = shelf_mesh_entry.MENU_TOOLS[command]
+        return NativeCall('object.axismeld_object_modeling_tool', ('OBJECT',),
+                          (('command', 'shelf.mesh.' + key), ('target_uid', '')))
+    if context.mode == 'OBJECT' and command in _OBJECT_ENTRY_TOOLS:
         from .modeling_tool_entries import ENTRIES
-        return NativeCall('axismeld.object_modeling_tool', ('OBJECT',),
+        return NativeCall('object.axismeld_object_modeling_tool', ('OBJECT',),
                           (('command', ENTRIES[command].object_command), ('target_uid', '')))
     if command in {'tool.mesh_knife', 'tool.mesh_target_weld', 'tool.mesh_connect', 'tool.mesh_crease'}:
         if context.mode == 'OBJECT':
-            return NativeCall('axismeld.object_modeling_tool', ('OBJECT',),
+            return NativeCall('object.axismeld_object_modeling_tool', ('OBJECT',),
                               (('command', command), ('target_uid', '')))
         if (command == 'tool.mesh_target_weld' and context.mode == 'EDIT_MESH'
                 and tuple(context.tool_settings.mesh_select_mode) == (False, False, True)):
-            return NativeCall('axismeld.edit_target_weld', ('EDIT_MESH',))
+            return NativeCall('mesh.axismeld_edit_target_weld', ('EDIT_MESH',))
     spec = SPECS.get(command)
     return next((call for call in spec.calls if context.mode in call.modes), None) if spec else None
 
@@ -164,7 +178,26 @@ def _requirement(context, requirement, cache=None):
     raise ValueError('Unknown modeling requirement: ' + requirement)
 
 
+_MESH_REQUIREMENTS = {
+    'selection': 'Select editable mesh components',
+    'vertices': 'Select one or more visible vertices',
+    'edges': 'Select one or more visible edges',
+    'faces': 'Select one or more visible faces',
+    'two_vertices': 'Select at least two visible vertices on the same mesh',
+    'two_edges': 'Select at least two visible edges on the same mesh',
+    'two_faces': 'Select at least two visible faces on the same mesh',
+    'merge_history': 'Select at least two vertices in order, with one active vertex',
+    'two_mesh': 'Select at least two editable mesh objects and make one active',
+}
+
+
 _SELECTION_HINTS = {
+    'mesh.bridge': 'Select two disconnected edge loops on the same mesh',
+    'mesh.connect_path': 'Select nonadjacent vertices on a connected mesh or an ordered vertex path',
+    'mesh.connect_pairs': 'Select nonadjacent vertices on the same visible face',
+    'mesh.connect_components': 'Select opposite edges or adjacent faces in a visible quad strip',
+    'mesh.edge_rotate_cw': 'Select an interior edge shared by two visible faces',
+    'mesh.edge_rotate_ccw': 'Select an interior edge shared by two visible faces',
     'selection.loaded_brushes': 'Load at least one brush into the current file first',
     'display.viewport_plugin_shapes': 'Enable the VR Scene Inspection add-on to use VR guides',
     'display.viewport_plugins': 'Enable the VR Scene Inspection add-on to group guides with annotations',
@@ -390,7 +423,12 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         return False, 'Requires a supported modeling mode in a 3D View window'
     call = resolve(context, command)
     if call is None:
-        return False, _SELECTION_HINTS.get(command, 'Unavailable in the current object or component mode')
+        reason = 'Unavailable in the current object or component mode'
+        if context.mode == 'OBJECT' and command.startswith(('mesh.', 'normals.')):
+            spec = SPECS.get(command)
+            if spec and any('EDIT_MESH' in item.modes for item in spec.calls):
+                reason = 'Enter Mesh Edit Mode and select the required components'
+        return False, _SELECTION_HINTS.get(command, reason)
     if command not in WINDOW_UI_COMMANDS and (not context.scene or not context.scene.is_editable):
         return False, 'Requires an editable scene'
     if command.startswith('mesh.create_'):
@@ -414,29 +452,31 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         shape = nurbs_primitives.placement(context, command)
         if shape and not nurbs_primitives.can_place(context, shape):
             return False, 'Native primitive creation is unavailable in this context'
-    if call.operator in {'axismeld.polygon_guides', 'axismeld.polygon_display_preferences'}:
+    if call.operator in {'view3d.axismeld_polygon_guides', 'view3d.axismeld_polygon_display_preferences'}:
         from . import polygon_display, polygon_preferences
-        if call.operator == 'axismeld.polygon_guides':
+        if call.operator == 'view3d.axismeld_polygon_guides':
             ok = polygon_display.allowed(context, command)
         else:
             ok = polygon_preferences.available(context, command)
         if ok:
             return True, ''
         return False, polygon_display.unavailable_reason(context, command)
-    if call.operator == 'axismeld.curve_length_lock':
+    if call.operator == 'curve.axismeld_curve_length_lock':
         from . import curve_length_lock
         return _cached(cache, ('curve_length_lock', command),
                        lambda: curve_length_lock.available(context, dict(call.kwargs)['action']))
-    if call.operator == 'axismeld.object_cleanup':
+    if call.operator == 'object.axismeld_object_cleanup':
         from .object_cleanup import can_start
         if _cached(cache, ('predicate', can_start), lambda: can_start(context, cache=cache)):
             return True, ''
         return False, 'Use a single complete local mesh without hidden components'
-    if call.operator == 'axismeld.object_modeling_action' and command in _OBJECT_CONVERSIONS:
+    if call.operator == 'object.axismeld_object_modeling_action' and command in _OBJECT_CONVERSIONS:
         from .object_modeling_hotbox import snapshot_targets
         from .object_modeling_ops import surface_available
+        if command == 'mesh.extrude_region' and not invoke:
+            return False, 'Use the interactive Extrude dialog on one open mesh'
         return surface_available(context, _OBJECT_CONVERSIONS[command], snapshot_targets(context, cache))
-    if call.operator == 'axismeld.paint_color_attribute':
+    if call.operator == 'mesh.axismeld_paint_color_attribute':
         from . import context_paint
         ok, reason = _cached(cache, 'paint_color_attribute',
                              lambda: context_paint.available(context, cache=cache))
@@ -444,11 +484,11 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
             from . import property_navigation
             return property_navigation.menu_panel(context, 'TOOL', hotbox=True)
         return ok, reason
-    if call.operator == 'axismeld.paint_membership':
+    if call.operator == 'object.axismeld_paint_membership':
         from . import paint_membership
         return _cached(cache, ('paint_membership', command),
                        lambda: paint_membership.available(context, command.endswith('.options')))
-    if call.operator in {'axismeld.jiggle_cache', 'axismeld.jiggle_cache_range'}:
+    if call.operator in {'object.axismeld_jiggle_cache', 'object.axismeld_jiggle_cache_range'}:
         from . import jiggle_cache
         return _cached(cache, ('jiggle_cache', command), lambda: jiggle_cache.available(context, command))
     if command in muscle_entries.BACKENDS:
@@ -508,58 +548,58 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
                     'asset_nodes': asset_nodes, 'asset_templates': asset_templates}
         module = backends[asset_control_entries.BACKENDS[command]]
         return _cached(cache, ('asset_controls', command), lambda: module.available(context, command))
-    if call.operator == 'axismeld.wrinkle':
+    if call.operator == 'object.axismeld_wrinkle':
         from . import wrinkle
         return _cached(cache, ('wrinkle', command), lambda: wrinkle.available(context, command))
-    if call.operator == 'axismeld.simulation_view':
+    if call.operator == 'object.axismeld_simulation_view':
         from . import simulation_view
         return _cached(cache, ('simulation_view', command), lambda: simulation_view.available(context, command))
-    if call.operator == 'axismeld.expression_view':
+    if call.operator == 'anim.axismeld_expression_view':
         from . import expression_view
         return _cached(cache, ('expression_view', command), lambda: expression_view.available(context, command))
-    if call.operator == 'axismeld.stroke_path':
+    if call.operator == 'grease_pencil.axismeld_stroke_path':
         from . import stroke_path
         return _cached(cache, ('stroke_path', command), lambda: stroke_path.available(context, command))
-    if call.operator == 'axismeld.rigid_view':
+    if call.operator == 'object.axismeld_rigid_view':
         from . import rigid_view
         return _cached(cache, ('rigid_view', command), lambda: rigid_view.available(context, command))
-    if call.operator == 'axismeld.stroke_preview':
+    if call.operator == 'grease_pencil.axismeld_stroke_preview':
         from . import stroke_preview
         return _cached(cache, ('stroke_preview', command), lambda: stroke_preview.available(context, command))
-    if call.operator == 'axismeld.ink_tubes':
+    if call.operator == 'grease_pencil.axismeld_ink_tubes':
         from . import ink_tubes
         return _cached(cache, ('ink_tubes', command), lambda: ink_tubes.available(context, command))
-    if call.operator == 'axismeld.paint_spheres':
+    if call.operator == 'paint.axismeld_paint_spheres':
         from . import script_paint
         return _cached(cache, ('paint_spheres', command), lambda: script_paint.available(context, command))
-    if call.operator == 'axismeld.ml_deformer':
+    if call.operator == 'object.axismeld_ml_deformer':
         from . import ml_samples
         return _cached(cache, 'ml_deformer', lambda: ml_samples.available(context))
-    if call.operator == 'axismeld.animation_snapshots':
+    if call.operator == 'anim.axismeld_animation_snapshots':
         from . import animation_snapshots
         return _cached(cache, ('animation_snapshots', command), lambda: animation_snapshots.available(context, command))
-    if call.operator == 'axismeld.sculpt_cast':
+    if call.operator == 'object.axismeld_sculpt_cast':
         from . import sculpt_cast
         return _cached(cache, ('sculpt_cast', command), lambda: sculpt_cast.available(context, command))
-    if call.operator == 'axismeld.constraint_mute':
+    if call.operator == 'object.axismeld_constraint_mute':
         from . import constraint_mute
         return _cached(cache, ('constraint_mute', command), lambda: constraint_mute.available(context, command))
-    if call.operator == 'axismeld.prune_bound_weights':
+    if call.operator == 'object.axismeld_prune_bound_weights':
         from . import prune_groups
         return _cached(cache, ('prune_groups', command), lambda: prune_groups.available(context, command))
-    if call.operator == 'axismeld.hair_mesh':
+    if call.operator == 'object.axismeld_hair_mesh':
         from . import hair_mesh
         return _cached(cache, ('hair_mesh', command), lambda: hair_mesh.available(context, command))
-    if call.operator == 'axismeld.point_mesh':
+    if call.operator == 'object.axismeld_point_mesh':
         from . import point_mesh
         return _cached(cache, ('point_mesh', command), lambda: point_mesh.available(context, command))
-    if call.operator == 'axismeld.jiggle':
+    if call.operator == 'object.axismeld_jiggle':
         from . import jiggle
         return _cached(cache, ('jiggle', command), lambda: jiggle.available(context, command))
-    if call.operator == 'axismeld.deformer_paint':
+    if call.operator == 'object.axismeld_deformer_paint':
         from . import deformer_paint
         return _cached(cache, ('deformer_paint', command), lambda: deformer_paint.available(context, command))
-    if call.operator == 'axismeld.paint_transfer_attributes':
+    if call.operator == 'object.axismeld_paint_transfer_attributes':
         from . import transfer_weight_paint
         return transfer_weight_paint.available(context, options=command.endswith('.options'))
     if context.mode == 'EDIT_MESH' and command in {'tool.mesh_crease', 'tool.mesh_connect', 'tool.mesh_target_weld'}:
@@ -567,10 +607,12 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         if context.preferences.view.use_axismeld_blender_ui or (command == 'tool.mesh_crease' and
                                                                not maya_tools_visible(context)):
             return False, LAYOUT_HINT
-    if call.operator == 'axismeld.mesh_tool_settings':
+    if call.operator == 'mesh.axismeld_mesh_tool_settings':
         from . import modeling_tool_settings
         return modeling_tool_settings.available(context, command, cache=cache)
-    if command in {'tool.mesh_poly_build', 'tool.mesh_append'}:
+    if context.mode == 'OBJECT' and command in shelf_mesh_entry.MENU_TOOLS:
+        return shelf_mesh_entry.menu_available(context, command, cache)
+    if command in _OBJECT_ENTRY_TOOLS:
         if context.mode == 'OBJECT':
             from .object_modeling_hotbox import snapshot_targets, tool_available
             return tool_available(dict(call.kwargs)['command'], snapshot_targets(context, cache), context=context)
@@ -583,7 +625,7 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
             reason = quad_edit_reason(context, editing)
             if reason:
                 return False, reason
-    if call.operator in {'axismeld.object_modeling_tool', 'axismeld.edit_target_weld'}:
+    if call.operator in {'object.axismeld_object_modeling_tool', 'mesh.axismeld_edit_target_weld'}:
         from . import object_modeling_ops
         if (object_modeling_ops.entry_available(context, command, preview=panel_preview)
                 and operation(call).poll()):
@@ -597,7 +639,10 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
                                    for ob in context.objects_in_mode_unique_data
                                    if ob.type == 'MESH' and ob.is_editable and ob.data.is_editable]
     if not _requirement(context, spec.requires, cache):
-        return False, _SELECTION_HINTS.get(command, 'Select eligible editable targets or components for this operation')
+        reason = 'Select eligible editable targets or components for this operation'
+        if command.startswith(('mesh.', 'normals.')):
+            reason = _MESH_REQUIREMENTS.get(spec.requires, reason)
+        return False, _SELECTION_HINTS.get(command, reason)
     for module in _modules():
         if panel_preview and command in {'mesh.bridge', 'mesh.connect_path'}:
             break  # Count here. Check connectivity and hidden geometry when clicked.
@@ -642,7 +687,7 @@ def run(context, command, *, invoke=True):
     if command.removesuffix('.options') in _CAD_PREVIOUS:
         if not available(context, command, invoke=invoke)[0]:
             return {'CANCELLED'}
-        result = bpy.ops.axismeld.cad_replacement('INVOKE_REGION_WIN', command=command)
+        result = bpy.ops.curve.axismeld_cad_replacement('INVOKE_REGION_WIN', command=command)
         return {'FINISHED'} if 'INTERFACE' in result else result
     if not invoke and (command in VERTEX_BAKE or command in {
             'color.key_selected', 'modify.paint_color_attribute', 'modify.paint_color_attribute.options'}):

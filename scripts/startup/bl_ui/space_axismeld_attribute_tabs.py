@@ -67,7 +67,7 @@ def label_icon(context, page, modifiers=None):
 
 
 def _button(layout, page, token, current, revision, label='', icon='NONE', step=0, *, focused=True):
-    op = layout.operator('axismeld.attribute_tab', text=label, translate=False, icon=icon,
+    op = layout.operator('ui.axismeld_attribute_tab', text=label, translate=False, icon=icon,
                          depress=focused and not step and current == page)
     op.page, op.token, op.step, op.current, op.revision = page, token, step, current, revision
 
@@ -110,8 +110,8 @@ def reset():
     _searches.clear()
 
 
-class AXISMELD_OT_find_attribute_tab(bpy.types.Operator):
-    bl_idname = 'axismeld.find_attribute_tab'
+class UI_OT_axismeld_find_attribute_tab(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_find_attribute_tab'
     bl_label = 'Find Attribute Tab'
     bl_options = {'INTERNAL'}
     bl_property = 'choice'
@@ -165,7 +165,7 @@ class AXISMELD_OT_find_attribute_tab(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_find_attribute_tab,)
+classes = (UI_OT_axismeld_find_attribute_tab,)
 
 
 def draw_list(layout, context, pages, current, token):
@@ -177,7 +177,7 @@ def draw_list(layout, context, pages, current, token):
     if len(pages) > 12:
         row = layout.row()
         row.operator_context = 'INVOKE_DEFAULT'
-        op = row.operator('axismeld.find_attribute_tab', icon='VIEWZOOM', translate=False,
+        op = row.operator('ui.axismeld_find_attribute_tab', icon='VIEWZOOM', translate=False,
                           text=_t(context, 'Find All Tabs…', '搜索全部页签…'))
         op.token, op.current, op.revision = token, current, revision
         index = pages.index(current)

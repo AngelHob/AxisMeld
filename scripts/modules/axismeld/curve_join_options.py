@@ -194,7 +194,7 @@ def _generate(op, context):
         status = bpy.ops.curve.axismeld_fit_bspline('EXEC_DEFAULT', False, tolerance=op.tolerance)
         expected = 'NURBS'
     else:
-        status = bpy.ops.axismeld.curve_fillet_segments('EXEC_DEFAULT', False, radius=op.radius)
+        status = bpy.ops.curve.axismeld_curve_fillet_segments('EXEC_DEFAULT', False, radius=op.radius)
         expected = 'BEZIER'
     if 'FINISHED' not in status:
         return status
@@ -208,8 +208,8 @@ def _generate(op, context):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_curve_join_options(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_join_options'
+class CURVE_OT_axismeld_curve_join_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_join_options'
     bl_label = 'Curve Join and Output Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -274,4 +274,4 @@ def _allowed(action, context):
 
 
 COMMAND_POLLS = {action + '.options': partial(_allowed, action) for action in _TITLES}
-classes = (AXISMELD_OT_curve_join_options,)
+classes = (CURVE_OT_axismeld_curve_join_options,)

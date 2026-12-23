@@ -258,8 +258,8 @@ def _create(ctx, op, source, size):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_paint_spheres(bpy.types.Operator):
-    bl_idname = 'axismeld.paint_spheres'
+class PAINT_OT_axismeld_paint_spheres(bpy.types.Operator):
+    bl_idname = 'paint.axismeld_paint_spheres'
     bl_label = 'Sphere Paint Preset on a Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -328,8 +328,8 @@ class AXISMELD_OT_paint_spheres(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.paint_spheres('INVOKE_DEFAULT', True, show_options=command == OPTIONS)
+    return bpy.ops.paint.axismeld_paint_spheres('INVOKE_DEFAULT', True, show_options=command == OPTIONS)
 
 
 COMMAND_POLLS = {cmd: (lambda context, key=cmd: available(context, key)[0]) for cmd in COMMANDS}
-classes = (AXISMELD_OT_paint_spheres,)
+classes = (PAINT_OT_axismeld_paint_spheres,)

@@ -105,13 +105,13 @@ def snapshot():
 
 
 def operation(action, token='', expected='FINISHED'):
-    result = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action=action, token=token,
+    result = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action=action, token=token,
                                             name=LABEL, source=menubar_runtime.source_token(C))
     assert result == {expected}, (action, result)
 
 
 def panel(action, token=''):
-    assert bpy.ops.axismeld.set_editor('EXEC_DEFAULT', action=action, token=token,
+    assert bpy.ops.object.axismeld_set_editor('EXEC_DEFAULT', action=action, token=token,
                                        source=menubar_runtime.source_token(C)) == {'FINISHED'}
 
 

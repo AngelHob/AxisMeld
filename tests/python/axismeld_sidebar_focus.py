@@ -352,7 +352,7 @@ def rebound(w):
 
     def binding():
         km = configs.user.keymaps['Object Mode']
-        return next(i for i in km.keymap_items if i.idname == 'axismeld.command'
+        return next(i for i in km.keymap_items if i.idname == 'wm.axismeld_command'
                     and i.properties.command == 'transform.move')
 
     try:
@@ -395,7 +395,7 @@ def native_interface(w):
     yield from settle(12)
     prefs, area = next((win, a) for win in C.window_manager.windows for a in win.screen.areas if a.type == 'PREFERENCES')
     with C.temp_override(window=prefs, area=area):
-        assert bpy.ops.axismeld.interface_mode(native=True) == {'FINISHED'}
+        assert bpy.ops.wm.axismeld_interface_mode(native=True) == {'FINISHED'}
     yield from settle(12)
     with C.temp_override(window=prefs, area=area):
         assert bpy.ops.wm.window_close() == {'FINISHED'}

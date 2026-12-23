@@ -128,7 +128,7 @@ def sidebar(win, page):
 def panel(action, token='', *, source=None, expected='FINISHED'):
     source = menubar_runtime.source_token(C) if source is None else source
     args = {'token': token} if token else {}
-    result = bpy.ops.axismeld.set_editor('EXEC_DEFAULT', source=source, action=action, **args)
+    result = bpy.ops.object.axismeld_set_editor('EXEC_DEFAULT', source=source, action=action, **args)
     assert result == {expected}, (action, result)
 
 
@@ -148,14 +148,14 @@ def token_for(label):
 
 
 def edit(action, token='', name=''):
-    op = bpy.ops.axismeld.component_set if C.mode == 'EDIT_MESH' else bpy.ops.axismeld.quick_set
+    op = bpy.ops.mesh.axismeld_component_set if C.mode == 'EDIT_MESH' else bpy.ops.object.axismeld_quick_set
     result = op('EXEC_DEFAULT', True, source=menubar_runtime.source_token(C), action=action, token=token, name=name)
     assert result == {'FINISHED'}, (action, result)
 
 
 def single(token, obj, kind, *, expected='FINISHED'):
     previous = observation()
-    op = bpy.ops.axismeld.component_set if C.mode == 'EDIT_MESH' else bpy.ops.axismeld.quick_set
+    op = bpy.ops.mesh.axismeld_component_set if C.mode == 'EDIT_MESH' else bpy.ops.object.axismeld_quick_set
     key = f'{obj.session_uid}/{kind}'
     result = op('EXEC_DEFAULT', True, source=menubar_runtime.source_token(C), action='SELECT', token=token, member=key)
     assert result == {expected}, (kind, expected, result)

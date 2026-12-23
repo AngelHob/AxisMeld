@@ -299,7 +299,7 @@ def suite():
 
     def binding():
         km = wm.keyconfigs.user.keymaps['Object Mode']
-        items = [i for i in km.keymap_items if i.idname == 'axismeld.swap_attribute_channel']
+        items = [i for i in km.keymap_items if i.idname == 'ui.axismeld_swap_attribute_channel']
         assert len(items) == 1
         return items[0]
 

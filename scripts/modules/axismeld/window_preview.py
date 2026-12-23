@@ -68,7 +68,7 @@ def run(context, command):
         return {'CANCELLED'}
     import bpy
     if command in {PLAY, OPTIONS}:
-        return bpy.ops.axismeld.playblast('INVOKE_DEFAULT', False, show_options=command == OPTIONS)
+        return bpy.ops.screen.axismeld_playblast('INVOKE_DEFAULT', False, show_options=command == OPTIONS)
     op = bpy.ops.render.view_show if command == RENDER else bpy.ops.wm.console_toggle
     return op('INVOKE_DEFAULT', False)
 

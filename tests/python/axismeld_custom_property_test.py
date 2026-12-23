@@ -24,7 +24,7 @@ import axismeld
 axismeld.__path__.insert(0, str(ROOT / 'scripts/modules/axismeld'))
 sys.modules.pop('axismeld.modeling_common_ops', None)
 implementation = importlib.import_module('axismeld.modeling_common_ops')
-Op = implementation.AXISMELD_OT_m3_custom_property
+Op = implementation.OBJECT_OT_axismeld_m3_custom_property
 RUN = None
 ERROR = None
 
@@ -180,7 +180,7 @@ class CustomPropertyTests(unittest.TestCase):
             self.assertEqual(other['Count'], 99)
             # A fresh EXEC gets no stale callback draft even while this failed
             # operator remains alive. Native pointer reuse was observed in RED.
-            self.assertEqual(bpy.ops.axismeld.m3_custom_property('EXEC_DEFAULT', action='EDIT',
+            self.assertEqual(bpy.ops.object.axismeld_m3_custom_property('EXEC_DEFAULT', action='EDIT',
                 property='Count', name='Script', kind='STRING', value='009'), {'FINISHED'})
             self.assertEqual(other['Script'], '009')
         self.bridge(check, action='EDIT')
@@ -192,7 +192,7 @@ class CustomPropertyTests(unittest.TestCase):
         from axismeld import translations
         translations.register()
         bpy.context.preferences.view.language = 'zh_HANS'
-        context = bpy.ops.axismeld.m3_custom_property.get_rna_type().properties['property'].translation_context
+        context = bpy.ops.object.axismeld_m3_custom_property.get_rna_type().properties['property'].translation_context
         self.assertNotEqual(bpy.app.translations.pgettext('Name'), 'Name')
         self.assertEqual(bpy.app.translations.pgettext('Name', context), 'Name')
         for message in ('Custom property source context or object changed',
@@ -222,7 +222,7 @@ class CustomPropertyTests(unittest.TestCase):
 
     def test_explicit_exec_arguments_are_never_refreshed(self):
         self.obj['Original'] = 7
-        self.assertEqual(bpy.ops.axismeld.m3_custom_property('EXEC_DEFAULT', action='EDIT',
+        self.assertEqual(bpy.ops.object.axismeld_m3_custom_property('EXEC_DEFAULT', action='EDIT',
             property='Original', name='Script Name', kind='STRING', value='008'), {'FINISHED'})
         self.assertEqual(snapshot(self.obj), {'Script Name': ('str', '008')})
 

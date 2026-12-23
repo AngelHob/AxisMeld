@@ -85,9 +85,9 @@ def report(name):
 
 def check_retention(shelf, tab):
     """Use real operators with duplicate items and an independently edited config."""
-    edit = bpy.ops.axismeld.shelf_edit
-    drop = bpy.ops.axismeld.shelf_drop
-    page = bpy.ops.axismeld.shelf_tab
+    edit = bpy.ops.wm.axismeld_shelf_edit
+    drop = bpy.ops.wm.axismeld_shelf_drop
+    page = bpy.ops.wm.axismeld_shelf_tab
     ok, cancelled = {'FINISHED'}, {'CANCELLED'}
     file = shelf.path()
     backup = file.with_suffix('.json.bak')
@@ -190,8 +190,8 @@ def check_retention(shelf, tab):
 
 def check_editor(shelf, click, ev):
     """Open the actual shelf editor with tabs hidden. Exercise its last row and page controls."""
-    edit = bpy.ops.axismeld.shelf_edit
-    page = bpy.ops.axismeld.shelf_tab
+    edit = bpy.ops.wm.axismeld_shelf_edit
+    page = bpy.ops.wm.axismeld_shelf_tab
     ok, cancelled = {'FINISHED'}, {'CANCELLED'}
     file = shelf.path()
     backup = file.with_suffix('.json.bak')
@@ -280,7 +280,7 @@ def check_editor(shelf, click, ev):
     assert edit(action='new_after', tab=tab, index=index, name=temp) == ok
     assert shelf.active(C) == temp and list(shelf.pages()).index(temp) == index + 1
     for key in ('move', '|', 'move'):
-        assert bpy.ops.axismeld.shelf_drop(key=key) == ok
+        assert bpy.ops.wm.axismeld_shelf_drop(key=key) == ok
     assert edit(action='page_left', tab=temp, index=index + 1) == ok
     assert shelf.active(C) == temp and list(shelf.pages()).index(temp) == index
     before = file.read_bytes(), backup.read_bytes()
@@ -321,7 +321,7 @@ def check_editor(shelf, click, ev):
 def check_exchange(shelf, win):
     """Use the actual file browser and name dialog, without loading another user profile."""
     from axismeld import shelf_config
-    edit, file_op = bpy.ops.axismeld.shelf_edit, bpy.ops.axismeld.shelf_file
+    edit, file_op = bpy.ops.wm.axismeld_shelf_edit, bpy.ops.wm.axismeld_shelf_file
     page = root / '工具架.axmshelf'
     tab = '本地按钮'
     ok = {'FINISHED'}
@@ -331,7 +331,7 @@ def check_exchange(shelf, win):
         if key == '|':
             assert edit(action='separator') == ok
         else:
-            assert bpy.ops.axismeld.shelf_drop(key=key) == ok
+            assert bpy.ops.wm.axismeld_shelf_drop(key=key) == ok
     before = shelf.path().read_bytes()
     original = {k: v.copy() for k, v in shelf.pages().items()}
     assert original[tab] == entries
@@ -344,7 +344,7 @@ def check_exchange(shelf, win):
         yield from wait(24)
         other, area = next((w, a) for w in C.window_manager.windows
                            for a in w.screen.areas if a.type == 'FILE_BROWSER')
-        assert area.spaces.active.active_operator.bl_idname == 'AXISMELD_OT_shelf_file'
+        assert area.spaces.active.active_operator.bl_idname == 'WM_OT_axismeld_shelf_file'
         params = area.spaces.active.params
         params.directory = os.fsencode(str(root) + os.sep)
         params.filename = page.name
@@ -388,7 +388,7 @@ def run():
     assert bpy.utils.keyconfig_set(str(cfg))
     yield from wait()
     old=win.workspace
-    print('NEW',bpy.ops.axismeld.maya_layout(),flush=True)
+    print('NEW',bpy.ops.workspace.axismeld_maya_layout(),flush=True)
     yield from wait(22)
     from bl_ui import space_axismeld_shelf as shelf
     left = next(a for a in win.screen.areas if a.type == 'OUTLINER')
@@ -420,9 +420,9 @@ def run():
     step = os.environ['SHELF_TEST_STEP']
     file = shelf.path()
     assert file.is_relative_to(root)
-    edit = bpy.ops.axismeld.shelf_edit
-    drop = bpy.ops.axismeld.shelf_drop
-    page = bpy.ops.axismeld.shelf_tab
+    edit = bpy.ops.wm.axismeld_shelf_edit
+    drop = bpy.ops.wm.axismeld_shelf_drop
+    page = bpy.ops.wm.axismeld_shelf_tab
     ok = {'FINISHED'}
     tab = '我的建模'
     if step == 'history':

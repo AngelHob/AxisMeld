@@ -29,7 +29,7 @@ def _row(command, enabled):
 def _switch(win, area, target):
     with bpy.context.temp_override(window=win, area=area):
         token = dock._panel_token(bpy.context, area)
-        assert bpy.ops.axismeld.change_panel(editor=target, token=token) == {'FINISHED'}, target
+        assert bpy.ops.screen.axismeld_change_panel(editor=target, token=token) == {'FINISHED'}, target
 
 
 def _panel(api, command, target):

@@ -117,7 +117,7 @@ def setup():
     elif CASE == 'override':
         km = C.window_manager.keyconfigs.user.keymaps['Mesh']
         old, = binding()
-        assert old.idname == 'axismeld.command' and old.properties.command == 'edit.duplicate'
+        assert old.idname == 'wm.axismeld_command' and old.properties.command == 'edit.duplicate'
         old.active = False
         item = km.keymap_items.new('mesh.select_all', 'D', 'PRESS', ctrl=True)
         item.properties.action = 'SELECT'
@@ -138,7 +138,7 @@ def eligibility():
     if CASE == 'override':
         assert keys[0][0] == 'mesh.select_all' and items[0].properties.action == 'SELECT'
     else:
-        assert keys[0][:2] == ('axismeld.command', 'edit.duplicate')
+        assert keys[0][:2] == ('wm.axismeld_command', 'edit.duplicate')
     token = menu.source_token(C)
     assert token and menu.shortcut_source(C, 'command', 'edit.duplicate', token)
     for kind, value in [('live', token), ('bad', '[]')]:

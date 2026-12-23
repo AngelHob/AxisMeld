@@ -76,8 +76,8 @@ def _write(data, values, surface):
         setattr(data, key, value)
 
 
-class AXISMELD_OT_nurbs_display_options(bpy.types.Operator):
-    bl_idname = 'axismeld.nurbs_display_options'
+class CURVE_OT_axismeld_nurbs_display_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_nurbs_display_options'
     bl_label = 'NURBS Sampling Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -182,4 +182,4 @@ COMMAND_POLLS = {
     'display.nurbs_custom_smoothness': allowed,
     'display.nurbs_custom_smoothness.options': allowed,
 }
-classes = (AXISMELD_OT_nurbs_display_options,)
+classes = (CURVE_OT_axismeld_nurbs_display_options,)

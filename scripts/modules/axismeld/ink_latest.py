@@ -91,8 +91,8 @@ def target(context, suffix, *, cache=None):
         return None
 
 
-class AXISMELD_OT_ink_latest(bpy.types.Operator):
-    bl_idname = 'axismeld.ink_latest'
+class GREASE_PENCIL_OT_axismeld_ink_latest(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_ink_latest'
     bl_label = 'Assign Material to Latest Timed Stroke'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -172,9 +172,9 @@ def run(context, suffix, *, cache=None):
         except _ERRORS:
             return {'CANCELLED'}
         # Invoke explains ambiguous or missing timestamps after the hotbox closes.
-        return bpy.ops.axismeld.ink_latest('INVOKE_DEFAULT', True)
+        return bpy.ops.grease_pencil.axismeld_ink_latest('INVOKE_DEFAULT', True)
 
     return _after_hotbox_release(context, open_panel, defer=True)
 
 
-classes = (AXISMELD_OT_ink_latest,)
+classes = (GREASE_PENCIL_OT_axismeld_ink_latest,)

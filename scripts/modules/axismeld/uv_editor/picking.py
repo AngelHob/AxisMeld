@@ -101,8 +101,8 @@ def clear(*_):
         bpy.app.handlers.load_pre.remove(clear)
 
 
-class AXISMELD_OT_uv_pick(Operator):
-    bl_idname = 'axismeld.uv_pick'
+class UV_OT_axismeld_uv_pick(Operator):
+    bl_idname = 'uv.axismeld_uv_pick'
     bl_label = 'Constrained UV Selection'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL', 'UNDO'}

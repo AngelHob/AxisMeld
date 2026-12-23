@@ -67,8 +67,8 @@ def discover(root):
                                              'services_and_support.autodesk_account')}
     replacements = {**work, recent: 'AXISMELD_MT_recent_commands', quick: 'sets.quick_select',
                     rendering.ENGINE_SELECTOR: 'engine_selector',
-                    help_root + 'search': 'wm.search_operator', help_root + 'feedback': 'axismeld.feedback'}
-    replacements.update({rid: 'axismeld.local_tutorial.' + topic for rid, topic in tutorial_rows.ROWS.items()})
+                    help_root + 'search': 'wm.search_operator', help_root + 'feedback': 'wm.axismeld_feedback'}
+    replacements.update({rid: 'wm.axismeld_local_tutorial.' + topic for rid, topic in tutorial_rows.ROWS.items()})
     replacements.update({help_root + leaf: 'wm.url_open' for leaf in (
         'scripting_reference.mel_command_reference',
         'scripting_reference.python_command_reference', 'scripting_reference.node_and_attribute_reference',
@@ -127,7 +127,7 @@ def discover(root):
             key = replacements[rid]
         if surface == 'top' and option and rid in workspace_options:
             evidence = 'bl_ui/space_axismeld_workspaces.py:draw_window_item -> menu_options.draw_option'
-            key = 'axismeld.workspace_menu_link'
+            key = 'workspace.axismeld_workspace_menu_link'
         if surface == 'top' and (rid == 'maya.common.display.polygons.texture_border_edges' or
                 rid in {'maya.common.select.convert_selection.' + suffix for suffix in
                         ('to_uv_shell', 'to_uv_shell_border', 'to_uv_perimeter')}):

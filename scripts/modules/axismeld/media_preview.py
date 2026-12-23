@@ -56,8 +56,8 @@ def _origin(context, sequence):
     return (context.window.as_pointer(), context.scene.session_uid, bpy.data.filepath, sequence)
 
 
-class AXISMELD_OT_view_media(Operator):
-    bl_idname = 'axismeld.view_media'
+class VIEW3D_OT_axismeld_view_media(Operator):
+    bl_idname = 'view3d.axismeld_view_media'
     bl_label = 'View Image or Sequence'
     bl_options = {'INTERNAL'}
 

@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Bounded Skin cleanup on native deform data, without mode/selection mutation."""
 import bpy
-import bmesh
 from bpy.types import Operator
 from bpy.props import BoolProperty, FloatProperty
 
-from .skin_weight_plan import plan_weights
 
 
 def context_error(context):
@@ -48,52 +46,6 @@ def scope_label(context):
         if mesh.use_paint_mask:
             return 'Face mask: visible vertices of selected visible faces'
     return 'All visible vertices of the active mesh'
-
-
-def _snapshot(context):
-    obj = context.active_object
-    if context.mode == 'EDIT_MESH':
-        bm = bmesh.from_edit_mesh(obj.data)
-        bm.verts.ensure_lookup_table()
-        bm.verts.index_update()
-        layer = bm.verts.layers.deform.active
-        vertices = {v.index: dict(v[layer]) if layer else {}
-                    for v in bm.verts if v.select and not v.hide}
-        return vertices, (bm, layer)
-    mesh = obj.data
-    selected = None
-    if context.mode == 'PAINT_WEIGHT':
-        if mesh.use_paint_mask_vertex:
-            selected = {v.index for v in mesh.vertices if v.select}
-        elif mesh.use_paint_mask:
-            selected = {i for face in mesh.polygons if face.select and not face.hide for i in face.vertices}
-    vertices = {v.index: {g.group: g.weight for g in v.groups} for v in mesh.vertices
-                if not v.hide and (selected is None or v.index in selected)}
-    return vertices, None
-
-
-def _write(obj, edit_data, changes):
-    if edit_data:
-        bm, layer = edit_data
-        # A nonempty plan requires existing memberships; never manufacture a layer.
-        for vertex, groups in changes.items():
-            weights = bm.verts[vertex][layer]
-            for group, value in groups.items():
-                if value is None:
-                    if group in weights: del weights[group]
-                else:
-                    weights[group] = value
-        bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
-    else:
-        for vertex, groups in changes.items():
-            for group, value in groups.items():
-                target = obj.vertex_groups[group]
-                if value is None:
-                    target.remove([vertex])
-                else:
-                    target.add([vertex], value, 'REPLACE')
-        obj.data.update()
-    obj.update_tag(refresh={'DATA'})
 
 
 class _SkinWeightOperation:
@@ -144,46 +96,31 @@ class _SkinWeightOperation:
         # only for the interval between opening Options and its first confirm.
         if hasattr(self, '_dialog_target'):
             del self._dialog_target
-        obj = context.active_object
-        mod = next(m for m in obj.modifiers if m.type == 'ARMATURE')
-        names = {b.name for b in mod.object.data.bones if b.use_deform}
-        groups = {g.index for g in obj.vertex_groups if g.name in names}
-        locked = {g.index for g in obj.vertex_groups if g.lock_weight}
-        if self.operation == 'NORMALIZE' and self.lock_active:
-            locked.add(obj.vertex_groups.active_index)
-        before, edit_data = _snapshot(context)
-        if not before:
-            self.report({'WARNING'}, 'No visible vertices in the current selection scope')
-            return {'CANCELLED'}
+        prune = self.operation == 'PRUNE'
         try:
-            plan = plan_weights(before, groups, locked, operation=self.operation,
-                **(dict(threshold=self.threshold, keep_strongest=self.keep_strongest,
-                        normalize_after=self.normalize_after) if self.operation == 'PRUNE' else {}))
-        except ValueError as error:
+            visited, changed, zero = context.active_object.axismeld_skin_weights(
+                prune=prune, lock_active=not prune and self.lock_active,
+                keep_strongest=not prune or self.keep_strongest,
+                normalize_after=not prune or self.normalize_after,
+                threshold=self.threshold if prune else 0.0)
+        except (RuntimeError, ValueError) as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
-        if not plan['changes']:
-            self.report({'INFO'}, 'No weights changed; zero-total vertices: ' + str(plan['zero_vertices']))
-            # Adjust Last Operation has already restored the pre-operation
-            # state. CANCELLED would make Blender replay the old changed state.
+        if not visited:
+            self.report({'WARNING'}, 'No visible vertices in the current selection scope')
+            return {'CANCELLED'}
+        if not changed:
+            self.report({'INFO'}, 'No weights changed; zero-total vertices: ' + str(zero))
+            # Adjust Last Operation already restored the pre-operation state.
             if self.options.is_repeat and not self.options.is_repeat_last:
                 return {'FINISHED'}
             return {'CANCELLED'}
-        try:
-            _write(obj, edit_data, plan['changes'])
-        except (RuntimeError, ValueError) as error:
-            rollback = {v: {g: before[v].get(g) for g in changed}
-                        for v, changed in plan['changes'].items()}
-            _write(obj, edit_data, rollback)
-            self.report({'ERROR'}, 'Weight update rolled back: ' + str(error))
-            return {'CANCELLED'}
-        self.report({'INFO'}, 'Changed vertices: %d; zero-total vertices: %d' %
-                    (plan['changed_vertices'], plan['zero_vertices']))
+        self.report({'INFO'}, 'Changed vertices: %d; zero-total vertices: %d' % (changed, zero))
         return {'FINISHED'}
 
 
-class AXISMELD_OT_skin_normalize_weights(_SkinWeightOperation, Operator):
-    bl_idname = 'axismeld.skin_normalize_weights'
+class OBJECT_OT_axismeld_skin_normalize_weights(_SkinWeightOperation, Operator):
+    bl_idname = 'object.axismeld_skin_normalize_weights'
     bl_label = 'Normalize Weights'
     bl_description = ('Normalize active mesh deform weights once, preserving locked and non-bone groups; '
                       'does not enable a persistent Maya normalization mode')
@@ -192,8 +129,8 @@ class AXISMELD_OT_skin_normalize_weights(_SkinWeightOperation, Operator):
         description='Additionally preserve the active group for this operation only')
 
 
-class AXISMELD_OT_skin_prune_weights(_SkinWeightOperation, Operator):
-    bl_idname = 'axismeld.skin_prune_weights'
+class OBJECT_OT_axismeld_skin_prune_weights(_SkinWeightOperation, Operator):
+    bl_idname = 'object.axismeld_skin_prune_weights'
     bl_label = 'Prune Small Weights'
     bl_description = ('Remove active mesh unlocked deform weights strictly below the threshold; '
                       'preserve non-bone groups and the current vertex selection scope')
@@ -206,4 +143,4 @@ class AXISMELD_OT_skin_prune_weights(_SkinWeightOperation, Operator):
         description='Normalize remaining weights once, preserving locked weights; zero totals stay zero')
 
 
-classes = (AXISMELD_OT_skin_normalize_weights, AXISMELD_OT_skin_prune_weights)
+classes = (OBJECT_OT_axismeld_skin_normalize_weights, OBJECT_OT_axismeld_skin_prune_weights)

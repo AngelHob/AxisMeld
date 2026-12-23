@@ -10,8 +10,8 @@ from . import in_editor, translate as t
 FIELDS = {'move_step', 'angle', 'scale', 'density'}
 
 
-class AXISMELD_OT_uv_preset(bpy.types.Operator):
-    bl_idname = 'axismeld.uv_preset'
+class UV_OT_axismeld_uv_preset(bpy.types.Operator):
+    bl_idname = 'uv.axismeld_uv_preset'
     bl_label = 'UV Value Preset'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -56,7 +56,7 @@ def menu(layout, context):
     current = getattr(fields, key)
 
     def entry(op, number, text, icon):
-        button = layout.operator(AXISMELD_OT_uv_preset.bl_idname, text=text, translate=False, icon=icon)
+        button = layout.operator(UV_OT_axismeld_uv_preset.bl_idname, text=text, translate=False, icon=icon)
         button.field, button.operation, button.number = key, op, number
 
     layout.separator()

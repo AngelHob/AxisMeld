@@ -104,9 +104,9 @@ def suite():
                 if (Path(d) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(path))
     yield from settle()
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(12)
-    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     assert win.workspace.get('axismeld_layout_locked') == 1
     scene = ctx.scene
     scene.frame_start, scene.frame_end = 10, 250
@@ -141,13 +141,13 @@ def suite():
     yield from settle()
     left, middle, right = grips('subframe')
     # Unlocked headers can tear off. Slider grips and the center must still own the drag.
-    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     assert not win.workspace.get('axismeld_layout_locked')
     yield from settle()
     for x, delta in ((left, step), (middle, step), (right, -step)):
         yield from drag(x, delta, cancel='ESC')
     assert len(ctx.window_manager.windows) == 1
-    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     assert win.workspace.get('axismeld_layout_locked') == 1
     print('PASS timeline range grips with unlocked editor docking', flush=True)
     yield from drag(middle, step, cancel='RIGHTMOUSE')

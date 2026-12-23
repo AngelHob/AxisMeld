@@ -62,8 +62,8 @@ def resolve(key, record):
     return next((group for group in _groups(key) if _identity(group) == record), None)
 
 
-class AXISMELD_OT_browse_node_group(bpy.types.Operator):
-    bl_idname = 'axismeld.browse_node_group'
+class NODE_OT_axismeld_browse_node_group(bpy.types.Operator):
+    bl_idname = 'node.axismeld_browse_node_group'
     bl_label = 'Open Node Group in New Window'
     bl_options = {'INTERNAL'}
     bl_property = 'group'
@@ -117,7 +117,7 @@ def run(context, key):
         return {'CANCELLED'}
     if key == CREATE:
         return bpy.ops.node.new_geometry_nodes_modifier('EXEC_DEFAULT', True)
-    return bpy.ops.axismeld.browse_node_group('INVOKE_DEFAULT', False, kind=key)
+    return bpy.ops.node.axismeld_browse_node_group('INVOKE_DEFAULT', False, kind=key)
 
 
-classes = (AXISMELD_OT_browse_node_group,)
+classes = (NODE_OT_axismeld_browse_node_group,)

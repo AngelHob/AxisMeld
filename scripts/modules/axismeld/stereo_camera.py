@@ -36,7 +36,7 @@ def available(context, key=KEY):
 def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.stereo_camera('INVOKE_DEFAULT', True, group=key == GROUP)
+    return bpy.ops.object.axismeld_stereo_camera('INVOKE_DEFAULT', True, group=key == GROUP)
 
 
 def snapshot(context, key=KEY):
@@ -142,8 +142,8 @@ def _create(context, op):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_stereo_camera(bpy.types.Operator):
-    bl_idname = 'axismeld.stereo_camera'
+class OBJECT_OT_axismeld_stereo_camera(bpy.types.Operator):
+    bl_idname = 'object.axismeld_stereo_camera'
     bl_label = "Create Stereo Camera"
     bl_options = {'UNDO'}
 
@@ -219,4 +219,4 @@ class AXISMELD_OT_stereo_camera(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_stereo_camera,)
+classes = (OBJECT_OT_axismeld_stereo_camera,)

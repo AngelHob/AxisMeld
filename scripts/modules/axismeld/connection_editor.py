@@ -63,7 +63,7 @@ def run(context, key=KEY, *, target_axis=None):
     axis = next((code for code, pair in _AXES.items() if pair == target_axis), None)
     if target_axis is not None and not axis:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.connection_editor('INVOKE_REGION_WIN', True, target_axis=axis or 'location:0')
+    return bpy.ops.node.axismeld_connection_editor('INVOKE_REGION_WIN', True, target_axis=axis or 'location:0')
 
 
 class _Object(NamedTuple):
@@ -183,8 +183,8 @@ def _connect(source, dest, left, right):
         return False
 
 
-class AXISMELD_OT_connection_editor(bpy.types.Operator):
-    bl_idname = 'axismeld.connection_editor'
+class NODE_OT_axismeld_connection_editor(bpy.types.Operator):
+    bl_idname = 'node.axismeld_connection_editor'
     bl_label = 'Connection Editor (Transform Drivers)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -295,7 +295,7 @@ def draw_break(layout, context, token, view, mask):
     row = layout.row()
     row.enabled = bool(obj and mask and next(_matching(obj, mask), None))
     row.operator_context = 'INVOKE_REGION_WIN'
-    op = row.operator('axismeld.break_transform_links', icon='UNLINKED', translate=False,
+    op = row.operator('transform.axismeld_break_transform_links', icon='UNLINKED', translate=False,
                       text=text(context, 'Break Direct Links (Active)...', '断开变换直连（活动物体）…'))
     op.token, op.display, op.mask = token, repr(view), mask
 
@@ -336,8 +336,8 @@ def _break_snapshot(ctx, op):
     return None
 
 
-class AXISMELD_OT_break_transform_links(bpy.types.Operator):
-    bl_idname = 'axismeld.break_transform_links'
+class TRANSFORM_OT_axismeld_break_transform_links(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_break_transform_links'
     bl_label = 'Break Direct Links (Active)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -403,4 +403,4 @@ class AXISMELD_OT_break_transform_links(bpy.types.Operator):
                 return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_connection_editor, AXISMELD_OT_break_transform_links)
+classes = (NODE_OT_axismeld_connection_editor, TRANSFORM_OT_axismeld_break_transform_links)

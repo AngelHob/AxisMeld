@@ -35,7 +35,7 @@ def available(context):
 def run(context):
     if not available(context)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.file_path_editor('INVOKE_DEFAULT', False)
+    return bpy.ops.wm.axismeld_file_path_editor('INVOKE_DEFAULT', False)
 
 
 def _display(text):
@@ -108,8 +108,8 @@ def _brief(value, length):
     return text if len(text) <= length else text[:length // 3] + '…' + text[-(2 * length // 3):]
 
 
-class AXISMELD_OT_file_path_editor(bpy.types.Operator):
-    bl_idname = 'axismeld.file_path_editor'
+class WM_OT_axismeld_file_path_editor(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_file_path_editor'
     bl_label = 'File Paths (Read Only)'
     bl_options = {'INTERNAL'}
 
@@ -228,4 +228,4 @@ class AXISMELD_OT_file_path_editor(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_file_path_editor,)
+classes = (WM_OT_axismeld_file_path_editor,)

@@ -47,14 +47,14 @@ class _RenderSlot:
         return {'FINISHED'} if image.render_slots.active_index != previous else {'CANCELLED'}
 
 
-class AXISMELD_OT_previous_render_slot(_RenderSlot, bpy.types.Operator):
+class RENDER_OT_axismeld_previous_render_slot(_RenderSlot, bpy.types.Operator):
     bl_idname = binding = PREVIOUS
     bl_label = 'Render Slot Cycle Previous'
     bl_description = 'Cycle through all non-void render slots'
     bl_options = {'INTERNAL'}
 
 
-class AXISMELD_OT_next_render_slot(_RenderSlot, bpy.types.Operator):
+class RENDER_OT_axismeld_next_render_slot(_RenderSlot, bpy.types.Operator):
     bl_idname = binding = NEXT
     bl_label = 'Render Slot Cycle Next'
     bl_description = 'Cycle through all non-void render slots'
@@ -75,4 +75,4 @@ def draw(layout, context):
     return True
 
 
-classes = (AXISMELD_OT_previous_render_slot, AXISMELD_OT_next_render_slot)
+classes = (RENDER_OT_axismeld_previous_render_slot, RENDER_OT_axismeld_next_render_slot)

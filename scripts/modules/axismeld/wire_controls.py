@@ -159,8 +159,8 @@ def _assign(context, rest, bins, *, name='Wire Axial Falloff'):
     return group.name
 
 
-class AXISMELD_OT_wire_controls(bpy.types.Operator):
-    bl_idname = 'axismeld.wire_controls'
+class OBJECT_OT_axismeld_wire_controls(bpy.types.Operator):
+    bl_idname = 'object.axismeld_wire_controls'
     bl_label = 'Curve Deform Controls'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -234,4 +234,4 @@ COMMAND_POLLS = {
     'deform.wire_falloff': lambda context: _can(context, 'MASK'),
     'deform.wire_falloff.options': lambda context: _can(context, 'MASK'),
 }
-classes = (AXISMELD_OT_wire_controls,)
+classes = (OBJECT_OT_axismeld_wire_controls,)

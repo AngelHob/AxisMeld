@@ -244,7 +244,7 @@ def editors(area, obj, mat):
     with source(peer):
         wrong = dock._choice_origin(C)
     with source(area):
-        assert bpy.ops.axismeld.change_panel(editor='TEXT_EDITOR', choice_origin=wrong,
+        assert bpy.ops.screen.axismeld_change_panel(editor='TEXT_EDITOR', choice_origin=wrong,
                                              token=dock._panel_token(C, area)) == {'CANCELLED'}
     for target, key, kind, choice in (
             (area, 'panel.hypershade', 'ShaderNodeTree', False),
@@ -254,7 +254,7 @@ def editors(area, obj, mat):
         if choice:
             with source(target):
                 assert viewport_actions.available(C, key)[0]
-                assert bpy.ops.axismeld.change_panel(editor=kind, choice_origin=dock._choice_origin(C),
+                assert bpy.ops.screen.axismeld_change_panel(editor=kind, choice_origin=dock._choice_origin(C),
                                                      token=dock._panel_token(C, target)) == {'FINISHED'}
             yield from wait()
         else:
@@ -267,7 +267,7 @@ def editors(area, obj, mat):
             assert target.ui_type == kind, (kind, target.ui_type)
         stage('edit-' + kind, page=target.as_pointer(), data=data())
         with C.temp_override(window=win, area=target):
-            assert bpy.ops.axismeld.change_panel(editor='VIEW_3D', token=dock._panel_token(C, target)) == {'FINISHED'}
+            assert bpy.ops.screen.axismeld_change_panel(editor='VIEW_3D', token=dock._panel_token(C, target)) == {'FINISHED'}
         yield from wait()
         assert [pose(a) for a in (area, peer)] == views and data() == initial
     with source(peer):

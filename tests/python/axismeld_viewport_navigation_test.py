@@ -19,7 +19,7 @@ def _map(name, space='EMPTY', *items):
 
 def _bound(items):
     return {dict(props['properties'])['command']: event for op, event, props in items
-            if op in {'axismeld.command', 'axismeld.bone_command'}}
+            if op in {'wm.axismeld_command', 'pose.axismeld_bone_command'}}
 
 
 def _flatten(rows):
@@ -59,7 +59,7 @@ class NavigationTest(unittest.TestCase):
             for d in ('left', 'right', 'up', 'down'):
                 self.assertEqual('selection.walk_' + d in commands, name == 'Object Mode')
                 self.assertEqual('transform.pixel_' + d in commands, name in {'Object Mode', 'Mesh'})
-        self.assertEqual({e['type'] for op, e, _ in actual['Mesh'] if op == 'axismeld.pick_walk_loop'},
+        self.assertEqual({e['type'] for op, e, _ in actual['Mesh'] if op == 'mesh.axismeld_pick_walk_loop'},
                          {'LEFT_ARROW', 'RIGHT_ARROW'})
 
     def test_custom_keys_release_defaults_and_do_not_claim_other_modes(self):

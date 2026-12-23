@@ -145,7 +145,7 @@ class VIEW3D_PT_axismeld_pose_correction(bpy.types.Panel):
         row = layout.row()
         row.operator_context = 'EXEC_REGION_WIN'
         row.enabled = menubar_runtime.available(context, 'action', 'editor.shape', token)[0]
-        op = row.operator('axismeld.menubar_execute', text=iface('Shape Key Editor (New Window)'),
+        op = row.operator('wm.axismeld_menubar_execute', text=iface('Shape Key Editor (New Window)'),
                           icon='SHAPEKEY_DATA', translate=False)
         op.kind, op.key, op.token = 'action', 'editor.shape', token
 

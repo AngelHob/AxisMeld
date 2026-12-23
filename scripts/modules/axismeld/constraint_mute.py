@@ -243,8 +243,8 @@ def _page_one(self, context):
     self.page = 1
 
 
-class AXISMELD_OT_constraint_mute(bpy.types.Operator):
-    bl_idname = 'axismeld.constraint_mute'
+class OBJECT_OT_axismeld_constraint_mute(bpy.types.Operator):
+    bl_idname = 'object.axismeld_constraint_mute'
     bl_label = 'Selected Constraint Evaluation'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -337,4 +337,4 @@ class AXISMELD_OT_constraint_mute(bpy.types.Operator):
 
 
 COMMAND_POLLS = {command: (lambda context, key=command: available(context, key)[0]) for command in COMMANDS}
-classes = (AXISMELD_OT_constraint_mute,)
+classes = (OBJECT_OT_axismeld_constraint_mute,)

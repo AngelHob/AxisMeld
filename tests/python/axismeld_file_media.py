@@ -211,7 +211,7 @@ def picker(key, path=None, expect=False):
     before = state()
     start, check = len(REQUESTS), len(CHECKS)
     op_id = {'open': 'WM_OT_open_mainfile', 'save_as': 'WM_OT_save_as_mainfile'}.get(
-        key, 'AXISMELD_OT_view_media')
+        key, 'VIEW3D_OT_axismeld_view_media')
     sequence = key == 'view_sequence'
     result = dispatch(key)
     assert 'RUNNING_MODAL' in result, (key, result)
@@ -220,10 +220,10 @@ def picker(key, path=None, expect=False):
                            if a.type == 'FILE_BROWSER' and a.spaces.active.active_operator]
     op = target.spaces.active.active_operator
     assert op.bl_idname == op_id, (key, op.bl_idname)
-    if op_id == 'AXISMELD_OT_view_media':
+    if op_id == 'VIEW3D_OT_axismeld_view_media':
         assert op.properties.sequence == sequence
     if path:
-        assert op_id == 'AXISMELD_OT_view_media' and path.parent == ROOT and path.is_file()
+        assert op_id == 'VIEW3D_OT_axismeld_view_media' and path.parent == ROOT and path.is_file()
         params = target.spaces.active.params
         params.directory = os.fsencode(str(ROOT) + os.sep)
         params.filename = path.name
@@ -308,7 +308,7 @@ def suite():
         if 'reject' in CASES_TO_RUN:
             old = len(CHECKS), len(REQUESTS)
             with scope(win, area):
-                assert bpy.ops.axismeld.view_media('EXEC_DEFAULT', filepath=str(files[2])) == {'CANCELLED'}
+                assert bpy.ops.view3d.axismeld_view_media('EXEC_DEFAULT', filepath=str(files[2])) == {'CANCELLED'}
             assert (len(CHECKS), len(REQUESTS)) == old
             yield from picker('view_sequence', files[3])
             yield from picker('view_image', bad)

@@ -3172,7 +3172,7 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
     wmKeyMapItem *item = wm_tool_binding(C, event);
     /* Leave Y-axis constraints and other modal options intact. A recent tool
      * or a per-object manipulator can claim the key only outside these bindings. */
-    if (mapped && item && item->ptr && STREQ(item->idname, "AXISMELD_OT_command") &&
+    if (mapped && item && item->ptr && STREQ(item->idname, "WM_OT_axismeld_command") &&
         ELEM(RNA_string_get(item->ptr, "command"), "tool.recent", "transform.show_manipulator"))
     {
       return Action::Keep;
@@ -3678,11 +3678,11 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
 static bool wm_tool_pin_shelf_source(const wmOperatorType *target, PointerRNA *properties)
 {
   if (!properties ||
-      !STR_ELEM(target->idname, "AXISMELD_OT_shelf_action", "AXISMELD_OT_menubar_execute"))
+      !STR_ELEM(target->idname, "WM_OT_axismeld_shelf_action", "WM_OT_axismeld_menubar_execute"))
   {
     return false;
   }
-  const char *field = STREQ(target->idname, "AXISMELD_OT_shelf_action") ?
+  const char *field = STREQ(target->idname, "WM_OT_axismeld_shelf_action") ?
                           "axismeld_handoff_source" :
                           "token";
   if (!RNA_struct_find_property(properties, "axismeld_handoff_origin") ||
@@ -3731,10 +3731,10 @@ bool WM_modal_tool_dispatch(bContext *C, wmOperatorType *target, PointerRNA *pro
     if (external && !multiple && area->spacetype == SPACE_TOPBAR &&
         handler->tool_workspace_change.rebind && properties)
     {
-      if (STREQ(target->idname, "AXISMELD_OT_choose_workspace")) {
+      if (STREQ(target->idname, "WORKSPACE_OT_axismeld_choose_workspace")) {
         return !RNA_string_get(properties, "name").empty();
       }
-      if (STREQ(target->idname, "AXISMELD_OT_workspace_profile")) {
+      if (STREQ(target->idname, "WORKSPACE_OT_axismeld_workspace_profile")) {
         return RNA_string_get(properties, "action") == "PRESET" &&
                !RNA_string_get(properties, "target").empty();
       }
@@ -4145,7 +4145,7 @@ static PointerRNA wm_axismeld_bone_tool_properties(const bContext *C,
 static bool wm_axismeld_extended_hotbox(bContext *C, const wmKeyMapItem &item, const wmEvent &event)
 {
   if (event.type != EVT_SPACEKEY || event.val != KM_PRESS || event.modifier || event.keymodifier ||
-      (event.flag & WM_EVENT_IS_REPEAT) || !STREQ(item.idname, "AXISMELD_OT_command") ||
+      (event.flag & WM_EVENT_IS_REPEAT) || !STREQ(item.idname, "WM_OT_axismeld_command") ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
       (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)) ||
       !ELEM(CTX_data_mode_enum(C),
@@ -5424,7 +5424,7 @@ static bool wm_axismeld_sidebar_binding(const bContext *C, const wmKeyMapItem *i
   if (!item || !item->ptr) {
     return false;
   }
-  if (STR_ELEM(item->idname, "AXISMELD_OT_command", "AXISMELD_OT_swap_attribute_channel")) {
+  if (STR_ELEM(item->idname, "WM_OT_axismeld_command", "UI_OT_axismeld_swap_attribute_channel")) {
     return ELEM(RNA_string_get(item->ptr, "command"),
                 "tool.select",
                 "transform.move",
@@ -5521,6 +5521,121 @@ static bool wm_axismeld_sidebar_key(bContext *C, wmEvent *event)
     wm_region_mouse_co(C, event);
   }
   return handled;
+}
+
+/* Observe only. Never consume a key or rewrite the pinned target. */
+static void wm_axismeld_snap_highlight(bContext *C, wmWindow &win, const wmEvent &event)
+{
+  using bke::AxisMeldSnapKey;
+  auto &hold = win.runtime->axismeld_snap_hold;
+  const bool cancel = event.type == WINDEACTIVATE ||
+                      (event.val == KM_PRESS && ELEM(event.type, EVT_ESCKEY, EVT_TABKEY));
+  if (!cancel && !ELEM(event.type, EVT_XKEY, EVT_CKEY, EVT_VKEY, EVT_JKEY)) {
+    return;
+  }
+  const auto redraw = [&]() {
+    if (bScreen *screen = WM_window_get_active_screen(&win)) {
+      for (ScrArea &area : screen->areabase) {
+        if (&area == hold.area) {
+          ED_area_tag_redraw_regiontype(&area, RGN_TYPE_HEADER);
+          break;
+        }
+      }
+    }
+  };
+  if (cancel) {
+    if (hold.keys.size) {
+      redraw();
+      hold = {};
+    }
+    return;
+  }
+  const AxisMeldSnapKey key = event.type == EVT_XKEY ? AxisMeldSnapKey::Grid :
+                              event.type == EVT_CKEY ? AxisMeldSnapKey::Curve :
+                              event.type == EVT_VKEY ? AxisMeldSnapKey::Vertex :
+                                                      AxisMeldSnapKey::Increment;
+  if (event.val == KM_RELEASE) {
+    if (hold.keys.release(key)) {
+      redraw();
+      if (!hold.keys.size) {
+        hold = {};
+      }
+    }
+    return;
+  }
+  if (event.val != KM_PRESS || (event.flag & WM_EVENT_IS_REPEAT) ||
+      (event.modifier && !(event.type == EVT_VKEY && event.modifier == KM_SHIFT)) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_view_interface(&win) ||
+      CTX_data_mode_enum(C) == CTX_MODE_EDIT_TEXT || CTX_wm_region_popup(C))
+  {
+    return;
+  }
+
+  wmWindowManager *wm = CTX_wm_manager(C);
+  ScrArea *area = CTX_wm_area(C);
+  ARegion *region = CTX_wm_region(C);
+  bool transform = false;
+  for (const wmEventHandler &base : win.runtime->modalhandlers) {
+    if (base.flag & WM_HANDLER_DO_FREE) {
+      continue;
+    }
+    if (base.type == WM_HANDLER_TYPE_UI) {
+      return;
+    }
+    if (base.type != WM_HANDLER_TYPE_OP) {
+      continue;
+    }
+    const auto &handler = reinterpret_cast<const wmEventHandler_Op &>(base);
+    const wmOperator *op = handler.op && handler.op->opm ? handler.op->opm : handler.op;
+    if (!op || !op->type->modalkeymap) {
+      continue;
+    }
+    const wmKeyMap *map = WM_keymap_active(wm, op->type->modalkeymap);
+    if (map && STREQ(map->idname, "Transform Modal Map") &&
+        STRPREFIX(op->idname, "TRANSFORM_OT_"))
+    {
+      if (!ed::transform::axismeld_transform_snap_hint(op, map, event.type) ||
+          handler.context.region_type != RGN_TYPE_WINDOW || !handler.context.area ||
+          BLI_findindex(&CTX_wm_screen(C)->areabase, handler.context.area) == -1)
+      {
+        return;
+      }
+      area = handler.context.area;
+      transform = true;
+      break;
+    }
+  }
+  if (!area || area->spacetype != SPACE_VIEW3D) {
+    return;
+  }
+  if (!transform) {
+    if (!region || region->regiontype != RGN_TYPE_WINDOW ||
+        ED_area_find_region_xy_visual(area, RGN_TYPE_ANY, event.xy) != region ||
+        !ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH, CTX_MODE_EDIT_CURVE))
+    {
+      return;
+    }
+    /* Honor per-key overrides. A user binding for a different key is unrelated. */
+    for (auto *handlers : {&region->runtime->handlers, &area->handlers, &win.runtime->handlers}) {
+      wmEvent test = event;
+      for (const short value : {KM_PRESS, KM_RELEASE}) {
+        test.val = value;
+        wmKeyMapItem *item = WM_event_match_keymap_item_from_handlers(C, wm, &win, handlers, &test);
+        if (item && (item->id < 0 || (item->flag & KMI_USER_MODIFIED))) {
+          return;
+        }
+      }
+    }
+  }
+  if (hold.area && hold.area != area) {
+    redraw();
+    hold = {};
+  }
+  hold.area = area;
+  hold.view = area->spacedata.first();
+  if (hold.keys.press(key)) {
+    redraw();
+  }
 }
 
 void wm_event_do_handlers(bContext *C)
@@ -5652,6 +5767,8 @@ void wm_event_do_handlers(bContext *C)
       wm_window_make_drawable(wm, &win);
 
       wm_region_mouse_co(C, event);
+
+      wm_axismeld_snap_highlight(C, win, *event);
 
       /* A running transform has already latched its own constraint. Do not consume the event. */
       auto &hull_hold = win.runtime->axismeld_hull_hold;
@@ -8409,7 +8526,7 @@ static bool wm_transform_status_handoff(bContext *C,
   const wmToolHandoff action = wm_event_tool_handoff(C, handler, &test, finish, false);
   const wmKeyMapItem *target = action == wmToolHandoff::Confirm ? wm_tool_binding(C, &test) :
                                                                  nullptr;
-  const bool scale = target && target->ptr && STREQ(target->idname, "AXISMELD_OT_command") &&
+  const bool scale = target && target->ptr && STREQ(target->idname, "WM_OT_axismeld_command") &&
                      RNA_string_get(target->ptr, "command") == "transform.scale";
   CTX_wm_area_set(C, area);
   CTX_wm_region_set(C, region);

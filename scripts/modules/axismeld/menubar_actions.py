@@ -805,7 +805,7 @@ def run(context, key, *, hotbox=False):
     if not available(context, key, hotbox=hotbox)[0]:
         return {'CANCELLED'}
     if key in CACHE_SWITCHES:
-        return bpy.ops.axismeld.cache_view('INVOKE_DEFAULT', True, enable=CACHE_SWITCHES[key])
+        return bpy.ops.object.axismeld_cache_view('INVOKE_DEFAULT', True, enable=CACHE_SWITCHES[key])
     if key in STEREO_ACTIONS:
         from . import stereo_camera
         return stereo_camera.run(context, key)
@@ -862,7 +862,7 @@ def run(context, key, *, hotbox=False):
     if editor := {'editor.viewport': 'VIEW_3D', 'editor.assets': 'ASSETS',
                   'editor.sequencer': 'SEQUENCE_EDITOR'}.get(key):
         with bpy.context.temp_override(window=context.window):
-            return bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor=editor)
+            return bpy.ops.screen.axismeld_open_editor('EXEC_DEFAULT', False, editor=editor)
     if key == 'editor.outliner':
         result = focus_outliner()
         if result is not None:

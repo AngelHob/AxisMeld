@@ -138,8 +138,8 @@ def toggle(context, operator):
     return _apply(context, operator, _rule, *_targets(context))
 
 
-class AXISMELD_OT_visibility_options(bpy.types.Operator):
-    bl_idname = 'axismeld.visibility_options'
+class VIEW3D_OT_axismeld_visibility_options(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_visibility_options'
     bl_label = 'Toggle Show/Hide Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -217,5 +217,5 @@ class AXISMELD_OT_visibility_options(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-COMMAND_POLLS = {'display.toggle_visibility.options': AXISMELD_OT_visibility_options.poll}
-classes = (AXISMELD_OT_visibility_options,)
+COMMAND_POLLS = {'display.toggle_visibility.options': VIEW3D_OT_axismeld_visibility_options.poll}
+classes = (VIEW3D_OT_axismeld_visibility_options,)

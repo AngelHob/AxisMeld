@@ -20,7 +20,7 @@ with bpy.context.temp_override(area=area, region=region):
             if label == 'native':
                 bpy.ops.wm.tool_set_by_id(name=tool, cycle=False)
             else:
-                bpy.ops.axismeld.command(command=command)
+                bpy.ops.wm.axismeld_command(command=command)
             samples.append((time.perf_counter_ns() - start) / 1e6)
         warm = sorted(samples[1:])
         report[label] = {'first_ms': samples[0], 'median_ms': statistics.median(warm),

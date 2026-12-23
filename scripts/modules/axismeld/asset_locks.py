@@ -233,8 +233,8 @@ def _apply(op, ctx, collection, records, changes):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_asset_locks(bpy.types.Operator):
-    bl_idname = 'axismeld.asset_locks'
+class OBJECT_OT_axismeld_asset_locks(bpy.types.Operator):
+    bl_idname = 'object.axismeld_asset_locks'
     bl_label = 'Unpublished Transform Axes'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -313,4 +313,4 @@ class AXISMELD_OT_asset_locks(bpy.types.Operator):
 
 
 COMMAND_POLLS = {cmd: (lambda context, command=cmd: available(context, command)[0]) for cmd in COMMANDS}
-classes = (AXISMELD_OT_asset_locks,)
+classes = (OBJECT_OT_axismeld_asset_locks,)

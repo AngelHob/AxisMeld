@@ -82,8 +82,8 @@ def _guide(operator):
         operator._failed = True
 
 
-class AXISMELD_OT_graph_insert(bpy.types.Operator):
-    bl_idname = 'axismeld.graph_insert'
+class GRAPH_OT_axismeld_graph_insert(bpy.types.Operator):
+    bl_idname = 'graph.axismeld_graph_insert'
     bl_label = "Insert Keyframes on Curves"
     bl_description = "Hold and middle-click to split selected curves at the pointer time without moving the playhead"
     bl_options = {'INTERNAL'}
@@ -94,7 +94,7 @@ class AXISMELD_OT_graph_insert(bpy.types.Operator):
 
     def invoke(self, context, event):
         if (event.is_repeat or not _inside(context, event) or
-                not owns_event(context, 'axismeld.graph_insert', event)):
+                not owns_event(context, 'graph.axismeld_graph_insert', event)):
             return {'PASS_THROUGH'}
         self._owner = _source(context)
         if not self._owner or not bpy.ops.graph.axismeld_insert_preserve.poll():
@@ -181,4 +181,4 @@ class AXISMELD_OT_graph_insert(bpy.types.Operator):
         return bpy.ops.graph.axismeld_insert_preserve('EXEC_DEFAULT', True, frame=frame)
 
 
-classes = (AXISMELD_OT_graph_insert,)
+classes = (GRAPH_OT_axismeld_graph_insert,)

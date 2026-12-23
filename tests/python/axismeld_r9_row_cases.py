@@ -45,7 +45,7 @@ def _range(api):
 
     def show(mode):
         with api['view']():
-            assert bpy.ops.axismeld.channel_filter(
+            assert bpy.ops.ui.axismeld_channel_filter(
                 token=token, mode=mode, display=dock._channel_stamp(ctx, token)) == {'FINISHED'}
 
     try:

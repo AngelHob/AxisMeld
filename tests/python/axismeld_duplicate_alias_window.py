@@ -120,7 +120,7 @@ def choose(points):
 
 
 def operator(action, token='', name='', expected='FINISHED'):
-    status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action=action, token=token, name=name,
+    status = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action=action, token=token, name=name,
                                            source=menubar_runtime.source_token(C), owners=sets.signature(C))
     print('OP', action, status, flush=True)
     assert status == {expected}, (action, status)

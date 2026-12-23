@@ -10,7 +10,7 @@ context = bpy.context
 area = next(a for a in context.window.screen.areas if a.type == 'VIEW_3D')
 region = next(r for r in area.regions if r.type == 'WINDOW')
 with context.temp_override(window=context.window, area=area, region=region):
-    submit = bpy.ops.axismeld.uv_marking_selection
+    submit = bpy.ops.uv.axismeld_uv_marking_selection
     cube = context.active_object
     settings = context.tool_settings
     assert cube.type == 'MESH' and cube.data.uv_layers.active

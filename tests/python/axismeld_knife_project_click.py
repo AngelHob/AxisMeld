@@ -198,7 +198,7 @@ def exercise():
     yield from panel.settle(12)
     assert C.window_manager.keyconfigs.active.name == preset
     if not ws.general.is_maya(C):
-        assert bpy.ops.axismeld.maya_layout('EXEC_DEFAULT', False) == {'FINISHED'}
+        assert bpy.ops.workspace.axismeld_maya_layout('EXEC_DEFAULT', False) == {'FINISHED'}
     origin = yield from base.stable('GENERAL')
     source = C.workspace
     assert bpy.ops.workspace.duplicate('EXEC_DEFAULT', False) == {'FINISHED'}

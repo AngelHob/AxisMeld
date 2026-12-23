@@ -129,7 +129,7 @@ def draw_item(layout, context, node, caption):
             if key is None:
                 layout.separator()
             elif key == 'lightmap':
-                layout.operator('axismeld.uv_lightmap', text=_title(context, key), icon='LIGHT_SUN', translate=False)
+                layout.operator('uv.axismeld_uv_lightmap', text=_title(context, key), icon='LIGHT_SUN', translate=False)
             else:
                 _draw_action(layout, context, key, options=key in _OPTIONS)
         return True
@@ -163,7 +163,7 @@ def _draw_action(layout, context, key, *, options=False, caption=None):
         cell = row.row(align=True)
         cell.enabled = bool(source and ready(context, key))
         icon = 'CHECKBOX_HLT' if checker.active(source, context.active_object) else 'CHECKBOX_DEHLT'
-        op = cell.operator(AXISMELD_OT_uv_preview.bl_idname, text=_title(context, key), icon=icon, translate=False)
+        op = cell.operator(UV_OT_axismeld_uv_preview.bl_idname, text=_title(context, key), icon=icon, translate=False)
         op.source, op.stamp = token, _stamp(context)
         cells = (True,)
     else:
@@ -177,7 +177,7 @@ def _draw_action(layout, context, key, *, options=False, caption=None):
         cell.operator_context = 'INVOKE_DEFAULT'
         args = dict(text='', icon='PREFERENCES') if options else caption
         brush = key in surface.TOOLS and not options
-        owner = surface.AXISMELD_OT_uv_surface if brush else AXISMELD_OT_uv_viewport
+        owner = surface.UV_OT_axismeld_uv_surface if brush else UV_OT_axismeld_uv_viewport
         op = cell.operator(owner.bl_idname, **args)
         op.action, op.source, op.stamp = key, token, _stamp(context)
         if not brush:
@@ -248,8 +248,8 @@ def _execute(context, key):
     return {'CANCELLED'}
 
 
-class AXISMELD_OT_uv_preview(Operator):
-    bl_idname = 'axismeld.uv_preview'
+class UV_OT_axismeld_uv_preview(Operator):
+    bl_idname = 'uv.axismeld_uv_preview'
     bl_label = 'Checker Preview in 3D'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
@@ -269,8 +269,8 @@ class AXISMELD_OT_uv_preview(Operator):
                 return {'CANCELLED'}
 
 
-class AXISMELD_OT_uv_viewport(Operator):
-    bl_idname = 'axismeld.uv_viewport'
+class UV_OT_axismeld_uv_viewport(Operator):
+    bl_idname = 'uv.axismeld_uv_viewport'
     bl_label = 'UV Toolkit'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL', 'UNDO'}

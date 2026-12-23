@@ -130,12 +130,12 @@ def draw_options(layout, context):
                 label += f' · {context.active_object.name} / {solo[0].name}'
         row = layout.row()
         row.enabled = action in plans
-        op = row.operator('axismeld.track_batch', text=label, translate=False, icon=icon)
+        op = row.operator('anim.axismeld_track_batch', text=label, translate=False, icon=icon)
         op.action, op.token = action, token
 
 
-class AXISMELD_OT_track_batch(Operator):
-    bl_idname = 'axismeld.track_batch'
+class ANIM_OT_axismeld_track_batch(Operator):
+    bl_idname = 'anim.axismeld_track_batch'
     bl_label = 'NLA Track Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -190,4 +190,4 @@ class AXISMELD_OT_track_batch(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_track_batch,)
+classes = (ANIM_OT_axismeld_track_batch,)

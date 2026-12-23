@@ -56,8 +56,8 @@ def _fits_tile(snapshot, margin):
     return all(hi <= floor(lo - margin + 1e-5) + 1 - margin + 1e-5 for lo, hi in zip(low, high))
 
 
-class AXISMELD_OT_uv_pack_pixels(Operator):
-    bl_idname = 'axismeld.uv_pack_pixels'
+class UV_OT_axismeld_uv_pack_pixels(Operator):
+    bl_idname = 'uv.axismeld_uv_pack_pixels'
     bl_label = 'Pack UV Shells by Pixel Gap'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'REGISTER', 'UNDO'}

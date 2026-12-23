@@ -175,8 +175,8 @@ def _copy_materials(src, dst, append):
         raise
 
 
-class AXISMELD_OT_mesh_transfer_options(bpy.types.Operator):
-    bl_idname = 'axismeld.mesh_transfer_options'
+class OBJECT_OT_axismeld_mesh_transfer_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_mesh_transfer_options'
     bl_label = 'Mesh Transfer Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -269,4 +269,4 @@ def _can_transfer_faces(context):
 
 COMMAND_POLLS = {'mesh.transfer_attributes.options': _can_transfer_colors,
                  'mesh.transfer_materials.options': _can_transfer_faces}
-classes = (AXISMELD_OT_mesh_transfer_options,)
+classes = (OBJECT_OT_axismeld_mesh_transfer_options,)

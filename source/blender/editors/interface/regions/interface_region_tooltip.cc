@@ -1089,7 +1089,7 @@ static std::unique_ptr<TooltipData> tooltip_data_from_button_or_extra_icon(
    * never prepend that module name (and a spacer) to the command tooltip. */
   bool command_title = false;
   if (!extra_icon && optype && !rnaprop && but_tip_label.empty()) {
-    const bool dynamic = STRPREFIX(optype->idname, "AXISMELD_OT_") && optype->get_description;
+    const bool dynamic = optype->get_description && strstr(optype->idname, "_OT_axismeld_");
     const bool isolate = STREQ(optype->idname, "VIEW3D_OT_localview");
     if (dynamic || isolate) {
       std::string title;
@@ -1115,7 +1115,7 @@ static std::unique_ptr<TooltipData> tooltip_data_from_button_or_extra_icon(
         if (end != std::string::npos && end > 0) {
           title = but_tip.substr(0, end);
         }
-        else if (STRPREFIX(optype->idname, "AXISMELD_OT_toolkit_") && !but_tip.empty()) {
+        else if (STRPREFIX(optype->idname, "VIEW3D_OT_axismeld_toolkit_") && !but_tip.empty()) {
           title = but_tip;
         }
       }

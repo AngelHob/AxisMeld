@@ -139,8 +139,8 @@ def _create(context, op):
                 bpy.data.meshes.remove(mesh, do_unlink=False)
 
 
-class AXISMELD_OT_object_retopology(Operator):
-    bl_idname = 'axismeld.object_retopology'
+class OBJECT_OT_axismeld_object_retopology(Operator):
+    bl_idname = 'object.axismeld_object_retopology'
     bl_label = 'Retopologize as Wire Copy'
     bl_description = 'Run QuadriFlow on an independent copy and keep the original object'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -199,4 +199,4 @@ class AXISMELD_OT_object_retopology(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_object_retopology,)
+classes = (OBJECT_OT_axismeld_object_retopology,)

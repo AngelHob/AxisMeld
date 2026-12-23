@@ -60,7 +60,7 @@ def _ids():
 def _convert(api, action, src, created):
     ctx = bpy.context
     with api['view']():
-        op = bpy.ops.axismeld.convert_type_displace
+        op = bpy.ops.object.axismeld_convert_type_displace
         before = _ids()
         matrix, data = src.matrix_world.copy(), src.data
         wrong = 'STATIC' if action == 'TEXT' else 'TEXT'

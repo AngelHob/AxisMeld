@@ -30,8 +30,8 @@ def _origin(context):
             active.collection.session_uid, context.mode, context.blend_data.filepath)
 
 
-class AXISMELD_OT_file_reference_options(bpy.types.Operator):
-    bl_idname = 'axismeld.file_reference_options'
+class WM_OT_axismeld_file_reference_options(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_file_reference_options'
     bl_label = 'Create Reference Options'
     bl_options = {'INTERNAL'}
 
@@ -94,7 +94,7 @@ class AXISMELD_OT_file_reference_options(bpy.types.Operator):
 def run(context):
     if not available(context)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.file_reference_options('INVOKE_DEFAULT', False)
+    return bpy.ops.wm.axismeld_file_reference_options('INVOKE_DEFAULT', False)
 
 
-classes = (AXISMELD_OT_file_reference_options,)
+classes = (WM_OT_axismeld_file_reference_options,)

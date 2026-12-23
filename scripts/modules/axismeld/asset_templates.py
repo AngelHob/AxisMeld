@@ -97,8 +97,8 @@ def _reset(props, context):
     props.page = 1
 
 
-class AXISMELD_OT_asset_template(bpy.types.Operator):
-    bl_idname = 'axismeld.asset_template'
+class OBJECT_OT_axismeld_asset_template(bpy.types.Operator):
+    bl_idname = 'object.axismeld_asset_template'
     bl_label = 'Assign Published Layout'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -243,4 +243,4 @@ class AXISMELD_OT_asset_template(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, command=key: available(context, command)[0]) for key in (KEY, OPTIONS)}
-classes = (AXISMELD_OT_asset_template,)
+classes = (OBJECT_OT_axismeld_asset_template,)

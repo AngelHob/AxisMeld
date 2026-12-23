@@ -7,7 +7,7 @@ from .commands import COMMANDS
 from .creation_hotbox import CREATE_OPERATORS
 
 
-_OPERATOR = 'axismeld.command'
+_OPERATOR = 'wm.axismeld_command'
 _SPECIAL = frozenset({
     *keymap.HELD_GESTURES, *keymap.CONTEXT_HOTBOXES, *keymap.TOOL_ROOTS,
     *interaction_keys.PERSONAL, *interaction_keys.TOOL_OPTION_KEYS,

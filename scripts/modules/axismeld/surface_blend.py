@@ -191,13 +191,6 @@ def _across(stations, opposite):
     return points, directions
 
 
-def _handles(points, directions, gap, influence):
-    extent = sum(v.length for v in directions) / len(directions)
-    if not extent > 1e-9 or not isfinite(extent):
-        raise _Issue('Invalid boundary tangent', '边界切线无效')
-    return [p + d * (gap * influence / extent) for p, d in zip(points, directions)]
-
-
 def _build(operator, context, objects, paths):
     if operator.projected:
         first, second = [_stations(obj, path, operator.stations) for obj, path in paths]
@@ -218,12 +211,13 @@ def _build(operator, context, objects, paths):
                          '两条边的控制点数和阶数必须相同')
         if operator.reverse:
             b, db = b[::-1], db[::-1]
-    gap = sum((p - q).length for p, q in zip(a, b)) / len(a)
-    if not 1e-6 <= gap <= 1e7:
-        raise _Issue('Choose two separate boundaries', '请选择两条分开的边界')
-    strength = operator.strength * (2 / 3)
-    rows = [a, _handles(a, da, gap, strength * operator.bias),
-            _handles(b, db, gap, strength * (1 - operator.bias)), b]
+    packed = objects[0].data.axismeld_blend_net(
+        tuple(v for row in (a, da, b, db) for point in row for v in point), operator.strength, operator.bias)
+    width = 3 * len(a)
+    if len(packed) != 4 * width:
+        raise _Issue('Choose separate boundaries with valid tangents', '请选择两条分开且切线有效的边界')
+    rows = [[Vector(packed[i:i+3]) for i in range(start, start + width, 3)]
+            for start in range(0, len(packed), width)]
     if not surface_rails._regular(rows):
         raise _Issue('Cannot rule out a fold. Check edge directions or reduce the tangent scale.',
                      '无法排除折叠，请调整边界方向或减小切线强度')
@@ -244,8 +238,8 @@ def _can_paths(context):
     return bool(_line_targets(context))
 
 
-class AXISMELD_OT_surface_blend(bpy.types.Operator):
-    bl_idname = 'axismeld.surface_blend'
+class CURVE_OT_axismeld_surface_blend(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_surface_blend'
     bl_label = 'Blend Surface Boundaries'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -323,7 +317,7 @@ class AXISMELD_OT_surface_blend(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_surface_blend,)
+classes = (CURVE_OT_axismeld_surface_blend,)
 COMMAND_POLLS = {name + suffix: poll for name, poll in (('surface.freeform_fillet', _can_free),
                                                         ('surface.fillet_blend', _can_paths))
                  for suffix in ('', '.options')}

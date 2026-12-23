@@ -39,7 +39,10 @@ def suite():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(10)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    # Keep the same probe usable in the 0.1.5 comparison build.
+    modern = 'axismeld_maya_layout' in dir(bpy.ops.workspace)
+    layout = bpy.ops.workspace.axismeld_maya_layout if modern else getattr(bpy.ops, 'axismeld').maya_layout
+    assert layout() == {'FINISHED'}
     yield from wait(16)
     area, = [a for a in win.screen.areas if a.type == 'VIEW_3D']
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -135,8 +138,9 @@ def suite():
     handle = bpy.types.SpaceView3D.draw_handler_add(draw, (), 'WINDOW', 'POST_PIXEL')
     try:
         plane = win.view_layer.objects.active
-        yield from press('object', center, OBJECT)
-        assert plane.select_get()
+        for _ in range(6):
+            yield from press('object', center, OBJECT)
+            assert plane.select_get()
         with override():
             bpy.ops.object.select_all(action='DESELECT')
         yield from press('blank', blank, 'context.create')

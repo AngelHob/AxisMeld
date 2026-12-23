@@ -219,8 +219,8 @@ def _apply(context, action, state, *, obj=None):
         raise
 
 
-class AXISMELD_OT_wire_rest(bpy.types.Operator):
-    bl_idname = 'axismeld.wire_rest'
+class OBJECT_OT_axismeld_wire_rest(bpy.types.Operator):
+    bl_idname = 'object.axismeld_wire_rest'
     bl_label = 'Curve Deform Target'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -286,4 +286,4 @@ class AXISMELD_OT_wire_rest(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_wire_rest,)
+classes = (OBJECT_OT_axismeld_wire_rest,)

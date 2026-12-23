@@ -64,7 +64,7 @@ def _order(api):
         source = repr(bar._source(ctx))
 
         def run(action, token='', src=source):
-            return bpy.ops.axismeld.layer_row(action=action, token=token, source=src)
+            return bpy.ops.outliner.axismeld_layer_row(action=action, token=token, source=src)
 
         def order():
             rows = _Rows(bar._display(ctx).ordered)

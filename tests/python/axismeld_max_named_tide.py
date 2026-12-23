@@ -71,7 +71,7 @@ def run(stage):
         assert bpy.ops.wm.open_mainfile(filepath=str(legacy), load_ui=False, use_scripts=False) == {'FINISHED'}
     else:
         current = source if stage == 'create' else target
-        assert bpy.ops.axismeld.import_max(filepath=str(current), trusted=True, transfer='NATIVE') == {'FINISHED'}
+        assert bpy.ops.import_scene.axismeld_import_max(filepath=str(current), trusted=True, transfer='NATIVE') == {'FINISHED'}
     C.view_layer.update()
     objs = {scene._binding(o)['id']: o for o in C.scene.objects}
     assert len(objs) == len(C.scene.objects) == 170 and all(o.type == 'MESH' for o in objs.values())
@@ -97,7 +97,7 @@ def run(stage):
         for name, ids in spec.items():
             quick.edit(bpy.data, C.scene, 'CREATE', name=name, members=[objs[k] for k in ids])
         before = set(C.selected_objects), C.view_layer.objects.active
-        assert bpy.ops.axismeld.export_max(filepath=str(target), use_selection=False, transfer='PATCH',
+        assert bpy.ops.export_scene.axismeld_export_max(filepath=str(target), use_selection=False, transfer='PATCH',
                                            trusted=True) == {'FINISHED'}
         assert target.exists() and sha(target) != sha(source)
         assert (set(C.selected_objects), C.view_layer.objects.active) == before

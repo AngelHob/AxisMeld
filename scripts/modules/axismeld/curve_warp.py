@@ -183,8 +183,8 @@ def _create(context, snapshot, axis, flip, keep_length):
         raise
 
 
-class AXISMELD_OT_curve_warp_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_warp_copy'
+class CURVE_OT_axismeld_curve_warp_copy(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_warp_copy'
     bl_label = 'Curve Warp on Copies'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -256,4 +256,4 @@ class AXISMELD_OT_curve_warp_copy(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'deform.curve_warp': lambda context: bool(_targets(context))}
-classes = (AXISMELD_OT_curve_warp_copy,)
+classes = (CURVE_OT_axismeld_curve_warp_copy,)

@@ -24,7 +24,7 @@ _LABELS = {
 
 def _spec(body, label):
     edit = body in {'curve.pen', 'curve.draw'}
-    return op(body + '.options', label, 'Create', 'axismeld.curve_create_options',
+    return op(body + '.options', label, 'Create', 'curve.axismeld_curve_create_options',
               modes=('EDIT_CURVE',) if edit else ('OBJECT',), section=('Curve Tools',),
               kwargs={'command': body + '.options'}, invoke=not edit, undo=False, replayable=False,
               maya=tuple(rtc + 'Options' for rtc, key in _ROWS.values() if key == body),

@@ -102,8 +102,8 @@ def _write(mod, values):
     return (mod.vertex_group, mod.invert_vertex_group) == values
 
 
-class AXISMELD_OT_deformer_links(bpy.types.Operator):
-    bl_idname = 'axismeld.deformer_links'
+class OBJECT_OT_axismeld_deformer_links(bpy.types.Operator):
+    bl_idname = 'object.axismeld_deformer_links'
     bl_label = 'Modifiers and Vertex Groups'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -235,7 +235,7 @@ class AXISMELD_OT_deformer_links(bpy.types.Operator):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.deformer_links('INVOKE_DEFAULT')
+    return bpy.ops.object.axismeld_deformer_links('INVOKE_DEFAULT')
 
 
-classes = (AXISMELD_OT_deformer_links,)
+classes = (OBJECT_OT_axismeld_deformer_links,)

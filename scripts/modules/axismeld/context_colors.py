@@ -107,6 +107,6 @@ def run(context, command):
 
     import bpy
     if command == PAINT:
-        return bpy.ops.axismeld.paint_color_attribute('INVOKE_DEFAULT', True)
+        return bpy.ops.mesh.axismeld_paint_color_attribute('INVOKE_DEFAULT', True)
     status = bpy.ops.wm.call_panel('EXEC_DEFAULT', name=_PANEL, keep_open=True)
     return {'FINISHED'} if 'INTERFACE' in status else status

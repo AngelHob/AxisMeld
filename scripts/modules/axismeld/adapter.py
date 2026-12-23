@@ -359,7 +359,7 @@ def is_tool_target(context, command, *, menu=False):
         call = modeling_adapter.resolve(context, command)
         if not call:
             return False
-        if call.operator in {'axismeld.object_modeling_tool', 'axismeld.edit_target_weld', 'axismeld.surface_handles'}:
+        if call.operator in {'object.axismeld_object_modeling_tool', 'mesh.axismeld_edit_target_weld', 'curve.axismeld_surface_handles'}:
             # The tool is registered in the destination domain, not necessarily the current one.
             return available(context, command)[0]
         if call.finish_edit:
@@ -454,7 +454,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     if command == HISTORY_TRIGGER and invoke and keyboard_tool_session:
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=HISTORY_ROOT,
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(
+                context, include_workflows=False, direct_root=HISTORY_ROOT), tool_menu=HISTORY_ROOT,
             use_trigger_event=True)
     if command in {CONVERSION_HOTBOX, CURRENT_TOOL_HOTBOX}:
         if not invoke:
@@ -467,19 +468,19 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
                 'INVOKE_DEFAULT', tool_menu=root, direct_context=True)
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False),
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False, direct_root=root),
             tool_menu=root, direct_context=True)
     if command in OBJECT_TOOLS:
         # Explicit outer undo: bpy calls otherwise suppress this transaction's undo push.
-        return bpy.ops.axismeld.object_modeling_tool('EXEC_DEFAULT', True, command=command)
+        return bpy.ops.object.axismeld_object_modeling_tool('EXEC_DEFAULT', True, command=command)
     if command == EDGE_DISPLAY:
-        return bpy.ops.axismeld.object_edge_display('EXEC_DEFAULT', False, command=command)
+        return bpy.ops.view3d.axismeld_object_edge_display('EXEC_DEFAULT', False, command=command)
     if command in OBJECT_ACTION_COMMANDS:
-        return bpy.ops.axismeld.object_modeling_action(
+        return bpy.ops.object.axismeld_object_modeling_action(
             'INVOKE_DEFAULT' if command.endswith('_options') or command == 'object.modeling_extrude' else
             'EXEC_DEFAULT', True, command=command)
     if command in {'tool.empty_poly_build', 'tool.empty_poly_build.options'}:
-        return bpy.ops.axismeld.empty_poly_build('EXEC_DEFAULT', True, show_options=command.endswith('.options'))
+        return bpy.ops.mesh.axismeld_empty_poly_build('EXEC_DEFAULT', True, show_options=command.endswith('.options'))
     if command in CREATE_OPERATORS:
         if primitive_workflow.uses_placement(command, context, invoke=invoke):
             if not invoke:
@@ -530,20 +531,20 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     if command == mask_menu.PARAMETERS:
         from . import parameter_pick
         mode = parameter_pick.all_mode(context) if invoke else None
-        return bpy.ops.axismeld.parameter_pick('INVOKE_DEFAULT', True, mode=mode) if mode else {'CANCELLED'}
+        return bpy.ops.view3d.axismeld_parameter_pick('INVOKE_DEFAULT', True, mode=mode) if mode else {'CANCELLED'}
     if command == mask_menu.LINES:
-        return bpy.ops.axismeld.mask_lines('EXEC_DEFAULT', True) if invoke else {'CANCELLED'}
+        return bpy.ops.view3d.axismeld_mask_lines('EXEC_DEFAULT', True) if invoke else {'CANCELLED'}
     if command == mask_menu.CAGE:
         from . import cage_points
         return cage_points.run(context) if invoke else {'CANCELLED'}
     if command in {mask_menu.POINTS, mask_menu.LATTICE}:
         if not invoke:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.mask_points('EXEC_DEFAULT', True, show_lattice=command == mask_menu.LATTICE)
+        return bpy.ops.view3d.axismeld_mask_points('EXEC_DEFAULT', True, show_lattice=command == mask_menu.LATTICE)
     if command in mask_menu.DOMAINS:
         if not invoke:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.select_mask('EXEC_DEFAULT', True, domain=mask_menu.DOMAINS[command])
+        return bpy.ops.view3d.axismeld_select_mask('EXEC_DEFAULT', True, domain=mask_menu.DOMAINS[command])
     if command in TOOLS or command in mask_menu.TOOLS:
         # Explicit selection is idempotent; repeated W must not cycle tools.
         root = mask_menu.TOOLS.get(command) or TOOL_ROOTS.get(command)

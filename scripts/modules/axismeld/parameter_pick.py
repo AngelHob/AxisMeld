@@ -209,7 +209,7 @@ def _handoff(context, event):
         if not keymap:
             continue
         for item in keymap.keymap_items:
-            if (item.active and item.idname == 'axismeld.command' and item.type == event.type and
+            if (item.active and item.idname == 'wm.axismeld_command' and item.type == event.type and
                     item.value in {'PRESS', 'ANY'} and item.key_modifier == 'NONE' and
                     getattr(item.properties, 'command', '') in {
                         *mask_menu.TOOLS, 'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'} and
@@ -341,8 +341,8 @@ def clear_session(*_args):
     _last.clear()
 
 
-class AXISMELD_OT_parameter_pick(bpy.types.Operator):
-    bl_idname = 'axismeld.parameter_pick'
+class VIEW3D_OT_axismeld_parameter_pick(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_parameter_pick'
     bl_label = 'Pick NURBS Parameters'
     bl_description = 'Pick temporary points or isoparms without changing the control cage'
     bl_options = {'UNDO', 'BLOCKING'}
@@ -504,5 +504,5 @@ def _can(mode):
     return lambda context: _live is None and _pick_source(context, mode) is not None
 
 
-classes = (AXISMELD_OT_parameter_pick,)
+classes = (VIEW3D_OT_axismeld_parameter_pick,)
 COMMAND_POLLS = {key: _can(mode) for key, mode in MODES.items()}

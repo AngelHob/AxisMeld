@@ -205,8 +205,8 @@ def _apply(context, operator, selected, parents, *, on_group_created=None):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_group_options(bpy.types.Operator):
-    bl_idname = 'axismeld.group_options'
+class OBJECT_OT_axismeld_group_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_group_options'
     bl_label = 'Group and Ungroup Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -276,4 +276,4 @@ COMMAND_POLLS = {
     'edit.group.options': allowed,
     'edit.ungroup.options': lambda context: allowed(context, True),
 }
-classes = (AXISMELD_OT_group_options,)
+classes = (OBJECT_OT_axismeld_group_options,)

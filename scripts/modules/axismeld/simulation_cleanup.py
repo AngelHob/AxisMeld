@@ -232,8 +232,8 @@ def _remove(operator, ctx, objects):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_simulation_cleanup(bpy.types.Operator):
-    bl_idname = 'axismeld.simulation_cleanup'
+class OBJECT_OT_axismeld_simulation_cleanup(bpy.types.Operator):
+    bl_idname = 'object.axismeld_simulation_cleanup'
     bl_label = 'Review Selected Simulation Components'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -302,8 +302,8 @@ class AXISMELD_OT_simulation_cleanup(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.simulation_cleanup('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_simulation_cleanup('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_simulation_cleanup,)
+classes = (OBJECT_OT_axismeld_simulation_cleanup,)

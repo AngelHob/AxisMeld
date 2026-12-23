@@ -107,8 +107,8 @@ def _plan(context):
     return stamp, dst.data, prop, saved
 
 
-class AXISMELD_OT_transfer_attributes(Operator):
-    bl_idname = 'axismeld.transfer_attributes'
+class MESH_OT_axismeld_transfer_attributes(Operator):
+    bl_idname = 'mesh.axismeld_transfer_attributes'
     bl_label = 'Transfer Attributes'
     bl_options = {'UNDO'}
 
@@ -170,4 +170,4 @@ class AXISMELD_OT_transfer_attributes(Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_transfer_attributes,)
+classes = (MESH_OT_axismeld_transfer_attributes,)

@@ -219,8 +219,8 @@ def _create(ctx, skin, driver):
         raise ValueError(str(exc) if isinstance(exc, ValueError) else bind._FAILED) from exc
 
 
-class AXISMELD_OT_muscle_fat(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_fat'
+class OBJECT_OT_axismeld_muscle_fat(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_fat'
     bl_label = 'Copy Skin with Sliding Surface Gaps'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -280,8 +280,8 @@ class AXISMELD_OT_muscle_fat(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_fat('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_muscle_fat('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {KEY: lambda context: available(context)[0]}
-classes = (AXISMELD_OT_muscle_fat,)
+classes = (OBJECT_OT_axismeld_muscle_fat,)

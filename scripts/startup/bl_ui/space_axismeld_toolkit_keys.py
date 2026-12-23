@@ -107,7 +107,7 @@ def _common(context, tool, configs):
         labels[tool_hotbox.CURRENT_TOOL_HOTBOX] = ('Tool menu', '工具菜单')
     bindings = {}
     for km, item in _items(configs.user, mode):
-        if (tool.idname == _CONNECT and item.idname == 'axismeld.connect_tool_commit' and
+        if (tool.idname == _CONNECT and item.idname == 'mesh.axismeld_connect_tool_commit' and
                 item.value == 'PRESS' and not item.any and item.key_modifier == 'NONE' and
                 not (item.ctrl or item.alt or item.shift or item.oskey or item.hyper) and
                 keymap.connect_key_free(configs, item.type)):
@@ -143,7 +143,7 @@ def _common(context, tool, configs):
     else:
         return
     for _, item in _items(configs.user, 'Generic Gizmo Maybe Drag'):
-        if (item.idname == 'axismeld.shift_drag' and item.type == 'LEFTMOUSE' and
+        if (item.idname == 'transform.axismeld_shift_drag' and item.type == 'LEFTMOUSE' and
                 item.value == 'CLICK_DRAG' and item.shift == 1 and item.key_modifier == 'NONE' and
                 not (item.any or item.ctrl or item.alt or item.oskey or item.hyper)):
             yield _key(context, item), hint + ' · ' + shift_snap if shift_snap else hint
@@ -176,7 +176,7 @@ def _mesh_bindings(configs, tool_map):
                     props.extend == bool(item.shift) and not (props.toggle or props.deselect) and
                     not any(props.is_property_set(k) for k in ('object_index', 'edge_index'))):
                 choices.append(('span' if item.shift else 'loop', item))
-        elif item.idname == 'axismeld.pick_walk_loop':
+        elif item.idname == 'mesh.axismeld_pick_walk_loop':
             if (item.type in _ARROWS and item.value == 'PRESS' and
                     not (item.ctrl or item.shift or item.alt or item.hyper or item.oskey)):
                 arrows[item.type] = item
@@ -206,7 +206,7 @@ def _walk_rows(context, domain, objects, selected, arrows):
 
     obj = context.edit_object
     view = context.space_data
-    if (not arrows or not pick_walk.AXISMELD_OT_pick_walk_loop.poll(context) or
+    if (not arrows or not pick_walk.MESH_OT_axismeld_pick_walk_loop.poll(context) or
             (len(objects) > 1 and not pick_walk._group_allowed(context, objects, obj))):
         return
     if domain != 1 and (view.axismeld_selection_constraint != 'OFF' or view.axismeld_isolate_session or
@@ -327,7 +327,7 @@ def _tool_rows(context, tool, items, configs):
                 else:
                     prefix = t('Drag · ', '拖动 · ')
                 yield key, prefix + t(*_SELECT[mode])
-        elif op == 'axismeld.tab_stroke' and item.value == 'PRESS' and plain:
+        elif op == 'screen.axismeld_tab_stroke' and item.value == 'PRESS' and plain:
             from axismeld import tab_stroke
             from axismeld import menubar_runtime
             source = menubar_runtime._from_token(context, menubar_runtime.source_token(context), True)
@@ -338,22 +338,22 @@ def _tool_rows(context, tool, items, configs):
                     yield key + '+' + t('LMB drag', '左拖'), t('Temporary Drag Select', '临时拖选')
         elif name in {'builtin.move', 'builtin.rotate', 'builtin.scale'}:
             if mouse == 'MIDDLEMOUSE' and item.value == 'PRESS':
-                if op == 'axismeld.axis_drag' and plain:
+                if op == 'transform.axismeld_axis_drag' and plain:
                     yield key, t('Drag on chosen axis', '沿选定轴拖动')
-                elif (op == 'axismeld.edge_drag' and context.mode == 'EDIT_MESH' and
+                elif (op == 'transform.axismeld_edge_drag' and context.mode == 'EDIT_MESH' and
                       item.ctrl == item.shift == 1 and not (item.alt or item.oskey or item.hyper)):
                     yield key, t('Temporary slide', '临时沿边滑移')
-            elif op == 'axismeld.axis_clear' and plain and mouse == 'ESC':
+            elif op == 'transform.axismeld_axis_clear' and plain and mouse == 'ESC':
                 yield key, t('Clear chosen axis', '清除选定轴')
-        elif name == _CONNECT and op == 'axismeld.connect_drag':
+        elif name == _CONNECT and op == 'mesh.axismeld_connect_drag':
             from axismeld import connect_drag, connect_tool
             if (plain and mouse == 'MIDDLEMOUSE' and item.value == 'CLICK_DRAG' and
                     connect_tool._domain(context) in {'EDGE', 'FACE'} and connect_drag._unclaimed(configs)):
-                props = tool.operator_properties('axismeld.connect_tool_commit')
+                props = tool.operator_properties('mesh.axismeld_connect_tool_commit')
                 if props.drag_mode != 'PINCH' or props.cuts >= 2:
                     yield key, {'PINCH': t('Drag pinch', '拖动收拢'), 'SEGMENTS': t('Drag segments', '拖动分段'),
                                 'SLIDE': t('Drag slide', '拖动滑移')}[props.drag_mode]
-        elif name == _QUAD_DRAW and op == 'axismeld.quad_draw' and item.value == 'PRESS':
+        elif name == _QUAD_DRAW and op == 'mesh.axismeld_quad_draw' and item.value == 'PRESS':
             from axismeld import quad_guard
             if mouse == 'TAB' and plain and quad_guard.tab_free(context):
                 yield key + '+' + t('LMB drag', '左拖'), t('Extend / strip', '延伸 / 画带')
@@ -384,14 +384,14 @@ def _tool_rows(context, tool, items, configs):
         elif (plain and mouse == 'MIDDLEMOUSE' and item.value == 'PRESS' and
               name == 'builtin.extrude_to_cursor' and op == 'mesh.dupli_extrude_cursor'):
             yield key, t('Extrude to cursor', '挤出到游标')
-        elif op == 'axismeld.append_polygon' and plain and mouse == 'LEFTMOUSE' and item.value == 'PRESS':
+        elif op == 'mesh.axismeld_append_polygon' and plain and mouse == 'LEFTMOUSE' and item.value == 'PRESS':
             yield key, t('Start at boundary', '从边界起笔')
             yield 'Insert', t('Edit points', '编辑点')
             yield 'Backspace', t('Remove last', '退一点')
             yield 'Enter / Esc', t('Apply / cancel', '确认 / 取消')
         elif op == 'mesh.axismeld_target_weld' and mouse == 'LEFTMOUSE' and plain and item.value == 'CLICK_DRAG':
             yield key, t('Drag to weld', '拖动焊接')
-        elif op == 'axismeld.crease_drag' and item.value == 'CLICK_DRAG':
+        elif op == 'mesh.axismeld_crease_drag' and item.value == 'CLICK_DRAG':
             yield key, t('Drag crease', '拖动调折痕')
         elif op == 'transform.edge_slide' and name == 'builtin.edge_slide':
             yield key, t('Slide edge', '滑移边')

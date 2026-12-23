@@ -465,7 +465,7 @@ def suite():
     def binding():
         return next(kmi for km in bpy.context.window_manager.keyconfigs.user.keymaps
                     if km.name == 'Object Mode' for kmi in km.keymap_items
-                    if kmi.idname == 'axismeld.command' and kmi.properties.command == 'context.create_hotbox')
+                    if kmi.idname == 'wm.axismeld_command' and kmi.properties.command == 'context.create_hotbox')
 
     binding().map_type = 'KEYBOARD'
     binding().type = 'F13'

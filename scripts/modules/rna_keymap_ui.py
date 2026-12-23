@@ -43,8 +43,8 @@ def _keymap_item_name(kmi):
                 if name == menu:
                     return label
     # Shared AxisMeld operators carry the actual action in their properties.
-    if kmi.idname in {"axismeld.command", "axismeld.menu_set", "axismeld.swap_attribute_channel",
-                      "axismeld.select_all_bones", "axismeld.bone_command", "axismeld.panel_display"}:
+    if kmi.idname in {"wm.axismeld_command", "wm.axismeld_menu_set", "ui.axismeld_swap_attribute_channel",
+                      "pose.axismeld_select_all_bones", "pose.axismeld_bone_command", "view3d.axismeld_panel_display"}:
         from axismeld.commands import COMMANDS
         from axismeld.keymap import command_operator
 
@@ -52,7 +52,7 @@ def _keymap_item_name(kmi):
             command = COMMANDS.get(kmi.properties.command)
         except (AttributeError, ReferenceError):
             command = None
-        keymap = {'axismeld.select_all_bones': 'Armature', 'axismeld.bone_command': 'Pose'}.get(kmi.idname)
+        keymap = {'pose.axismeld_select_all_bones': 'Armature', 'pose.axismeld_bone_command': 'Pose'}.get(kmi.idname)
         if command is not None and command_operator(command.id, keymap) == kmi.idname:
             if command.id.startswith("hotbox.personal_"):
                 from axismeld.hotkey_keyboard import binding_title

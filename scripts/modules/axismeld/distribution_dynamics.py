@@ -276,8 +276,8 @@ def _create(op, context, sample, donor=None):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_distribution_dynamics(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_dynamics'
+class OBJECT_OT_axismeld_distribution_dynamics(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_dynamics'
     bl_label = 'Distribution Dynamics'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -374,7 +374,7 @@ class AXISMELD_OT_distribution_dynamics(bpy.types.Operator):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.distribution_dynamics('INVOKE_DEFAULT', True, command=key)
+    return bpy.ops.object.axismeld_distribution_dynamics('INVOKE_DEFAULT', True, command=key)
 
 
-classes = (AXISMELD_OT_distribution_dynamics,)
+classes = (OBJECT_OT_axismeld_distribution_dynamics,)

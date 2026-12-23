@@ -233,8 +233,8 @@ def _publish(ctx, key, matrix, points, sample, render):
         raise
 
 
-class AXISMELD_OT_distribution_copy(bpy.types.Operator):
-    bl_idname = 'axismeld.distribution_copy'
+class OBJECT_OT_axismeld_distribution_copy(bpy.types.Operator):
+    bl_idname = 'object.axismeld_distribution_copy'
     bl_label = 'Copy Distribution'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -304,7 +304,7 @@ class AXISMELD_OT_distribution_copy(bpy.types.Operator):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.distribution_copy('INVOKE_DEFAULT', True, command=key)
+    return bpy.ops.object.axismeld_distribution_copy('INVOKE_DEFAULT', True, command=key)
 
 
-classes = (AXISMELD_OT_distribution_copy,)
+classes = (OBJECT_OT_axismeld_distribution_copy,)

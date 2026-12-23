@@ -257,7 +257,7 @@ class MenubarCatalogTest(unittest.TestCase):
                 self.assertEqual((node['kind'], node['id']), ('command', 'menubar.command.' + key))
                 call, = SPECS[key].calls
                 self.assertEqual((call.operator, dict(call.kwargs)),
-                                 ('axismeld.viewport_filter', {'action': key.removeprefix('display.viewport_').upper()}))
+                                 ('view3d.axismeld_viewport_filter', {'action': key.removeprefix('display.viewport_').upper()}))
 
     def test_extensions_belong_to_their_maya_chapter_not_the_last_heading(self):
         # Independent expectations from the actual Maya chapter captions.

@@ -83,7 +83,7 @@ def suite():
                if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(cfg))
     yield from wait(9)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(12)
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -126,7 +126,7 @@ def suite():
         run('Remove Selected Objects')
         print('REMOVE_LAST', view.local_view is not None, selection(), flush=True)
         assert view.local_view is not None and not members() and selection() == {'Cube'}
-        assert bpy.ops.axismeld.isolate_members(action='ADD') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_isolate_members(action='ADD') == {'FINISHED'}
         cube.select_set(False)
         light.select_set(True)
         run('Add Selected Objects')
@@ -155,7 +155,7 @@ def suite():
             run(label)
             assert entries()[label]['checked'] and getattr(view, 'show_object_viewport_' + prop)
         assert not entries()['All']['checked'] and not entries()['None']['checked']
-        assert bpy.ops.axismeld.viewport_filter(action='ALL') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_viewport_filter(action='ALL') == {'FINISHED'}
         assert all(getattr(view, key) for key in types) and entries()['All']['checked']
         for label in ('Selection Highlighting', 'Manipulators', 'Grid'):
             before = entries()[label]['checked']

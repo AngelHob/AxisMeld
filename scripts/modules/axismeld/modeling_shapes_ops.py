@@ -140,8 +140,8 @@ def _rebuild_target(context):
             tuple(mat.session_uid if mat else 0 for mat in curve.materials))
 
 
-class AXISMELD_OT_rebuild_curve(bpy.types.Operator):
-    bl_idname = 'axismeld.rebuild_curve'
+class CURVE_OT_axismeld_rebuild_curve(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_rebuild_curve'
     bl_label = 'Rebuild Curve'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -192,8 +192,8 @@ class AXISMELD_OT_rebuild_curve(bpy.types.Operator):
         return bpy.ops.curve.axismeld_rebuild('EXEC_DEFAULT', False, spans=self.spans, degree=int(self.degree))
 
 
-class AXISMELD_OT_fit_bspline(bpy.types.Operator):
-    bl_idname = 'axismeld.fit_bspline'
+class CURVE_OT_axismeld_fit_bspline_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_fit_bspline_options'
     bl_label = 'Fit B-spline'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -273,8 +273,8 @@ def _deform_option_stamp(context, kind):
                  context.scene.frame_current_final, collection, ids))
 
 
-class AXISMELD_OT_m3_deform(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_deform'
+class OBJECT_OT_axismeld_m3_deform(bpy.types.Operator):
+    bl_idname = 'object.axismeld_m3_deform'
     bl_label = 'Configure Deformation'
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -523,8 +523,8 @@ class AXISMELD_OT_m3_deform(bpy.types.Operator):
             return {'CANCELLED'}
 
 
-class AXISMELD_OT_m3_curve_geometry(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_curve_geometry'
+class CURVE_OT_axismeld_m3_curve_geometry(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_m3_curve_geometry'
     bl_label = 'Curve Geometry'
     bl_options = {'REGISTER', 'UNDO'}
     kind: EnumProperty(items=[('OFFSET', '2D Offset', ''), ('BEVEL', 'Round Bevel', ''), ('PROFILE', 'Selected Curve Profile', ''),
@@ -578,8 +578,8 @@ def _can_profile(context):
                 and targets[0].data.splines and targets[0].data.bevel_object != obj)
 
 
-class AXISMELD_OT_m3_shape_targets(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_shape_targets'
+class OBJECT_OT_axismeld_m3_shape_targets(bpy.types.Operator):
+    bl_idname = 'object.axismeld_m3_shape_targets'
     bl_label = 'Selected Meshes to Shape Keys'
     bl_options = {'REGISTER', 'UNDO'}
     value: FloatProperty(name='First Target Influence', default=1.0, min=0.0, max=1.0)
@@ -636,8 +636,8 @@ def _can_convert_triples(context, target):
                for p in points) and not obj.children
 
 
-class AXISMELD_OT_convert_curve_triples(bpy.types.Operator):
-    bl_idname = 'axismeld.convert_curve_triples'
+class CURVE_OT_axismeld_convert_curve_triples(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_convert_curve_triples'
     bl_label = 'Convert Curve Control Points'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -700,8 +700,8 @@ def _selected_points(context):
     return False
 
 
-class AXISMELD_OT_m3_hook(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_hook'
+class OBJECT_OT_axismeld_m3_hook(bpy.types.Operator):
+    bl_idname = 'object.axismeld_m3_hook'
     bl_label = 'Hook Selected Points'
     bl_options = {'REGISTER', 'UNDO'}
     offset: FloatProperty(name='Controller Z Offset', default=0.25, min=-100.0, max=100.0)
@@ -768,8 +768,8 @@ def _can_manage(context, kind, action):
     return bool(target and target.type == 'MESH' and target.data.polygons and not modifier.is_bound)
 
 
-class AXISMELD_OT_m3_deform_manage(bpy.types.Operator):
-    bl_idname = 'axismeld.m3_deform_manage'
+class OBJECT_OT_axismeld_m3_deform_manage(bpy.types.Operator):
+    bl_idname = 'object.axismeld_m3_deform_manage'
     bl_label = 'Deformation Target / Binding'
     bl_options = {'REGISTER', 'UNDO'}
     kind: EnumProperty(items=[(kind, kind.replace('_', ' ').title(), '')
@@ -818,24 +818,24 @@ for _kind, (_key, *_) in deformer_options.KINDS.items():
     COMMAND_POLLS['deform.' + _key + '.options'] = (
         lambda context, kind=_kind: bool(_deform_option_objects(context, kind)))
 COMMAND_POLLS.update({
-    'deform.wire_reference': wire_rest.AXISMELD_OT_wire_rest.poll,
-    'deform.wire_reset': wire_rest.AXISMELD_OT_wire_rest.poll,
-    'deform.wire_detach': wire_rest.AXISMELD_OT_wire_rest.poll,
+    'deform.wire_reference': wire_rest.OBJECT_OT_axismeld_wire_rest.poll,
+    'deform.wire_reset': wire_rest.OBJECT_OT_axismeld_wire_rest.poll,
+    'deform.wire_detach': wire_rest.OBJECT_OT_axismeld_wire_rest.poll,
     'curve.pen': lambda c: bool(c.active_object and c.active_object.type == 'CURVE' and
                                c.active_object.is_editable and c.active_object.data.is_editable),
     'curve.draw': lambda c: bool(c.active_object and c.active_object.type == 'CURVE' and
                                 c.active_object.is_editable and c.active_object.data.is_editable),
-    'deform.add_tweak': tweak_layer.AXISMELD_OT_add_tweak.poll,
-    'deform.shape_mask_groups': shape_mask_groups.AXISMELD_OT_shape_mask_groups.poll,
-    'deform.tension_copy': tension_copy.AXISMELD_OT_tension_copy.poll,
-    'deform.tension_copy.options': tension_copy.AXISMELD_OT_tension_copy.poll,
-    'deform.rigid_translation_copy.options': rigid_translation.AXISMELD_OT_rigid_translation_copy.poll,
-    'deform.rigid_translation_copy': rigid_translation.AXISMELD_OT_rigid_translation_copy.poll,
+    'deform.add_tweak': tweak_layer.OBJECT_OT_axismeld_add_tweak.poll,
+    'deform.shape_mask_groups': shape_mask_groups.OBJECT_OT_axismeld_shape_mask_groups.poll,
+    'deform.tension_copy': tension_copy.OBJECT_OT_axismeld_tension_copy.poll,
+    'deform.tension_copy.options': tension_copy.OBJECT_OT_axismeld_tension_copy.poll,
+    'deform.rigid_translation_copy.options': rigid_translation.OBJECT_OT_axismeld_rigid_translation_copy.poll,
+    'deform.rigid_translation_copy': rigid_translation.OBJECT_OT_axismeld_rigid_translation_copy.poll,
     'deform.display_input_wire': lambda c: intermediate_source.available(c, True),
     'deform.hide_input_wire': lambda c: intermediate_source.available(c, False),
     'deform.shape_key_join': _shape_targets,
-    'deform.export_weights': weight_io.AXISMELD_OT_export_weights.poll,
-    'deform.import_weights': weight_io.AXISMELD_OT_import_weights.poll,
+    'deform.export_weights': weight_io.OBJECT_OT_axismeld_export_weights.poll,
+    'deform.import_weights': weight_io.OBJECT_OT_axismeld_import_weights.poll,
     'deform.hook_selected': _selected_points,
     'surface.sweep_profile': _can_profile,
     'surface.choose_open_close': _can_choose_open_close,
@@ -876,7 +876,7 @@ COMMAND_POLLS.update(surface_solid.COMMAND_POLLS)
 COMMAND_POLLS.update(subdiv_copy.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_seams.COMMAND_POLLS)
 COMMAND_POLLS.update(wire_holder.COMMAND_POLLS)
-COMMAND_POLLS[stitch_evaluation.COMMAND] = stitch_evaluation.AXISMELD_OT_stitch_evaluation.poll
+COMMAND_POLLS[stitch_evaluation.COMMAND] = stitch_evaluation.OBJECT_OT_axismeld_stitch_evaluation.poll
 COMMAND_POLLS.update(subdiv_surface.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_copy.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_rails.COMMAND_POLLS)
@@ -932,11 +932,11 @@ classes = (*curve_value_options.classes, *nurbs_point_weight.classes, *wrap_infl
            *curve_join_options.classes, *curve_length_lock.classes, *surface_sculpt.classes,
            *subdiv_copy.classes, *surface_fillet.classes, *surface_blend.classes, *surface_round.classes, *surface_section.classes, *surface_project.classes,
            *surface_curve_edit.classes, *surface_trim.classes, *surface_handles.classes, *surface_solid.classes, *surface_seams.classes, *subdiv_surface.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
-           AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
-           AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
+           CURVE_OT_axismeld_convert_curve_triples, CURVE_OT_axismeld_fit_bspline_options, CURVE_OT_axismeld_rebuild_curve,
+           OBJECT_OT_axismeld_m3_deform, CURVE_OT_axismeld_m3_curve_geometry,
            *paint_membership.classes,
            *deformer_members.classes, *deformer_paint.classes, *hook_weight_options.classes,
            *shape_target_options.classes, *soft_mod.classes, *tweak_layer.classes, *weight_io.classes,
            *tension_copy.classes, *rigid_translation.classes, *inner_shrinkwrap.classes, *shape_mask_groups.classes, *shape_bake.classes,
            *intermediate_source.classes, *wire_holder.classes, *stitch_evaluation.classes,
-           AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)
+           OBJECT_OT_axismeld_m3_shape_targets, OBJECT_OT_axismeld_m3_hook, OBJECT_OT_axismeld_m3_deform_manage)

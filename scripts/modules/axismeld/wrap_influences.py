@@ -180,8 +180,8 @@ def _unbind(op, obj):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_wrap_influence(bpy.types.Operator):
-    bl_idname = 'axismeld.wrap_influence'
+class OBJECT_OT_axismeld_wrap_influence(bpy.types.Operator):
+    bl_idname = 'object.axismeld_wrap_influence'
     bl_label = 'Serial Surface Deform'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -251,4 +251,4 @@ COMMAND_POLLS = {
     'deform.wrap_add_influence': lambda context: _selection(context, False) is not None,
     'deform.wrap_remove_influence': lambda context: _selection(context, True) is not None,
 }
-classes = (AXISMELD_OT_wrap_influence,)
+classes = (OBJECT_OT_axismeld_wrap_influence,)

@@ -76,8 +76,8 @@ def _rollback(obj, mesh, created):
     return mesh.shape_keys is None
 
 
-class AXISMELD_OT_add_tweak(bpy.types.Operator):
-    bl_idname = 'axismeld.add_tweak'
+class OBJECT_OT_axismeld_add_tweak(bpy.types.Operator):
+    bl_idname = 'object.axismeld_add_tweak'
     bl_label = 'Add Relative Tweak Shape Key'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -171,4 +171,4 @@ class AXISMELD_OT_add_tweak(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_add_tweak,)
+classes = (OBJECT_OT_axismeld_add_tweak,)

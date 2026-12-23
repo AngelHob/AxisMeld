@@ -81,8 +81,8 @@ def _changes_protected_face(bm, scope, plan):
     return False
 
 
-class AXISMELD_OT_polygon_filter(Operator):
-    bl_idname = 'axismeld.polygon_filter'
+class VIEW3D_OT_axismeld_polygon_filter(Operator):
+    bl_idname = 'view3d.axismeld_polygon_filter'
     bl_label = 'Filter Polygon Components Once'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -182,4 +182,4 @@ class AXISMELD_OT_polygon_filter(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_polygon_filter,)
+classes = (VIEW3D_OT_axismeld_polygon_filter,)

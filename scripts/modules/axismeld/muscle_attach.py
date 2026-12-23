@@ -119,8 +119,8 @@ def target(context, command=KEY):
     return None
 
 
-class AXISMELD_OT_muscle_attach(bpy.types.Operator):
-    bl_idname = 'axismeld.muscle_attach'
+class OBJECT_OT_axismeld_muscle_attach(bpy.types.Operator):
+    bl_idname = 'object.axismeld_muscle_attach'
     bl_label = 'Surface Attach (Three-Vertex Empties)'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -196,8 +196,8 @@ class AXISMELD_OT_muscle_attach(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.muscle_attach('INVOKE_DEFAULT', True)
+    return bpy.ops.object.axismeld_muscle_attach('INVOKE_DEFAULT', True)
 
 
-COMMAND_POLLS = {KEY: AXISMELD_OT_muscle_attach.poll}
-classes = (AXISMELD_OT_muscle_attach,)
+COMMAND_POLLS = {KEY: OBJECT_OT_axismeld_muscle_attach.poll}
+classes = (OBJECT_OT_axismeld_muscle_attach,)

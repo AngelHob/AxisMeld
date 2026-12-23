@@ -206,8 +206,8 @@ class MenuBarUIContract(unittest.TestCase):
                     lines = [row[1] if row[0] in {'operator', 'menu'} else row[0]
                              for row in layout.log if row[0] != 'column']
                     extra = ['return', 'AXISMELD_MT_window_files'] if identifier == 'common.windows' else ['editor']
-                    self.assertEqual(lines, ['axismeld.tear_off_menu', *extra, 'separator',
-                                             'axismeld.menubar_execute'])
+                    self.assertEqual(lines, ['screen.axismeld_tear_off_menu', *extra, 'separator',
+                                             'wm.axismeld_menubar_execute'])
 
     def test_opt_in_and_original_header_survives(self):
         layout=Layout(); self.assertFalse(self.ui.draw_bar(layout,self.context)); self.assertEqual(layout.log,[])
@@ -396,7 +396,7 @@ class MenuBarUIContract(unittest.TestCase):
                     self.assertEqual(menu[1], expected)
                     self.assertEqual(menu[2]['text'], label)
     def test_dispatch_never_recaptures_or_adds_undo(self):
-        op=self.ui.AXISMELD_OT_menubar_execute(); op.kind='command'; op.key='new'; op.token='old'
+        op=self.ui.WM_OT_axismeld_menubar_execute(); op.kind='command'; op.key='new'; op.token='old'
         self.assertEqual(op.execute(self.context),(self.context,'command','new','old'))
         self.assertNotIn('UNDO',op.bl_options)
     def test_complete_columns_no_pagination(self):
@@ -405,7 +405,7 @@ class MenuBarUIContract(unittest.TestCase):
         self.assertGreater(len(columns),1)
         self.assertEqual([r['id'] for c in columns for r in c],[str(i) for i in range(70)])
     def test_child_modal_belongs_to_child_and_native_errors_cancel(self):
-        op=self.ui.AXISMELD_OT_menubar_execute(); op.kind='command'; op.key='new'; op.token='old'
+        op=self.ui.WM_OT_axismeld_menubar_execute(); op.kind='command'; op.key='new'; op.token='old'
         reports=[]; op.report=lambda level, message: reports.append((level,message))
         with patch.object(self.ui.menubar_runtime,'run',return_value={'RUNNING_MODAL'}):
             self.assertEqual(op.execute(self.context),{'FINISHED'})
@@ -533,7 +533,7 @@ class MenuBarUIContract(unittest.TestCase):
 
     def test_menu_set_operator_is_confined_to_maya_view_windows(self):
         ctx = self.context
-        op = self.ui.AXISMELD_OT_menu_set()
+        op = self.ui.WM_OT_axismeld_menu_set()
         ctx.area = types.SimpleNamespace(type='VIEW_3D')
         ctx.region = types.SimpleNamespace(type='WINDOW')
         self.assertFalse(op.poll(ctx))

@@ -65,7 +65,7 @@ def _lights(api):
             assert [(tuple(o.data.color), o.data.energy) for o in rows] == before
             source = menubar_runtime.source_token(c)
             target = repr(window_lights._identity(solo))
-            pick = bpy.ops.axismeld.select_light_row
+            pick = bpy.ops.object.axismeld_select_light_row
             assert pick('EXEC_DEFAULT', source=source, target=target) == {'FINISHED'}
             assert c.active_object == solo and list(c.selected_objects) == [solo]
             target = repr(window_lights._identity(shared))

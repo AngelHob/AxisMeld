@@ -27,8 +27,8 @@ def _allowed(context):
         return False
 
 
-class AXISMELD_OT_universal_options(bpy.types.Operator):
-    bl_idname = 'axismeld.universal_options'
+class TRANSFORM_OT_axismeld_universal_options(bpy.types.Operator):
+    bl_idname = 'transform.axismeld_universal_options'
     bl_label = 'Universal Transform Tool Options'
     bl_description = 'Activate the combined transform tool and show its settings in the right sidebar'
     bl_options = {'INTERNAL'}
@@ -62,4 +62,4 @@ class AXISMELD_OT_universal_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'transform.universal_tool.options': _allowed}
-classes = (AXISMELD_OT_universal_options,)
+classes = (TRANSFORM_OT_axismeld_universal_options,)

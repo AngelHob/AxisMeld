@@ -184,7 +184,7 @@ class ModelingRegistryTest(unittest.TestCase):
                 tools['context.modeling_hotbox'] = 'RIGHTMOUSE'
             seen = {}
             for operator, event, data in content['items']:
-                if operator == 'axismeld.command':
+                if operator == 'wm.axismeld_command':
                     command = dict(data['properties'])['command']
                     if command in tools:
                         self.assertEqual(event['value'], 'PRESS')

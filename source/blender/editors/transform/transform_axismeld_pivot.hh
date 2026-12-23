@@ -24,6 +24,6 @@ struct AxisMeldPivotStart {
 
 void axismeld_pivot_begin(bContext *C, wmOperator *op, AxisMeldPivotStart &start);
 void axismeld_pivot_finish(bContext *C, const AxisMeldPivotStart &start);
-void AXISMELD_OT_reset_pivot(wmOperatorType *ot);
+void TRANSFORM_OT_axismeld_reset_pivot(wmOperatorType *ot);
 
 }  // namespace blender::ed::transform

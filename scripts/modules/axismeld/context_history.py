@@ -143,10 +143,10 @@ def run(context, command):
         return {'CANCELLED'}
     if command in TABLES:
         import bpy
-        return bpy.ops.axismeld.modifier_table('INVOKE_DEFAULT', command=command)
+        return bpy.ops.object.axismeld_modifier_table('INVOKE_DEFAULT', command=command)
     if command in _BULK:
         import bpy
-        return bpy.ops.axismeld.modifier_bulk('INVOKE_DEFAULT', command=command)
+        return bpy.ops.object.axismeld_modifier_bulk('INVOKE_DEFAULT', command=command)
     active = context.active_object
     anchor = _proof(_identity(active))
     title = _text(context, 'Modifier Links', '修改器关联') + ' · ' + active.name_full
@@ -169,14 +169,14 @@ def run(context, command):
                 if not proof:
                     layout.label(text=label, icon=icon, translate=False)
                     continue
-                op = layout.operator('axismeld.select_modifier_link', text=label, icon=icon, translate=False)
+                op = layout.operator('object.axismeld_select_modifier_link', text=label, icon=icon, translate=False)
                 op.source, op.anchor, op.link = source, anchor, proof
             if limited:
                 layout.label(text=_text(ctx, 'Limit reached · Partial list', '达到上限，仅显示部分内容'),
                              icon='INFO', translate=False)
         if properties:
             layout.separator()
-            op = layout.operator('axismeld.link_modifier_properties', icon='PROPERTIES',
+            op = layout.operator('object.axismeld_link_modifier_properties', icon='PROPERTIES',
                                  text=_text(ctx, 'Modifier Properties', '修改器属性'), translate=False)
             op.source, op.anchor = source, anchor
 
@@ -347,8 +347,8 @@ def _operators():
     except ImportError:
         return ()
 
-    class AXISMELD_OT_select_modifier_link(Operator):
-        bl_idname = 'axismeld.select_modifier_link'
+    class OBJECT_OT_axismeld_select_modifier_link(Operator):
+        bl_idname = 'object.axismeld_select_modifier_link'
         bl_label = 'Select Linked Object'
         bl_options = {'INTERNAL', 'UNDO'}
 
@@ -359,8 +359,8 @@ def _operators():
         def execute(self, context):
             return _execute(self, context, self.link)
 
-    class AXISMELD_OT_link_modifier_properties(Operator):
-        bl_idname = 'axismeld.link_modifier_properties'
+    class OBJECT_OT_axismeld_link_modifier_properties(Operator):
+        bl_idname = 'object.axismeld_link_modifier_properties'
         bl_label = 'Modifier Properties'
         bl_options = {'INTERNAL'}
 
@@ -370,8 +370,8 @@ def _operators():
         def execute(self, context):
             return _execute(self, context)
 
-    class AXISMELD_OT_modifier_bulk(Operator):
-        bl_idname = 'axismeld.modifier_bulk'
+    class OBJECT_OT_axismeld_modifier_bulk(Operator):
+        bl_idname = 'object.axismeld_modifier_bulk'
         bl_label = 'Direct Modifier Links'
         bl_options = {'INTERNAL', 'UNDO'}
 
@@ -443,7 +443,7 @@ def _operators():
                                           '关联已变化或不可用，请重新打开菜单。'))
             return {'CANCELLED'}
 
-    return AXISMELD_OT_select_modifier_link, AXISMELD_OT_link_modifier_properties, AXISMELD_OT_modifier_bulk
+    return OBJECT_OT_axismeld_select_modifier_link, OBJECT_OT_axismeld_link_modifier_properties, OBJECT_OT_axismeld_modifier_bulk
 
 
 classes = _operators()

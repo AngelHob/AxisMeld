@@ -79,6 +79,17 @@ def suite():
     check(bpy.utils.keyconfig_set(str(preset)), 'Maya preset activation failed')
     yield from settle(8)
 
+    polygon_group = os.environ.get('AM_POLY_016')
+    if polygon_group:
+        assert __debug__ and not bpy.app.background and not bpy.app.online_access
+        assert os.environ['AXISMELD_TEST_DESKTOP'].startswith('AxisMeldTest_')
+        if not win.workspace.get('axismeld_maya_layout'):
+            check(bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}, 'Missing Maya workspace')
+            yield from settle(24)
+        area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
+        region = area.axismeld_active_view_region or next(r for r in area.regions if r.type == 'WINDOW')
+        scale = bpy.context.preferences.system.ui_scale
+
     theme=bpy.context.preferences.themes[0].user_interface
     for colors in (theme.wcol_menu,theme.wcol_menu_back,theme.wcol_menu_item):
         colors.inner=(.8,.04,.65,1)
@@ -182,11 +193,12 @@ def suite():
     from axismeld import hotbox_runtime, runtime
     check(not runtime.diagnostics, 'runtime diagnostics: ' + repr(runtime.diagnostics))
 
-    with override():
-        bpy.ops.screen.screen_full_area()
-    yield from settle(8)
-    area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
-    region = next(r for r in area.regions if r.type == 'WINDOW')
+    if not polygon_group:
+        with override():
+            bpy.ops.screen.screen_full_area()
+        yield from settle(8)
+        area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+        region = next(r for r in area.regions if r.type == 'WINDOW')
     origin[:] = midpoint()
     area.spaces.active.show_region_ui = False
     area.spaces.active.show_region_toolbar = False
@@ -257,11 +269,23 @@ def suite():
         return point
 
     if os.environ.get('AM_NORMALS_RING'):
-        name = seed()
+        clear()
+        with override():
+            assert bpy.ops.mesh.primitive_cylinder_add(vertices=16) == {'FINISHED'}
+            name = bpy.context.object.name
+            assert bpy.ops.ed.undo_push(message='Before cylinder shading') == {'FINISHED'}
         ortho()
         yield from settle(8)
         before = state()
-        for direction, expected in (('SE', True), ('NE', False)):
+
+        def shading():
+            mesh = bpy.data.objects[name].data
+            return (tuple(f.use_smooth for f in mesh.polygons),
+                    tuple(e.use_edge_sharp for e in mesh.edges),
+                    tuple(rounded(n.vector) for n in mesh.corner_normals))
+
+        for direction, expected in (('NE', False), ('SE', True)):
+            original = shading()
             yield from begin()
             anchor = yield from move_to(OBJECT, 'SE')
             yield from settle(8)
@@ -290,6 +314,16 @@ def suite():
             flags = [v.value for v in sharp.data] if sharp else [False] * len(mesh.edges)
             check(flags and all(flag == expected for flag in flags), (direction, flags))
             check(state() == before, 'edge shading altered topology or selection')
+            after = shading()
+            check(after[2] != original[2], ('unchanged split normals', direction))
+            with override():
+                assert bpy.ops.ed.undo() == {'FINISHED'}
+            yield from settle(8)
+            check(shading() == original and state() == before, ('edge shading undo', direction))
+            with override():
+                assert bpy.ops.ed.redo() == {'FINISHED'}
+            yield from settle(8)
+            check(shading() == after and state() == before, ('edge shading redo', direction))
         print('AXISMELD_OBJECT_NORMALS_RING_PASS', flush=True)
         return
 
@@ -347,6 +381,13 @@ def suite():
         for obj in bpy.context.view_layer.objects:
             obj.select_set(False)
         bpy.context.view_layer.objects.active = None
+
+    if polygon_group:
+        from axismeld_016_polygon_cases import run
+        yield from run(polygon_group, override, seed, nodes, action, activated, topology, baseline,
+                       undo_to, settle, event, artifacts)
+        print('AXISMELD_POLYGON_016_PASS', polygon_group, flush=True)
+        return
 
     if not resume:
         # Each tool is a mode/selection transaction before any native stroke occurs.
@@ -746,7 +787,7 @@ def suite():
 
     def direct_leaf_entries():
         return [(km.name, item.type, item.value) for km in bpy.context.window_manager.keyconfigs.user.keymaps
-                for item in km.keymap_items if item.idname == 'axismeld.command'
+                for item in km.keymap_items if item.idname == 'wm.axismeld_command'
                 and item.properties.command == direct_leaf]
 
     name = seed()
@@ -771,7 +812,7 @@ def suite():
     # Reverse the actual active Object keymap pair; eligibility must determine
     # which root owns Shift+RMB independently of insertion order.
     keymap = bpy.context.window_manager.keyconfigs.active.keymaps['Object Mode']
-    pair = [item for item in keymap.keymap_items if item.idname == 'axismeld.command'
+    pair = [item for item in keymap.keymap_items if item.idname == 'wm.axismeld_command'
             and item.properties.command in {CREATE, MODEL}]
     check(len(pair) == 2, 'expected exactly CREATE/MODEL Object keymap pair')
     original_order = [item.properties.command for item in pair]
@@ -780,13 +821,13 @@ def suite():
     for item in pair:
         keymap.keymap_items.remove(item)
     for command, key, value, shift, ctrl, alt, oskey in reversed(saved):
-        item = keymap.keymap_items.new('axismeld.command', key, value,
+        item = keymap.keymap_items.new('wm.axismeld_command', key, value,
                                       shift=shift, ctrl=ctrl, alt=alt, oskey=oskey)
         item.properties.command = command
     bpy.context.window_manager.keyconfigs.update()
     yield from settle(8)
     reversed_order = [item.properties.command for item in keymap.keymap_items
-                      if item.idname == 'axismeld.command' and item.properties.command in {CREATE, MODEL}]
+                      if item.idname == 'wm.axismeld_command' and item.properties.command in {CREATE, MODEL}]
     check(reversed_order == original_order[::-1], 'Object keymap pair did not actually reverse')
     name = seed()
     yield from settle()

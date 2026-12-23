@@ -199,14 +199,14 @@ class _LayerVisibility:
         return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_construction_visibility(_LayerVisibility, Operator):
-    bl_idname = 'axismeld.m3_construction_visibility'
+class VIEW3D_OT_axismeld_m3_construction_visibility(_LayerVisibility, Operator):
+    bl_idname = 'view3d.axismeld_m3_construction_visibility'
     bl_label = 'Construction Planes'
     bl_options = {'INTERNAL', 'UNDO'}
 
 
-class AXISMELD_OT_m3_control_visibility(_LayerVisibility, Operator):
-    bl_idname = 'axismeld.m3_control_visibility'
+class VIEW3D_OT_axismeld_m3_control_visibility(_LayerVisibility, Operator):
+    bl_idname = 'view3d.axismeld_m3_control_visibility'
     bl_label = 'Deformer Control Empties'
     bl_options = {'INTERNAL', 'UNDO'}
     _controls = True
@@ -257,8 +257,8 @@ def _bound_batch(context, show):
     return key, targets, {obj.session_uid: candidates[obj] for obj in targets}
 
 
-class AXISMELD_OT_m3_wrap_visibility(_LayerVisibility, Operator):
-    bl_idname = 'axismeld.m3_wrap_visibility'
+class VIEW3D_OT_axismeld_m3_wrap_visibility(_LayerVisibility, Operator):
+    bl_idname = 'view3d.axismeld_m3_wrap_visibility'
     bl_label = 'Bound Mesh Deform Cages and Surface Deform Targets'
     bl_options = {'INTERNAL', 'UNDO'}
 

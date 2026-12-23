@@ -124,7 +124,7 @@ def pick(index):
 
 
 def set_action(action, **kwargs):
-    result = bpy.ops.axismeld.component_set(action=action, source=menubar_runtime.source_token(C), **kwargs)
+    result = bpy.ops.mesh.axismeld_component_set(action=action, source=menubar_runtime.source_token(C), **kwargs)
     assert result == {'FINISHED'}, (action, kwargs, result)
 
 

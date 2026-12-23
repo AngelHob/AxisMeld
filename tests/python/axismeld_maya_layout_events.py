@@ -140,7 +140,7 @@ def editor_windows(win):
     for key, expected in EDITORS.items():
         assert list(wm.windows) == [win]
         with bpy.context.temp_override(window=win):
-            assert bpy.ops.axismeld.open_editor(editor=key) == {'FINISHED'}, key
+            assert bpy.ops.screen.axismeld_open_editor(editor=key) == {'FINISHED'}, key
         yield from settle(3)
         if key == 'OUTLINER':
             assert list(wm.windows) == [win] and win.screen.as_pointer() == source
@@ -252,12 +252,12 @@ def topbar_events(win):
     yield from toggle('STATUS', 2, 52)
     yield from toggle('SHELF', 0, 118)
     assert shelf.active(context) == 'Curves'
-    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     yield from settle()
     for key in ('STATUS', 'SHELF', 'TABS'):
         assert bpy.ops.screen.axismeld_bar(element=key) == {'CANCELLED'}
     assert bar_geometry(win, 118) == normal and workspace.get(mask) == 0
-    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_layout_lock() == {'FINISHED'}
     yield from settle()
     yield from click(195, 63)
     assert shelf.active(context) == 'Poly Modeling' and not win.modal_operators
@@ -403,7 +403,7 @@ def viewport_events(win):
     before = state()
     with bpy.context.temp_override(window=win, area=view, region=content):
         bpy.ops.ed.undo_push(message='Maya workspace selected quad')
-    assert bpy.ops.axismeld.shelf_drop(key='rotate', index=0) == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_shelf_drop(key='rotate', index=0) == {'FINISHED'}
     yield from settle()
     for row, target in ((1, 'move'), (None, 'rotate')):
         yield from at(0, 0)
@@ -444,7 +444,7 @@ def suite():
     native = win.workspace
     native_signature = signature(win)
     initial = {w.name for w in bpy.data.workspaces}
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(14)
     maya = win.workspace
     assert {w.name for w in bpy.data.workspaces} - initial == {maya.name}
@@ -469,13 +469,13 @@ def suite():
     yield from settle(10)
     assert win.workspace == native and signature(win) == native_signature
     capture(win, 'native')
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from settle(12)
     assert win.workspace == maya and len(bpy.data.workspaces) == len(initial) + 1
     check_layout(win, 'return')
     # Save a non-default combination. The original workspace must stay unchanged.
     assert bpy.ops.screen.axismeld_bar(element='TABS') == {'FINISHED'}
-    assert bpy.ops.axismeld.status_group(index=0) == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_status_group(index=0) == {'FINISHED'}
     yield from settle()
     bar_geometry(win, 97)
     assert bpy.ops.wm.save_as_mainfile(filepath=str(BLEND), relative_remap=False) == {'FINISHED'}
@@ -495,7 +495,7 @@ def suite():
     assert win.workspace.get('axismeld_status_collapsed') == 1
     bar_geometry(win, 97)
     assert bpy.ops.screen.axismeld_bar(element='TABS') == {'FINISHED'}
-    assert bpy.ops.axismeld.status_group(index=0) == {'FINISHED'}
+    assert bpy.ops.wm.axismeld_status_group(index=0) == {'FINISHED'}
     yield from settle()
     bar_geometry(win, 118)
     print('PASS workspace-local bar visibility and file reload', flush=True)

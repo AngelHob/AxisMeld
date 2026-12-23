@@ -119,8 +119,8 @@ def _apply_geometry(op, context):
     return {'FINISHED'}
 
 
-class AXISMELD_OT_curve_shape_options(bpy.types.Operator):
-    bl_idname = 'axismeld.curve_shape_options'
+class CURVE_OT_axismeld_curve_shape_options(bpy.types.Operator):
+    bl_idname = 'curve.axismeld_curve_shape_options'
     bl_label = 'Curve and Surface Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -214,12 +214,12 @@ class AXISMELD_OT_curve_shape_options(bpy.types.Operator):
                 return surface_loft.build_rows(self, ctx, (sources, order, rows),
                                                'Linear Loft' if loft else 'Four-Curve Boundary',
                                                resolution=(self.resolution_u, self.resolution_v))
-            native = bpy.ops.axismeld
+            native = bpy.ops.curve
             if self.action == 'PLANAR':
-                return native.surface_planar_polygon('EXEC_DEFAULT', False, flip_normals=self.reverse,
+                return native.axismeld_surface_planar_polygon('EXEC_DEFAULT', False, flip_normals=self.reverse,
                                                      resolution=0 if self._poly else self.resolution_u)
             if self.action in {'MARK', 'CUT'}:
-                return native.poly_crossing('EXEC_DEFAULT', False, action=self.action, marker=self.marker,
+                return native.axismeld_poly_crossing('EXEC_DEFAULT', False, action=self.action, marker=self.marker,
                                             size=self.size, active_only=self.active_only)
             try:
                 return _apply_geometry(self, ctx)
@@ -237,4 +237,4 @@ COMMAND_POLLS = {
     'curve.offset_geometry.options': lambda c: bool(_geometry(c, False)),
     'surface.sweep_profile.options': lambda c: bool(_geometry(c, True)),
 }
-classes = (AXISMELD_OT_curve_shape_options,)
+classes = (CURVE_OT_axismeld_curve_shape_options,)

@@ -29,7 +29,7 @@ _MENUS = {
     'help.system': 'TOPBAR_MT_blender_system',
 }
 _OPERATORS = {
-    **dict.fromkeys(MEDIA_ROWS, 'axismeld.view_media'),
+    **dict.fromkeys(MEDIA_ROWS, 'view3d.axismeld_view_media'),
     'file.new_scene': 'wm.read_homefile',
     'file.save_preferences': 'wm.save_userpref',
     'file.open': 'wm.open_mainfile',

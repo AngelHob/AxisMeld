@@ -58,8 +58,8 @@ def _snapshot(context, command):
                     tuple((hash(v), tuple(v.co), tuple(v.normal)) for v in verts))
 
 
-class AXISMELD_OT_custom_axis_name(bpy.types.Operator):
-    bl_idname = "axismeld.custom_axis_name"
+class TRANSFORM_OT_axismeld_custom_axis_name(bpy.types.Operator):
+    bl_idname = "transform.axismeld_custom_axis_name"
     bl_label = "Create Custom Orientation"
     bl_options = {'INTERNAL'}
 
@@ -100,4 +100,4 @@ class AXISMELD_OT_custom_axis_name(bpy.types.Operator):
             return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_custom_axis_name,)
+classes = (TRANSFORM_OT_axismeld_custom_axis_name,)

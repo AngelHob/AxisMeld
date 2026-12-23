@@ -90,8 +90,8 @@ def _statistics(layout, context, overlay, snapshot):
         layout.label(text=note, icon='INFO', translate=False)
 
 
-class AXISMELD_OT_display_options(bpy.types.Operator):
-    bl_idname = 'axismeld.display_options'
+class VIEW3D_OT_axismeld_display_options(bpy.types.Operator):
+    bl_idname = 'view3d.axismeld_display_options'
     bl_label = 'Viewport Display Options'
     bl_options = {'INTERNAL'}
 
@@ -141,4 +141,4 @@ class AXISMELD_OT_display_options(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'display.grid.options': _allowed, 'display.hud_poly_count.options': _allowed}
-classes = (AXISMELD_OT_display_options,)
+classes = (VIEW3D_OT_axismeld_display_options,)

@@ -33,7 +33,7 @@ RECORD = {'schema': 1, 'status': 'RUNNING', 'cases': [], 'module': implementatio
           'interactionMethod': 'Actual invoke_props_dialog host; RNA selector changes; event_simulate RET/ESC and F9 mouse/text input; native ed.undo/redo',
           'manualAcceptanceChanged': False,
           'boundary': 'Test-owned instrumentation calls original invoke/draw/execute/cancel. No physical input, complete public-menu route or high-DPI readability acceptance.'}
-OP = implementation.AXISMELD_OT_m3_custom_property
+OP = implementation.OBJECT_OT_axismeld_m3_custom_property
 CURRENT = None
 POPUP = None
 TRACE = []
@@ -138,7 +138,7 @@ def suite():
         event('MOUSEMOVE', 'NOTHING')
         yield from settle(2)
         with context():
-            assert bpy.ops.axismeld.m3_custom_property('INVOKE_DEFAULT', action='EDIT') == {'RUNNING_MODAL'}
+            assert bpy.ops.object.axismeld_m3_custom_property('INVOKE_DEFAULT', action='EDIT') == {'RUNNING_MODAL'}
         yield from settle()
         assert any(item['method'] == 'draw' and item['tag'] == tag for item in TRACE), 'Native dialog never drew'
         assert POPUP is not None and POPUP.type == 'TEMPORARY', 'Missing native popup refresh context'

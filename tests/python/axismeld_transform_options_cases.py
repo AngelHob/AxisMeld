@@ -66,7 +66,7 @@ def group():
     for remove in (False, True):
         stamp, _, _ = group_options._snapshot(C, remove)
         op = request(_stamp=stamp, ungroup=remove, group_name='Root Pair', world=False, pivot='ORIGIN')
-        assert group_options.AXISMELD_OT_group_options.execute(op, C) == {'FINISHED'}
+        assert group_options.OBJECT_OT_axismeld_group_options.execute(op, C) == {'FINISHED'}
         C.view_layer.update()
         if not remove:
             node = C.active_object
@@ -86,7 +86,7 @@ def parent():
         stamp = parent_options._snapshot(C, clear, parent_options._targets(C, clear))
         assert stamp
         op = request(_stamp=stamp, unparent=clear, preserve_position=False)
-        assert parent_options.AXISMELD_OT_parent_options.execute(op, C) == {'FINISHED'}
+        assert parent_options.OBJECT_OT_axismeld_parent_options.execute(op, C) == {'FINISHED'}
         C.view_layer.update()
         assert child.parent == (None if clear else new)
         assert child.matrix_world.translation.x == expected and child.location.x == 3
@@ -100,7 +100,7 @@ def match():
     stamp = match_options._snapshot(C, 'SCALE')
     assert stamp
     op = request(_stamp=stamp, action='SCALE', axes=(True, False, False), match_dimensions=True)
-    execute = match_options.AXISMELD_OT_match_options.execute
+    execute = match_options.TRANSFORM_OT_axismeld_match_options.execute
     target.lock_scale[0] = True
     assert execute(op, C) == {'CANCELLED'} and tuple(target.scale) == (1, 2, 3)
     target.lock_scale[0] = False
@@ -120,7 +120,7 @@ def transfer():
     assert [row[0] for row in state[-1]] == ['gain', 'keep']
     rows = [SimpleNamespace(name=row[0], include=row[0] == 'gain') for row in state[-1]]
     op = request(_state=state, rows=rows)
-    assert transfer_attribute_options.AXISMELD_OT_transfer_attribute_options.execute(op, C) == {'FINISHED'}
+    assert transfer_attribute_options.MESH_OT_axismeld_transfer_attribute_options.execute(op, C) == {'FINISHED'}
     assert a['gain'] == b['gain'] == 8 and a['keep'] == 'old' and 'keep' not in b
     assert 'conflict' not in a and b['conflict'] == 'locked type'
 

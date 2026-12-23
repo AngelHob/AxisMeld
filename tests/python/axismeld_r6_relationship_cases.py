@@ -20,7 +20,7 @@ def _invoke(api, key, token, action):
     with api['view']():
         rows = rel._snapshot(bpy.context, key)[1]
         index = next(i for i, row in enumerate(rows) if row.token == token)
-        result = bpy.ops.axismeld.selection_relationships(
+        result = bpy.ops.object.axismeld_selection_relationships(
             'INVOKE_DEFAULT', True, key=key, row_index=index, action='VIEW')
         assert result == {'RUNNING_MODAL'}, result
     yield from api['wait'](5)

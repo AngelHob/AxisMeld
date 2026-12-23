@@ -20,7 +20,7 @@ def ui_functions(file, names):
     path = UI / file
     tree = ast.parse(path.read_text('utf8'))
     methods = [node for node in tree.body if isinstance(node, ast.ClassDef)
-               and node.name == 'AXISMELD_OT_status_snap']
+               and node.name == 'VIEW3D_OT_axismeld_status_snap']
     tree.body = [node for node in tree.body if getattr(node, 'name', '') in names]
     if methods:
         method = next(f for f in methods[0].body if getattr(f, 'name', '') == 'description')

@@ -48,7 +48,7 @@ def _exchange(api):
             index = names.index(ids[0])
             assert names[index:index + 2] == ids and all(names.count(key) == 1 for key in ids)
         assert [r['command'] for r in rows if r['id'] in ids and r['enabled']] == list(WORKSPACE_FILES)
-        op = bpy.ops.axismeld.workspace_file
+        op = bpy.ops.workspace.axismeld_workspace_file
         export = dict(origin=ui._token(ctx, state), action='EXPORT', target=name, filepath=str(path))
         assert op('EXEC_DEFAULT', **export) == {'FINISHED'}
         raw = path.read_bytes()
@@ -74,7 +74,7 @@ def _exchange(api):
         _, layout, digest = exchange.read(path, **ui._rules())
         confirm = dict(origin=token, filepath=str(path), expected=digest, source_name=name,
                        windows=len(layout['windows']))
-        add = bpy.ops.axismeld.workspace_import_confirm
+        add = bpy.ops.workspace.axismeld_workspace_import_confirm
         assert add('EXEC_DEFAULT', name=name.lower(), **confirm) == {'CANCELLED'}
         stale = root / ('Changed' + exchange.SUFFIX)
         stale.write_bytes(raw + b' ')
@@ -106,7 +106,7 @@ def _cancel(api):
     yield from api['wait'](10)
     area = next(a for a in child.screen.areas if a.type == 'FILE_BROWSER')
     op = area.spaces.active.active_operator
-    assert op.bl_idname == 'AXISMELD_OT_workspace_file' and op.properties.action == 'IMPORT'
+    assert op.bl_idname == 'WORKSPACE_OT_axismeld_workspace_file' and op.properties.action == 'IMPORT'
     region = next(r for r in area.regions if r.type == 'WINDOW')
     child.event_simulate(type='ESC', value='PRESS', x=region.x + region.width // 2,
                          y=region.y + region.height // 2)

@@ -106,8 +106,8 @@ def _snapshot(context, freeze):
     return token, freeze, context.active_object.session_uid, _targets(objects)
 
 
-class AXISMELD_OT_transform_options(Operator):
-    bl_idname = 'axismeld.transform_options'
+class TRANSFORM_OT_axismeld_transform_options(Operator):
+    bl_idname = 'transform.axismeld_transform_options'
     bl_label = 'Transform Channels'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -185,4 +185,4 @@ class AXISMELD_OT_transform_options(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_transform_options,)
+classes = (TRANSFORM_OT_axismeld_transform_options,)

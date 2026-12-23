@@ -67,7 +67,11 @@ class Workflows(unittest.TestCase):
         self.assertEqual(tuple(defaults), ('Curves', 'Surfaces', 'Poly Modeling', 'UV Editing',
                                            'Rigging', 'Animation', 'Rendering', 'FX', 'Custom'))
         profile = {**defaults, 'Custom': ['move', 'move', '|', 'grid', 'quad', 'mode', '@OUTLINER', '@CONSOLE']}
-        allowed = legacy | set(cad_commands.ITEMS) | {'@' + key for key in editors} | {'|'}
+        commands = set(wf.modeling.SHELF_COMMAND_ICONS)
+        self.assertEqual(commands, {'#maya.modeling.mesh_display.' + key
+                                    for key in ('soften_edge', 'harden_edge', 'soften_harden_edges')})
+        self.assertTrue(commands <= set(defaults['Poly Modeling']))
+        allowed = legacy | commands | set(cad_commands.ITEMS) | {'@' + key for key in editors} | {'|'}
         self.assertEqual(profile, shelf_config._validate(profile, defaults, allowed))
 
         # Saving a personal page before the CAD shelf shipped must not inject new slots.

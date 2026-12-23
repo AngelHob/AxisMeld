@@ -179,7 +179,7 @@ def editor_windows(win, area, region, press):
             assert {w.as_pointer() for w in wm.windows} == previous
             with bpy.context.temp_override(window=win, area=area, region=region):
                 origin = window_node_choice._origin(bpy.context)
-                assert origin and bpy.ops.axismeld.window_node_choice(
+                assert origin and bpy.ops.screen.axismeld_window_node_choice(
                     'EXEC_DEFAULT', False, origin=origin, target='editor.compositor') == {'FINISHED'}
             yield from settle()
         elif group:

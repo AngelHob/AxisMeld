@@ -90,8 +90,8 @@ def _plan(context):
     return (source, tuple(rows), tuple(details)), tuple(affected), tuple(rows)
 
 
-class AXISMELD_OT_layer_static(bpy.types.Operator):
-    bl_idname = 'axismeld.layer_static'
+class OUTLINER_OT_axismeld_layer_static(bpy.types.Operator):
+    bl_idname = 'outliner.axismeld_layer_static'
     bl_label = 'Clear Static Transform Channels in View Layer'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -185,7 +185,7 @@ class AXISMELD_OT_layer_static(bpy.types.Operator):
 def run(context, command=KEY):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.layer_static('INVOKE_DEFAULT', True)
+    return bpy.ops.outliner.axismeld_layer_static('INVOKE_DEFAULT', True)
 
 
-classes = (AXISMELD_OT_layer_static,)
+classes = (OUTLINER_OT_axismeld_layer_static,)

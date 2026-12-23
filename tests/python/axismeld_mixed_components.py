@@ -163,7 +163,7 @@ def pick(parts, modes=MIXED, obj=None, clear=True):
 
 
 def action(key, token='', name='', expected='FINISHED'):
-    result = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action=key, token=token, name=name,
+    result = bpy.ops.mesh.axismeld_component_set('EXEC_DEFAULT', True, action=key, token=token, name=name,
                                            source=menubar_runtime.source_token(C))
     assert result == {expected}, (key, result, expected)
 

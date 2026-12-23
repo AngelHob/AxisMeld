@@ -2,20 +2,20 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Supplementary editor-local keys for the Maya preset. No bpy dependency."""
 
-PREVIOUS = 'axismeld.previous_render_slot'
-NEXT = 'axismeld.next_render_slot'
+PREVIOUS = 'render.axismeld_previous_render_slot'
+NEXT = 'render.axismeld_next_render_slot'
 NODE_KEYS = {
     'COLLAPSE': 'ONE', 'CONNECTED': 'TWO', 'ALL': 'THREE',
     'UPSTREAM': 'COMMA', 'DOWNSTREAM': 'PERIOD', 'BOTH': 'SLASH',
     'ZOOM_IN': 'EQUAL', 'ZOOM_OUT': 'MINUS', 'LINK': 'C',
 }
-NODE_OPS = {name: 'axismeld.node_' + name.lower() for name in NODE_KEYS}
+NODE_OPS = {name: 'node.axismeld_node_' + name.lower() for name in NODE_KEYS}
 _SHARED = {'Window', 'Screen', 'Screen Editing', 'Frames', 'Animation', 'User Interface'}
 _REGIONS = {'Image': 'IMAGE_EDITOR', 'Node Editor': 'NODE_EDITOR',
             'Graph Editor': 'GRAPH_EDITOR', 'Dopesheet': 'DOPESHEET_EDITOR'}
-KEY_MARK = 'axismeld.key_mark_menu'
-_GRAPH_INSERT = 'axismeld.graph_insert'
-_SCRUB = 'axismeld.editor_scrub'
+KEY_MARK = 'anim.axismeld_key_mark_menu'
+_GRAPH_INSERT = 'graph.axismeld_graph_insert'
+_SCRUB = 'anim.axismeld_editor_scrub'
 _UI_KEYS = {
     'I': {'ui.eyedropper_color', 'ui.eyedropper_colorramp', 'ui.eyedropper_id',
           'ui.eyedropper_depth', 'ui.eyedropper_bone'},

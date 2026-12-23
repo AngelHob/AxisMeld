@@ -33,11 +33,11 @@ def _tools(api):
         yield from tap(key)
         assert _tool() == 'builtin.' + name, (key, _tool())
     with api['view']():
-        assert bpy.ops.axismeld.m3_default_manipulator(choice='ROTATE') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_default_manipulator(choice='ROTATE') == {'FINISHED'}
     yield from tap('T')
     assert _tool() == 'builtin.rotate', _tool()
     with api['view']():
-        assert bpy.ops.axismeld.m3_default_manipulator(choice='NONE') == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_m3_default_manipulator(choice='NONE') == {'FINISHED'}
     yield from tap('W')
     assert obj.matrix_world == original and _tool() == 'builtin.move'
 

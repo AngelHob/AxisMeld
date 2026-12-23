@@ -57,7 +57,7 @@ def run(context, command):
     def open_options(ctx, _token):
         if source != _source(ctx):
             return {'CANCELLED'}
-        return bpy.ops.axismeld.pick_angle('INVOKE_DEFAULT', False)
+        return bpy.ops.mesh.axismeld_pick_angle('INVOKE_DEFAULT', False)
 
     return _after_hotbox_release(context, open_options, defer=True)
 
@@ -66,8 +66,8 @@ def _manual(self, _context):
     self.follow = False
 
 
-class AXISMELD_OT_pick_angle(bpy.types.Operator):
-    bl_idname = 'axismeld.pick_angle'
+class MESH_OT_axismeld_pick_angle(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_pick_angle'
     bl_label = 'Linked Face Angle'
     bl_options = {'INTERNAL'}
 
@@ -109,4 +109,4 @@ class AXISMELD_OT_pick_angle(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_pick_angle,)
+classes = (MESH_OT_axismeld_pick_angle,)

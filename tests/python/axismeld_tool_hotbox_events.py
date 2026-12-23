@@ -930,7 +930,7 @@ def suite():
 
     # Native user keymap edit: original W must stop arming; remapped F13 owns the release.
     binding = next(kmi for km in bpy.context.window_manager.keyconfigs.user.keymaps
-                   for kmi in km.keymap_items if kmi.idname == 'axismeld.command' and
+                   for kmi in km.keymap_items if kmi.idname == 'wm.axismeld_command' and
                    kmi.properties.command == 'transform.move')
     binding.type = 'F13'
     bpy.context.window_manager.keyconfigs.update()
@@ -942,7 +942,7 @@ def suite():
     yield from repeat_strokes('F13', 'move', 1)
     # keyconfigs.update rebuilds the resolved map; reacquire its current RNA item.
     binding = next(kmi for km in bpy.context.window_manager.keyconfigs.user.keymaps
-                   for kmi in km.keymap_items if kmi.idname == 'axismeld.command' and
+                   for kmi in km.keymap_items if kmi.idname == 'wm.axismeld_command' and
                    kmi.properties.command == 'transform.move' and kmi.type == 'F13')
     binding.active = False
     bpy.context.window_manager.keyconfigs.update()

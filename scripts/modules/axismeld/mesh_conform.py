@@ -84,8 +84,8 @@ def _request(context):
     return pair, tuple(_geometry(context, obj) for obj in pair)
 
 
-class AXISMELD_OT_mesh_conform(bpy.types.Operator):
-    bl_idname = 'axismeld.mesh_conform'
+class OBJECT_OT_axismeld_mesh_conform(bpy.types.Operator):
+    bl_idname = 'object.axismeld_mesh_conform'
     bl_label = 'Conform Mesh to Live Target'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -187,4 +187,4 @@ class AXISMELD_OT_mesh_conform(bpy.types.Operator):
 
 
 COMMAND_POLLS = {'mesh.conform': available, 'mesh.conform.options': available}
-classes = (AXISMELD_OT_mesh_conform,)
+classes = (OBJECT_OT_axismeld_mesh_conform,)

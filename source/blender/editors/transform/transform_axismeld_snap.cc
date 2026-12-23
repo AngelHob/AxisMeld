@@ -327,7 +327,7 @@ static AxisMeldSnapKey view_snap_target(TransInfo *t, wmOperator *op)
                 "TRANSFORM_OT_rotate",
                 "TRANSFORM_OT_resize",
                 "TRANSFORM_OT_transform",
-                "AXISMELD_OT_shift_drag") ||
+                "TRANSFORM_OT_axismeld_shift_drag") ||
       RNA_struct_property_is_set(op->ptr, "value"))
   {
     return AxisMeldSnapKey::None;
@@ -339,7 +339,7 @@ static AxisMeldSnapKey view_snap_target(TransInfo *t, wmOperator *op)
   {
     return AxisMeldSnapKey::None;
   }
-  if (STREQ(op->idname, "AXISMELD_OT_shift_drag")) {
+  if (STREQ(op->idname, "TRANSFORM_OT_axismeld_shift_drag")) {
     /* The dedicated invoke already consumed Shift to create the geometry. Leave
      * subsequent precision events to the modal keymap. Only inherit X/C/V targets,
      * not the move-only volume override below. */
@@ -471,6 +471,35 @@ static bool custom_snap_binding(const wmKeyMap *map, const wmEventType type)
   return false;
 }
 
+static bool snap_tap_action(const wmEventType key, const int action)
+{
+  return (key == EVT_XKEY && action == TFM_MODAL_AXIS_X) ||
+         (key == EVT_CKEY && action == TFM_MODAL_CONS_OFF);
+}
+
+/* WM remaps key presses before the transform sees them. A custom preset may assign
+ * X to a different action without marking that item as a user override. */
+static bool snap_hint_binding(const wmOperator *op, const wmKeyMap *map, const wmEventType key)
+{
+  if (!map) {
+    return true;
+  }
+  if (custom_snap_binding(map, key)) {
+    return false;
+  }
+  wmEvent test{};
+  test.type = key;
+  test.val = KM_PRESS;
+  for (const wmKeyMapItem &item : map->items) {
+    if (WM_event_match(&test, &item) &&
+        (!map->poll_modal_item || map->poll_modal_item(op, item.propvalue)))
+    {
+      return snap_tap_action(key, item.propvalue);
+    }
+  }
+  return true;
+}
+
 bool axismeld_transform_snap_hint(const wmOperator *op, const wmKeyMap *map, const int key)
 {
   const auto *t = static_cast<const TransInfo *>(op->customdata);
@@ -478,7 +507,7 @@ bool axismeld_transform_snap_hint(const wmOperator *op, const wmKeyMap *map, con
          (!t->axismeld_snap.projected_center || key != EVT_JKEY) && !hasNumInput(&t->num) &&
          !ED_numinput_is_editing_expression(t->num) && !(t->modifiers & MOD_EDIT_SNAP_SOURCE) &&
          (key != EVT_JKEY || !(t->modifiers & MOD_SNAP_FORCED)) &&
-         !custom_snap_binding(map, wmEventType(key));
+         snap_hint_binding(op, map, wmEventType(key));
 }
 
 static bool snap_pointer_dragged(const wmEvent *event, const int origin[2])
@@ -609,9 +638,7 @@ bool axismeld_transform_snap_event(TransInfo *t,
                             WM_keymap_active(CTX_wm_manager(t->context), op->type->modalkeymap) :
                             nullptr;
   if (custom_snap_binding(map, type) ||
-      (event->type == EVT_MODAL_MAP &&
-       !((type == EVT_XKEY && event->val == TFM_MODAL_AXIS_X) ||
-         (type == EVT_CKEY && event->val == TFM_MODAL_CONS_OFF))))
+      (event->type == EVT_MODAL_MAP && !snap_tap_action(type, event->val)))
   {
     return false;
   }

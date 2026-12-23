@@ -49,8 +49,8 @@ def _reset(props, _context):
     props.page = 1
 
 
-class AXISMELD_OT_ink_names(bpy.types.Operator):
-    bl_idname = 'axismeld.ink_names'
+class GREASE_PENCIL_OT_axismeld_ink_names(bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_ink_names'
     bl_label = 'Select Grease Pencil Objects by Name'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -184,7 +184,7 @@ def run(context, suffix, *, cache=None):
         if target(ctx, suffix) != source:
             return {'CANCELLED'}
         if suffix == NAMES:
-            return bpy.ops.axismeld.ink_names('INVOKE_DEFAULT', True)
+            return bpy.ops.grease_pencil.axismeld_ink_names('INVOKE_DEFAULT', True)
         result = bpy.ops.wm.call_panel('EXEC_DEFAULT', False,
                                        name=VIEW3D_PT_axismeld_ink_globals.__name__, keep_open=True)
         return {'FINISHED'} if 'INTERFACE' in result else result
@@ -192,4 +192,4 @@ def run(context, suffix, *, cache=None):
     return _after_hotbox_release(context, open_control, defer=True)
 
 
-classes = (AXISMELD_OT_ink_names, VIEW3D_PT_axismeld_ink_globals)
+classes = (GREASE_PENCIL_OT_axismeld_ink_names, VIEW3D_PT_axismeld_ink_globals)

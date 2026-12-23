@@ -228,8 +228,8 @@ def _batch(context, key):
     return targets, (target(context, key), links, _snapshot(context, targets))
 
 
-class AXISMELD_OT_stroke_path(_LayerVisibility, bpy.types.Operator):
-    bl_idname = 'axismeld.stroke_path'
+class GREASE_PENCIL_OT_axismeld_stroke_path(_LayerVisibility, bpy.types.Operator):
+    bl_idname = 'grease_pencil.axismeld_stroke_path'
     bl_label = 'Grease Pencil Curve Inputs'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -321,11 +321,11 @@ def run(context, command, *, cache=None):
     def open_dialog(ctx, _token):
         if target(ctx, key) != stamp:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.stroke_path('INVOKE_DEFAULT', True, command=key)
+        return bpy.ops.grease_pencil.axismeld_stroke_path('INVOKE_DEFAULT', True, command=key)
 
     return _after_hotbox_release(context, open_dialog, defer=True)
 
 
 COMMAND_POLLS = {key: (lambda context, k=key: available(context, k)[0])
                  for key in (*_DISPLAY, 'generate.' + _BIND)}
-classes = (AXISMELD_OT_stroke_path,)
+classes = (GREASE_PENCIL_OT_axismeld_stroke_path,)

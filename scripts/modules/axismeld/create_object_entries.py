@@ -53,14 +53,14 @@ def specs():
         rtc = _OTHER[key][1]
         for options in (False, True):
             yield op(key + ('.options' if options else ''), label + (' Options' if options else ''), 'Create',
-                     'axismeld.' + operator, section=('Lights',), invoke=True, replayable=False,
+                     'object.axismeld_' + operator, section=('Lights',), invoke=True, replayable=False,
                      kwargs={'show_options': options}, maya=(rtc + ('Options' if options else ''),),
                      source='scripts/modules/axismeld/' + module + '.py', difference=reason)
 
     for kind, title in (('SUN', 'Directional Light'), ('POINT', 'Point Light'),
                         ('SPOT', 'Spot Light'), ('AREA', 'Area Light')):
         body = 'create.light_' + kind.lower()
-        yield op(ACTION_OPTIONS[body], title + ' Options', 'Create', 'axismeld.create_light_options',
+        yield op(ACTION_OPTIONS[body], title + ' Options', 'Create', 'object.axismeld_create_light_options',
                  section=('Lights',), invoke=True, replayable=False, kwargs={'kind': kind},
                  maya=(ACTIONS[body]['maya_command'] + 'Options',),
                  source='scripts/modules/axismeld/create_light.py',
@@ -72,7 +72,7 @@ def specs():
             ('AIM_UP', 'Camera, Aim and Up', 'object.create_camera_aim_up', 'CreateCameraAimUp')):
         for options in ((True,) if kind == 'CAMERA' else (False, True)):
             yield op(base + ('.options' if options else ''), title + (' Options' if options else ''),
-                     'Create', 'axismeld.create_camera', section=('Cameras',), invoke=True, replayable=False,
+                     'Create', 'object.axismeld_create_camera', section=('Cameras',), invoke=True, replayable=False,
                      kwargs={'kind': kind, 'show_options': options}, maya=(rtc + ('Options' if options else ''),),
                      source='scripts/modules/axismeld/create_camera.py',
                      difference=('Set focal length and clipping for a new camera without switching the view.'
@@ -82,15 +82,15 @@ def specs():
     for options in (False, True):
         yield op('object.create_illustrator' + ('.options' if options else ''),
                  'Illustrator 8 Object Options' if options else 'Illustrator 8 Object…', 'Create',
-                 'axismeld.illustrator_object', section=('Objects',), invoke=True, replayable=False,
+                 'curve.axismeld_illustrator_object', section=('Objects',), invoke=True, replayable=False,
                  maya=('CreateIllustratorCurvesOptions' if options else 'CreateIllustratorCurves',),
                  kwargs={'show_options': options}, source='scripts/modules/axismeld/illustrator_create.py',
                  difference='Read Illustrator 8 paths as editable Bezier curves or beveled meshes. Convert text to outlines first.')
     yield op('object.create_reference_image.options', 'Free Image Plane Options', 'Create',
-             'axismeld.free_image_plane_options', section=('Objects',), invoke=True, replayable=False,
+             'object.axismeld_free_image_plane_options', section=('Objects',), invoke=True, replayable=False,
              maya=('CreateImagePlaneOptions',), source='scripts/modules/axismeld/free_image_plane.py',
              difference='Choose the alignment, size, opacity and depth of a single local reference image.')
-    yield op('object.create_collection.options', 'Set Options', 'Create', 'axismeld.create_set_options',
+    yield op('object.create_collection.options', 'Set Options', 'Create', 'object.axismeld_create_set_options',
              section=('Object Collections',), invoke=True, replayable=False, maya=('CreateSetOptions',),
              source='scripts/modules/axismeld/create_set.py',
              difference='Name a Blender collection or create a disjoint object set in an existing partition.')

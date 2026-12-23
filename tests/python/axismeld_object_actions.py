@@ -73,8 +73,8 @@ def dialog(cls, *, expect=OK, **props):
         if event == 'return' and frame.f_code is code:
             commits.append(value)
 
-    name = cls.bl_idname.split('.')[-1]
-    op = getattr(bpy.ops.axismeld, name)
+    module, name = cls.bl_idname.split('.')
+    op = getattr(getattr(bpy.ops, module), name)
     previous = sys.getprofile()
     sys.setprofile(watch)
     try:
@@ -135,8 +135,8 @@ def close(a, b, tol=2e-5):
 
 def lod():
     from axismeld import manual_lods, model_lods, lod_members as groups
-    generate = model_lods.AXISMELD_OT_m3_generate_lods
-    manual = manual_lods.AXISMELD_OT_manual_lods
+    generate = model_lods.OBJECT_OT_axismeld_m3_generate_lods
+    manual = manual_lods.OBJECT_OT_axismeld_manual_lods
     assert bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, location=(2, 1, 0)) == OK
     source = C.active_object
     source.data.materials.append(bpy.data.materials.new('LOD owned'))
@@ -191,7 +191,7 @@ def color():
     select(source, target)
     original_pair = original(source), original(target)
     before = set(C.scene.objects)
-    yield from dialog(color_link.AXISMELD_OT_color_link_preview)
+    yield from dialog(color_link.OBJECT_OT_axismeld_color_link_preview)
     copy, = set(C.scene.objects)-before
     assert copy.hide_render and copy.location.x > target.location.x
     assert copy.data.users == 1 and copy.data not in (source.data, target.data)
@@ -221,7 +221,7 @@ def color():
     C.collection.objects.link(linked)
     select(source)
     assert modeling_adapter.run(C, 'color.select_shared_instances') == OK
-    assert set(C.selected_objects) == {linked, source} and not bpy.ops.axismeld.color_link_preview.poll()
+    assert set(C.selected_objects) == {linked, source} and not bpy.ops.object.axismeld_color_link_preview.poll()
     record('live', layer=attr, linked_users=source.data.users)
 
 
@@ -242,7 +242,7 @@ def smooth():
     assert len(evaluated(obj).polygons) == 6 and not mod.show_viewport
     assert adapter.run(C, 'mesh.preview_smooth') == OK and len(obj.modifiers) == 1
     mod.render_levels = 4
-    assert bpy.ops.axismeld.smooth_display(mode='BASE') == NO
+    assert bpy.ops.view3d.axismeld_smooth_display(mode='BASE') == NO
     assert mod.show_viewport and not mod.show_render and mod.render_levels == 4 and original(obj) == base
     record('preview', faces=faces)
     yield
@@ -250,7 +250,7 @@ def smooth():
 
 def wrap():
     from axismeld import modeling_adapter, wrap_influences
-    op = wrap_influences.AXISMELD_OT_wrap_influence
+    op = wrap_influences.OBJECT_OT_axismeld_wrap_influence
     obj, first, second = cube(), cube(5), cube(7)
     select(obj, first)
     base = [original(o) for o in (obj, first, second)]
@@ -287,7 +287,7 @@ def wrap():
 
 def soft():
     from axismeld import soft_mod
-    op = soft_mod.AXISMELD_OT_soft_mod
+    op = soft_mod.OBJECT_OT_axismeld_soft_mod
     obj = cube()
     artist = obj.modifiers.new('Artist', 'TRIANGULATE')
     base, ids = original(obj), inventory()
@@ -353,7 +353,7 @@ def scenario():
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
     yield from wait(12)
-    assert bpy.ops.axismeld.maya_layout() == OK
+    assert bpy.ops.workspace.axismeld_maya_layout() == OK
     yield from wait(24)
     tasks = dict(lod=lod, color=color, smooth=smooth, wrap=wrap, soft=soft, boolean=boolean)
     for CASE in os.environ['AXM_OBJECT_CASES'].split():

@@ -116,7 +116,7 @@ class Menus(unittest.TestCase):
                            ('anim.driver_add', 'drivers'), ('animation.extra', 'other'),
                            ('ptcache.bake', 'cache'), ('wm.obj_import', 'exchange')]:
             self.assertEqual(menu.topic_for(key), topic, key)
-        for forbidden in ['axismeld.command', 'view3d.axismeld_hotbox', 'nproto.loft',
+        for forbidden in ['wm.axismeld_command', 'view3d.axismeld_hotbox', 'nproto.loft',
                           'bad', '.call_me', 'mesh.', 'mesh.any.extra', 'Mesh.odd', '__import__.system']:
             self.assertIsNone(menu.topic_for(forbidden))
         self.assertTrue(set(row.owner for row in menu.TOPICS.values()) <= set().union(*self.roots.values()))

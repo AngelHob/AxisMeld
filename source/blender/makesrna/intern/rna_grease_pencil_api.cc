@@ -29,6 +29,8 @@ const EnumPropertyItem rna_enum_tree_node_move_type_items[] = {
 }
 
 #ifdef RNA_RUNTIME
+#  include "../../axismeld/AXM_curve_geometry.hh"
+#  include "MEM_guardedalloc.h"
 
 #  include "BLI_listbase.hh"
 
@@ -47,6 +49,21 @@ const EnumPropertyItem rna_enum_tree_node_move_type_items[] = {
 #  include "rna_curves_utils.hh"
 
 namespace blender {
+
+static void rna_GreasePencilDrawing_axismeld_stroke_tube(GreasePencilDrawing * /*self*/,
+    const float *xyz,
+    const int xyz_num,
+    const float radius,
+    float **r_data,
+    int *r_size)
+{
+  const auto data = axismeld::stroke_tube({xyz, xyz_num}, radius);
+  *r_size = int(data.size());
+  *r_data = data.empty() ? nullptr : MEM_new_array_uninitialized<float>(data.size(), __func__);
+  if (!data.empty()) {
+    std::copy(data.begin(), data.end(), *r_data);
+  }
+}
 
 static void rna_GreasePencilDrawing_add_curves(ID *grease_pencil_id,
                                                GreasePencilDrawing *drawing_ptr,
@@ -791,6 +808,15 @@ void RNA_api_grease_pencil_drawing(StructRNA *srna)
 {
   FunctionRNA *func;
   PropertyRNA *parm;
+
+  func = RNA_def_function(srna, "axismeld_stroke_tube", "rna_GreasePencilDrawing_axismeld_stroke_tube");
+  RNA_def_function_ui_description(func, "Open polyline XYZ to eight rows of rational XYZW tube controls");
+  parm = RNA_def_float_array(func, "xyz", 1, nullptr, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_REQUIRED);
+  parm = RNA_def_float(func, "radius", 0.0f, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_array(func, "result", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Packed result or empty if unsupported", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
 
   func = RNA_def_function(srna, "add_strokes", "rna_GreasePencilDrawing_add_curves");
   RNA_def_function_ui_description(func, "Add new strokes with provided sizes at the end");

@@ -127,8 +127,8 @@ def _redraw(context):
     _redraw(context)
 
 
-class AXISMELD_OT_quick_mode(Operator):
-    bl_idname = 'axismeld.quick_mode'
+class VIEW3D_OT_axismeld_quick_mode(Operator):
+    bl_idname = 'view3d.axismeld_quick_mode'
     bl_label = 'Quick Input'
     bl_options = {'INTERNAL'}
     index: IntProperty(min=0, max=len(_MODES) - 1, options={'SKIP_SAVE'})
@@ -173,8 +173,8 @@ def _outliners(context):
     return sorted(targets, key=lambda item: (-item[1].y - item[1].height, item[1].x))
 
 
-class AXISMELD_OT_quick_reveal(Operator):
-    bl_idname = 'axismeld.quick_reveal'
+class VIEW3D_OT_axismeld_quick_reveal(Operator):
+    bl_idname = 'view3d.axismeld_quick_reveal'
     bl_label = 'Reveal Active Object in Outliner'
     bl_options = {'INTERNAL'}
 
@@ -214,7 +214,7 @@ def _draw_reveal(layout, context):
         return
     for index, (token, area, _) in enumerate(targets, 1):
         text = label if len(targets) == 1 else f'{label} {index}  ({area.x}, {area.y})'
-        op = layout.operator('axismeld.quick_reveal', text=text, translate=False, icon='OUTLINER')
+        op = layout.operator('view3d.axismeld_quick_reveal', text=text, translate=False, icon='OUTLINER')
         op.source, op.target = source, token
 
 
@@ -226,12 +226,12 @@ class AXISMELD_MT_quick_mode(Menu):
             if i == 2:
                 self.layout.separator()
             icon = 'RADIOBUT_ON' if i == _index(context) else 'RADIOBUT_OFF'
-            self.layout.operator('axismeld.quick_mode', text=_t(context, en, zh), icon=icon, translate=False).index = i
+            self.layout.operator('view3d.axismeld_quick_mode', text=_t(context, en, zh), icon=icon, translate=False).index = i
         _draw_reveal(self.layout, context)
 
 
-class AXISMELD_OT_quick_input(Operator):
-    bl_idname = 'axismeld.quick_input'
+class UI_OT_axismeld_quick_input(Operator):
+    bl_idname = 'ui.axismeld_quick_input'
     bl_label = 'Quick Input'
     bl_options = {'INTERNAL', 'UNDO'}
     token: StringProperty(options={'SKIP_SAVE'})
@@ -358,4 +358,4 @@ def draw(row, context):
         fields.prop(context.window_manager, _FIELDS[3], text='', placeholder=placeholder, translate=False)
 
 
-classes = (AXISMELD_OT_quick_mode, AXISMELD_OT_quick_reveal, AXISMELD_MT_quick_mode, AXISMELD_OT_quick_input)
+classes = (VIEW3D_OT_axismeld_quick_mode, VIEW3D_OT_axismeld_quick_reveal, AXISMELD_MT_quick_mode, UI_OT_axismeld_quick_input)

@@ -39,7 +39,7 @@ def available(context, command, *, cache=None):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.select_nla_clips('INVOKE_DEFAULT', command=command)
+    return bpy.ops.nla.axismeld_select_nla_clips('INVOKE_DEFAULT', command=command)
 
 
 class _Row(NamedTuple):
@@ -88,8 +88,8 @@ def _capture(context, command):
     return source, rows, changes
 
 
-class AXISMELD_OT_select_nla_clips(bpy.types.Operator):
-    bl_idname = 'axismeld.select_nla_clips'
+class NLA_OT_axismeld_select_nla_clips(bpy.types.Operator):
+    bl_idname = 'nla.axismeld_select_nla_clips'
     bl_label = 'Select NLA Strips by Action Source'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -180,4 +180,4 @@ class AXISMELD_OT_select_nla_clips(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_select_nla_clips,)
+classes = (NLA_OT_axismeld_select_nla_clips,)

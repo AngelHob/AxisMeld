@@ -99,8 +99,8 @@ def _pair(first, second):
     return (second.name, sha256(a).digest(), sha256(b).digest()), a, b
 
 
-class AXISMELD_OT_shape_swap(bpy.types.Operator):
-    bl_idname = 'axismeld.shape_swap'
+class OBJECT_OT_axismeld_shape_swap(bpy.types.Operator):
+    bl_idname = 'object.axismeld_shape_swap'
     bl_label = 'Swap Shape Key Target Geometry'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -201,8 +201,8 @@ def _chosen_pair(context, owner, left, right):
     return ((left, pair[0]), a, b, pair) if pair else None
 
 
-class AXISMELD_OT_shape_swap_options(bpy.types.Operator):
-    bl_idname = 'axismeld.shape_swap_options'
+class OBJECT_OT_axismeld_shape_swap_options(bpy.types.Operator):
+    bl_idname = 'object.axismeld_shape_swap_options'
     bl_label = 'Choose Two Shape Key Targets'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -267,4 +267,4 @@ class AXISMELD_OT_shape_swap_options(bpy.types.Operator):
         return _exchange(self, context, *choice[1:])
 
 
-classes = (AXISMELD_OT_shape_swap, AXISMELD_OT_shape_swap_options)
+classes = (OBJECT_OT_axismeld_shape_swap, OBJECT_OT_axismeld_shape_swap_options)

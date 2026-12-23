@@ -203,8 +203,8 @@ def _reset_scope(self, _context):
     self.page = 1
 
 
-class AXISMELD_OT_channel_cleanup(bpy.types.Operator):
-    bl_idname = 'axismeld.channel_cleanup'
+class UI_OT_axismeld_channel_cleanup(bpy.types.Operator):
+    bl_idname = 'ui.axismeld_channel_cleanup'
     bl_label = 'Detach Object Transform Actions'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -307,7 +307,7 @@ class AXISMELD_OT_channel_cleanup(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.channel_cleanup('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.ui.axismeld_channel_cleanup('INVOKE_DEFAULT', True, command=command)
 
 
-classes = (AXISMELD_OT_channel_cleanup,)
+classes = (UI_OT_axismeld_channel_cleanup,)

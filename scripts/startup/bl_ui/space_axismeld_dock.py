@@ -292,8 +292,8 @@ def switch_panel(context, destination):
     return bool(page and _show(context.window, context.area, page))
 
 
-class AXISMELD_OT_dock_page(Operator):
-    bl_idname = 'axismeld.dock_page'
+class SCREEN_OT_axismeld_dock_page(Operator):
+    bl_idname = 'screen.axismeld_dock_page'
     bl_label = 'Switch Sidebar Page'
     bl_options = {'INTERNAL'}
 
@@ -360,7 +360,7 @@ def _dock_button(cell, context, area, token, page, icon, current):
     detached = _detached(area, page)
     active = area.axismeld_outliner_tool_active if paired else page == current or detached
     cell.context_string_set('axismeld_help', _detached_hint(context) if detached else iface(_PAGES[page], 'Operator'))
-    op = cell.operator('axismeld.dock_page', text='', icon=icon, depress=active)
+    op = cell.operator('screen.axismeld_dock_page', text='', icon=icon, depress=active)
     op.page, op.token, op.detached, op.paired = page, token, detached, paired
 
 
@@ -396,9 +396,9 @@ def draw_dock_buttons(layout, context):
         _dock_button(row.row(align=True), context, source.area, token, page, icon, current)
 
 
-class AXISMELD_OT_properties_window(Operator):
+class SCREEN_OT_axismeld_properties_window(Operator):
     """Open a separate full Properties editor without changing the current layout"""
-    bl_idname = 'axismeld.properties_window'
+    bl_idname = 'screen.axismeld_properties_window'
     bl_label = 'Open Properties in New Window'
     bl_options = {'INTERNAL'}
 
@@ -407,7 +407,7 @@ class AXISMELD_OT_properties_window(Operator):
         return is_maya(context) and context.window and bpy.ops.wm.window_new.poll()
 
     def execute(self, context):
-        return bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor='PROPERTIES')
+        return bpy.ops.screen.axismeld_open_editor('EXEC_DEFAULT', False, editor='PROPERTIES')
 
 
 class _DockPanel:
@@ -642,8 +642,8 @@ def _paste_values(context, view, clicked=-1):
             if key in _channel_clipboard}
 
 
-class AXISMELD_OT_channel_filter(Operator):
-    bl_idname = 'axismeld.channel_filter'
+class UI_OT_axismeld_channel_filter(Operator):
+    bl_idname = 'ui.axismeld_channel_filter'
     bl_label = 'Show Transform Channels'
     bl_options = {'INTERNAL'}
 
@@ -712,7 +712,7 @@ class AXISMELD_OT_channel_filter(Operator):
 
 
 def _filter_button(layout, token, view, mode, text, icon):
-    op = layout.operator('axismeld.channel_filter', text=text, translate=False, icon=icon)
+    op = layout.operator('ui.axismeld_channel_filter', text=text, translate=False, icon=icon)
     op.token, op.display, op.mode = token, repr(view), mode
 
 
@@ -815,8 +815,8 @@ def _channel_groups(target, mask, shown=1023):
     yield 'INVERT', 'Invert Channel Selection', '反选通道', ((1 << len(rows)) - 1) & shown & ~mask
 
 
-class AXISMELD_OT_select_channel(Operator):
-    bl_idname = 'axismeld.select_channel'
+class UI_OT_axismeld_select_channel(Operator):
+    bl_idname = 'ui.axismeld_select_channel'
     bl_label = 'Select Channels'
     bl_options = {'INTERNAL'}
     display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -913,8 +913,8 @@ def _path_source(context, targets):
                  owner.library.filepath if owner.library else '', target.as_pointer(), targets))
 
 
-class AXISMELD_OT_copy_channel_paths(Operator):
-    bl_idname = 'axismeld.copy_channel_paths'
+class UI_OT_axismeld_copy_channel_paths(Operator):
+    bl_idname = 'ui.axismeld_copy_channel_paths'
     bl_label = 'Copy Channel Paths'
     bl_options = {'INTERNAL'}
 
@@ -964,8 +964,8 @@ class AXISMELD_OT_copy_channel_paths(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_copy_channels(Operator):
-    bl_idname = 'axismeld.copy_channels'
+class UI_OT_axismeld_copy_channels(Operator):
+    bl_idname = 'ui.axismeld_copy_channels'
     bl_label = 'Copy Selected Attribute Values'
     bl_options = {'INTERNAL'}
     display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -1055,8 +1055,8 @@ def _duplicate_values(context, mask):
     return sha256(repr(signature).encode('utf8')).hexdigest(), choices[1:], values, options
 
 
-class AXISMELD_OT_channel_action(Operator):
-    bl_idname = 'axismeld.channel_action'
+class UI_OT_axismeld_channel_action(Operator):
+    bl_idname = 'ui.axismeld_channel_action'
     bl_label = 'Edit Channels'
     bl_options = {'INTERNAL', 'UNDO'}
     display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -1269,9 +1269,9 @@ def _scrub_number(units, path, value, precision=4):
     return f'{value:.{precision}g}'
 
 
-class AXISMELD_OT_channel_scrub(Operator):
+class ANIM_OT_axismeld_channel_scrub(Operator):
     """Preview selected channel offsets in their rows and write only on middle release"""
-    bl_idname = 'axismeld.channel_scrub'
+    bl_idname = 'anim.axismeld_channel_scrub'
     bl_label = 'Adjust Selected Channels'
     bl_options = {'INTERNAL', 'BLOCKING', 'UNDO'}
 
@@ -1424,8 +1424,8 @@ def _channel_leads(context, attribute_page=''):
 _lead_searches = {}
 
 
-class AXISMELD_OT_channel_lead(Operator):
-    bl_idname = 'axismeld.channel_lead'
+class UI_OT_axismeld_channel_lead(Operator):
+    bl_idname = 'ui.axismeld_channel_lead'
     bl_label = 'Switch Active Object'
     bl_options = {'INTERNAL', 'UNDO'}
     bl_property = 'choice'
@@ -1507,11 +1507,11 @@ def _channel_lead_menu(layout, context, attribute_page=''):
     layout.label(text=labels.get(choices[0], choices[0].name_full), icon='CHECKMARK', translate=False)
     if len(choices) > 10:
         text = _t(context, 'Search All Eligible Objects', '搜索全部可切换物体')
-        op = layout.operator('axismeld.channel_lead', text=f'{text} ({len(choices) - 1})',
+        op = layout.operator('ui.axismeld_channel_lead', text=f'{text} ({len(choices) - 1})',
                              icon='VIEWZOOM', translate=False)
         op.source, op.attribute_page = stamp, attribute_page
     for obj in choices[1:10]:
-        op = layout.operator('axismeld.channel_lead', text=labels.get(obj, obj.name_full),
+        op = layout.operator('ui.axismeld_channel_lead', text=labels.get(obj, obj.name_full),
                              icon='OBJECT_DATA', translate=False)
         op.source, op.target_uid = stamp, str(obj.session_uid)
         op.attribute_page = attribute_page
@@ -1558,12 +1558,12 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
         else:
             row.enabled = action in {'KEY_ALL', 'BREAKDOWN_ALL'} or bool(values if action == 'PASTE' else mask)
         if action == 'PATHS':
-            op = row.operator('axismeld.copy_channel_paths', icon='RNA', translate=False,
+            op = row.operator('ui.axismeld_copy_channel_paths', icon='RNA', translate=False,
                               text=_t(context, 'Copy Channel Paths (Shift for Full)', '复制通道路径（Shift 完整）'))
             op.source = _path_source(context, targets)
             op.clicked = paste_row
         elif action == 'COPY':
-            op = row.operator('axismeld.copy_channels', icon='COPYDOWN', translate=False,
+            op = row.operator('ui.axismeld_copy_channels', icon='COPYDOWN', translate=False,
                               text=_t(context, 'Copy Selected Attribute Values', '复制选定属性值'))
         else:
             en, zh, icon = _CHANNEL_ACTIONS[action]
@@ -1584,7 +1584,7 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
                     zh += f'（匹配 {len(values)} 项）'
                 elif mode != 'ALL':
                     en, zh = 'Paste into Visible Channels', '粘贴至可见通道'
-            op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
+            op = row.operator('ui.axismeld_channel_action', text=_t(context, en, zh), icon=icon, translate=False)
             op.operation = action
             if action == 'PASTE':
                 op.paste_row = paste_row
@@ -1619,7 +1619,7 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
             en, zh, icon = _CHANNEL_ACTIONS['DUPLICATE_VALUES']
             row = layout.row()
             row.enabled = bool(request)
-            op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
+            op = row.operator('ui.axismeld_channel_action', text=_t(context, en, zh), icon=icon, translate=False)
             op.operation, op.token, op.display = 'DUPLICATE_VALUES', token, repr(view)
             op.mask, op.targets = selected, request[0] if request else ''
         channel_editors.draw(layout, context, token, view)
@@ -1655,7 +1655,7 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
         row.enabled = bool(shown) if index == -1 else bool(selected)
         if mode != 'ALL' and index == -1:
             en, zh = 'Select Visible Channels', '选择可见通道'
-        op = row.operator('axismeld.select_channel', text=_t(context, en, zh), translate=False)
+        op = row.operator('ui.axismeld_select_channel', text=_t(context, en, zh), translate=False)
         op.token, op.row, op.display = token, index, repr(view)
 
 
@@ -1675,7 +1675,7 @@ class VIEW3D_MT_axismeld_channel_freeze(Menu):
                               ('Rotation…', '旋转…', (False, True, False)),
                               ('Scale…', '缩放…', (False, False, True)),
                               ('All…', '全部…', (True, True, True))):
-            op = layout.operator('axismeld.transform_options', text=_t(context, en, zh), translate=False)
+            op = layout.operator('transform.axismeld_transform_options', text=_t(context, en, zh), translate=False)
             op.channel_source = source
             op.freeze = True
             op.location, op.rotation, op.scale = flags
@@ -1701,7 +1701,7 @@ class VIEW3D_MT_axismeld_channel_groups(Menu):
                 layout.separator()
             row = layout.row()
             row.enabled = bits != mask and (bool(bits) or group == 'INVERT')
-            op = row.operator('axismeld.select_channel', text=_t(context, en, zh), translate=False)
+            op = row.operator('ui.axismeld_select_channel', text=_t(context, en, zh), translate=False)
             op.token, op.row, op.group, op.expected_mask = token, -3, group, mask
             op.display = repr(view)
 
@@ -1725,7 +1725,7 @@ def _channel_context(self, context):
         button = getattr(context, 'button_operator', None)
         obj = _target(context)
         if (obj and obj == context.active_object and _current(context.area) == _CHANNEL and
-                button and button.bl_rna.identifier == 'AXISMELD_OT_channel_input' and
+                button and button.bl_rna.identifier == 'UI_OT_axismeld_channel_input' and
                 0 <= button.index < len(obj.modifiers) and not context.area.axismeld_attribute_detached and
                 not context.area.axismeld_channel_detached):
             mod = obj.modifiers[button.index]
@@ -1733,14 +1733,14 @@ def _channel_context(self, context):
                 from .space_axismeld_layout import _t
                 row = self.layout.row()
                 row.operator_context = 'EXEC_DEFAULT'
-                op = row.operator('axismeld.attribute_tab', icon='MODIFIER', translate=False,
+                op = row.operator('ui.axismeld_attribute_tab', icon='MODIFIER', translate=False,
                                   text=_t(context, 'Show in Attribute Editor', '在属性编辑器中显示'))
                 op.token, op.page, op.input_source = _attribute_token(context), attribute_tabs.key(mod), channel_input
         return
     page = getattr(context, 'axismeld_attribute_current_page', '')
     if page and _target(context) is not None:
         button = getattr(context, 'button_operator', None)
-        if button is not None and (button.bl_rna.identifier != 'AXISMELD_OT_attribute_tab' or
+        if button is not None and (button.bl_rna.identifier != 'UI_OT_axismeld_attribute_tab' or
                                    button.token != _attribute_token(context)):
             return
         pages = _attribute_pages(context)
@@ -1918,7 +1918,7 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
                     channel_points.draw(layout, context)
                 finally:
                     layout.operator_context = previous
-            op = layout.operator('axismeld.dock_page', text='Component Transform', icon='EDITMODE_HLT')
+            op = layout.operator('screen.axismeld_dock_page', text='Component Transform', icon='EDITMODE_HLT')
             with channel_host.source_view(context) as source:
                 op.page, op.token = 'Item', menubar_runtime.source_token(context) if source else ''
         if context.mode == 'EDIT_ARMATURE':
@@ -1970,7 +1970,7 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
                     label.context_string_set('axismeld_channel_token', token)
                     selected = bool(mask & (1 << number))
                     title, translated = row_label(names, name, axis, compact)
-                    op = label.operator('axismeld.select_channel', text=title, text_ctxt='AxisMeld',
+                    op = label.operator('ui.axismeld_select_channel', text=title, text_ctxt='AxisMeld',
                                         translate=translated, emboss=selected, depress=selected)
                     if not translated or compact:
                         op.full_label = name + ' ' + axis
@@ -2025,8 +2025,8 @@ def _input_token(context, obj, index, modifier):
                  modifier.as_pointer(), modifier.type, modifier.name))
 
 
-class AXISMELD_OT_channel_input(Operator):
-    bl_idname = 'axismeld.channel_input'
+class UI_OT_axismeld_channel_input(Operator):
+    bl_idname = 'ui.axismeld_channel_input'
     bl_label = 'Modifier'
     bl_options = {'INTERNAL'}
 
@@ -2118,7 +2118,7 @@ def _channel_inputs(layout, context, obj):
                 token = _input_token(context, obj, index, modifier)
                 name.operator_context = 'EXEC_DEFAULT'
                 name.context_string_set('axismeld_input_menu', token)
-                op = name.operator('axismeld.channel_input', text=modifier.name, translate=False,
+                op = name.operator('ui.axismeld_channel_input', text=modifier.name, translate=False,
                                    icon=icon, emboss=False, depress=token == opened)
                 op.index, op.token, op.title = index, token, modifier.name
             row.label(text='', icon='RESTRICT_VIEW_OFF' if modifier.show_viewport else 'RESTRICT_VIEW_ON')
@@ -2133,8 +2133,8 @@ def _layer_token(layer):
     return str(layer.collection.session_uid)
 
 
-class AXISMELD_OT_layer_members(Operator):
-    bl_idname = 'axismeld.layer_members'
+class OUTLINER_OT_axismeld_layer_members(Operator):
+    bl_idname = 'outliner.axismeld_layer_members'
     bl_label = 'Select Objects in Collection'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -2201,7 +2201,7 @@ def _draw_layer_members(row, layer, icon):
         icon = 'LAYER_USED'
     button.enabled = layer.visible_get() and icon != 'BLANK1'
     button.context_pointer_set('layer_collection', layer)
-    op = button.operator('axismeld.layer_members', text='', emboss=False,
+    op = button.operator('outliner.axismeld_layer_members', text='', emboss=False,
                          icon='OUTLINER_COLLECTION' if icon == 'BLANK1' else icon)
     op.token = _layer_token(layer)
     if layer.collection.library:
@@ -2212,8 +2212,8 @@ def _draw_layer_members(row, layer, icon):
 _anim_views = set()
 
 
-class AXISMELD_OT_layer_tab(Operator):
-    bl_idname = 'axismeld.layer_tab'
+class OUTLINER_OT_axismeld_layer_tab(Operator):
+    bl_idname = 'outliner.axismeld_layer_tab'
     bl_label = 'Layer Editor'
     bl_options = {'INTERNAL'}
 
@@ -2267,8 +2267,8 @@ def _animation_track_token(source, index, track):
     return f'{source}:{index}:{track.as_pointer()}:{track.name}'
 
 
-class AXISMELD_OT_animation_track(Operator):
-    bl_idname = 'axismeld.animation_track'
+class ANIM_OT_axismeld_animation_track(Operator):
+    bl_idname = 'anim.axismeld_animation_track'
     bl_label = 'NLA Track'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -2337,7 +2337,7 @@ def _animation_layers(layout, context):
     title.label(text=obj.name, icon='OBJECT_DATA', translate=False)
     add = title.row(align=True)
     add.enabled = bool(source)
-    add.operator('axismeld.animation_track', text='', icon='ADD').token = source
+    add.operator('anim.axismeld_animation_track', text='', icon='ADD').token = source
     if not data or not data.nla_tracks:
         layout.label(text=_t(context, 'No NLA tracks', '没有 NLA 轨道'), translate=False)
         return
@@ -2365,13 +2365,13 @@ class VIEW3D_PT_axismeld_layer_bar(_ChannelSidebar, Panel):
         compact = context.region.width / context.preferences.system.ui_scale < 175
         for target, en, zh in ((False, 'Display', '显示'), (True, 'Anim', '动画')):
             icon = ('NLA' if target else 'RENDERLAYERS') if compact else 'NONE'
-            op = row.operator('axismeld.layer_tab', text='' if compact else _t(context, en, zh),
+            op = row.operator('outliner.axismeld_layer_tab', text='' if compact else _t(context, en, zh),
                               translate=False, icon=icon, depress=target == animation)
             op.animation, op.token = target, _panel_token(context, context.area)
         if animation:
             row = bar.row(align=True)
             row.alignment = 'RIGHT'
-            row.operator('axismeld.open_editor', text='' if compact else 'NLA',
+            row.operator('screen.axismeld_open_editor', text='' if compact else 'NLA',
                          icon='NLA', translate=False).editor = 'NLA_EDITOR'
             track_bar.draw_bar(column, context)
         else:
@@ -2607,7 +2607,7 @@ def _channel_shape(layout, context, obj, *, include_blends=False):
         row, body = layout.row(), None
     if source:
         row.operator_context = 'EXEC_DEFAULT'
-        op = row.operator('axismeld.attribute_tab', text=label, icon=icon, translate=False)
+        op = row.operator('ui.axismeld_attribute_tab', text=label, icon=icon, translate=False)
         op.page, op.token, op.shape_source = page, _attribute_token(context), source
     else:
         row.label(text=label, icon=icon, translate=False)
@@ -2688,12 +2688,12 @@ def _draw_attribute_pin(layout, context, current, page):
         return
     en, zh, _ = _ATTRIBUTE_LABELS[page]
     text = _t(context, f'Pin {en} in New Window', f'在新窗口固定{zh}页')
-    op = layout.operator('axismeld.pin_attribute', text=text, icon='PINNED', translate=False)
+    op = layout.operator('ui.axismeld_pin_attribute', text=text, icon='PINNED', translate=False)
     op.page, op.source = page, target[0]
 
 
-class AXISMELD_OT_pin_attribute(Operator):
-    bl_idname = 'axismeld.pin_attribute'
+class UI_OT_axismeld_pin_attribute(Operator):
+    bl_idname = 'ui.axismeld_pin_attribute'
     bl_label = 'Pin Attribute Tab in New Window'
     bl_options = {'INTERNAL'}
 
@@ -2713,7 +2713,7 @@ class AXISMELD_OT_pin_attribute(Operator):
         manager = context.window_manager
         before = {win.as_pointer() for win in manager.windows}
         screens = {win.screen.session_uid for win in manager.windows}
-        if 'FINISHED' not in bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor='PROPERTIES'):
+        if 'FINISHED' not in bpy.ops.screen.axismeld_open_editor('EXEC_DEFAULT', False, editor='PROPERTIES'):
             return {'CANCELLED'}
         opened = [win for win in manager.windows if win.as_pointer() not in before]
         if len(opened) != 1:
@@ -2740,8 +2740,8 @@ class AXISMELD_OT_pin_attribute(Operator):
         return {'CANCELLED'}
 
 
-class AXISMELD_OT_attribute_tab(Operator):
-    bl_idname = 'axismeld.attribute_tab'
+class UI_OT_axismeld_attribute_tab(Operator):
+    bl_idname = 'ui.axismeld_attribute_tab'
     bl_label = 'Attribute Editor'
     bl_options = {'INTERNAL'}
 
@@ -2870,7 +2870,7 @@ def _draw_attribute_material(layout, context, obj):
         mesh_uid, index, material_uid = saved[3]
         row = layout.row()
         row.operator_context = 'EXEC_DEFAULT'
-        back = row.operator('axismeld.attribute_tab', icon='BACK',
+        back = row.operator('ui.axismeld_attribute_tab', icon='BACK',
                             text=_t(context, 'Back to Active Material Slot', '返回活动材质槽'), translate=False)
         back.page, back.token = 'MATERIAL', _attribute_token(context)
         slot = obj.material_slots[index] if (obj.data.session_uid == mesh_uid and
@@ -2947,14 +2947,14 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
             body.label(text='Select an object or bone')
         layout.separator()
         if pinned:
-            layout.operator('axismeld.properties_window',
+            layout.operator('screen.axismeld_properties_window',
                             text=_t(context, 'Properties · Selection', '属性 · 当前选择'),
                             translate=False, icon='WINDOW')
         elif width < 260:
-            layout.operator('axismeld.properties_window', text=_t(context, 'Properties', '属性'),
+            layout.operator('screen.axismeld_properties_window', text=_t(context, 'Properties', '属性'),
                             translate=False, icon='WINDOW')
         else:
-            layout.operator('axismeld.properties_window', icon='WINDOW')
+            layout.operator('screen.axismeld_properties_window', icon='WINDOW')
 
 
 def _toolkit_visible(context, page):
@@ -3139,7 +3139,7 @@ def _draw_node_targets(layout, context, token, origin):
         row.enabled = bool(target)
         if target:
             label += '  ·  ' + target[2]
-        op = row.operator('axismeld.change_panel', text=label, translate=False, icon=icon)
+        op = row.operator('screen.axismeld_change_panel', text=label, translate=False, icon=icon)
         op.editor, op.token, op.choice_origin = key, token, origin
         op.node_target = repr(target)
 
@@ -3170,7 +3170,7 @@ def _choose_panel(context, token, editor):
             en, zh, icon = _TARGETS[key]
             row = menu.layout.row()
             row.enabled = panel_target_id(ctx, key) is not None
-            op = row.operator('axismeld.change_panel', text=_t(ctx, en, zh), translate=False, icon=icon)
+            op = row.operator('screen.axismeld_change_panel', text=_t(ctx, en, zh), translate=False, icon=icon)
             op.editor, op.token, op.choice_origin = key, token, origin
 
     context.window_manager.popup_menu(draw, title=iface(title))
@@ -3191,7 +3191,7 @@ def hotbox_change_panel(context, editor):
         if editor in _PANEL_CHOICES:
             return _choose_panel(ctx, token, editor)
         target = {'RENDER_RESULT': 'IMAGE_EDITOR', 'SHAPEKEY': 'DOPESHEET_EDITOR'}.get(editor, editor)
-        result = bpy.ops.axismeld.change_panel('EXEC_DEFAULT', False, editor=target, token=token)
+        result = bpy.ops.screen.axismeld_change_panel('EXEC_DEFAULT', False, editor=target, token=token)
         if editor == 'SHAPEKEY' and 'FINISHED' in result:
             try:
                 page = area.spaces.active
@@ -3325,8 +3325,8 @@ def panel_copy_available(context, *, hotbox=False):
             bpy.ops.screen.area_dupli.poll())
 
 
-class AXISMELD_OT_return_panel(Operator):
-    bl_idname = 'axismeld.return_panel'
+class SCREEN_OT_axismeld_return_panel(Operator):
+    bl_idname = 'screen.axismeld_return_panel'
     bl_label = 'Dock Panel Back'
     bl_description = 'Replace this temporary view with the detached panel and close its window'
     bl_options = {'INTERNAL'}
@@ -3363,15 +3363,15 @@ class AXISMELD_OT_return_panel(Operator):
         # The temporary menu's region will be freed with the child. Let UI dispatch unwind.
         def restore(ctx, _token):
             from .space_axismeld_workspaces import _pending
-            if ctx.window.as_pointer() not in _pending and AXISMELD_OT_return_panel.poll(ctx):
+            if ctx.window.as_pointer() not in _pending and SCREEN_OT_axismeld_return_panel.poll(ctx):
                 return bpy.ops.view3d.axismeld_return_panel('EXEC_DEFAULT', False)
             return {'CANCELLED'}
 
         return _after_hotbox_release(context, restore, defer=True)
 
 
-class AXISMELD_OT_panel_copy(Operator):
-    bl_idname = 'axismeld.panel_copy'
+class SCREEN_OT_axismeld_panel_copy(Operator):
+    bl_idname = 'screen.axismeld_panel_copy'
     bl_label = 'Tear Off Copy...'
     bl_description = 'Open a copy of this 3D viewport in a new window'
     bl_options = {'INTERNAL'}
@@ -3388,8 +3388,8 @@ class AXISMELD_OT_panel_copy(Operator):
         return bpy.ops.screen.area_dupli('INVOKE_DEFAULT', False)
 
 
-class AXISMELD_OT_panel_camera(Operator):
-    bl_idname = 'axismeld.panel_camera'
+class VIEW3D_OT_axismeld_panel_camera(Operator):
+    bl_idname = 'view3d.axismeld_panel_camera'
     bl_label = 'Look Through Camera'
     bl_description = 'Use this camera only in this viewport, without changing the scene render camera'
     bl_options = {'INTERNAL'}
@@ -3427,8 +3427,8 @@ def _camera_label(context, obj):
     return label
 
 
-class AXISMELD_OT_find_panel_camera(Operator):
-    bl_idname = 'axismeld.find_panel_camera'
+class VIEW3D_OT_axismeld_find_panel_camera(Operator):
+    bl_idname = 'view3d.axismeld_find_panel_camera'
     bl_label = 'Find Camera by Name'
     bl_options = {'INTERNAL'}
     bl_property = 'choice'
@@ -3512,7 +3512,7 @@ class AXISMELD_OT_find_panel_camera(Operator):
 def _draw_camera_link(layout, context, obj, source):
     view = context.space_data
     current = view.region_3d.view_perspective == 'CAMERA' and view.camera == obj
-    row = layout.operator('axismeld.panel_camera', text=_camera_label(context, obj),
+    row = layout.operator('view3d.axismeld_panel_camera', text=_camera_label(context, obj),
                           translate=False, icon='CHECKMARK' if current else 'CAMERA_DATA')
     row.source = source
     from axismeld.camera_views import panel_identity
@@ -3533,7 +3533,7 @@ def _draw_camera_create(layout, context, projection):
         if source and origin and origin.area == context.area:
             with menubar_runtime._override(origin):
                 row.enabled = panel_camera_create.available(bpy.context, command)[0]
-        op = row.operator('axismeld.panel_camera_create', text=iface(label),
+        op = row.operator('view3d.axismeld_panel_camera_create', text=iface(label),
                           translate=False, icon='CAMERA_DATA')
         op.command, op.source = command, source
 
@@ -3548,7 +3548,7 @@ def _draw_camera_projection(layout, context, projection):
     axes = _view_items('panel.axis')
     layout.operator_context = 'EXEC_REGION_WIN'
     for entry in (axes[:1] if projection == 'PERSP' else axes[1:]):
-        op = layout.operator('axismeld.command', text=iface(entry['label']), translate=False)
+        op = layout.operator('wm.axismeld_command', text=iface(entry['label']), translate=False)
         op.command = entry['command']
 
     source = _view_origin(context)
@@ -3562,7 +3562,7 @@ def _draw_camera_projection(layout, context, projection):
         if len(cameras) >= 2:
             search = layout.row()
             search.operator_context = 'INVOKE_REGION_WIN'
-            op = search.operator('axismeld.find_panel_camera', translate=False, icon='VIEWZOOM',
+            op = search.operator('view3d.axismeld_find_panel_camera', translate=False, icon='VIEWZOOM',
                                  text=_t(context, 'Find Camera by Name...', '按名查找摄影机…'))
             op.source, op.projection = source, projection
         # The filtered search includes every camera. Keep this flyout short on production shots.
@@ -3626,7 +3626,7 @@ class VIEW3D_MT_axismeld_panel_cameras(Menu):
         if len(cameras) >= 2:
             search = layout.row()
             search.operator_context = 'INVOKE_REGION_WIN'
-            search.operator('axismeld.find_panel_camera',
+            search.operator('view3d.axismeld_find_panel_camera',
                             text=_t(context, 'Find Camera by Name...', '按名查找摄影机…'),
                             translate=False, icon='VIEWZOOM').source = source
             layout.separator()
@@ -3640,8 +3640,8 @@ class VIEW3D_MT_axismeld_panel_cameras(Menu):
                 _draw_camera_link(layout, context, obj, source)
 
 
-class AXISMELD_OT_look_through_selected(Operator):
-    bl_idname = 'axismeld.look_through_selected'
+class VIEW3D_OT_axismeld_look_through_selected(Operator):
+    bl_idname = 'view3d.axismeld_look_through_selected'
     bl_label = 'Look Through Selected'
     bl_description = 'Look through the selected camera, light or object in this view only'
     bl_options = {'INTERNAL'}
@@ -3660,8 +3660,8 @@ class AXISMELD_OT_look_through_selected(Operator):
         return look_through_selected(context)
 
 
-class AXISMELD_OT_change_panel(Operator):
-    bl_idname = 'axismeld.change_panel'
+class SCREEN_OT_axismeld_change_panel(Operator):
+    bl_idname = 'screen.axismeld_change_panel'
     bl_label = 'Change Panel'
     bl_options = {'INTERNAL'}
     editor: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -3722,7 +3722,7 @@ class AXISMELD_OT_change_panel(Operator):
 
 
 def _panel_button(layout, context, area, key, text, icon):
-    op = layout.operator('axismeld.change_panel', text=text, translate=False, icon=icon)
+    op = layout.operator('screen.axismeld_change_panel', text=text, translate=False, icon=icon)
     op.editor, op.token = key, _panel_token(context, area)
 
 
@@ -3807,7 +3807,7 @@ class VIEW3D_MT_axismeld_panels(Menu):
             token = menubar_runtime.source_token(context)
             stereo = view.row()
             stereo.enabled, reason = menubar_runtime.available(context, 'action', key, token)
-            op = stereo.operator('axismeld.menubar_execute',
+            op = stereo.operator('wm.axismeld_menubar_execute',
                                  text=_t(context, 'Create Stereo Camera...', '创建立体摄影机…'),
                                  translate=False, icon='CAMERA_STEREO')
             op.kind, op.key, op.token, op.reason = 'action', key, token, reason
@@ -3817,12 +3817,12 @@ class VIEW3D_MT_axismeld_panels(Menu):
         camera = look_target(context)
         row = view.row(align=True)
         row.operator_context = 'INVOKE_REGION_WIN'
-        op = row.operator('axismeld.look_through_selected', text=iface('Look Through Selected'),
+        op = row.operator('view3d.axismeld_look_through_selected', text=iface('Look Through Selected'),
                           translate=False, icon='VIEW_CAMERA')
         op.token = _panel_token(context, context.area)
         op.camera_uid = str(camera.session_uid) if camera else ''
         from .space_axismeld_menubar import gear_button
-        settings = row.operator('axismeld.look_through_options', **gear_button(context, 'Look Through Selected', '*'))
+        settings = row.operator('view3d.axismeld_look_through_options', **gear_button(context, 'Look Through Selected', '*'))
         settings.source_panel = op.token
         settings.target_uid = op.camera_uid
         from axismeld import menubar_actions, viewport_actions
@@ -3838,7 +3838,7 @@ class VIEW3D_MT_axismeld_panels(Menu):
             stamp = menubar_runtime.editor_stamp(context, key, token) if possible else ''
             entry = view.row()
             entry.enabled = bool(stamp)
-            op = entry.operator('axismeld.menubar_execute', text=iface(action['label']),
+            op = entry.operator('wm.axismeld_menubar_execute', text=iface(action['label']),
                                 translate=False, icon=action['icon'])
             op.kind, op.key, op.token = 'action', key, token
             op.editor_subject, op.reason = stamp, reason or action['reason']
@@ -3852,9 +3852,9 @@ class VIEW3D_MT_axismeld_panels(Menu):
         if context.screen.show_fullscreen:
             view.operator('screen.back_to_previous', icon='SCREEN_BACK')
         else:
-            view.operator('axismeld.panel_display', text=_t(context, 'Maximize Panel', '最大化面板'),
+            view.operator('view3d.axismeld_panel_display', text=_t(context, 'Maximize Panel', '最大化面板'),
                           translate=False, icon='FULLSCREEN_ENTER').command = 'view.maximize_panel'
-            view.operator('axismeld.panel_display', text=_t(context, 'Focus Panel', '专注模式'),
+            view.operator('view3d.axismeld_panel_display', text=_t(context, 'Focus Panel', '专注模式'),
                           translate=False, icon='ZOOM_IN').command = 'view.focus_panel'
         from .space_axismeld_workspaces import _pending as pending_workspaces
         tear = view.column()
@@ -3863,12 +3863,12 @@ class VIEW3D_MT_axismeld_panels(Menu):
         tear.operator('view3d.axismeld_detach_panel', text=_t(context, 'Tear Off...', '脱离面板…'),
                       translate=False, icon='WINDOW')
         if not context.window.parent or bpy.ops.view3d.axismeld_return_panel.poll():
-            restore = tear.operator('axismeld.return_panel',
+            restore = tear.operator('screen.axismeld_return_panel',
                                     text=_t(context, 'Dock Panel Back (Close Floating Window)',
                                             '停靠回原位（关闭对应浮窗）'),
                                     translate=False, icon='AREA_DOCK')
             restore.token = _panel_token(context, context.area)
-        view.operator('axismeld.panel_copy', text=iface('Tear Off Copy...'), translate=False,
+        view.operator('screen.axismeld_panel_copy', text=iface('Tear Off Copy...'), translate=False,
                       icon='WINDOW').token = _panel_token(context, context.area)
         layout.separator()
         from .space_axismeld_menubar import section_row
@@ -3885,7 +3885,7 @@ class VIEW3D_MT_axismeld_panels(Menu):
         token = menubar_runtime.source_token(context)
         row = layout.row()
         row.enabled, reason = menubar_runtime.available(context, 'command', file_references.EDITOR, token)
-        op = row.operator('axismeld.menubar_execute', text=iface('Linked Libraries'),
+        op = row.operator('wm.axismeld_menubar_execute', text=iface('Linked Libraries'),
                           translate=False, icon='OUTLINER')
         op.kind, op.key, op.token, op.reason = 'command', file_references.EDITOR, token, reason
         layout.separator()
@@ -3999,38 +3999,38 @@ def unregister_props():
 
 
 classes = (
-    AXISMELD_OT_change_panel,
-    AXISMELD_OT_return_panel,
-    AXISMELD_OT_panel_copy,
-    AXISMELD_OT_panel_camera,
-    AXISMELD_OT_find_panel_camera,
+    SCREEN_OT_axismeld_change_panel,
+    SCREEN_OT_axismeld_return_panel,
+    SCREEN_OT_axismeld_panel_copy,
+    VIEW3D_OT_axismeld_panel_camera,
+    VIEW3D_OT_axismeld_find_panel_camera,
     VIEW3D_MT_axismeld_perspective,
     VIEW3D_MT_axismeld_orthographic,
     VIEW3D_MT_axismeld_new_orthographic,
     VIEW3D_MT_axismeld_panel_cameras,
-    AXISMELD_OT_look_through_selected,
+    VIEW3D_OT_axismeld_look_through_selected,
     *_panel_groups(),
     VIEW3D_MT_axismeld_create_node,
     VIEW3D_MT_axismeld_panel_layouts,
     VIEW3D_MT_axismeld_panels,
-    AXISMELD_OT_dock_page,
-    AXISMELD_OT_properties_window,
-    AXISMELD_OT_pin_attribute,
+    SCREEN_OT_axismeld_dock_page,
+    SCREEN_OT_axismeld_properties_window,
+    UI_OT_axismeld_pin_attribute,
     *attribute_tabs.classes,
     *attribute_pin.classes,
     *attribute_menus.classes,
-    AXISMELD_OT_attribute_tab,
-    AXISMELD_OT_channel_input,
-    AXISMELD_OT_layer_members,
-    AXISMELD_OT_layer_tab,
-    AXISMELD_OT_animation_track,
+    UI_OT_axismeld_attribute_tab,
+    UI_OT_axismeld_channel_input,
+    OUTLINER_OT_axismeld_layer_members,
+    OUTLINER_OT_axismeld_layer_tab,
+    ANIM_OT_axismeld_animation_track,
     *track_bar.classes,
-    AXISMELD_OT_channel_filter,
+    UI_OT_axismeld_channel_filter,
     *channel_values.classes,
     *channel_points.classes,
     *point_clipboard.classes,
     *channel_presets.classes,
-    AXISMELD_OT_channel_lead,
+    UI_OT_axismeld_channel_lead,
     VIEW3D_MT_axismeld_channel_types,
     VIEW3D_MT_axismeld_channel_filter,
     *channel_sync.classes,
@@ -4038,11 +4038,11 @@ classes = (
     *channel_editors.classes,
     *channel_links.classes,
     *channel_keys.classes,
-    AXISMELD_OT_select_channel,
-    AXISMELD_OT_channel_scrub,
-    AXISMELD_OT_copy_channels,
-    AXISMELD_OT_copy_channel_paths,
-    AXISMELD_OT_channel_action,
+    UI_OT_axismeld_select_channel,
+    ANIM_OT_axismeld_channel_scrub,
+    UI_OT_axismeld_copy_channels,
+    UI_OT_axismeld_copy_channel_paths,
+    UI_OT_axismeld_channel_action,
     VIEW3D_MT_axismeld_channel_freeze,
     VIEW3D_MT_axismeld_channel_groups,
     VIEW3D_MT_axismeld_channel_actions,

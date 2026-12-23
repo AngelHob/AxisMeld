@@ -234,8 +234,8 @@ def _label(layout, title, value):
                      translate=False)
 
 
-class AXISMELD_OT_rig_cleanup(bpy.types.Operator):
-    bl_idname = 'axismeld.rig_cleanup'
+class POSE_OT_axismeld_rig_cleanup(bpy.types.Operator):
+    bl_idname = 'pose.axismeld_rig_cleanup'
     bl_label = 'Review Rig Bindings'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -316,8 +316,8 @@ class AXISMELD_OT_rig_cleanup(bpy.types.Operator):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.rig_cleanup('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.pose.axismeld_rig_cleanup('INVOKE_DEFAULT', True, command=command)
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_rig_cleanup,)
+classes = (POSE_OT_axismeld_rig_cleanup,)

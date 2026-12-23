@@ -127,7 +127,7 @@ def suite():
     assert bpy.utils.keyconfig_set(str(path))
     yield from wait()
     controls(False)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(15)
     controls(True)
     for editor in ('SEQUENCE_EDITOR', 'DOPESHEET_EDITOR'):
@@ -201,7 +201,7 @@ def suite():
     win.workspace = native
     yield from wait(10)
     controls(False)
-    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    assert bpy.ops.workspace.axismeld_maya_layout() == {'FINISHED'}
     yield from wait(10)
     ctx.window_manager.keyconfigs.active = original_keyconfig
     yield from wait()

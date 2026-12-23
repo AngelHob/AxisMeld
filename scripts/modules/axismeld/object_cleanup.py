@@ -242,8 +242,8 @@ def _apply(context, obj, domain, checks, plan, flags, hovered):
         raise
 
 
-class AXISMELD_OT_object_cleanup(Operator):
-    bl_idname = 'axismeld.object_cleanup'
+class OBJECT_OT_axismeld_object_cleanup(Operator):
+    bl_idname = 'object.axismeld_object_cleanup'
     bl_label = 'Cleanup — Select Problem Components'
     bl_options = {'UNDO', 'INTERNAL'}
 
@@ -339,4 +339,4 @@ class AXISMELD_OT_object_cleanup(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_object_cleanup,)
+classes = (OBJECT_OT_axismeld_object_cleanup,)

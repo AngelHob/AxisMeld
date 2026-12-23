@@ -11,8 +11,8 @@ from .space_axismeld_layout import _t, is_maya_panel
 from .space_axismeld_menubar import _shortcut_context
 
 
-class AXISMELD_OT_panel_icon_group(Operator):
-    bl_idname = 'axismeld.panel_icon_group'
+class SCREEN_OT_axismeld_panel_icon_group(Operator):
+    bl_idname = 'screen.axismeld_panel_icon_group'
     bl_label = 'Viewport Toolbar'
     bl_options = {'INTERNAL'}
 
@@ -45,7 +45,7 @@ class AXISMELD_OT_panel_icon_group(Operator):
 
 
 def _item(row, context, index, action, label, icon, slot=''):
-    op = row.operator('axismeld.panel_icon_group', text=label, icon=icon, translate=False)
+    op = row.operator('screen.axismeld_panel_icon_group', text=label, icon=icon, translate=False)
     op.owner, op.index = str(context.workspace.session_uid), index
     op.action, op.slot = action, slot
 
@@ -138,7 +138,7 @@ class PanelBar:
         if enabled and off is None:
             item.context_string_set('axismeld_panel_marking', command)
         _shortcut_context(item, self.source)
-        op = item.operator('axismeld.menubar_execute', text='', icon=icon, depress=pressed)
+        op = item.operator('wm.axismeld_menubar_execute', text='', icon=icon, depress=pressed)
         op.kind, op.key, op.token = 'command', command, self.token
         op.reason = reason or actions.COMMANDS[command][2]
 
@@ -163,7 +163,7 @@ class PanelBar:
             item = self.button(row, 'lock_camera')
             item.enabled = bool(snapshot)
             item.operator_context = 'EXEC_REGION_WIN'
-            op = item.operator('axismeld.lock_camera', text='', icon='VIEW_LOCKED', depress=locked)
+            op = item.operator('view3d.axismeld_lock_camera', text='', icon='VIEW_LOCKED', depress=locked)
             op.source = snapshot
         if 'camera_properties' in slots:
             item = self.button(row, 'camera_properties')
@@ -174,11 +174,11 @@ class PanelBar:
         if 'image' in slots:
             item = self.button(row, 'image')
             item.enabled = image
-            op = item.operator('axismeld.camera_background', text='', icon='IMAGE_PLANE')
+            op = item.operator('object.axismeld_camera_background', text='', icon='IMAGE_PLANE')
             op.movie = False
             if image:
                 op.camera_token = f'{camera.session_uid}/{camera.data.session_uid}'
                 op.source = self.token
 
 
-classes = (AXISMELD_OT_panel_icon_group,)
+classes = (SCREEN_OT_axismeld_panel_icon_group,)

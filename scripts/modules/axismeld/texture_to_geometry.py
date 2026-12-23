@@ -17,7 +17,7 @@ def _available():
     if not getattr(bpy.app.build_options, 'potrace', False):
         return False
     try:
-        bpy.ops.axismeld.texture_mask_mesh.get_rna_type()
+        bpy.ops.mesh.axismeld_texture_mask_mesh.get_rna_type()
     except (AttributeError, KeyError, RuntimeError):
         return False
     return True
@@ -90,7 +90,7 @@ def _convert(op, context, image):
         return {'CANCELLED'}
     # The editor commits one new object only after the mask has been meshed successfully.
     try:
-        return bpy.ops.axismeld.texture_mask_mesh(
+        return bpy.ops.mesh.axismeld_texture_mask_mesh(
             'EXEC_DEFAULT', True, image_uid=image.session_uid, target_uid=target.session_uid if target else 0,
             foreground=op.foreground, threshold=op.threshold, filter_size=op.filter_size,
             samples=op.samples, size=op.size, offset=op.offset,
@@ -148,8 +148,8 @@ class _MaskOptions:
         layout.label(text=note, translate=False, icon='INFO')
 
 
-class AXISMELD_OT_texture_to_geometry_file(_MaskOptions, bpy.types.Operator):
-    bl_idname = 'axismeld.texture_to_geometry_file'
+class MESH_OT_axismeld_texture_to_geometry_file(_MaskOptions, bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_texture_to_geometry_file'
     bl_label = 'Texture to Geometry'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -195,8 +195,8 @@ class AXISMELD_OT_texture_to_geometry_file(_MaskOptions, bpy.types.Operator):
                 bpy.data.images.remove(image)
 
 
-class AXISMELD_OT_texture_to_geometry(_MaskOptions, bpy.types.Operator):
-    bl_idname = 'axismeld.texture_to_geometry'
+class MESH_OT_axismeld_texture_to_geometry(_MaskOptions, bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_texture_to_geometry'
     bl_label = 'Texture to Geometry'
     bl_options = {'INTERNAL'}
 
@@ -241,7 +241,7 @@ class AXISMELD_OT_texture_to_geometry(_MaskOptions, bpy.types.Operator):
         if not getattr(self, '_stamp', None) or _stamp(context) != self._stamp:
             return _changed(self, context)
         if self.use_file:
-            result = bpy.ops.axismeld.texture_to_geometry_file(
+            result = bpy.ops.mesh.axismeld_texture_to_geometry_file(
                 'INVOKE_DEFAULT', **{key: getattr(self, key) for key in _ARGS})
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         image = bpy.data.images.get(self.image_name)
@@ -252,4 +252,4 @@ class AXISMELD_OT_texture_to_geometry(_MaskOptions, bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: _allowed for key in ('object.texture_to_geometry', 'object.texture_to_geometry.options')}
-classes = (AXISMELD_OT_texture_to_geometry_file, AXISMELD_OT_texture_to_geometry)
+classes = (MESH_OT_axismeld_texture_to_geometry_file, MESH_OT_axismeld_texture_to_geometry)

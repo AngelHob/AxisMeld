@@ -185,7 +185,7 @@ def _plan(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    return bpy.ops.axismeld.rigid_cleanup('INVOKE_DEFAULT', True, command=command)
+    return bpy.ops.object.axismeld_rigid_cleanup('INVOKE_DEFAULT', True, command=command)
 
 
 def _remove(operator, ctx, objects, batches, constraints):
@@ -211,8 +211,8 @@ def _remove(operator, ctx, objects, batches, constraints):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_rigid_cleanup(bpy.types.Operator):
-    bl_idname = 'axismeld.rigid_cleanup'
+class OBJECT_OT_axismeld_rigid_cleanup(bpy.types.Operator):
+    bl_idname = 'object.axismeld_rigid_cleanup'
     bl_label = 'Review Rigid Body Components'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -280,4 +280,4 @@ class AXISMELD_OT_rigid_cleanup(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in COMMANDS}
-classes = (AXISMELD_OT_rigid_cleanup,)
+classes = (OBJECT_OT_axismeld_rigid_cleanup,)

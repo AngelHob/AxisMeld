@@ -85,8 +85,8 @@ def tap(key, *, ctrl=False, shift=False):
 def peer_command(win, command, key, expected, **mods):
     # Observe the real shortcut's Python return, including a failed dispatch.
     # An unbound key leaving the scene unchanged must never count as rejection.
-    from bl_operators.axismeld import AXISMELD_OT_command
-    code = AXISMELD_OT_command.invoke.__code__
+    from bl_operators.axismeld import WM_OT_axismeld_command
+    code = WM_OT_axismeld_command.invoke.__code__
     calls = []
 
     def observe(frame, event, result):
@@ -123,7 +123,7 @@ def suite():
     yield from focus(b)
     panel.configure(C.area)
     # Only the negative control needs a fixture key. Quad Draw uses the preset.
-    item = wm.keyconfigs.user.keymaps['Mesh'].keymap_items.new('axismeld.command', 'F20', 'PRESS')
+    item = wm.keyconfigs.user.keymaps['Mesh'].keymap_items.new('wm.axismeld_command', 'F20', 'PRESS')
     item.properties.command = WELD
     yield from panel.settle()
     assert adapter.available(C, WELD)[0]

@@ -161,7 +161,7 @@ def suite():
     bind('3D View', 'F17', name=TestTool.bl_idname)
     bind('3D View', 'F18', 'wm.tool_set_by_index', index=index)
     bind('Mesh', 'F19', name='builtin.shear', cycle=True)
-    bind('Mesh', 'F20', 'axismeld.command', command='tool.mesh_spin')
+    bind('Mesh', 'F20', 'wm.axismeld_command', command='tool.mesh_spin')
     bind('Mesh', 'F21', name='builtin.missing_test_tool')
     bind('Mesh', 'F22', 'mesh.select_all', action='SELECT')
     bind('3D View', 'F22', name='builtin.spin')
@@ -321,7 +321,7 @@ def suite():
 
     # The existing AxisMeld object adapter has its own undo for entering
     # Edit Mode. It must stay separate from the completed object transform.
-    bind('Object Mode', 'F16', 'axismeld.command', command='tool.object_mesh_knife')
+    bind('Object Mode', 'F16', 'wm.axismeld_command', command='tool.object_mesh_knife')
     wm.keyconfigs.update()
     bpy.context.active_object.select_set(True)
     yield from wait()

@@ -62,8 +62,8 @@ def _source(ctx, job):
     return ml_samples.source(ctx, job.stamp)
 
 
-class AXISMELD_OT_ml_deformer(bpy.types.Operator):
-    bl_idname = 'axismeld.ml_deformer'
+class OBJECT_OT_axismeld_ml_deformer(bpy.types.Operator):
+    bl_idname = 'object.axismeld_ml_deformer'
     bl_label = _LABEL
     bl_options = {'INTERNAL'}
 
@@ -139,14 +139,14 @@ class AXISMELD_OT_ml_deformer(bpy.types.Operator):
                     raise ValueError(_STALE)
                 _source(ctx, job)
                 # The host acquires the payload synchronously in invoke. No stored project properties.
-                return pc2._dispatch(bpy.ops.axismeld.ml_sample,
+                return pc2._dispatch(bpy.ops.object.axismeld_ml_sample,
                                      (job._replace(frames=frames, strength=self.strength),))
         except Exception as exc:
             return _fail(self, context, exc)
 
 
-class AXISMELD_OT_ml_sample(bpy.types.Operator):
-    bl_idname = 'axismeld.ml_sample'
+class OBJECT_OT_axismeld_ml_sample(bpy.types.Operator):
+    bl_idname = 'object.axismeld_ml_sample'
     bl_label = 'Fit Vertex Deltas'
     bl_options = {'BLOCKING', 'INTERNAL'}
 
@@ -253,14 +253,14 @@ class AXISMELD_OT_ml_sample(bpy.types.Operator):
                     return {'PASS_THROUGH'}
                 self.cancel(bpy.context)
                 _source(bpy.context, job)
-                return pc2._dispatch(bpy.ops.axismeld.ml_publish, (job, fitted), undo=True)
+                return pc2._dispatch(bpy.ops.object.axismeld_ml_publish, (job, fitted), undo=True)
         except Exception as exc:
             self.cancel(context)
             return _fail(self, context, exc)
 
 
-class AXISMELD_OT_ml_publish(bpy.types.Operator):
-    bl_idname = 'axismeld.ml_publish'
+class OBJECT_OT_axismeld_ml_publish(bpy.types.Operator):
+    bl_idname = 'object.axismeld_ml_publish'
     bl_label = 'Review Shape Key Fit'
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -318,4 +318,4 @@ class AXISMELD_OT_ml_publish(bpy.types.Operator):
 
 
 COMMAND_POLLS = {key: (lambda context, k=key: available(context, k)[0]) for key in (KEY, OPTIONS)}
-classes = (AXISMELD_OT_ml_deformer, AXISMELD_OT_ml_sample, AXISMELD_OT_ml_publish)
+classes = (OBJECT_OT_axismeld_ml_deformer, OBJECT_OT_axismeld_ml_sample, OBJECT_OT_axismeld_ml_publish)

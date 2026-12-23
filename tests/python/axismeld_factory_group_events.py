@@ -37,11 +37,11 @@ def run():
         yield .09
 
     with override():
-        assert bpy.ops.axismeld.m3_create(kind='LOCATOR') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_create(kind='LOCATOR') == {'FINISHED'}
         locator = ctx.active_object
         locator.name = 'Locator'
         locator.location = (-2.5, 0, 0)
-        assert bpy.ops.axismeld.m3_create(kind='EMPTY_GROUP') == {'FINISHED'}
+        assert bpy.ops.object.axismeld_m3_create(kind='EMPTY_GROUP') == {'FINISHED'}
         empty = ctx.active_object
         empty.name = 'Empty Group'
         empty.location = (2.5, 0, 0)
