@@ -12,6 +12,8 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 ## 0.1.7 · Windows x64 试用版 · 2026-12-23
 
+**0.1.7 长测出现一次崩溃，请暂缓用于生产。** [故障记录](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.7-preview)
+
 **[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.7-preview/AxisMeld-0.1.7-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.7-preview/AxisMeld-0.1.7-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.7-preview)**
 
 [程序与安装器源码](https://github.com/AngelHob/AxisMeld/tree/dc66235c233f91347dd27cae4d6e97d218e90a80) · [CAD 对应源码](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.7-preview/AxisMeld-0.1.7-CAD-Sources.zip) · [验收与升级记录](https://github.com/AngelHob/AxisMeld/blob/e0b30c6b4174bd8846ff453719be25a40d2005af/docs/compatibility/2026-12-23-0.1.7-windows.md) · [测试与反馈](https://angelhob.github.io/AxisMeld/) · [AI 查询最新版本与下载地址](#ai-查询最新版本与下载地址)
@@ -22,7 +24,7 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 - **内置 CAD**　安装包和便携版已内置 CAD，首次使用按需加载，无需联网、安装或启用插件。CAD-Sources.zip 仅供查看源码或自行重建。 主菜单的 **曲线** 和 **曲面** 按用途列出内置命令。进入精确建模时，在 3D 视图左上角的模式菜单中选择 **CAD Mode**，再从 **CAD Tools** 打开 NURBS Proto Sidebar。退出时从模式菜单切回 **Object Mode**。
 - **视图与建模**　D 轴心可吸附到组件法线。组合热盒可以先松键盘再划选。修正 Left View 错行、分层轨迹、软选择渐变、法线取消和部分编辑弹窗。
 - **快捷键与本机 MCP**　空选 D 不启动标注，轻按 K 不切刀。MCP 默认关闭，建议先用只读会话。完整权限可以执行任意 Python。[按键对照](https://github.com/AngelHob/AxisMeld/blob/e0b30c6b4174bd8846ff453719be25a40d2005af/docs/compatibility/2026-12-23-017-keyboard.md) · [本机 MCP 指南](https://github.com/AngelHob/AxisMeld/blob/e0b30c6b4174bd8846ff453719be25a40d2005af/docs/compatibility/2026-12-23-017-mcp.md)
-- **试用范围**　基于 Blender 5.4.0 Alpha，Windows x64 未签名。RTX 4090 的 CUDA 与 OptiX 已实测，AMD 和 Intel 显卡待测。0.1.7 尚未整包长测。 [逐项结果](https://github.com/AngelHob/AxisMeld/blob/e0b30c6b4174bd8846ff453719be25a40d2005af/docs/compatibility/2026-12-23-0.1.7-windows.json) · [上一版 0.1.6](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.6-preview)
+- **试用范围**　基于 Blender 5.4.0 Alpha，Windows x64 未签名。RTX 4090 的 CUDA 与 OptiX 已实测，AMD 和 Intel 显卡待测。0.1.7 公开便携版的工具切换长测在第 2,444 轮后中断。 [逐项结果](https://github.com/AngelHob/AxisMeld/blob/e0b30c6b4174bd8846ff453719be25a40d2005af/docs/compatibility/2026-12-23-0.1.7-windows.json) · [上一版 0.1.6](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.6-preview)
 
 <details>
 <summary>0.1.7 下载与解包后的 SHA-256</summary>
@@ -236,7 +238,7 @@ The marking menu tracks the button under the pointer. Keep the mouse held after 
 
 Both packages include offline CAD tools. Open the mode menu in the upper left of the 3D Viewport, choose **CAD Mode**, then open **CAD Tools**. Curves, surfaces and STEP and IGES import and export are available without installing an extension. Developers can download the CAD source separately.
 
-Close AxisMeld and back up your projects and settings. To upgrade an installed or portable 0.1.6 copy, point the installer at its folder. For a separate portable copy, extract the Windows x64 ZIP to a new folder and run `AxisMeld.exe`. This unsigned Blender 5.4 Alpha preview includes CUDA, OptiX and HIP kernels and oneAPI runtime files. CUDA and OptiX were tested on an RTX 4090. AMD and Intel hardware and extended endurance testing are still pending. See the [verification record](https://github.com/AngelHob/AxisMeld/blob/e0b30c6b4174bd8846ff453719be25a40d2005af/docs/compatibility/2026-12-23-0.1.7-windows.md) for the scope of testing.
+Close AxisMeld and back up your projects and settings. To upgrade an installed or portable 0.1.6 copy, point the installer at its folder. For a separate portable copy, extract the Windows x64 ZIP to a new folder and run `AxisMeld.exe`. This unsigned Blender 5.4 Alpha preview includes CUDA, OptiX and HIP kernels and oneAPI runtime files. CUDA and OptiX were tested on an RTX 4090. Testing on AMD and Intel hardware is pending. The 0.1.7 portable build crashed once after 51 minutes of tool switching. Use project copies only. See the [verification record](https://github.com/AngelHob/AxisMeld/blob/e0b30c6b4174bd8846ff453719be25a40d2005af/docs/compatibility/2026-12-23-0.1.7-windows.md) for the scope of testing.
 
 <details>
 <summary>Earlier preview history and operating notes</summary>
