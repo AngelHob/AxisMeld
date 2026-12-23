@@ -393,14 +393,15 @@ def exercise(ui, name, before):
     win = ui.win
     native = name == 'blender'
     history = name == 'history-zh'
-    mouse = history or name.startswith('mouse-')
+    # Maya leaves the legacy APP key unbound. Open the native menu through
+    # the viewport header and test the actual plug-in target region.
+    use_view_menu = not native
     language = 'en_US' if name == 'mouse-en' else 'zh_HANS'
     if C.preferences.view.language != language:
         C.preferences.view.language = language
         for area in win.screen.areas:
             area.tag_redraw()
         yield from settle(16)
-    key = 'RIGHTMOUSE' if native else 'APP'
     ui.refresh()
     with ui.override():
         assert layout.is_maya(C) == (not native)
@@ -413,8 +414,10 @@ def exercise(ui, name, before):
                     if i.active and i.idname == 'wm.call_menu' and i.properties.name == MENU.__name__]
         record(name + '-ready', workspace=win.workspace.name, keymap=configs.active.name,
                bindings=bindings, locale=bpy.app.translations.locale, before=before)
-        if not mouse:
-            assert key in bindings
+        if native:
+            assert 'RIGHTMOUSE' in bindings, bindings
+        else:
+            assert 'APP' not in bindings, bindings
     ui.event('MOUSEMOVE', 'NOTHING', ui.origin())
     yield from settle()
     DRAWS.clear()
@@ -450,12 +453,12 @@ def exercise(ui, name, before):
             before = snapshot()
     DRAWS.clear()
     SOURCES.clear()
-    if mouse:
+    if use_view_menu:
         yield from open_view_menu(ui, name)
     else:
-        ui.event(key)
+        ui.event('RIGHTMOUSE')
         yield from settle(3)
-        ui.event(key, 'RELEASE')
+        ui.event('RIGHTMOUSE', 'RELEASE')
         yield from settle(12)
     point = ui.target(name + '-context', 'LoopTools')
     assert (MENU.__name__, 'EDIT_MESH', 'VIEW_3D') in DRAWS
@@ -464,7 +467,7 @@ def exercise(ui, name, before):
     label = bpy.app.translations.pgettext_iface('Flatten', 'Operator')
     point = ui.target(name + '-submenu', label)
     assert ('VIEW3D_MT_edit_mesh_looptools', 'EDIT_MESH', 'VIEW_3D') in DRAWS
-    if mouse:
+    if use_view_menu:
         source = (win.as_pointer(), ui.area.as_pointer())
         observed = [(w == source[0], a == source[1], region) for w, a, region in SOURCES]
         record(name + '-source', windowAreaRegion=observed)
