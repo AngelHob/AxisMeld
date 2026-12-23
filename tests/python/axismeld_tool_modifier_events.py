@@ -159,18 +159,44 @@ def suite():
     check(scene_state() == before_scene, 'orientation strokes changed scene or selection')
     print('PASS profile Ctrl+F20 and repeated LMB strokes at a new origin', flush=True)
 
-    # Cancel while hovering a real command. Neither release order may dispatch it.
-    for cancel in ('trigger', 'modifier', 'modified-mouse-release', 'focus'):
+    # The active mouse owns an in-progress stroke, including a user-defined chord.
+    for trigger_first in (True, False):
+        slot.type = 'NORMAL'
+        yield from begin('F20', ctrl=True)
+        event('LEFTMOUSE', ctrl=True)
+        yield from settle()
+        event('MOUSEMOVE', 'NOTHING', target('NW', 'local-' + str(trigger_first)), ctrl=True)
+        yield from settle()
+        if trigger_first:
+            event('F20', 'RELEASE', ctrl=True)
+        else:
+            event('LEFT_CTRL', 'RELEASE')
+        yield from settle()
+        armed('keyboard release must keep the mouse stroke alive')
+        check(slot.type == 'NORMAL', 'keyboard release ran the hovered command')
+        event('MOUSEMOVE', 'NOTHING', target('W', 'world-' + str(trigger_first)), ctrl=trigger_first)
+        yield from settle()
+        armed('motion after keyboard release must allow retargeting')
+        event('LEFTMOUSE', 'RELEASE', ctrl=trigger_first)
+        yield from settle()
+        check(slot.type == 'GLOBAL', 'the mouse must dispatch the final direction')
+        event('LEFT_CTRL' if trigger_first else 'F20', 'RELEASE')
+        yield from settle()
+        check(not modals() and slot.type == 'GLOBAL' and scene_state() == before_scene,
+              'release left ownership or changed the scene')
+    print('PASS early trigger/modifier release allows retargeting before mouse-up', flush=True)
+
+    # Explicit cancellation or a mismatched mouse release still must not dispatch.
+    for cancel in ('escape', 'modified-mouse-release', 'focus'):
         slot.type = 'GLOBAL'
         yield from begin('F20', ctrl=True)
         event('LEFTMOUSE', ctrl=True)
         yield from settle()
         event('MOUSEMOVE', 'NOTHING', target('NW', 'cancel-' + cancel), ctrl=True)
         yield from settle()
-        if cancel == 'trigger':
-            event('F20', 'RELEASE', ctrl=True)
-        elif cancel == 'modifier':
-            event('LEFT_CTRL', 'RELEASE')
+        if cancel == 'escape':
+            event('ESC', ctrl=True)
+            event('ESC', 'RELEASE', ctrl=True)
         elif cancel == 'modified-mouse-release':
             event('LEFTMOUSE', 'RELEASE')
         else:
@@ -179,15 +205,14 @@ def suite():
         check('VIEW3D_OT_axismeld_hotbox' not in modals(), cancel + ' did not close the tool')
         check(slot.type == 'GLOBAL', cancel + ' committed the hovered Local command')
         if cancel != 'modified-mouse-release':
-            event('LEFTMOUSE', 'RELEASE', ctrl=cancel == 'trigger')
-        if cancel != 'trigger':
-            event('F20', 'RELEASE')
+            event('LEFTMOUSE', 'RELEASE', ctrl=cancel == 'escape')
+        event('F20', 'RELEASE')
         event('LEFT_CTRL', 'RELEASE')
         yield from settle()
         check(not modals(), cancel + ' left release ownership: ' + repr(modals()))
         check(slot.type == 'GLOBAL' and scene_state() == before_scene,
               cancel + ' releases changed command, scene or selection')
-    print('PASS trigger/modifier/modified mouse release and focus cancellation', flush=True)
+    print('PASS Escape, modified mouse release and focus cancellation', flush=True)
 
     yield from begin('F20', ctrl=True)
     yield from stroke('NW', 'ctrl-f20-before-rearm-cancel', ctrl=True)
