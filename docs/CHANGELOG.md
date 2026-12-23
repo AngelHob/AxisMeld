@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-23 · R962 公开 0.1.7 晚间试用版
+
+- [晚间反馈](development/2026-12-23-017-feedback.md)覆盖 #45、#66、#79、#87 至 #93 和 #86 后续修复，见[成品验收](compatibility/2026-12-23-0.1.7-windows.md)。
+- [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.7-preview)提供安装包、便携版、配套 CAD 源码及三份 SHA-256。六份公开附件匿名回读的大小及摘要均与本地成品相符。
+- [测试页](https://angelhob.github.io/AxisMeld/)与仓库首页切换至 0.1.7，追加 RET-56 至 RET-67。原 602 项及 47 条人工结论不变。请用副本，Maya 布局保存会清除本地可写 UV 网格的接缝标记。
+
 ## 2026-12-23 · R961 0.1.7 成品与键位核对
 
 - [Windows 成品验收](compatibility/2026-12-23-0.1.7-windows.md)使用程序提交 `dc66235c233f91347dd27cae4d6e97d218e90a80`。保留四组旧快捷键预期的失败记录，使用同一 ZIP 完成九组工具回放和十五组专项检查。
