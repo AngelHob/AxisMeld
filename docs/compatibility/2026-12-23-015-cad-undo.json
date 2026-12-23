@@ -1,0 +1,101 @@
+{
+  "status": "PASS",
+  "scope": "Five isolated in-place menu edits on the published 0.1.5 portable build",
+  "results": {
+    "cad_smooth_curve": {
+      "before": 7,
+      "after": 7,
+      "kind": "spline"
+    },
+    "cad_extend_curve": {
+      "before": 4,
+      "after": 2,
+      "kind": "spline"
+    },
+    "cad_rebuild_surface": {
+      "before": [
+        4,
+        4
+      ],
+      "after": [
+        7,
+        7
+      ],
+      "kind": "surface"
+    },
+    "cad_smooth_surface": {
+      "before": [
+        4,
+        4
+      ],
+      "after": [
+        4,
+        4
+      ],
+      "kind": "surface"
+    },
+    "cad_untrim": {
+      "before": [
+        2,
+        2
+      ],
+      "after": [
+        2,
+        4
+      ],
+      "kind": "surface",
+      "width": [
+        1.0,
+        2.0
+      ]
+    }
+  },
+  "trace": "cac5c5fa55f2c4acad7f0a1b46b9dac28dab19ccf418542ca87c065d9e4d32e6",
+  "sha256": "ca9e34852ee75b5f9d39c171cc72ac26e41936e6914ee428d1ca2f6c55435911",
+  "scripts": {
+    "axismeld_cad_inplace_events.py": "ddf6551b412198e95f67d1748c180ded0d3d6d5e540ae4eb2a1ebbc32b593de8",
+    "axismeld_cad_interaction_events.py": "44e8d5ec8493038c7050909d37b92338facb83933fbe7aa627ab2ea7cf5d1e5c",
+    "axismeld_cad_matrix_events.py": "a7cc4e657bcadadacce930a2859799749f9c3a20b4c7a6a881fa43bb69b469ba",
+    "axismeld_nurbs_proto.py": "81eb24b3d2a755a00ec360db6bc2bec9f96388f0a0ebb3de8f02d887e05256ea"
+  },
+  "states": [
+    "input",
+    "output",
+    "undo",
+    "redo",
+    "undo_again"
+  ],
+  "undoRestores": 10,
+  "redoRestores": 5,
+  "perStageSha256": [
+    {
+      "key": "cad_smooth_curve",
+      "input": "7e4fffa867bf5591fb160497a8e52cd41c734411d4b2e15fda4b64016cf3f768",
+      "output": "e37313cfc607c9742d794ff867fd06aa74212cb11b52928c147d164e3fbf07bd"
+    },
+    {
+      "key": "cad_extend_curve",
+      "input": "b12573f70cfb5848c7848cab2eeeba0540c388fa827ad57a85060256cc9aebf5",
+      "output": "c40ec10144a5271f43d97faf2aedc50dbb305a8ddb41e94c387f56038b779af0"
+    },
+    {
+      "key": "cad_rebuild_surface",
+      "input": "97e9ab7842fd9b3b5524b50ede0ed4267ee19c388bd74c088b13a78959fad455",
+      "output": "8a2ba40eb4b36c663881c0107b627911fcbb543fe5138a871f0cb41bdbad1eb6"
+    },
+    {
+      "key": "cad_smooth_surface",
+      "input": "97e9ab7842fd9b3b5524b50ede0ed4267ee19c388bd74c088b13a78959fad455",
+      "output": "e9b4ecb4d19393c9e4607222f87307e9e3e106b0a2a842c2015e337167901351"
+    },
+    {
+      "key": "cad_untrim",
+      "input": "a5690a4def9b468073948d603d45f4f0d1733c83a2798d86bdd76fb3dca8bc14",
+      "output": "0812aca4ac477c0c888dc85fe2e1c50b3150e51b917f668a2f969aab144a35f4"
+    }
+  ],
+  "matchedSystemWarnings": 0,
+  "matchedApplicationErrors": 0,
+  "hostLogSha256": "e0d7ec54a7c4168a4d1e3fdbca17eb5b204804c3dfdcab183e5d9184fa37f4c1",
+  "measuredUTC": "2026-12-23T04:21:42.422718+00:00"
+}

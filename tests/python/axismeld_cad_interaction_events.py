@@ -219,7 +219,10 @@ def suite():
         yield from exercise(follow, view, case, gaps, record, launch, send, wait)
     elif os.environ.get('AM_CAD_MATRIX'):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from axismeld_cad_matrix_events import matrix
+        if os.environ['AM_CAD_MATRIX'] == 'inplace':
+            from axismeld_cad_inplace_events import matrix
+        else:
+            from axismeld_cad_matrix_events import matrix
         yield from matrix(view, case, gaps, record, launch, send, wait)
     else:
         yield from arc(view)
