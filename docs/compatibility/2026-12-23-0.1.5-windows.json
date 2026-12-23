@@ -1,0 +1,494 @@
+{
+  "site": {
+    "records": 593,
+    "sha256": "8ed506e29cd3d53bd414a382c0b75e598a02ad75ea594ace053527d8898b25cd",
+    "localBrowserChecks": 14,
+    "published": false
+  },
+  "usedProfile": {
+    "usedPortable": true,
+    "oldPyc": 1141,
+    "changedOrNewPyc": 1347,
+    "afterUpgrade": 1347,
+    "preferencePreserved": true,
+    "coldCadOpen": true,
+    "reinstall": true,
+    "privateRegistrationRemoved": true
+  },
+  "state": "PASS",
+  "scope": "Local preview checks only",
+  "publicRelease": false,
+  "interfaceComparison": "No missing entries in the nine inventories at startup.",
+  "projectVersion": "0.1.5",
+  "tag": "axismeld-0.1.5-preview",
+  "sourceCommit": "8bd83c621f493ec2ea1fde22d724821ab061e6c6",
+  "installerSourceCommit": "8bd83c621f493ec2ea1fde22d724821ab061e6c6",
+  "previousBuildId": "axismeld-0.1.4-preview",
+  "previousSourceCommit": "0814ec8e1499ed648c934cb777c9504bb7fabe8f",
+  "cad": {
+    "runtimeSha256": "a046a4a3443d7518f45198f59fa641b1698e2f0204be6d1a87914d75feb21231",
+    "sourceFile": "AxisMeld-0.1.5-CAD-Sources.zip",
+    "sourceSha256": "9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc",
+    "sourceFiles": 1327,
+    "runtimeFiles": 143,
+    "runtimeBytes": 19135698,
+    "kernelSha256": "808fa33769e866f18b595d0af6f60e76578f7c99139eb58a9905eaa3b422d5b7",
+    "pointer": {
+      "sha256": "8f34857e6e14bfd590ce5f4df12f19a6de3ac976a3d85e1cb04fbac2d5641c29",
+      "simulated": true,
+      "area": "3D Viewport",
+      "steps": [
+        "mode",
+        "enter",
+        "tools",
+        "sidebar",
+        "exit"
+      ]
+    },
+    "coldOpen": {
+      "passed": true,
+      "sha256": "0377b5eff3102f21a1890e515d9e491540bb78548ad29d58d12da104d09a4393",
+      "unmanagedPyc": 1410
+    },
+    "extensionRequired": false,
+    "geometrySha256": "560d960670ed03cf09296c43654d15e1a15b4f3a5365d52566acad895a02bbbe",
+    "partialWriteProtected": [
+      "STEP",
+      "IGES"
+    ],
+    "volume": {
+      "solid": 1.80000002682209,
+      "imported": 1.800000026822088,
+      "iges": 1.800000026822088
+    },
+    "packageChecks": {
+      "CAD_MODE_PASS": "572ea8f1d1119c4a4a90302a63d4d35b6ee0d4cd79c66727208dfe0de2378600",
+      "CAD_RUNTIME_PASS": "2ed504e62dc270dbef6567235371324329627560f50d47ebbff1e8f7d5df3385",
+      "NURBS_EVENTS_PASS": "668b76be881966c402bc75f17d892fdf1fe264a7e50ffd181e05e6d573ca8fcc",
+      "CANOPY_OK": "b5ba1fc5cf60c058d059436cb826d9cecb910e0e9a8bdfdf18bcb8577a3289a2"
+    },
+    "canopy": {
+      "name": "Loft_thick",
+      "volume": 2.442822372779519,
+      "imported": 2.4428196892598892,
+      "reopened": 2.442822372779519
+    }
+  },
+  "executable": "AxisMeld.exe",
+  "binarySha256": "ca9e34852ee75b5f9d39c171cc72ac26e41936e6914ee428d1ca2f6c55435911",
+  "manifestSha256": "3a09ac90a8dfb7a458383de500ef979a75fc239eb3bc5e7c6e625a307814be3b",
+  "assets": {
+    "AxisMeld-0.1.5-preview-windows-x64.zip": {
+      "bytes": 285408241,
+      "sha256": "e3347b886bf69f663657b0f56c715f9491790ac0ab2c7314fdacc6f1977df353"
+    },
+    "AxisMeld-0.1.5-preview-windows-x64.zip.sha256": {
+      "bytes": 105,
+      "sha256": "bdbdcb448fbf927ebac8f4695204901364f5dff5e289f45a7a17e0801a4be86b"
+    },
+    "AxisMeld-0.1.5-Setup.exe": {
+      "bytes": 286428160,
+      "sha256": "249f2f2b4642b902481fd054aa96c4928b8af6e5abd585c2bd932923ae076aec"
+    },
+    "AxisMeld-0.1.5-Setup.exe.sha256": {
+      "bytes": 91,
+      "sha256": "a93cc89c6d58859af89653544664274211178de931e8573b9fd3e3d42bc681c3"
+    },
+    "AxisMeld-0.1.5-CAD-Sources.zip": {
+      "bytes": 13564428,
+      "sha256": "9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc"
+    },
+    "AxisMeld-0.1.5-CAD-Sources.zip.sha256": {
+      "bytes": 97,
+      "sha256": "81ffd4121ff5a81ec4d4b1eea0a85876adcd828e14a98a1fd1dc9b4bada4060c"
+    }
+  },
+  "files": 7438,
+  "resources": 944,
+  "licenses": 30,
+  "pythonScripts": 1647,
+  "build": {
+    "generator": "Visual Studio 18 2026",
+    "cmake": "cmake version 4.3.1-msvc1",
+    "windowsLibraryCommit": "aa0c5db72fa9488bb685bdddbede780d19f483f5",
+    "optix": false,
+    "assertRelease": false,
+    "cyclesNativeOnly": false,
+    "nativeTests": [
+      "editor_hotbox_icons_hotbox_icons",
+      "editor_hotbox_hotbox_model",
+      "axismeld_hotbox_menu",
+      "axismeld_hotbox_state",
+      "editor_isolate_axismeld_isolate",
+      "editor_masked_copy_axismeld_masked_copy"
+    ]
+  },
+  "testHelpers": {
+    "tools/axismeld/installer/Maintenance.cs": [
+      "c9ca45127e0f902a203ad8dda9b2bc50a7f4a289",
+      "a9ec001b37392160b66ce9f82cf5d2e538b28b20ed79a177f49a44883dbb4828"
+    ],
+    "tests/python/axismeld_native_sidebar_events.py": [
+      "54f1c238f64a498b66b54943e3ee833d3aa4e679",
+      "0f0505fb20af0b05b9fa0cee0e541f25b96a9788879726cda46e1ba61e011e2b"
+    ],
+    "tests/python/axismeld_cad_runtime.py": [
+      "f5a25c2d1614bd0a6cb00705b789fe114a52d737",
+      "5b80c869289ac7323d2b2f3ba5dc58cafa42509d2df49399df3d2890b3e9e51a"
+    ],
+    "tests/python/axismeld_cad_mode.py": [
+      "05b6fdd66b5507a29253099596f7d056a77967dc",
+      "9474972bb9606b35d503755b1b3557d5fa8215bdf29b03cb9aa0f279d31bcc65"
+    ],
+    "tests/python/axismeld_nurbs_integration.py": [
+      "7908d9e137a8b1f72413fc13dff9e3f0821c498a",
+      "eb2fa8e629a5ae1546d8ed1f5825e7713a69a40e98fff2a6e5aefa5936a74c7c"
+    ],
+    "tests/python/axismeld_nurbs_proto.py": [
+      "47a4232abd91607e992e76e8b7d17447788d06d9",
+      "81eb24b3d2a755a00ec360db6bc2bec9f96388f0a0ebb3de8f02d887e05256ea"
+    ],
+    "tests/python/axismeld_nurbs_canopy.py": [
+      "43409eb9f8b7bb8f6693b6589d9e4c4b004e5e29",
+      "52be124db0c9be25779fd8cbbe56d06e8f5819dcb6ac6ac40b42ea22bce9e1bb"
+    ],
+    "tests/python/axismeld_nurbs_events.py": [
+      "20579529b12a68ebc746d0b0845694029e4a6de6",
+      "0211dac6ae2d54b64b8b8a8453a9dc7d20e16f07d05098b8d55502374851ea7b"
+    ],
+    "tools/axismeld/verify_windows_build.ps1": [
+      "2e533461ee941b8b5e88969989c81a89c387dee5",
+      "cb65807feeda84b54277d4d34f6ec1c3b3f52bc7394e8274f2ac9fe950625605"
+    ],
+    "tests/python/axismeld_factory_group_events.py": [
+      "2fdf3f1f7a3e246255e948525023918de559bdbf",
+      "528d4c3e89621173e7d8ca28a5bd3f2fc1f97aa9419def7d864c5a6c86e84ba6"
+    ],
+    "tests/python/axismeld_mesh_overlap_events.py": [
+      "50f3a769fd59c1ecdaa9bf71ea88cb37051c7572",
+      "626f40d5e9ead64d800633b7e291a5606485caf6164871031dcc2c3a1f9d2875"
+    ],
+    "tests/python/axismeld_edge_style_events.py": [
+      "b071430f162e8354a29c2641e1928bf621992500",
+      "42437df267c8c1f3b401ef093eb0b3b5203e3d7ce441ff1f5fc9ec6679ed6f10"
+    ],
+    "tests/python/axismeld_pivot_snap_015_events.py": [
+      "ec7bee1b418c72449573242de0585914c33aef97",
+      "3a22b7e03d2466f0d555c5f079c2b220e4be0d992838902d916c6f2de0338c8a"
+    ],
+    "tests/python/axismeld_cad_interaction_events.py": [
+      "f56a7f3b5095a5325bb252e29f1a6e20abac2f98",
+      "bd5bb506e9e478ed564ad0a11c9caa32dd42e05dd51cee45efcbde9222d50581"
+    ],
+    "tests/python/axismeld_component_hotbox_latency.py": [
+      "367b4b555d69827083af038aed000bd197a3e498",
+      "1614cc2d359f2ab581878b4525be7d15b283e6b1a87da8ba9bc07213387cdbcd"
+    ],
+    "tests/python/axismeld_tooltip_events.py": [
+      "6109b6752b3c2f9a678526ed879f6cdbf5e64e25",
+      "8ff5e454a3f0ba216821c671a041f04d671c4c6e87eaafad70eaf46180b86ede"
+    ],
+    "tests/python/axismeld_cad_hotbox_events.py": [
+      "d5dc0d0870c8746538b8001954c4707d2788d1aa",
+      "8cb125b1e4c20f7d0d4c558fcde7d92767dd11705c0adcf8443e5a4a0ae03bb9"
+    ],
+    "tests/python/axismeld_component_hotbox_events.py": [
+      "3d7dd5a919465e294fd1258ad06c3f8e861de193",
+      "1bfd9b671ac650e2df12a7ef494553f555195200601dcc0d6fd19645a988e93f"
+    ],
+    "tests/python/axismeld_scene_fixture.py": [
+      "7e6c1cdadcaa5b27674e0a5ac698ec04aee21290",
+      "70882dcb026fbe1e504348daf56577d3820027ce734fbe7f9c4004582dea2d9d"
+    ],
+    "tests/python/axismeld_modeling_toolkit_events.py": [
+      "368f2107f5e192dc63b88d91e40b8708b365e76c",
+      "9647e9bbbdfbf5809f36250ba1b9cdb0d121652cf9b5599b192dc6a70fdc3de0"
+    ],
+    "tests/python/axismeld_edge_style_pixels.py": [
+      "d133cf9d1829b63ca7e7b9212c37f2944b6471b0",
+      "9c59dc608079147294a51cddd8aebe920e7ca7fedc699a22452766406914f49a"
+    ]
+  },
+  "windowsAppId": "axismeld.5.4",
+  "identityTests": [
+    "auto",
+    "explicit",
+    "different",
+    "bad"
+  ],
+  "guiSessions": {
+    "firstRun": "interrupted",
+    "firstPassed": [
+      "tool-handoff",
+      "knife-return",
+      "tool-switch"
+    ],
+    "failure": "tools-modifiers",
+    "initialLogSha256": "dc7e7727d19670663c6d0a3096b96c3c3c2bcf395817dd9e4dde927d2a87660d",
+    "fixtureFix": "432834082919c6d13f59f3a093480a97f8a00c03",
+    "verifiedFromSameZip": [
+      "tools-modifiers",
+      "gesture-handoff",
+      "tool-entry",
+      "tool-chain",
+      "unified-input",
+      "unified-ui"
+    ],
+    "secondRun": "PARTIAL_PASS",
+    "verifiedGuiCount": 9,
+    "reranFirstThree": false,
+    "sidebarInitialLogSha256": "4458a79ebacb85acb97bbcda2461a2d709683aeb4c09a54c4a17db9eae12edd1",
+    "sidebarTest": "ede4c9b63eef5bed2d7be8a9a859cb8fa3a8580f"
+  },
+  "factory": "PASS",
+  "windowsIdentity": "PASS",
+  "guiLogSha256": {
+    "tool-handoff": "c7e22f94e4f0de34eea5ae8709466d68944bc4ebb02e1dd26ee21ee8114dd62d",
+    "knife-return": "8cc195f102a6063b7e30c2ddadb29294cf406e2c237ef3c950d302ca25651684",
+    "tool-switch": "fdb2ebe73879503b412332cee31ed8b25236c34f30adf274bb3f75a4a65a648d",
+    "tools-modifiers": "9f41c55d6a25bc46aec4dd88cc678190aee1919a495c21d06ec9217cc7896df8",
+    "gesture-handoff": "c72b9a7c30179d4e679a2662e272cf35c1f0546d2909046a7929f27bcaa2e2ff",
+    "tool-entry": "e5cec771981e48a49ac5c07870b3e5228ee011ef03645d84deb212f0204f2d31",
+    "tool-chain": "d5e4e1065ee3efd53fef984d77d684d828a2d6f6e06477d6c1985a56585972dd",
+    "unified-input": "07d0ef43c1d01987460afd8fac862d5838ddf5f322836078ea2c007a6c7ed8cb",
+    "unified-ui": "39ee2c97673003d5446f1ca2f19619e79848013368b0424915c7e34a0a68bead"
+  },
+  "additionalLogSha256": {
+    "verify": "34ef27d2b7b8a91a0a9b91e37ed8a29bda798bf1b6bdf683df0b51b1e8793b7f",
+    "installer": "de296dd16af15b21335ef83c7c40ef9856482cbc97f462e59e5659f0a0c72a35",
+    "install": "a6712d9498463662ef385db15749b32cdfbd06e04eeb9a7e607d9d29624da195",
+    "upgrade": "6a2be05dbcbd65a675c699fc3a9e847402a92b19fa3efb058daa9da1734ef91f",
+    "startup": "c774bf189613af2ada791f8e6e9fe51da4bcd74cad227fd2d444913ff46ca699",
+    "profile": "9c24aa9f5948767e10a45c53879631781f878082c9ed3c7b7a47675fb73c0168",
+    "inventory": "d1f7fd64e860dedf0fb5c14afa7cb1023fbc54abc724d37c12c5dffe28967331",
+    "plugin": "7c64310a9258dd85060f3a82495ad915f408a7fc506575153cf18b46601ca8a2",
+    "installed-cad": "5de2d6b4b553e8e780e5a485b9f3078b029842745b20d833c776bd7859d376f2",
+    "profile-cache": "1ad64740f9cfe3575379f1bb949e5075a0294849eb53e73a532c4a35035cc41e",
+    "sidebar": "76ab72e1128246b23f15415ae18762363d9a4e31dcdf2657ced1137b8a6e6446",
+    "selection": "0d08033d2607797fc72221ad7d433fa73e2a1e7b88d71cc13e468623c3cd3e1b",
+    "toolmenu": "68b0f97a381cae5b2c232929361680e14f9fc9b11e0f390bd73a7b3c64bbed7f",
+    "channel-edit": "35d5bbc544ccbd22f84a713ff937681d24562acdf075da49bb9cfb1ba837a803"
+  },
+  "uiRunnerSha256": "4cba1b7dab404351487a3da50faede8decba7c2b07a034cb0ca74a917c9b7ee5",
+  "inventory": {
+    "commands": {
+      "current": 1730,
+      "previous": 1730,
+      "missing": 0,
+      "added": 0
+    },
+    "menu_actions": {
+      "current": 122,
+      "previous": 122,
+      "missing": 0,
+      "added": 0
+    },
+    "panels": {
+      "current": 24,
+      "previous": 24,
+      "missing": 0,
+      "added": 0
+    },
+    "tools": {
+      "current": 95,
+      "previous": 95,
+      "missing": 0,
+      "added": 0
+    },
+    "shelf": {
+      "current": 2327,
+      "previous": 2327,
+      "missing": 0,
+      "added": 0
+    },
+    "hotbox_commands": {
+      "current": 2071,
+      "previous": 2071,
+      "missing": 0,
+      "added": 0
+    },
+    "menu_ids": {
+      "current": 3831,
+      "previous": 3831,
+      "missing": 0,
+      "added": 0
+    },
+    "menu_entries": {
+      "current": 2007,
+      "previous": 2007,
+      "missing": 0,
+      "added": 0
+    },
+    "shortcuts": {
+      "current": 130,
+      "previous": 130,
+      "missing": 0,
+      "added": 0
+    }
+  },
+  "plugin": {
+    "name": "LoopTools",
+    "version": "4.7.7",
+    "sha256": "ff1ca3b3fff73094379da8b1fa2c1acbc9d88d26b7dfc73bb9de5941a6b50108",
+    "undo": [
+      "Maya",
+      "Blender"
+    ]
+  },
+  "startup": [
+    "legacy",
+    "clean",
+    "compat",
+    "return",
+    "migrate",
+    "open"
+  ],
+  "profileUpgrade": {
+    "presets": [
+      "Maya",
+      "Industry Compatible"
+    ],
+    "steps": [
+      "seed",
+      "upgrade",
+      "restart"
+    ]
+  },
+  "installer": [
+    "protected",
+    "corruptionRejected",
+    "legacyUpgrade",
+    "repeatedUpgrade",
+    "untrustedObsoleteRejected",
+    "legacyNotesPreserved",
+    "uninstall",
+    "lockedFileRejected",
+    "registryRemoved",
+    "customShortcutPreserved"
+  ],
+  "upgrade": {
+    "tracks": [
+      "portable",
+      "registered"
+    ],
+    "displayVersion": "0.1.5",
+    "uninstalled": true,
+    "testRegistrationRemoved": true,
+    "editedRetiredModuleRejected": null,
+    "removed": 0,
+    "added": 1,
+    "changed": 22
+  },
+  "focusedPackageLogSha256": {
+    "factory_group_events": "979d5f45b15fa0d8615d7e561466f07554ba2bf22c058211c86fbb83517631ac",
+    "mesh_overlap_events": "90e92ffdfa7bb7766ba0d60e0d06e7325299f3e97e7a73b9d41c62bc676f3180",
+    "edge_style_events": "bbf16e4da898d76f3638d849e5683c9fa1fbc06833843e565a0887ba486d225e",
+    "pivot_snap_015_events": "4b724f44eff5be3b827d6809ca1a352c21e0479effd3266f3f70d8d0ec4d8113",
+    "cad_interaction_events": "3540cc9e018d284c01b5c5cb6bab715e80c559d142b22c983a87152b5f65ec66",
+    "component_hotbox_latency": "588cafdbd1b113572aa72ca3d661191e070f722c6478487d5a4d968aec58573b",
+    "tooltip_events": "7d22094324aadbd5ce5a2f3318cbeb997ae3873a55115aea8e8888be33e7c397",
+    "cad_hotbox_events": "d52049d6242ec8cf6d47afe11213595063fc32ba4d1f9b528ba94ddb68361bf2",
+    "component_hotbox_events": "143d77bf346d1947828f520d73fed34a94204436efe5f58683762838b95aca93",
+    "modeling_toolkit_events": "e3e7d532746336d68dc1e02d964aa61480cbdc4d6c1dc455f688ce5fa6a429d3"
+  },
+  "componentMenu": {
+    "region": [
+      1021,
+      668
+    ],
+    "scale": 1.0,
+    "offset": [
+      0.0,
+      0.0
+    ],
+    "enqueueToDrawMs": {
+      "first": {
+        "samples": [
+          6.11
+        ],
+        "median": 6.11,
+        "max": 6.11
+      },
+      "repeat": {
+        "samples": [
+          4.281,
+          4.655,
+          4.218,
+          4.42,
+          4.276
+        ],
+        "median": 4.281,
+        "max": 4.655
+      },
+      "motion": {
+        "samples": [
+          0.541,
+          0.431,
+          0.396,
+          0.377,
+          0.366,
+          0.388,
+          0.433,
+          0.426,
+          0.391,
+          0.394,
+          0.399,
+          0.386,
+          0.39,
+          0.419,
+          0.391,
+          0.385,
+          0.511,
+          0.387
+        ],
+        "median": 0.3925,
+        "max": 0.541
+      },
+      "post_dwell_draw": {
+        "samples": [
+          153.594
+        ],
+        "median": 153.594,
+        "max": 153.594
+      },
+      "child_motion": {
+        "samples": [
+          0.626
+        ],
+        "median": 0.626,
+        "max": 0.626
+      }
+    }
+  },
+  "edgeStyle": {
+    "screenshots": 9,
+    "measurementsSha256": "94bdcfdb280c23f036952c393886f5b5161c98964a281e51a5e6345b78d6c717"
+  },
+  "prebuildTests": {
+    "hotbox": {
+      "tests": 106,
+      "outputSha256": "db3bceade36f8cf1d9b1cb89ed562ccddce24be63f2dce9fd40bb61b62f9c421"
+    },
+    "snap": {
+      "tests": 5,
+      "outputSha256": "2374eb2304fb911e44cc28e9664eb65f084d2163fccac8a3abcd14bbd10230a2"
+    },
+    "axes": {
+      "tests": 3,
+      "outputSha256": "22f9fcde78b06d61b58345b3f06a836368bfd42028e0a73021cb4b648ecfb149"
+    }
+  },
+  "driverMonitor": {
+    "sampleCount": 134,
+    "matchedEvents": 0
+  },
+  "newEnduranceRun": false,
+  "pending": [
+    "single-object arc stall not reproduced",
+    "per-point undo for five in-place CAD operations not verified",
+    "physical mouse double-click, multi-monitor DPI and tablet input",
+    "third-party production plugins and projects",
+    "GPU rendering",
+    "enabling the legacy extension after using the built-in CAD kernel"
+  ]
+}
