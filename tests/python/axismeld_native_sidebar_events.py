@@ -82,6 +82,12 @@ def extension_categories(win, view, sidebar):
         for cls in reversed(registered):
             bpy.utils.unregister_class(cls)
     yield from cycle(set())
+    # Keep the extension cycles in the empty scene. Once the probes are gone,
+    # the native Transform panel only contributes Item for an active object.
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
+    view.tag_redraw()
+    yield from wait()
     sidebar.active_panel_category = 'Item'
     yield from wait()
     assert sidebar.active_panel_category == 'Item'
