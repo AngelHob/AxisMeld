@@ -116,6 +116,10 @@ def suite():
         entries.append((km, km.keymap_items.new('axminput.probe', key, 'PRESS')))
     km = kc.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
     entries.append((km, km.keymap_items.new('transform.translate', 'F20', 'PRESS')))
+    rename = km.keymap_items.new('wm.call_panel', 'F18', 'PRESS')
+    rename.properties.name = 'TOPBAR_PT_name'
+    rename.properties.keep_open = False
+    entries.append((km, rename))
     kc.update()
     yield from wait()
     initial = [(i.idname, i.type, i.value, i.active, i.shift) for _, i in entries]
@@ -185,13 +189,17 @@ def suite():
     assert tool() == 'builtin.move' and not modals()
     print('PASS focus loss retires held remapped key and next key works', flush=True)
 
-    # Return outside a modal starts Blender's native rename popup.
+    # The preset no longer assigns idle Return to rename. Exercise the original
+    # text widget through an add-on shortcut, leaving Return for confirmation.
+    assert not any(item.active and item.type == 'RET' and item.idname == 'wm.call_panel'
+                   and item.properties.name == 'TOPBAR_PT_name'
+                   for item in kc.user.keymaps['3D View'].keymap_items)
     cube = ctx.active_object
-    yield from tap('RET')
+    yield from tap('F18')
     yield from tap('Q', unicode='q')
     yield from tap('RET')
     assert cube.name == 'q' and tool() == 'builtin.move' and not modals(), (cube.name, tool())
-    yield from tap('RET')
+    yield from tap('F18')
     yield from tap('R', unicode='r')
     yield from tap('ESC')
     assert cube.name == 'q' and tool() == 'builtin.move' and not modals()
