@@ -263,16 +263,21 @@ def suite():
         yield from tap('LEFTMOUSE')
         selected = picked()
         assert owners() == ['VIEW3D_OT_select_circle'] and 0 < len(selected) < len(original)
-        yield from tap('F23' if direct else 'K', shift=direct)
         if direct:
+            yield from tap('F23', shift=True)
             assert owners() == ['MESH_OT_knife_tool'], (current(), owners())
             yield from tap('ESC')
         else:
+            # The time slider must not steal a gesture or cycle to the knife.
+            yield from tap('K')
+            assert current() == 'builtin.select_box' and owners() == ['VIEW3D_OT_select_circle']
+            assert picked() == selected
+            yield from tap('X', ctrl=True, shift=True)
             assert current() == 'builtin.knife', (current(), owners())
         assert not owners() and picked() == selected
         yield from undo()
         assert not picked()
-        print('PASS circle select to', 'direct knife' if direct else 'K', 'preserves selection and undo', flush=True)
+        print('PASS circle select to', 'direct knife' if direct else 'K (no-op), Ctrl+Shift+X', 'preserves selection and undo', flush=True)
     with override():
         bpy.ops.mesh.select_all(action='SELECT')
 

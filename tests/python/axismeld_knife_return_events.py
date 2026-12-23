@@ -157,9 +157,13 @@ def suite():
             yield from settle(3)
             event('LEFT_SHIFT', 'RELEASE')
             yield from settle()
-        elif source == 'K':
-            yield from tap('K')
         else:
+            if source == 'after K':
+                expect('select_box')
+                before = state()
+                yield from tap('K')
+                expect('select_box')
+                assert state() == before
             yield from tap('X', ctrl=True, shift=True)
         expect('knife')
 
@@ -337,7 +341,7 @@ def suite():
         print('AXISMELD_TOOL_CHAIN_PASS', flush=True)
         return
 
-    for key, target, source in (('Q', 'select_box', 'shortcut'), ('W', 'move', 'K'),
+    for key, target, source in (('Q', 'select_box', 'shortcut'), ('W', 'move', 'after K'),
                                 ('E', 'rotate', 'hotbox'), ('R', 'scale', 'shortcut'),
                                 ('Q', 'axismeld_quad_draw', 'shortcut')):
         yield from activate(source)
