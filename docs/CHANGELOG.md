@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-24 · R965 公开 0.1.8 试用版
+
+- [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.8-preview)提供 Windows x64 安装包、便携版、对应 CAD 源码和三份 SHA-256。六个公开附件匿名回读，长度和摘要与[验收记录](compatibility/2026-12-23-0.1.8-windows.md)一致。
+- 仓库首页和[测试页](https://angelhob.github.io/AxisMeld/)指向 0.1.8，保留所有旧版本及[0.1.7 中断记录](compatibility/2026-12-23-017-endurance.md)。新增 RET-68，检查工具架在空选、撤销和切换视窗后的状态。原 614 个验收项和 47 条人工结果保持不变，现有 615 项。
+- [长测结果](compatibility/2026-12-23-018-endurance.md)不代表故障根因已经确认。请用副本试用。Maya 布局保存会清除带 UV 的本地可写网格的接缝标记。
+
 ## 2026-12-24 · R964 0.1.8 成品与整包长测
 
 - [安装与升级](compatibility/2026-12-23-0.1.8-windows.md)核对注册安装、旧便携版、保留首选项和 Python 缓存、重装、卸载、LoopTools、内置 CAD、CUDA 与 OptiX。首次 CAD 点击脚本缺少坐标，保留中断记录，使用相同成品独立补跑菜单成功。
