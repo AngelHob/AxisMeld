@@ -1,0 +1,1493 @@
+{
+  "status": "PASS",
+  "scope": "Four serial endurance sessions on the AxisMeld 0.1.8 release-candidate Windows x64 portable archive",
+  "projectVersion": "0.1.8",
+  "tag": "axismeld-0.1.8-preview",
+  "sourceCommit": "f0b00455430af87ac44cb31a973b671dcc005cb1",
+  "testRevision": "f0b00455430af87ac44cb31a973b671dcc005cb1",
+  "binarySha256": "3d4652361b83d1ae8d873b4fcb378b721ca68b6c97de79a5e3dab0c816f079c1",
+  "manifestSha256": "7e3367f2399f2e38817a488866ba270654d899cfc7b724293c9bdaf07be8c296",
+  "bundleEvidenceSha256": "ac86a7e569370d88406ac48a07934f35ac33d6f6425ebfc1d7f0a11a76649727",
+  "assets": {
+    "AxisMeld-0.1.8-preview-windows-x64.zip": {
+      "bytes": 390101827,
+      "sha256": "e455da487a0a2e35cc31cd8c71c09275b85d51515f15f7c6c5972449ce0dd52f"
+    },
+    "AxisMeld-0.1.8-preview-windows-x64.zip.sha256": {
+      "bytes": 105,
+      "sha256": "16ff2ed0dc462d85ff94fdcca2c8e7717de1b1bae9ceef8e015eeb088e594676"
+    },
+    "AxisMeld-0.1.8-Setup.exe": {
+      "bytes": 391128064,
+      "sha256": "1bf1720ef35699e3827e40238800391dec1bf4eba8e5adc52be853339626ee39"
+    },
+    "AxisMeld-0.1.8-Setup.exe.sha256": {
+      "bytes": 91,
+      "sha256": "a587ad62786f9487148cfd13da1f4ab8a667bfa0db3e03e4f178e529881bba19"
+    },
+    "AxisMeld-0.1.8-CAD-Sources.zip": {
+      "bytes": 13564428,
+      "sha256": "9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc"
+    },
+    "AxisMeld-0.1.8-CAD-Sources.zip.sha256": {
+      "bytes": 97,
+      "sha256": "8bd310d5d48e56cfb6c0912699be65ab4fdedaf859b60b0dcf11aa349db8991e"
+    }
+  },
+  "filesUnchanged": 7486,
+  "extraPyc": 1402,
+  "tideFilesUnchanged": 193,
+  "checksStartedUTC": "2026-12-23T14:33:18.804968+00:00",
+  "checksEndedUTC": "2026-12-23T16:04:31.938600+00:00",
+  "elapsedIncludingReopen": 4366.285,
+  "execution": {
+    "plugin-reuse": {
+      "start": "2026-12-23T14:50:57.827816+00:00",
+      "end": "2026-12-23T14:54:08.195762+00:00",
+      "elapsed": 190.368,
+      "script": "axismeld_tide_plugins/production_plugins.py",
+      "scriptSha256": "7c38a5d5b233e4ea414bfdbbf21ccbfc0ec0593f38d0597077ee3d43e7634940",
+      "reportSha256": "dad3493db5a04c687e418318728de81178612df45b3264e3fb30567c81700507",
+      "runLogSha256": "b91bee7f1d93495c7bd6246b1f280012a5d1691ffb0b9f98b14ab3c7b2accbb1",
+      "desktopSamples": 12206,
+      "foreground": 0,
+      "exitCode": 0
+    },
+    "knife-soak": {
+      "start": "2026-12-23T14:54:08.519868+00:00",
+      "end": "2026-12-23T15:00:17.004842+00:00",
+      "elapsed": 368.485,
+      "script": "axismeld_knife_soak.py",
+      "scriptSha256": "68cad92dbeadf0c77b4f4b3f26c8b43a3f9f094bc59435171354f871881cc2bb",
+      "reportSha256": "612b1c1f02e4b0e9a077a1128d519e3091aa8cdfcd949afbfa7f6643eddea3fd",
+      "runLogSha256": "c0ed2db2741eab662ede165449529a6c3feb703de9c4a65476d1d1e950093e06",
+      "desktopSamples": 23663,
+      "foreground": 0,
+      "exitCode": 0
+    },
+    "model-soak": {
+      "start": "2026-12-23T15:00:17.339664+00:00",
+      "end": "2026-12-23T15:03:20.347807+00:00",
+      "elapsed": 183.008,
+      "script": "axismeld_modeling_endurance.py",
+      "scriptSha256": "19edd060224fa28f695853395daa0c7e0a025507eb4f254552e3eb8e566f554b",
+      "reportSha256": "3832cd7b2648e6223c7cd101c90b20a91d29a4986bea4a687635229ae96d0c95",
+      "runLogSha256": "45ceb3d946dfefe5a92a18f52107dfab225b783244215606a92cfd73607170df",
+      "desktopSamples": 11503,
+      "foreground": 0,
+      "exitCode": 0
+    },
+    "hour": {
+      "start": "2026-12-23T15:03:20.665924+00:00",
+      "end": "2026-12-23T16:03:44.112722+00:00",
+      "elapsed": 3623.447,
+      "script": "axismeld_tool_endurance.py",
+      "scriptSha256": "6aff50c36c796c9f287141d4cba9be5b3edb00c96fa6e7bfd22ec9c5669f1720",
+      "reportSha256": "8f6d19b7e1e133161e5f07fb4b384e07c97102db237199b62412c31c09d81311",
+      "runLogSha256": "91527cc3bbfefbc39cc4047d4eaf1daf548d02d8057c93aa9fb5b8dbd3ac958b",
+      "desktopSamples": 231432,
+      "foreground": 0,
+      "exitCode": 0
+    }
+  },
+  "monitor": {
+    "samples": 432,
+    "active": 429,
+    "gpuMissing": 0,
+    "minGapSec": 10.142,
+    "maxGapSec": 10.634,
+    "driver": "621.47",
+    "totalGpuMaxMiB": 3440.0,
+    "peakC": 44.39,
+    "samplesSha256": "b8001bf86a71fa13826b925340bf8a54c4029f317651973f45fc21ee3b1f0cb5",
+    "processesSha256": "e99d8b8bff8e91af585227ffbdfbc225ed27cc00b761f277cc2352101e231bd6",
+    "systemEvents": 0,
+    "monitoredFaults": 0,
+    "applicationEvents": 0,
+    "fromUTC": "2026-12-23T14:50:56.5989909Z",
+    "toUTC": "2026-12-23T16:03:56.2652075Z"
+  },
+  "pythonReferenceRelease": [
+    [
+      "plugin-reuse",
+      "reuse.log",
+      "1"
+    ]
+  ],
+  "longSessions": {
+    "plugin-reuse": {
+      "rounds": 240,
+      "seconds": 187.285,
+      "elapsedIncludingReopen": 190.368,
+      "maxCornerError": {
+        "glb": 2.9802322387695312e-08,
+        "fbx": 1.6391277313232422e-07
+      },
+      "finalError": 0,
+      "samplesSha256": "dd24b030fc6299a902eb3060f5e9a45108abb939cdde6d6c60ad598b0f1ebc6a",
+      "metrics": {
+        "seconds": {
+          "first": 1.523,
+          "peak": 1.523,
+          "last": 0.78,
+          "fifths": [
+            0.784,
+            0.775,
+            0.774,
+            0.776,
+            0.777
+          ],
+          "p95": 0.797
+        },
+        "privateMiB": {
+          "first": 280.65,
+          "peak": 335.82,
+          "last": 327.91,
+          "fifths": [
+            331.81,
+            328.02,
+            327.91,
+            325.78,
+            326.13
+          ],
+          "p95": 332.08
+        },
+        "rssMiB": {
+          "first": 298.59,
+          "peak": 340.04,
+          "last": 339.52,
+          "fifths": [
+            338.0,
+            337.775,
+            338.02,
+            337.3,
+            337.91
+          ],
+          "p95": 339.22
+        },
+        "handles": {
+          "first": 544,
+          "peak": 544,
+          "last": 536,
+          "fifths": [
+            544.0,
+            543.0,
+            540.0,
+            538.0,
+            534.0
+          ],
+          "p95": 544
+        }
+      },
+      "products": {
+        "cycles": 240,
+        "files": 1440,
+        "inventorySha256": "bd84fb05a693f17d6a6cc20627112e7253dc93460d3bcf85b478f0ffde66d172",
+        "identical": [
+          "Layout.svg",
+          "Part.glb",
+          "coords.json",
+          "export.json"
+        ],
+        "texturesEqual": true,
+        "cornerCount": 72,
+        "triangles": 24,
+        "uv": "UVMap",
+        "polygons": 12
+      }
+    },
+    "knife-soak": {
+      "rounds": 120,
+      "processSeconds": 368.055,
+      "graphicsSeconds": 1.504,
+      "backend": "VULKAN",
+      "copies": 160,
+      "replay": 60,
+      "Q": 60,
+      "ESC": 60,
+      "dataSha256": "5a3e19a7ad1319e4fba9288aa83a6a24c8f4d7c373fa0f6dd6ffb73930efe334",
+      "metrics": {
+        "elapsedMs": {
+          "first": 3432.66,
+          "peak": 3860.64,
+          "last": 3783.27,
+          "fifths": [
+            2907.83,
+            2908.01,
+            2911.675,
+            2909.86,
+            2910.065
+          ],
+          "p95": 3784.44
+        },
+        "privateMiB": {
+          "first": 1040.71,
+          "peak": 1040.71,
+          "last": 1039.84,
+          "fifths": [
+            1039.94,
+            1039.945,
+            1039.74,
+            1039.74,
+            1039.78
+          ],
+          "p95": 1039.97
+        },
+        "rssMiB": {
+          "first": 658.61,
+          "peak": 669.83,
+          "last": 669.83,
+          "fifths": [
+            663.55,
+            666.555,
+            668.035,
+            668.81,
+            669.49
+          ],
+          "p95": 669.62
+        },
+        "handles": {
+          "first": 1265,
+          "peak": 1304,
+          "last": 1304,
+          "fifths": [
+            1273.0,
+            1285.0,
+            1295.0,
+            1296.0,
+            1298.0
+          ],
+          "p95": 1298
+        },
+        "gdi": {
+          "first": 56,
+          "peak": 56,
+          "last": 56,
+          "fifths": [
+            56.0,
+            56.0,
+            56.0,
+            56.0,
+            56.0
+          ],
+          "p95": 56
+        },
+        "user": {
+          "first": 58,
+          "peak": 58,
+          "last": 56,
+          "fifths": [
+            57.0,
+            57.0,
+            56.0,
+            56.0,
+            55.0
+          ],
+          "p95": 58
+        }
+      },
+      "gpuSamples": 37,
+      "maxSamplingGapSeconds": 10.63,
+      "gpuPeakMiB": 3440.0,
+      "gpuPeakC": 43.22,
+      "coverage": {
+        "states": 641,
+        "history": 641,
+        "restored": 180,
+        "singlePerFinish": 40,
+        "doublePerFinish": 20,
+        "toolAfterQ": "select_box",
+        "toolAfterEsc": "knife",
+        "objects": {
+          "3": 120
+        },
+        "meshes": {
+          "1": 120
+        },
+        "finish": {
+          "Q 1": 40,
+          "ESC 1": 40,
+          "Q 2": 20,
+          "ESC 2": 20
+        }
+      }
+    },
+    "model-soak": {
+      "rounds": 120,
+      "processSeconds": 178.903,
+      "graphicsSeconds": 1.562,
+      "backend": "VULKAN",
+      "seconds": 173.731,
+      "copies": 3,
+      "handoffs": 480,
+      "undos": 720,
+      "redos": 360,
+      "dataSha256": "df47cc7aa0218aeb16bcefa6485f10c4593cac2b1c83f891d7c7199dce28ce65",
+      "metrics": {
+        "privateMiB": {
+          "first": 1030.84,
+          "peak": 1047.43,
+          "last": 1047.43,
+          "fifths": [
+            1018.195,
+            1018.21,
+            1019.48,
+            1019.48,
+            1019.57
+          ],
+          "p95": 1019.57
+        },
+        "rssMiB": {
+          "first": 655.87,
+          "peak": 679.96,
+          "last": 679.96,
+          "fifths": [
+            661.47,
+            663.725,
+            667.695,
+            668.135,
+            668.47
+          ],
+          "p95": 668.51
+        },
+        "handles": {
+          "first": 1266,
+          "peak": 1318,
+          "last": 1312,
+          "fifths": [
+            1308.0,
+            1315.0,
+            1318.0,
+            1318.0,
+            1308.0
+          ],
+          "p95": 1318
+        },
+        "gdi": {
+          "first": 56,
+          "peak": 56,
+          "last": 56,
+          "fifths": [
+            56.0,
+            56.0,
+            56.0,
+            56.0,
+            56.0
+          ],
+          "p95": 56
+        },
+        "user": {
+          "first": 58,
+          "peak": 58,
+          "last": 56,
+          "fifths": [
+            58.0,
+            57.0,
+            57.0,
+            57.0,
+            56.0
+          ],
+          "p95": 58
+        },
+        "cycleMs": {
+          "first": 1335.27,
+          "peak": 1636.04,
+          "last": 1636.04,
+          "fifths": [
+            1478.615,
+            1442.905,
+            1502.88,
+            1442.85,
+            1478.075
+          ],
+          "p95": 1585.37
+        },
+        "switchMs": {
+          "first": 36.05,
+          "peak": 38.68,
+          "last": 36.5,
+          "fifths": [
+            36.085,
+            36.185,
+            36.095,
+            36.225,
+            36.07
+          ],
+          "p95": 37.76
+        }
+      },
+      "gpuSamples": 17,
+      "maxSamplingGapSeconds": 10.17,
+      "gpuPeakMiB": 3359.0,
+      "gpuPeakC": 43.16,
+      "coverage": {
+        "timeSliderTaps": 120,
+        "pairsPerStage": 24,
+        "repetitions": 5,
+        "emptyCases": {
+          "idle": 30,
+          "one-point": 30,
+          "local-undo": 30,
+          "escape": 30
+        }
+      },
+      "reopened": 3
+    },
+    "hour": {
+      "rounds": 2874,
+      "processSeconds": 3606.172,
+      "graphicsSeconds": 1.542,
+      "backend": "VULKAN",
+      "seconds": 3602.442,
+      "copies": 14,
+      "handoffs": 10059,
+      "undos": 20118,
+      "redos": 10059,
+      "cancels": 2874,
+      "overlaps": 574,
+      "dataSha256": "5c7ec7f6c98771389ddee3f6af44c4946e231a3a663cb594a067cc65a2e9a2b1",
+      "metrics": {
+        "privateMiB": {
+          "first": 1123.7,
+          "peak": 1226.17,
+          "last": 1219.73,
+          "fifths": [
+            1143.63,
+            1160.16,
+            1176.21,
+            1204.13,
+            1210.2
+          ],
+          "p95": 1210.23
+        },
+        "rssMiB": {
+          "first": 709.45,
+          "peak": 810.86,
+          "last": 810.86,
+          "fifths": [
+            744.46,
+            767.82,
+            781.13,
+            791.66,
+            803.88
+          ],
+          "p95": 807.63
+        },
+        "handles": {
+          "first": 1261,
+          "peak": 1317,
+          "last": 1214,
+          "fifths": [
+            1307.0,
+            1301,
+            1299,
+            1212,
+            1212
+          ],
+          "p95": 1309
+        },
+        "gdi": {
+          "first": 56,
+          "peak": 56,
+          "last": 56,
+          "fifths": [
+            56.0,
+            56,
+            56,
+            56,
+            56
+          ],
+          "p95": 56
+        },
+        "user": {
+          "first": 58,
+          "peak": 58,
+          "last": 55,
+          "fifths": [
+            56.0,
+            55,
+            55,
+            55,
+            55
+          ],
+          "p95": 57
+        },
+        "cycleMs": {
+          "first": 1214.96,
+          "peak": 1634.05,
+          "last": 1444.37,
+          "fifths": [
+            1350.015,
+            1160.52,
+            1379.25,
+            1163.93,
+            1379.71
+          ],
+          "p95": 1432.54
+        },
+        "switchMs": {
+          "first": 39.9,
+          "peak": 44.21,
+          "last": 40.19,
+          "fifths": [
+            39.99,
+            39.95,
+            39.97,
+            39.97,
+            39.96
+          ],
+          "p95": 41.2
+        }
+      },
+      "gpuSamples": 355,
+      "maxSamplingGapSeconds": 10.18,
+      "gpuPeakMiB": 3359.0,
+      "gpuPeakC": 44.39,
+      "coverage": {
+        "objectRounds": 1437,
+        "editRounds": 1437,
+        "checkpoints": [
+          1,
+          2,
+          241,
+          481,
+          721,
+          961,
+          1201,
+          1441,
+          1681,
+          1921,
+          2161,
+          2401,
+          2641,
+          2874
+        ]
+      },
+      "reopened": 14,
+      "startsConfirmed": 2874,
+      "priorInterruptionRound": 2444,
+      "byMinute": [
+        {
+          "minute": 1,
+          "rounds": 47,
+          "switchP95Ms": 41.82,
+          "privateMiB": 1121.99,
+          "rssMiB": 728.04,
+          "handles": 1310.0,
+          "gdi": 56.0,
+          "user": 57.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 2,
+          "rounds": 48,
+          "switchP95Ms": 41.37,
+          "privateMiB": 1130.12,
+          "rssMiB": 730.29,
+          "handles": 1314.0,
+          "gdi": 56.0,
+          "user": 57.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 3,
+          "rounds": 48,
+          "switchP95Ms": 41.54,
+          "privateMiB": 1130.13,
+          "rssMiB": 732.83,
+          "handles": 1308.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 40.01
+        },
+        {
+          "minute": 4,
+          "rounds": 48,
+          "switchP95Ms": 41.94,
+          "privateMiB": 1130.16,
+          "rssMiB": 733.48,
+          "handles": 1307.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 5,
+          "rounds": 48,
+          "switchP95Ms": 41.44,
+          "privateMiB": 1131.41,
+          "rssMiB": 735.32,
+          "handles": 1307.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 40.03
+        },
+        {
+          "minute": 6,
+          "rounds": 47,
+          "switchP95Ms": 41.4,
+          "privateMiB": 1138.63,
+          "rssMiB": 742.36,
+          "handles": 1311.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 40.03
+        },
+        {
+          "minute": 7,
+          "rounds": 48,
+          "switchP95Ms": 40.73,
+          "privateMiB": 1143.82,
+          "rssMiB": 744.5,
+          "handles": 1309.0,
+          "gdi": 56.0,
+          "user": 57.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 8,
+          "rounds": 48,
+          "switchP95Ms": 41.63,
+          "privateMiB": 1143.75,
+          "rssMiB": 744.98,
+          "handles": 1307.0,
+          "gdi": 56.0,
+          "user": 57.0,
+          "switchMs": 40.05
+        },
+        {
+          "minute": 9,
+          "rounds": 48,
+          "switchP95Ms": 40.95,
+          "privateMiB": 1145.0,
+          "rssMiB": 747.61,
+          "handles": 1307.0,
+          "gdi": 56.0,
+          "user": 57.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 10,
+          "rounds": 48,
+          "switchP95Ms": 40.93,
+          "privateMiB": 1144.86,
+          "rssMiB": 747.86,
+          "handles": 1303.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 40.0
+        },
+        {
+          "minute": 11,
+          "rounds": 48,
+          "switchP95Ms": 41.13,
+          "privateMiB": 1153.96,
+          "rssMiB": 756.8,
+          "handles": 1306.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 12,
+          "rounds": 47,
+          "switchP95Ms": 41.48,
+          "privateMiB": 1153.82,
+          "rssMiB": 756.99,
+          "handles": 1301.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.12
+        },
+        {
+          "minute": 13,
+          "rounds": 48,
+          "switchP95Ms": 41.02,
+          "privateMiB": 1155.14,
+          "rssMiB": 759.07,
+          "handles": 1301.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 14,
+          "rounds": 48,
+          "switchP95Ms": 41.28,
+          "privateMiB": 1155.14,
+          "rssMiB": 759.23,
+          "handles": 1301.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.99
+        },
+        {
+          "minute": 15,
+          "rounds": 48,
+          "switchP95Ms": 40.99,
+          "privateMiB": 1156.39,
+          "rssMiB": 762.0,
+          "handles": 1299.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 16,
+          "rounds": 48,
+          "switchP95Ms": 41.15,
+          "privateMiB": 1157.66,
+          "rssMiB": 764.28,
+          "handles": 1303.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 17,
+          "rounds": 48,
+          "switchP95Ms": 41.24,
+          "privateMiB": 1159.05,
+          "rssMiB": 766.66,
+          "handles": 1303.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 18,
+          "rounds": 48,
+          "switchP95Ms": 41.05,
+          "privateMiB": 1158.91,
+          "rssMiB": 766.84,
+          "handles": 1301.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 19,
+          "rounds": 48,
+          "switchP95Ms": 41.68,
+          "privateMiB": 1160.16,
+          "rssMiB": 767.95,
+          "handles": 1301.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.92
+        },
+        {
+          "minute": 20,
+          "rounds": 48,
+          "switchP95Ms": 40.74,
+          "privateMiB": 1160.16,
+          "rssMiB": 768.42,
+          "handles": 1299.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 21,
+          "rounds": 47,
+          "switchP95Ms": 41.26,
+          "privateMiB": 1165.55,
+          "rssMiB": 773.86,
+          "handles": 1303.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.98
+        },
+        {
+          "minute": 22,
+          "rounds": 48,
+          "switchP95Ms": 41.15,
+          "privateMiB": 1165.59,
+          "rssMiB": 774.59,
+          "handles": 1303.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.99
+        },
+        {
+          "minute": 23,
+          "rounds": 48,
+          "switchP95Ms": 41.12,
+          "privateMiB": 1165.56,
+          "rssMiB": 774.71,
+          "handles": 1301.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 24,
+          "rounds": 48,
+          "switchP95Ms": 41.01,
+          "privateMiB": 1165.56,
+          "rssMiB": 775.01,
+          "handles": 1299.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 25,
+          "rounds": 48,
+          "switchP95Ms": 41.11,
+          "privateMiB": 1170.88,
+          "rssMiB": 776.81,
+          "handles": 1299.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 26,
+          "rounds": 48,
+          "switchP95Ms": 41.36,
+          "privateMiB": 1178.91,
+          "rssMiB": 778.77,
+          "handles": 1303.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 27,
+          "rounds": 48,
+          "switchP95Ms": 41.31,
+          "privateMiB": 1174.93,
+          "rssMiB": 779.23,
+          "handles": 1303.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 28,
+          "rounds": 47,
+          "switchP95Ms": 41.49,
+          "privateMiB": 1174.9,
+          "rssMiB": 779.32,
+          "handles": 1301.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 29,
+          "rounds": 48,
+          "switchP95Ms": 41.23,
+          "privateMiB": 1174.91,
+          "rssMiB": 779.9,
+          "handles": 1299.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.04
+        },
+        {
+          "minute": 30,
+          "rounds": 48,
+          "switchP95Ms": 40.71,
+          "privateMiB": 1174.91,
+          "rssMiB": 779.91,
+          "handles": 1299.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 31,
+          "rounds": 48,
+          "switchP95Ms": 41.49,
+          "privateMiB": 1176.18,
+          "rssMiB": 782.98,
+          "handles": 1302.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.02
+        },
+        {
+          "minute": 32,
+          "rounds": 48,
+          "switchP95Ms": 40.9,
+          "privateMiB": 1176.34,
+          "rssMiB": 783.28,
+          "handles": 1301.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 33,
+          "rounds": 48,
+          "switchP95Ms": 41.3,
+          "privateMiB": 1176.32,
+          "rssMiB": 783.66,
+          "handles": 1299.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.99
+        },
+        {
+          "minute": 34,
+          "rounds": 48,
+          "switchP95Ms": 40.8,
+          "privateMiB": 1176.32,
+          "rssMiB": 783.89,
+          "handles": 1299.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 35,
+          "rounds": 48,
+          "switchP95Ms": 41.33,
+          "privateMiB": 1181.64,
+          "rssMiB": 785.66,
+          "handles": 1299.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 36,
+          "rounds": 48,
+          "switchP95Ms": 41.03,
+          "privateMiB": 1182.89,
+          "rssMiB": 787.88,
+          "handles": 1214.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.0
+        },
+        {
+          "minute": 37,
+          "rounds": 47,
+          "switchP95Ms": 41.39,
+          "privateMiB": 1182.93,
+          "rssMiB": 788.86,
+          "handles": 1214.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 38,
+          "rounds": 48,
+          "switchP95Ms": 41.14,
+          "privateMiB": 1182.77,
+          "rssMiB": 789.04,
+          "handles": 1212.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 39,
+          "rounds": 48,
+          "switchP95Ms": 41.05,
+          "privateMiB": 1182.77,
+          "rssMiB": 789.17,
+          "handles": 1212.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.0
+        },
+        {
+          "minute": 40,
+          "rounds": 48,
+          "switchP95Ms": 41.7,
+          "privateMiB": 1182.77,
+          "rssMiB": 789.44,
+          "handles": 1212.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.01
+        },
+        {
+          "minute": 41,
+          "rounds": 48,
+          "switchP95Ms": 41.14,
+          "privateMiB": 1198.81,
+          "rssMiB": 791.27,
+          "handles": 1214.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.0
+        },
+        {
+          "minute": 42,
+          "rounds": 48,
+          "switchP95Ms": 40.85,
+          "privateMiB": 1198.96,
+          "rssMiB": 791.51,
+          "handles": 1212.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 43,
+          "rounds": 48,
+          "switchP95Ms": 41.05,
+          "privateMiB": 1204.13,
+          "rssMiB": 793.5,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.99
+        },
+        {
+          "minute": 44,
+          "rounds": 48,
+          "switchP95Ms": 41.1,
+          "privateMiB": 1204.13,
+          "rssMiB": 793.66,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 45,
+          "rounds": 47,
+          "switchP95Ms": 41.3,
+          "privateMiB": 1206.13,
+          "rssMiB": 796.89,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.99
+        },
+        {
+          "minute": 46,
+          "rounds": 48,
+          "switchP95Ms": 40.82,
+          "privateMiB": 1210.2,
+          "rssMiB": 800.05,
+          "handles": 1213.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.01
+        },
+        {
+          "minute": 47,
+          "rounds": 48,
+          "switchP95Ms": 40.54,
+          "privateMiB": 1210.35,
+          "rssMiB": 800.95,
+          "handles": 1212.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 48,
+          "rounds": 48,
+          "switchP95Ms": 40.94,
+          "privateMiB": 1210.2,
+          "rssMiB": 801.27,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.01
+        },
+        {
+          "minute": 49,
+          "rounds": 48,
+          "switchP95Ms": 40.9,
+          "privateMiB": 1210.2,
+          "rssMiB": 801.47,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 50,
+          "rounds": 48,
+          "switchP95Ms": 40.74,
+          "privateMiB": 1210.2,
+          "rssMiB": 801.88,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 51,
+          "rounds": 48,
+          "switchP95Ms": 40.82,
+          "privateMiB": 1210.2,
+          "rssMiB": 802.95,
+          "handles": 1214.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 52,
+          "rounds": 48,
+          "switchP95Ms": 40.99,
+          "privateMiB": 1210.23,
+          "rssMiB": 803.26,
+          "handles": 1214.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.92
+        },
+        {
+          "minute": 53,
+          "rounds": 48,
+          "switchP95Ms": 41.36,
+          "privateMiB": 1210.2,
+          "rssMiB": 803.52,
+          "handles": 1212.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.07
+        },
+        {
+          "minute": 54,
+          "rounds": 47,
+          "switchP95Ms": 41.13,
+          "privateMiB": 1210.2,
+          "rssMiB": 803.71,
+          "handles": 1212.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.98
+        },
+        {
+          "minute": 55,
+          "rounds": 48,
+          "switchP95Ms": 41.06,
+          "privateMiB": 1210.2,
+          "rssMiB": 804.08,
+          "handles": 1212.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 56,
+          "rounds": 48,
+          "switchP95Ms": 41.03,
+          "privateMiB": 1212.28,
+          "rssMiB": 806.69,
+          "handles": 1213.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.98
+        },
+        {
+          "minute": 57,
+          "rounds": 48,
+          "switchP95Ms": 41.57,
+          "privateMiB": 1206.29,
+          "rssMiB": 807.62,
+          "handles": 1212.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 58,
+          "rounds": 48,
+          "switchP95Ms": 40.92,
+          "privateMiB": 1206.26,
+          "rssMiB": 807.63,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 59,
+          "rounds": 48,
+          "switchP95Ms": 40.92,
+          "privateMiB": 1206.26,
+          "rssMiB": 808.0,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 60,
+          "rounds": 50,
+          "switchP95Ms": 40.92,
+          "privateMiB": 1206.26,
+          "rssMiB": 808.36,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.01
+        }
+      ],
+      "plotSha256": "ed1504824a978cd1652efa6fa78401b18443900c4596fa71734550cbcc1ce5a0",
+      "timing": {
+        "correlationClock": "wallTimeNs",
+        "maxClockDifferenceSeconds": 0.0005,
+        "measured": 29,
+        "nearbyPhaseSave": 5,
+        "compared": 29,
+        "unpaired": 0,
+        "medianPairedPrivateDeltaExcludingNearbySaveMiB": 0.12,
+        "fiveMinuteWindowMedians": {
+          "privateMiB": [
+            1130.14,
+            1143.93,
+            1155.14,
+            1159.05,
+            1165.59,
+            1174.91,
+            1176.32,
+            1182.77,
+            1204.13,
+            1210.2,
+            1210.2,
+            1206.26
+          ],
+          "rssMiB": [
+            732.83,
+            744.98,
+            759.07,
+            766.84,
+            774.71,
+            779.32,
+            783.66,
+            789.04,
+            793.5,
+            801.27,
+            803.52,
+            807.64
+          ],
+          "handles": [
+            1307,
+            1307,
+            1301,
+            1301.0,
+            1301,
+            1301,
+            1299.0,
+            1212,
+            1210,
+            1210.0,
+            1212,
+            1210.0
+          ]
+        },
+        "firstLastDelta5m": {
+          "privateMiB": [
+            1130.14,
+            1206.26,
+            76.12
+          ],
+          "rssMiB": [
+            732.83,
+            807.64,
+            74.81
+          ],
+          "handles": [
+            1307,
+            1210.0,
+            -97.0
+          ]
+        },
+        "transitionsOver32MiB": []
+      },
+      "checkpointObservation": {
+        "method": "Exploratory comparison of paired private commit changes (MiB)",
+        "delays": [
+          0,
+          4,
+          14
+        ],
+        "guardSeconds": 12,
+        "definedAfter": 0,
+        "omitted": [
+          {
+            "round": 481,
+            "reason": "timed save nearby"
+          },
+          {
+            "round": 961,
+            "reason": "timed save nearby"
+          },
+          {
+            "round": 1441,
+            "reason": "timed save nearby"
+          },
+          {
+            "round": 1921,
+            "reason": "timed save nearby"
+          },
+          {
+            "round": 2401,
+            "reason": "timed save nearby"
+          }
+        ],
+        "pairs": [
+          {
+            "round": 241,
+            "controls": [
+              221,
+              301
+            ],
+            "saved": [
+              18.9,
+              7.01,
+              7.01
+            ],
+            "withoutSave": [
+              0.0,
+              0.0,
+              -0.05
+            ],
+            "pairedDifference": [
+              18.9,
+              7.01,
+              7.06
+            ]
+          },
+          {
+            "round": 721,
+            "controls": [
+              701,
+              781
+            ],
+            "saved": [
+              13.15,
+              1.25,
+              1.25
+            ],
+            "withoutSave": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "pairedDifference": [
+              13.15,
+              1.25,
+              1.25
+            ]
+          },
+          {
+            "round": 1201,
+            "controls": [
+              1181,
+              1261
+            ],
+            "saved": [
+              23.92,
+              8.02,
+              8.02
+            ],
+            "withoutSave": [
+              0.0,
+              0.005,
+              0.07
+            ],
+            "pairedDifference": [
+              23.92,
+              8.015,
+              7.95
+            ]
+          },
+          {
+            "round": 1681,
+            "controls": [
+              1661,
+              1741
+            ],
+            "saved": [
+              13.15,
+              1.25,
+              1.25
+            ],
+            "withoutSave": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "pairedDifference": [
+              13.15,
+              1.25,
+              1.25
+            ]
+          },
+          {
+            "round": 2161,
+            "controls": [
+              2141,
+              2221
+            ],
+            "saved": [
+              15.96,
+              4.07,
+              4.07
+            ],
+            "withoutSave": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "pairedDifference": [
+              15.96,
+              4.07,
+              4.07
+            ]
+          },
+          {
+            "round": 2641,
+            "controls": [
+              2621,
+              2701
+            ],
+            "saved": [
+              15.97,
+              4.07,
+              4.07
+            ],
+            "withoutSave": [
+              0.0,
+              0.065,
+              0.14
+            ],
+            "pairedDifference": [
+              15.97,
+              4.005,
+              3.93
+            ]
+          }
+        ],
+        "allPairs": {
+          "count": 6,
+          "saved": [
+            15.965,
+            4.07,
+            4.07
+          ],
+          "withoutSave": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pairedDifference": [
+            15.965,
+            4.037,
+            4.0
+          ]
+        },
+        "sampleSha256": "5c7ec7f6c98771389ddee3f6af44c4946e231a3a663cb594a067cc65a2e9a2b1",
+        "schemeSha256": "7f84db17325231c2b743a39fdb8b5ded90f735828f63a9ccbcb119c707225865",
+        "zstdCopies": 14,
+        "fixedAtUTC": "2026-12-23T14:17:08.084803+00:00"
+      }
+    }
+  }
+}
