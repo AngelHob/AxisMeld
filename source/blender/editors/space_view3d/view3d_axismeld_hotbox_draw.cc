@@ -320,40 +320,9 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     // A retracted child may still have a cached center. Only trace the current path.
     for (const auto &id : data.open_path) {
       if (const auto posted = data.radial_centers.find(id); posted != data.radial_centers.end()) {
-        corners.push_back(posted->second);
-      }
-    }
-  }
-  if (data.active_mouse && (corners.size() > 1 || data.pointer_position[0] != data.press_position[0] ||
-                            data.pointer_position[1] != data.press_position[1]))
-  {
-    // Draw behind all buttons, with each actual turning point in source-region coordinates.
-    const uint pos = GPU_vertformat_attr_add(
-        immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
-    float viewport[4];
-    GPU_viewport_size_get_f(viewport);
-    immBindBuiltinProgram(GPU_SHADER_3D_POLYLINE_UNIFORM_COLOR);
-    immUniform2fv("viewportSize", &viewport[2]);
-    immUniform1f("lineWidth", 1.25f * scale);
-    immUniformColor4ubv(theme.wcol_menu.text);
-    immBegin(GPU_PRIM_LINES, int(corners.size()) * 2);
-    for (size_t i = 0; i < corners.size(); ++i) {
-      const float *start = corners[i].data();
-      const float *end = i + 1 < corners.size() ? corners[i + 1].data() : data.pointer_position;
-      immVertex2f(pos, start[0] * scale + offset_x, start[1] * scale + offset_y);
-      immVertex2f(pos, end[0] * scale + offset_x, end[1] * scale + offset_y);
-    }
-    immEnd();
-    immUnbindProgram();
-    if (corners.size() > 1) {
-      ui::draw_roundbox_corner_set(ui::CNR_ALL);
-      constexpr float fill[] = {0.53f, 0.53f, 0.53f, 1.0f};
-      constexpr float edge[] = {0.08f, 0.08f, 0.08f, 1.0f};
-      for (const auto &point : corners) {
-        const float x = point[0] * scale + offset_x, y = point[1] * scale + offset_y;
-        const float r = 5.0f * scale;
-        const rctf bounds = {x - r, x + r, y - r, y + r};
-        ui::draw_roundbox_4fv_ex(&bounds, fill, nullptr, 1.0f, edge, scale, r);
+        if (corners.back() != posted->second) {
+          corners.push_back(posted->second);
+        }
       }
     }
   }
@@ -387,6 +356,15 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
       for (int i = 0; i < 3; i++) {
         const int channel = appearance.theme_background ? inner[i] : appearance.background[i];
         background[i] = std::clamp(channel + appearance.brightness, 0, 255) / 255.0f;
+      }
+    }
+    if (!data.open_path.empty() && data.open_path.front() == "center" &&
+        data.open_path.size() > 1 && data.open_path[1] == "views")
+    {
+      // Only depth-zero titles are painted in this pass. Leave foreground
+      // native buttons and their highlight colors untouched.
+      for (int i = 0; i < 3; i++) {
+        background[i] += (1.0f - background[i]) * 0.16f;
       }
     }
     background[3] = border[3] = 1.0f;
@@ -679,6 +657,50 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
       }
       BLF_disable(font, BLF_WORD_WRAP);
       BLF_wordwrap(font, 0);
+    }
+  }
+  if (data.active_mouse && (corners.size() > 1 || data.pointer_position[0] != data.press_position[0] ||
+                            data.pointer_position[1] != data.press_position[1]))
+  {
+    // Draw last, above native menu blocks, text, highlights and tips. A contrasting
+    // hairline on both sides keeps the stroke visible on light and dark themes.
+    GPU_blend(GPU_BLEND_ALPHA);
+    const uint pos = GPU_vertformat_attr_add(
+        immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+    float viewport[4];
+    GPU_viewport_size_get_f(viewport);
+    immBindBuiltinProgram(GPU_SHADER_3D_POLYLINE_UNIFORM_COLOR);
+    immUniform2fv("viewportSize", &viewport[2]);
+    const uchar *ink = theme.wcol_menu.text;
+    const uchar halo = (int(ink[0]) + ink[1] * 2 + ink[2]) > 510 ? 0 : 255;
+    for (int pass = 0; pass < 2; ++pass) {
+      immUniform1f("lineWidth", (pass ? 1.5f : 3.5f) * scale);
+      if (pass) {
+        immUniformColor4ub(ink[0], ink[1], ink[2], 255);
+      }
+      else {
+        immUniformColor4ub(halo, halo, halo, 205);
+      }
+      immBegin(GPU_PRIM_LINES, int(corners.size()) * 2);
+      for (size_t i = 0; i < corners.size(); ++i) {
+        const float *start = corners[i].data();
+        const float *end = i + 1 < corners.size() ? corners[i + 1].data() : data.pointer_position;
+        immVertex2f(pos, start[0] * scale + offset_x, start[1] * scale + offset_y);
+        immVertex2f(pos, end[0] * scale + offset_x, end[1] * scale + offset_y);
+      }
+      immEnd();
+    }
+    immUnbindProgram();
+    if (corners.size() > 1) {
+      ui::draw_roundbox_corner_set(ui::CNR_ALL);
+      constexpr float fill[] = {0.53f, 0.53f, 0.53f, 1.0f};
+      constexpr float edge[] = {0.08f, 0.08f, 0.08f, 1.0f};
+      for (const auto &point : corners) {
+        const float x = point[0] * scale + offset_x, y = point[1] * scale + offset_y;
+        const float r = 5.0f * scale;
+        const rctf bounds = {x - r, x + r, y - r, y + r};
+        ui::draw_roundbox_4fv_ex(&bounds, fill, nullptr, 1.0f, edge, scale, r);
+      }
     }
   }
   GPU_blend(GPU_BLEND_NONE);

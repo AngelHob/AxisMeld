@@ -2163,8 +2163,11 @@ static wmOperatorStatus surface_slide_modal(bContext *C, wmOperator *op, const w
     return OPERATOR_CANCELLED;
   }
   if (event->type == EVT_MODAL_MAP && axismeld_slide_blocks_modal_action(op, event->val)) {
-    /* Keep the physical snap key, but never arm the modal X-axis tap. */
-    if (event->val == TFM_MODAL_AXIS_X && event->prev_type == EVT_XKEY && !event->modifier) {
+    /* Keep the physical snap key, but never arm an axis or plane tap on a surface. */
+    if (event->prev_type == EVT_XKEY &&
+        ((event->val == TFM_MODAL_AXIS_X && !event->modifier) ||
+         (event->val == TFM_MODAL_PLANE_X && event->modifier == KM_SHIFT)))
+    {
       wmEvent snap = *event;
       snap.type = EVT_XKEY;
       snap.val = event->prev_val;

@@ -160,7 +160,7 @@ constexpr float secondary_gap = 4.0f;
 constexpr float native_menu_padding = 40.0f;
 constexpr float native_entry_padding = 60.0f;  // Native submenu icon/arrow and text padding.
 constexpr float row_step = 38.0f;
-constexpr float marking_height = 22.0f;
+constexpr float marking_height = 21.0f;
 
 constexpr float sector_tangent = 0.41421356237f; /* tan(pi / 8). */
 
@@ -173,19 +173,13 @@ std::array<int, 2> compass(const float x, const float y)
 std::array<float, 2> marking_position(const float nx,
                                       const float ny,
                                       const float button_width,
-                                      const float center_width,
-                                      const float center_height,
-                                      const bool compact,
-                                      const bool tool_ring = false,
-                                      const float diagonal_rise = 0)
+                                      const float center_width)
 {
-  // All marking rings share five staggered rows. Label width changes X only.
-  const float step = tool_ring ? 28.0f :
-                                std::max(secondary_height + (compact ? 4 : 8),
-                                         (center_height + secondary_height) / 2 + secondary_gap);
+  // The five Maya rows reserve space even for missing directions. Long labels
+  // and their option cells extend outwards, never vertically.
   const float side = (button_width + center_width) / 2 + 8;
   return {nx == 0 ? 0 : std::copysign(side - (ny == 0 ? 0 : 16), nx),
-          ny == 0 ? 0 : std::copysign(step * (nx == 0 ? 2 : 1) + diagonal_rise, ny)};
+          ny == 0 ? 0 : std::copysign(nx == 0 ? 55.0f : 29.0f, ny)};
 }
 
 bool interactive(const MenuNode &node)
@@ -857,26 +851,6 @@ class LayoutBuilder {
         button_width = std::max(button_width, item.width);
       }
     }
-    /* Keep the Views inner edges and compact N-to-NE pitch. A long diagonal
-     * label needs just enough vertical clearance for its center to stay inside
-     * its own sector. No label width enters the gesture classification. */
-    const bool views = view_ring && owner.id == "views";
-    const bool modeling = owner.id == "context.modeling_object";
-    float diagonal_rise = 0;
-    if (view_ring && !views && !modeling) {
-      const bool tool = owner.presentation == "radial";
-      for (const EllipseItem &item : items) {
-        if (!item.nx || !item.ny) {
-          continue;
-        }
-        const float w = tool ? std::max(84.0f, item.width) : button_width;
-        const auto p = marking_position(item.nx, item.ny, w, center_width, center_height, compact, tool);
-        const float offset = item.node && item.node->kind != MenuKind::Menu &&
-                                     !item.node->children.empty() ? 12.0f : 0.0f;
-        const float min_y = std::ceil(std::abs(p[0] - offset) * sector_tangent + 2.0f);
-        diagonal_rise = std::max(diagonal_rise, min_y - std::abs(p[1]));
-      }
-    }
     std::vector<MenuRect> local;
     float left = 0, right = 0, bottom = 0, top = 0;
     bool found = false;
@@ -902,19 +876,11 @@ class LayoutBuilder {
         const bool tool_ring = owner.presentation == "radial";
         const float fit_width = tool_ring ? std::max(84.0f, item.width) :
                                            item.node ? button_width : item.width;
-        const float h = views ? 21.0f : tool_ring ? marking_height : secondary_height;
-        const auto position = marking_position(item.nx, item.ny,
-                                                tool_ring ? fit_width : button_width,
-                                                center_width, center_height, compact, tool_ring,
-                                                diagonal_rise);
+        const float h = view_ring ? marking_height : secondary_height;
+        const auto position = marking_position(
+            item.nx, item.ny, tool_ring ? fit_width : button_width, center_width);
         const float px = view_ring ? position[0] : item.nx * rx;
-        float py = view_ring ? position[1] : item.ny * ry;
-        if (views && item.ny != 0) {
-          py = std::copysign(item.nx == 0 ? 55.0f : 29.0f, item.ny);
-        }
-        if (modeling && item.ny != 0) {
-          py = std::copysign(item.nx == 0 ? 120.0f : 60.0f, item.ny);
-        }
+        const float py = view_ring ? position[1] : item.ny * ry;
         const MenuRect candidate{item.id,
                                  px - fit_width / 2,
                                  py - h / 2,
@@ -926,7 +892,7 @@ class LayoutBuilder {
                                  compact};
         for (const MenuRect &other : local) {
           // The center is an invisible return target. Views overlays its parent.
-          if (views && &other == &local.front()) {
+          if (view_ring && &other == &local.front()) {
             continue;
           }
           clear &= candidate.x + candidate.width + secondary_gap <= other.x ||
@@ -1199,14 +1165,7 @@ class LayoutBuilder {
             continue;
           }
           const float w = 84;
-          auto position = marking_position(vector[0], vector[1], w, center_width, 24, false, true);
-          if (owner.id == "context.modeling_object" && vector[1]) {
-            position[1] = std::copysign(vector[0] ? 60.0f : 120.0f, vector[1]);
-          }
-          else if (vector[0] && vector[1]) {
-            const float y = std::ceil(std::abs(position[0]) * sector_tangent + 2.0f);
-            position[1] = std::copysign(std::max(std::abs(position[1]), y), vector[1]);
-          }
+          const auto position = marking_position(vector[0], vector[1], w, center_width);
           result.marking_gaps.push_back({"@gap:" + owner.id + ":" + direction,
                                          center.x + center.width / 2 + position[0] - w / 2,
                                          center.y + center.height / 2 + position[1] - marking_height / 2,
@@ -1727,6 +1686,17 @@ static const MenuRect *nearest_marking_rect_impl(const MenuLayout &layout,
   if (!std::isfinite(dx) || !std::isfinite(dy) || cancel) {
     return nullptr;
   }
+  // A posted list retains the ring underneath. The list and the original press
+  // dead zone win, then the visible sibling, then the unpainted direction.
+  if (include_retained) {
+    for (const MenuRect &item : layout.rects) {
+      if (item.retained_only && item.direction_label && item.depth == center.depth &&
+          x >= item.x && x < item.x + item.width && y >= item.y && y < item.y + item.height)
+      {
+        return &item;
+      }
+    }
+  }
   /* Exact bisectors belong to the cardinal. No per-motion allocations, no
    * nearest-button fallback and no extension of a neighboring row. */
   const auto direction = compass(std::abs(dx) <= std::abs(dy) * sector_tangent ? 0 : dx,
@@ -1856,10 +1826,9 @@ const MenuRect *hit_marking_menu_rect(const MenuLayout &layout, const std::strin
     if (!hit->direction_label) {
       return nullptr;
     }
-    // The fixed five-row object layout cannot raise long diagonals into their
-    // sector. Honor the visible button there. Other rings keep their original
-    // ray semantics, including components and selection masks near bisectors.
-    if (owner == "context.modeling_object" && hit->depth == center.depth) {
+    // A painted button can cross the ray bisector, especially on a long label.
+    // Do not extend it into a gap. Unpainted personal strokes use a separate path.
+    if (hit->depth == center.depth) {
       return hit;
     }
   }

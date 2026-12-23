@@ -1,0 +1,170 @@
+[
+  {
+    "id": "maya.common.file.send_to_3ds_max",
+    "kind": "menu",
+    "label": "Send to 3ds Max",
+    "command": "",
+    "enabled": true,
+    "reason": "",
+    "children": [
+      {
+        "id": "maya.common.file.send_to_3ds_max.send_as_new_scene",
+        "kind": "disabled",
+        "label": "Send as New Scene",
+        "command": "",
+        "enabled": false,
+        "reason": "Maya command adapter not implemented",
+        "children": []
+      },
+      {
+        "id": "maya.common.file.send_to_3ds_max.update_current_scene",
+        "kind": "disabled",
+        "label": "Update Current Scene",
+        "command": "",
+        "enabled": false,
+        "reason": "Maya command adapter not implemented",
+        "children": []
+      },
+      {
+        "id": "maya.common.file.send_to_3ds_max.add_to_current_scene",
+        "kind": "disabled",
+        "label": "Add to Current Scene",
+        "command": "",
+        "enabled": false,
+        "reason": "Maya command adapter not implemented",
+        "children": []
+      },
+      {
+        "id": "maya.common.file.send_to_3ds_max.separator_d54de6c865",
+        "kind": "separator",
+        "label": "",
+        "command": "",
+        "enabled": false,
+        "reason": "",
+        "children": []
+      },
+      {
+        "id": "maya.common.file.send_to_3ds_max.select_previously_sent_objects",
+        "kind": "disabled",
+        "label": "Select Previously Sent Objects",
+        "command": "",
+        "enabled": false,
+        "reason": "Maya command adapter not implemented",
+        "children": []
+      }
+    ],
+    "presentation": "list"
+  },
+  {
+    "id": "maya.common.file.separator_77b24b96d8",
+    "kind": "separator",
+    "label": "",
+    "command": "",
+    "enabled": false,
+    "reason": "",
+    "children": []
+  },
+  {
+    "id": "maya.common.file.adobe_r_after_effects_r_live_link",
+    "kind": "disabled",
+    "label": "Adobe(R) After Effects(R) Live Link",
+    "command": "",
+    "enabled": false,
+    "reason": "Maya command adapter not implemented",
+    "children": []
+  },
+  {
+    "id": "maya.common.file.separator_99147d7272",
+    "kind": "separator",
+    "label": "",
+    "command": "",
+    "enabled": false,
+    "reason": "",
+    "children": []
+  },
+  {
+    "id": "maya.common.file.export_to_offline_file",
+    "kind": "disabled",
+    "label": "Export to Offline File...",
+    "command": "",
+    "enabled": false,
+    "reason": "Maya command adapter not implemented",
+    "children": [
+      {
+        "id": "maya.common.file.export_to_offline_file.options",
+        "kind": "disabled",
+        "label": "Options",
+        "command": "",
+        "enabled": false,
+        "reason": "Maya parameter adapter not implemented; main action is not invoked",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "maya.common.file.assign_offline_file",
+    "kind": "disabled",
+    "label": "Assign Offline File...",
+    "command": "",
+    "enabled": false,
+    "reason": "Maya command adapter not implemented",
+    "children": [
+      {
+        "id": "maya.common.file.assign_offline_file.options",
+        "kind": "disabled",
+        "label": "Options",
+        "command": "",
+        "enabled": false,
+        "reason": "Maya parameter adapter not implemented; main action is not invoked",
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "maya.common.file.separator_f3a43216bd",
+    "kind": "separator",
+    "label": "",
+    "command": "",
+    "enabled": false,
+    "reason": "",
+    "children": []
+  },
+  {
+    "id": "maya.common.file.atom",
+    "kind": "menu",
+    "label": "ATOM",
+    "command": "",
+    "enabled": true,
+    "reason": "",
+    "children": [
+      {
+        "id": "maya.common.file.atom.export_animation",
+        "kind": "disabled",
+        "label": "Export Animation...",
+        "command": "",
+        "enabled": false,
+        "reason": "Maya command adapter not implemented",
+        "children": []
+      },
+      {
+        "id": "maya.common.file.atom.import_animation",
+        "kind": "disabled",
+        "label": "Import Animation...",
+        "command": "",
+        "enabled": false,
+        "reason": "Maya command adapter not implemented",
+        "children": []
+      },
+      {
+        "id": "maya.common.file.atom.create_atom_template",
+        "kind": "disabled",
+        "label": "Create ATOM Template...",
+        "command": "",
+        "enabled": false,
+        "reason": "Maya command adapter not implemented",
+        "children": []
+      }
+    ],
+    "presentation": "list"
+  }
+]

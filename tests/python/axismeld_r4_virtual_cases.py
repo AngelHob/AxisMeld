@@ -79,7 +79,7 @@ def _mesh(api, rebind=False):
             km = ctx.window_manager.keyconfigs.user.keymaps['Mesh']
             item, = [i for i in km.keymap_items if i.idname == 'anim.axismeld_virtual_time' and i.active]
             assert item.type == key and hotkey_keyboard.binding_command(km, item).id == 'time.virtual_slider'
-            assert item.properties.fallback == ('NONE' if rebind else 'KNIFE')
+            assert item.properties.fallback == 'NONE'
             assert bpy.ops.wm.tool_set_by_id(name='builtin.select_box') == {'FINISHED'}
             scene.frame_set(scene.frame_start + 2)
         yield from api['wait'](5)
@@ -92,7 +92,8 @@ def _mesh(api, rebind=False):
             current = scene.frame_current
         yield from api['tap']('K', count=7)
         with api['view']():
-            assert _tool() == 'builtin.knife', _tool()
+            # Keep the historic case ID while verifying the new tap policy.
+            assert _tool() == 'builtin.select_box', _tool()
             assert scene.frame_current == current and ctx.active_object == cube and mesh.total_vert_sel == 8
     finally:
         with api['view']():

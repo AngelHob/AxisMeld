@@ -28,6 +28,7 @@ LOOP = ((0, 1), (1, 2), (2, 3), (3, 0))
 # Fixture data and explicit selection. Edge identities use endpoints, independent of BMesh enumeration.
 SHAPES = {
     'quad': (QUAD, (), ((0, 1, 2, 3),)),
+    'quad_with_wire': (QUAD, ((0, 2),), ((0, 1, 2, 3),)),
     'split': (QUAD, (), ((0, 1, 2), (0, 2, 3))),
     'wire': (QUAD, LOOP, ()),
     'dots': (QUAD[:2], (), ()),
@@ -145,7 +146,11 @@ def seed(domain, shape, selection):
 
 def state():
     assert C.mode == 'EDIT_MESH' and C.edit_object == C.active_object and len(C.scene.objects) == 1
-    bm = bmesh.from_edit_mesh(C.edit_object.data)
+    return mesh_state(C.edit_object)
+
+
+def mesh_state(obj):
+    bm = bmesh.from_edit_mesh(obj.data)
     bm.normal_update()
 
     def co(v):
@@ -154,7 +159,7 @@ def state():
     def coords(element):
         return tuple(sorted(co(v) for v in element.verts))
 
-    return (tuple(C.tool_settings.mesh_select_mode), C.active_object.name, C.active_object.select_get(),
+    return (tuple(C.tool_settings.mesh_select_mode), obj.name, obj.select_get(),
             sorted((co(v), v.select, v.hide) for v in bm.verts),
             sorted((coords(e), e.select, e.hide) for e in bm.edges),
             sorted((coords(f), f.select, f.hide, f.smooth, round(f.normal.z, 6)) for f in bm.faces))
@@ -228,6 +233,83 @@ def hotbox_row(item, domain, command):
     return identifier
 
 
+def wire_cases(view, roots, record):
+    command = 'mesh.split_by_edges'
+    row = menu_row(roots, command)
+
+    def snapshot():
+        assert C.mode == 'EDIT_MESH'
+        return {o.name: mesh_state(o) for o in C.objects_in_mode_unique_data}
+
+    def select(obj, face, wire):
+        bm = bmesh.from_edit_mesh(obj.data)
+        for f in bm.faces:
+            f.select_set(face)
+        for e in bm.edges:
+            if e.is_wire:
+                e.select_set(wire)
+        bm.select_flush_mode()
+        assert any(f.select for f in bm.faces) == face
+        assert any(e.select and e.is_wire for e in bm.edges) == wire
+        bmesh.update_edit_mesh(obj.data, destructive=False)
+
+    def rejected(label, token):
+        before = snapshot()
+        enabled, reason = menubar_runtime.available(C, 'command', command, token)
+        assert not enabled and 'loose edge on the same mesh' in reason, (label, enabled, reason)
+        assert menubar_runtime.run(C, 'command', command, token) == {'CANCELLED'}
+        assert snapshot() == before
+        record(source='menu', row=row, command=command, scene=label, enabled=False, result=reason, undo=None)
+
+    for multi in (False, True):
+        with view():
+            seed('EDGE', 'quad_with_wire', DIAGONAL)
+            target = C.edit_object
+            name = target.name
+            if multi:
+                assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+                mesh = bpy.data.meshes.new('FaceOnly')
+                mesh.from_pydata(*SHAPES['quad'])
+                mesh.update()
+                active = bpy.data.objects.new('FaceOnly', mesh)
+                C.collection.objects.link(active)
+                active.select_set(True)
+                C.view_layer.objects.active = active
+                assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+                C.tool_settings.mesh_select_mode = (False, True, True)
+                assert bpy.ops.mesh.select_all(action='DESELECT') == {'FINISHED'}
+                select(active, True, False)
+                select(target, False, True)
+                assert len(snapshot()) == 2
+                del active, mesh
+            token = menubar_runtime.source_token(C)
+            rejected('different meshes' if multi else 'diagonal only', token)
+            select(target, True, True)
+            assert menubar_runtime.available(C, 'command', command, token)[0]
+            select(target, True, False)
+            rejected('face without selected wire', token)
+            select(target, True, True)
+            del target
+            assert bpy.ops.ed.undo_push(message=command) == {'FINISHED'}
+            before = snapshot()
+            token = menubar_runtime.source_token(C)
+            assert menubar_runtime.available(C, 'command', command, token)[0]
+            assert menubar_runtime.run(C, 'command', command, token) == {'FINISHED'}
+        yield from wait()
+        with view():
+            after = snapshot()
+            assert verify((4, 5, 2), after[name]) == (4, 5, 2)
+            assert {frozenset(f[0]) for f in after[name][5]} == {
+                frozenset(QUAD[i] for i in tri) for tri in ((0, 1, 2), (0, 2, 3))}
+            assert all(after[key] == before[key] for key in before if key != name)
+            assert bpy.ops.ed.undo() == {'FINISHED'}
+        yield from wait(6)
+        with view():
+            assert snapshot() == before
+            record(source='menu', row=row, command=command, scene='multi' if multi else 'single',
+                   enabled=True, result='Two triangles on the selected diagonal', undo=True)
+
+
 def run():
     win, = C.window_manager.windows
     C.preferences.use_preferences_save = False
@@ -253,7 +335,9 @@ def run():
         print('COMPONENT_CHECK', data, flush=True)
         REPORT.write_text(json.dumps(records, indent=2), encoding='utf8')
 
-    if GROUP == 'conditions':
+    if GROUP == 'wire':
+        yield from wire_cases(view, roots, record)
+    elif GROUP == 'conditions':
         # Test disabled states without invoking a mutating command on invalid input.
         for command, domain, selection, hint in (
                 ('mesh.merge_center', 'VERT', (0,), 'two visible vertices'),

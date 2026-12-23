@@ -1,15 +1,18 @@
-# 当前默认键位与交互对照（自动生成）
+# 命令叠加阶段的键位对照（自动生成）
 
-由 `tools/utils/axismeld_input_audit.py` 从当前源码生成；运行 `--check` 检查漂移。
+由 `tools/utils/axismeld_input_audit.py` 从当前源码生成。运行 `--check` 检查漂移。
 
-这是静态生成配置与已存 Maya 参考的对照，不是完整 Maya 等价性或 GUI 验收。人工状态：**not_reassessed**；既有人工记录不变。
+此页记录最终过滤前的差异，仍含将被移除的原生入口和待启用的模板。查询实际出厂键位请看[最终键图](2026-12-23-017-keyboard.md)。本轮人工状态为 **not_reassessed**，原有人工结果保持不变。
 
 JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、来源、差异以及原生继承/移除项完整清单。个人配置不读取。
 
-默认命令 130；含别名输入 134；生成 keymap 286；检查未改动的受保护 keymap 172。
+默认命令 135；含别名输入 139；生成 keymap 286；检查未改动的受保护 keymap 172。
 
 | 输入 | 命令 | 生成到的 keymap | 已存参考身份/输入 | 参考比较 |
 |---|---|---|---|---|
+| Alt+X | view.walk | Object Mode | WalkTool: Alt+X | same_event_definition |
+| Shift+LEFT_BRACKET | panel.previous_arrangement | Object Mode | PreviousViewArrangement: Shift+[ | same_event_definition |
+| Shift+RIGHT_BRACKET | panel.next_arrangement | Object Mode | NextViewArrangement: Shift+] | same_event_definition |
 | Ctrl+Shift+5 | view.use_default_material | 3D View | ToggleUseDefaultMaterial: Ctrl+Shift+5 | same_event_definition |
 | Alt+A | view.cycle_rig_display | Pose | CycleDisplayMode: Alt+A | same_event_definition |
 | SEVEN | view.scene_lights | 3D View | DisplayLight: 7 | same_event_definition |
@@ -60,7 +63,7 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | P | edit.parent | Object Mode | Parent: P | same_notation |
 | Shift+P | edit.unparent | Object Mode | Unparent: Shift+P | same_notation |
 | Ctrl+D | edit.duplicate | Curve, Mesh, Object Mode | Duplicate: Ctrl+D | same_notation |
-| Ctrl+Shift+D | edit.duplicate_linked | Object Mode | DuplicateSpecial: Ctrl+Shift+D | same_notation |
+| Ctrl+Shift+D | edit.duplicate_special | Object Mode | DuplicateSpecial: Ctrl+Shift+D | same_notation |
 | Shift+D | edit.duplicate_repeat_transform | Object Mode | DuplicateWithTransform: Shift+D | same_notation |
 | Delete | edit.delete | Curve, Mesh, Object Mode | Delete: Delete | same_event_definition |
 | Ctrl+H | display.hide_selected | Object Mode | HideSelectedObjects: Ctrl+H | same_notation |
@@ -99,6 +102,8 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | Ctrl+Alt+Left | mesh.edge_rotate_ccw | Mesh | PolySpinEdgeBackward: Ctrl+Alt+Left | same_notation |
 | Ctrl+Shift+Q | tool.mesh_poly_build | Mesh, Object Mode | QuadDrawTool: Ctrl+Shift+Q | same_event_definition |
 | Ctrl+Shift+X | tool.mesh_knife | Mesh, Object Mode | MultiCutTool: Ctrl+Shift+X | same_event_definition |
+| Alt+ACCENT_GRAVE | surface.subdiv_copy | Object Mode | CreateSubdivSurface: Alt+` | same_event_definition |
+| Alt+Shift+ACCENT_GRAVE | surface.subdiv_copy.options | Object Mode | CreateSubdivSurfaceOptions: Alt+Shift+` | same_event_definition |
 | Shift+RMB | context.create_hotbox | Object Mode | contextToolsMM.empty: Shift+RMB | same_event_definition |
 | Shift+RMB | context.modeling_hotbox | Curve, Mesh, Object Mode | contextToolsMM.selection: Shift+RMB | same_event_definition |
 | Shift+Q | tool.component_mask | Curve, Mesh, Object Mode | SelectComponentToolMarkingMenu: Shift+Q | same_event_definition |
@@ -293,8 +298,6 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | Ctrl+Right | anim.axismeld_next_camera_cut | 3D View |
 | Ctrl+Left | anim.axismeld_previous_camera_cut | Dopesheet |
 | Ctrl+Right | anim.axismeld_next_camera_cut | Dopesheet |
-| Shift+LEFT_BRACKET | panel.previous_arrangement | Object Mode |
-| Shift+RIGHT_BRACKET | panel.next_arrangement | Object Mode |
 | NONE | view.cycle_through_cameras | Object Mode |
 | NONE | view.select_camera | Object Mode |
 | Ctrl+PAGE_UP | view3d.axismeld_walk_control_in | Lattice |
@@ -314,8 +317,8 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 
 - PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.
 - RMB context session; pointer target/selection/domain choose branch; commit or cancel on release: P/C/K/D/O groups.
-- K temporarily scrubs time. The mesh tap fallback selects Knife.
-- Hold D or toggle Insert for pivot editing. Mesh keeps annotation as the D fallback.
+- K temporarily scrubs time. Tapping K leaves the current tool unchanged.
+- Hold D or toggle Insert for pivot editing. The registered preset removes D annotation shortcuts.
 - QWER press selects tool; held key + repeated LMB opens marking menu; owned release/cancel: G-03/G-04/G-07.
 - Ctrl+A switches the active attribute and channel views in Object, Mesh Edit, Armature Edit and Pose.
 - Ctrl+Shift+A selects objects, components, controls or bones. Pose retains Weight Paint fallbacks.

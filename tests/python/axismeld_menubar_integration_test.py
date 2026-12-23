@@ -53,6 +53,48 @@ HUD_ROWS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object
 
 
 class MenubarIsolationTests(unittest.TestCase):
+    def _before_017_shortcuts(self):
+        """Check #93 explicitly, then restore only those chords for the earlier digests."""
+        from dataclasses import replace
+
+        before = self.historical_commands
+        updated = {
+            'view.walk': ('X', False, True, False),
+            'edit.duplicate_linked': (None, False, False, False),
+            'edit.duplicate_special': ('D', True, False, True),
+            'panel.previous_arrangement': ('LEFT_BRACKET', False, False, True),
+            'panel.next_arrangement': ('RIGHT_BRACKET', False, False, True),
+            'surface.subdiv_copy': ('ACCENT_GRAVE', False, True, False),
+            'surface.subdiv_copy.options': ('ACCENT_GRAVE', False, True, True),
+        }
+        for key, binding in updated.items():
+            item = before[key]
+            self.assertEqual((item.key, item.ctrl, item.alt, item.shift), binding, key)
+            linked = key == 'edit.duplicate_linked'
+            before[key] = replace(item, key='D' if linked else None, ctrl=linked, shift=linked, alt=False)
+        del before['view.walk']
+        return set(before)
+
+    def _before_file_cleanup(self, tree):
+        """Only restore the removed 0.1.6 transfer placeholders for the historical digest."""
+        old = json.loads(Path(__file__).with_name('axismeld_hotbox_retired_transfers.json').read_text('utf8'))
+        index = {node['id']: node for node in walk(tree)}
+        self.assertTrue(all(not entry['command'] and entry['id'] not in index for entry in walk(old)))
+        # The immediate command no longer opens a dialog. Keep the historical
+        # punctuation for the frozen 0.1.6 tree only.
+        cage = index['m3.surface.subdiv_copy']
+        self.assertEqual(cage['label'], 'NURBS to Subdivision Cage Copy')
+        cage['label'] += '...'
+        rows = index['common.file']['children']
+        names = [row['id'] for row in rows]
+        at = names.index('maya.common.file.import')
+        self.assertEqual(names[at + 1:at + 4], ['maya.common.file.export_all',
+                                                'maya.common.file.export_selection',
+                                                'maya.common.file.references'])
+        rows[at + 3:at + 3] = old[1:]
+        rows.insert(at + 1, old[0])
+        return tree
+
     def _before_015_catalog(self, tree):
         """Check fd677ec7c43 rows before replaying the a5cbe2cd30c fingerprints."""
         index = {node['id']: node for node in walk(tree)}
@@ -969,8 +1011,9 @@ class MenubarIsolationTests(unittest.TestCase):
             build_menubar()
             self.assertEqual(default_catalog(), before)
             self.assertEqual(set(COMMANDS), command_ids)
-            historical = self._before_sculpt_retirement(self._before_015_catalog(default_catalog()))
-            old_ids = set(self.historical_commands)
+            file_baseline = self._before_file_cleanup(default_catalog())
+            historical = self._before_sculpt_retirement(self._before_015_catalog(file_baseline))
+            old_ids = self._before_017_shortcuts()
             projected = self._restore_december_catalog(deepcopy(historical), old_ids, added_commands)
             normalized = legacy_nodes(projected)
             self._restore_legacy_isolate_rows(normalized)

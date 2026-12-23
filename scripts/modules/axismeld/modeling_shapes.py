@@ -79,8 +79,9 @@ for _body, _row, _rtc, _action, _label, _hint in (
 
 for _options in (False, True):
     _specs.append(op('surface.subdiv_copy' + ('.options' if _options else ''),
-                     'NURBS to Subdivision Cage Copy' + (' Options...' if _options else '...'),
+                     'NURBS to Subdivision Cage Copy' + (' Options...' if _options else ''),
                      'Modify', 'mesh.axismeld_subdiv_copy', section=('Convert',),
+                     key='ACCENT_GRAVE', alt=True, shift=_options, kwargs={'use_last': not _options},
                      requires='object', invoke=True, replayable=False,
                      maya=('CreateSubdivSurface' + ('Options' if _options else ''),),
                      difference='Sample one open NURBS patch into an independent editable quad cage '

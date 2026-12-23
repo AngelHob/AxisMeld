@@ -10,7 +10,7 @@ GLOBAL = 'selection.soft_global'
 COLOR = 'selection.soft_color'
 COMMANDS = {
     COLOR: ('Soft Selection Colors',
-            'Show weights before and during transforms. The default ramp goes from blue through yellow to red.'),
+            'Show weights before and during transforms. The default ramp goes from yellow through orange to red.'),
     TOGGLE: ('Soft Select', 'Tap to toggle proportional editing, left-drag to adjust the radius, or middle-drag from zero'),
     OBJECT: ('Object Falloff', 'Enable proportional editing of whole objects in Object Mode.'),
     VOLUME: ('Volume Falloff', 'Use 3D distance across all edited meshes, even those with no selected vertices. Turn off projected editing.'),

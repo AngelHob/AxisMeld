@@ -997,8 +997,7 @@ static float3 soft_feedback_color(const View3D *view, const float weight)
   if (ED_view3d_axismeld_soft_color(view, weight, mapped)) {
     return float3(mapped[0], mapped[1], mapped[2]);
   }
-  const float red = std::min(2.0f * weight, 1.0f);
-  return float3(red, 1.0f - std::abs(2.0f * weight - 1.0f), 1.0f - red);
+  return float3(1.0f, 1.0f - weight, 0.0f);
 }
 
 /* Only numeric distances and vertex indices survive a redraw. Recheck exact geometry,

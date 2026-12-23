@@ -5,11 +5,15 @@
 from math import isfinite
 
 import bpy
-from bpy.props import FloatProperty, IntProperty
+from bpy.props import BoolProperty, FloatProperty, IntProperty
 from mathutils import Vector
 
 from . import smooth_display, subdiv_smoothness, surface_rails, surface_seams
 from .surface_seams import _Issue
+
+
+# Store only successful primitive options, never a reference to a scene or operator.
+_last_settings = None
 
 
 def _allowed(context):
@@ -106,6 +110,7 @@ class MESH_OT_axismeld_subdiv_copy(bpy.types.Operator):
     bl_label = 'NURBS to Subdivision Cage Copy'
     bl_options = {'INTERNAL', 'UNDO'}
 
+    use_last: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
     steps: IntProperty(min=2, max=64, default=16, options={'SKIP_SAVE'})
     level: IntProperty(min=1, max=3, default=2, options={'SKIP_SAVE'})
     offset: FloatProperty(min=0, max=2e7, precision=6, subtype='DISTANCE', options={'SKIP_SAVE'})
@@ -126,6 +131,10 @@ class MESH_OT_axismeld_subdiv_copy(bpy.types.Operator):
             self.report({'WARNING'}, _t(context, *error.args))
             return {'CANCELLED'}
         self._name = obj.name
+        if _last_settings is not None:
+            self.steps, self.level, self.offset = _last_settings
+        if self.use_last:
+            return self.execute(context)
         return context.window_manager.invoke_props_dialog(
             self, width=410, title=_t(context, self.bl_label, 'NURBS 转细分控制笼副本'), translate=False)
 
@@ -143,6 +152,7 @@ class MESH_OT_axismeld_subdiv_copy(bpy.types.Operator):
                              '近似四边控制笼。保留原曲面，副本不参与渲染。'), translate=False)
 
     def execute(self, context):
+        global _last_settings
         from bl_ui.space_axismeld_layout import _t
         from . import menubar_runtime as runtime
         source = runtime._from_token(context, getattr(self, '_token', ''), True)
@@ -153,7 +163,10 @@ class MESH_OT_axismeld_subdiv_copy(bpy.types.Operator):
                 obj, stamp, _, _ = _source(bpy.context)
                 if stamp != getattr(self, '_stamp', None) or not isfinite(self.offset):
                     raise _Issue('Inputs changed. Reopen the command', '输入已变化，请重新打开命令')
-                return _create(self, bpy.context, obj)
+                result = _create(self, bpy.context, obj)
+                if result == {'FINISHED'}:
+                    _last_settings = (self.steps, self.level, self.offset)
+                return result
             except _Issue as error:
                 self.report({'WARNING'}, _t(bpy.context, *error.args))
             except (RuntimeError, TypeError, ArithmeticError, ValueError, ReferenceError, MemoryError) as error:

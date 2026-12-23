@@ -46,6 +46,26 @@ RECENT = {
 }
 
 
+_RETIRED_TRANSFERS = frozenset('maya.common.file.' + name for name in (
+    'send_to_3ds_max', 'send_to_unity', 'send_to_unreal', 'game_exporter',
+    'adobe_r_after_effects_r_live_link', 'export_to_offline_file', 'assign_offline_file', 'atom',
+))
+
+
+def visible_file_rows(children):
+    """Project both captures without the unimplemented transfer groups or orphan separators."""
+    rows = []
+    for item in children:
+        if item['id'] in _RETIRED_TRANSFERS:
+            # Top menu and hotbox captured different sets of send-to targets. Only remove a
+            # plain divider before a removed group, never the named Import/Export heading.
+            if rows and rows[-1]['kind'] == 'separator' and not rows[-1]['label']:
+                rows.pop()
+            continue
+        rows.append(item)
+    return tuple(rows)
+
+
 def recent(reference):
     if reference.get('kind') == 'menu' and not reference.get('children') and reference.get('maya_command') == '':
         return RECENT.get(reference.get('id'))

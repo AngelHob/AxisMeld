@@ -319,7 +319,7 @@ class InputAuditTest(unittest.TestCase):
         self.assertIn('SmoothProxyOptions', proxy['references'][0]['notes'])
         for row in report['inactive']:
             self.assertIs(row['properties']['active'], False)
-        self.assertEqual(len(report['inactive']), 17)
+        self.assertEqual(len(report['inactive']), 15)
 
     def test_missing_binding_is_an_error(self):
         mesh = next(c for n, a, c in self.generated if n == 'Mesh')

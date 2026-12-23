@@ -457,7 +457,7 @@ TEST(axismeld_hotbox_menu, RadialOptionsPreserveCombinedInnerEdgesAndCannotRunTh
       ASSERT_TRUE(before.supported); ASSERT_TRUE(after.supported);
       const auto *old = rect(before, leaf.id), *main = rect(after, leaf.id), *option = rect(after, leaf.id + ".options");
       ASSERT_NE(old, nullptr); ASSERT_NE(main, nullptr); ASSERT_NE(option, nullptr);
-      EXPECT_EQ(option->width, 24); EXPECT_EQ(option->height, 22);
+      EXPECT_EQ(option->width, 24); EXPECT_EQ(option->height, 21);
       EXPECT_EQ(main->width, old->width);
       EXPECT_EQ(main->x + main->width, option->x);
       EXPECT_EQ(main->y, option->y);
@@ -834,7 +834,7 @@ TEST(axismeld_hotbox_menu, StandaloneToolDirectionsAndNativeChildOwnership)
   EXPECT_EQ(hit_menu(layout, 600, 400), "");
   for (const auto &item : layout.rects) {
     EXPECT_EQ(item.width, layout.rects.front().width);
-    EXPECT_EQ(item.height, 22);
+    EXPECT_EQ(item.height, 21);
     EXPECT_GT(item.depth, 0);
   }
   ASSERT_NE(rect(layout, "tool.N"), nullptr);
@@ -910,11 +910,18 @@ TEST(axismeld_hotbox_menu, ComponentsUseOneSectorAtAllLengthsAndRestartAtTheUVTu
     EXPECT_EQ(pick(0, 0), nullptr);
     EXPECT_EQ(pick(15, 15), nullptr);
     for (const float d : {36.0f, 50.0f, 80.0f, 300.0f}) {
-      EXPECT_EQ(pick(d, d), rect(layout, owner + ".object"));
+      // A broad North label can overhang both diagonal rays. Verify the ray
+      // independently, then the actual pointer hit inside and outside the paint.
+      const auto *object = rect(layout, owner + ".object");
+      EXPECT_EQ(nearest_marking_rect(layout, 960 + d, 450 + d), object);
       EXPECT_EQ(pick(0, d), rect(layout, owner + ".edge"));
-      const auto *gap = pick(-d, d);
+      const auto *gap = nearest_marking_rect(layout, 960 - d, 450 + d);
       ASSERT_NE(gap, nullptr);
       EXPECT_FALSE(gap->interactive);
+      const auto *right = hit_menu_rect(layout, 960 + d, 450 + d);
+      const auto *left = hit_menu_rect(layout, 960 - d, 450 + d);
+      EXPECT_EQ(pick(d, d), right ? right : object);
+      EXPECT_EQ(pick(-d, d), left ? left : gap);
     }
     EXPECT_EQ(pick(41, 100), rect(layout, owner + ".edge"));
     EXPECT_EQ(pick(42, 100), rect(layout, owner + ".object"));
@@ -1028,7 +1035,7 @@ TEST(axismeld_hotbox_menu, ToolReferenceUsesContentWidthsAndInsetDiagonalRows)
       sizes.insert(item.width);
       EXPECT_GE(item.width, 84);
       EXPECT_GE(item.width, widths.at(item.id) + 16);
-      EXPECT_EQ(item.height, 22);
+      EXPECT_EQ(item.height, 21);
       for (const auto &other : layout.rects) {
         if (&item != &other && !other.companion) {
           EXPECT_TRUE(separated_by(item, other, 4));
@@ -1040,7 +1047,7 @@ TEST(axismeld_hotbox_menu, ToolReferenceUsesContentWidthsAndInsetDiagonalRows)
       const auto &west = *rect(layout, root + ".world");
       const auto &northwest = *rect(layout, root + ".object");
       EXPECT_FLOAT_EQ(northwest.x + northwest.width - west.x - west.width, 16);
-      EXPECT_GE(northwest.y - west.y, 28);
+      EXPECT_FLOAT_EQ(northwest.y - west.y, 29);
       EXPECT_EQ(hit_marking_menu_rect(layout, root, northwest.x + northwest.width / 2,
                                       northwest.y + northwest.height / 2), &northwest);
     }
@@ -1105,7 +1112,7 @@ TEST(axismeld_hotbox_menu, EveryRadialMatchesViewsHorizontalClearanceAndCenterCa
               const auto *option = rect(layout, node.id + ".options");
               ASSERT_NE(option, nullptr);
               EXPECT_TRUE(option->option_box);
-              EXPECT_EQ(option->width, 24); EXPECT_EQ(option->height, 22);
+              EXPECT_EQ(option->width, 24); EXPECT_EQ(option->height, 21);
               EXPECT_EQ(option->x, item->x + item->width);
               EXPECT_EQ(option->y, item->y);
               ASSERT_EQ(node.children.size(), 1);
@@ -1121,7 +1128,7 @@ TEST(axismeld_hotbox_menu, EveryRadialMatchesViewsHorizontalClearanceAndCenterCa
             compare_inner_edge(combined, node.direction);
             EXPECT_FLOAT_EQ(item->width, std::max(84.0f, widths.at(node.id) +
                                            (node.kind == MenuKind::Menu ? 36 : 16)));
-            EXPECT_FLOAT_EQ(item->height, 22);
+            EXPECT_FLOAT_EQ(item->height, 21);
             const float row_center = item->y + item->height / 2;
             const bool vertical = node.direction == "N" || node.direction == "S";
             const bool horizontal = node.direction == "W" || node.direction == "E";
@@ -1129,9 +1136,11 @@ TEST(axismeld_hotbox_menu, EveryRadialMatchesViewsHorizontalClearanceAndCenterCa
               EXPECT_FLOAT_EQ(row_center, cy);
             }
             else {
-              EXPECT_GE(std::abs(row_center - cy), vertical ? 56 : 28);
-              if (owner->id == "context.modeling_object") {
-                EXPECT_FLOAT_EQ(std::abs(row_center - cy), vertical ? 120 : 60);
+              EXPECT_FLOAT_EQ(std::abs(row_center - cy), vertical ? 55 : 29);
+            }
+            for (const float y : {item->y + .5f, item->y + item->height - .5f}) {
+              for (const float x : {item->x + .5f, item->x + item->width - .5f}) {
+                EXPECT_EQ(hit_marking_menu_rect(layout, owner->id, x, y), item) << node.id;
               }
             }
             EXPECT_GE(item->x, 12);
@@ -1172,7 +1181,7 @@ TEST(axismeld_hotbox_menu, SelectRootHasFourDirectionsAndNoDiagonalActions)
   ASSERT_EQ(layout.marking_gaps.size(), 4u);
   for (const auto &gap : layout.marking_gaps) {
     const auto *hit = hit_marking_menu_rect(
-        layout, owner, gap.x + gap.width / 2, gap.y + gap.height / 2);
+        layout, owner, 600 + gap.compass[0] * 100, 400 + gap.compass[1] * 100);
     ASSERT_NE(hit, nullptr);
     EXPECT_EQ(hit->id, gap.id);
     EXPECT_FALSE(hit->interactive);
@@ -1388,8 +1397,24 @@ TEST(axismeld_hotbox_menu, RadialOutwardHitsRetainRaysAndDisabledTargets)
             continue;
           }
           ASSERT_NE(hit, nullptr) << item.id;
-          EXPECT_EQ(hit->id, item.id);
-          EXPECT_EQ(hit->interactive, item.interactive);
+          // Outside the button a long diagonal label's centerline can point
+          // into a cardinal sector. Check against the true compass ray.
+          const auto *painted = hit_menu_rect(layout, x, y);
+          const float dx = x - cx, dy = y - cy;
+          const std::array<int, 2> expected{
+              std::abs(dx) <= std::abs(dy) * 0.41421356f ? 0 : (dx > 0 ? 1 : -1),
+              std::abs(dy) <= std::abs(dx) * 0.41421356f ? 0 : (dy > 0 ? 1 : -1)};
+          if (painted) {
+            EXPECT_EQ(hit, &item);
+          }
+          else {
+            EXPECT_EQ(hit->compass, expected);
+            EXPECT_EQ(hit, nearest_marking_rect(layout, x, y));
+          }
+          if (hit->compass == item.compass) {
+            EXPECT_EQ(hit->id, item.id);
+            EXPECT_EQ(hit->interactive, item.interactive);
+          }
         }
       }
       EXPECT_EQ(hit_marking_menu_rect(layout, owner, cx, center.y + center.height / 2), nullptr);
@@ -1445,8 +1470,10 @@ TEST(axismeld_hotbox_menu, BackgroundRmbHasTwoDirectionsAndSixCancellationGaps)
     EXPECT_EQ(hit_marking_menu_rect(layout, root.id, south->x + south->width / 2, south->y - 90),
               south);
     for (const auto &gap : layout.marking_gaps) {
-      EXPECT_EQ(hit_marking_menu_rect(
-                    layout, root.id, gap.x + gap.width / 2, gap.y + gap.height / 2), &gap);
+      const auto &center = layout.return_regions.back();
+      EXPECT_EQ(hit_marking_menu_rect(layout, root.id,
+                                      center.x + center.width / 2 + gap.compass[0] * 100,
+                                      center.y + center.height / 2 + gap.compass[1] * 100), &gap);
       EXPECT_FALSE(gap.interactive);
     }
   }
@@ -1465,7 +1492,8 @@ TEST(axismeld_hotbox_menu, MissingRadialDirectionsBlockInsteadOfStealingNeighbou
   ASSERT_EQ(layout.marking_gaps.size(), 1);
   const auto &missing = layout.marking_gaps.front();
   const auto *gap = hit_marking_menu_rect(layout, "context.components",
-                                         missing.x+missing.width/2, missing.y+missing.height/2);
+                                         600 + missing.compass[0] * 100,
+                                         400 + missing.compass[1] * 100);
   ASSERT_NE(gap, nullptr);
   EXPECT_FALSE(gap->interactive);
   EXPECT_EQ(gap, &layout.marking_gaps.front());
@@ -1574,7 +1602,7 @@ TEST(axismeld_hotbox_menu, ObjectModelingLabelWinsInsideTheButtonAndBlindStrokes
       ASSERT_TRUE(sw && west && opt);
       EXPECT_EQ(sw->interactive, enabled);
       const float x = sw->x + sw->width / 2, y = sw->y + sw->height / 2;
-      EXPECT_FLOAT_EQ(y, origin[1] - 60);
+      EXPECT_FLOAT_EQ(y, origin[1] - 29);
       if (width == 140) {
         EXPECT_FLOAT_EQ(x, origin[0] - 148);
       }
@@ -1805,8 +1833,8 @@ TEST(axismeld_hotbox_menu, ReturningFromDirectionalListsDoesNotStealOtherTargets
   ASSERT_TRUE(layout.supported);
   ASSERT_FALSE(layout.marking_gaps.empty());
   const auto missing = layout.marking_gaps.front();
-  EXPECT_FALSE(retract_marking_list(layout, path, missing.x + missing.width / 2,
-                                    missing.y + missing.height / 2));
+  EXPECT_FALSE(retract_marking_list(layout, path, 800 + missing.compass[0] * 100,
+                                    450 + missing.compass[1] * 100));
   EXPECT_EQ(path.size(), 2u);
   const auto *uv = rect(layout, "context.components.uv");
   ASSERT_NE(uv, nullptr);
@@ -1903,7 +1931,8 @@ TEST(axismeld_hotbox_menu, SelectionMasksKeepDiagonalsAndDisabledButtonsSeparate
   const auto pick = [&](float x, float y) { return hit_marking_menu_rect(layout, root, x, y); };
   EXPECT_EQ(pick(200, 150), nullptr);
   EXPECT_EQ(pick(220, 94), &layout.rects[0]);
-  EXPECT_EQ(pick(235, 94), &layout.rects[1]);
+  EXPECT_EQ(pick(235, 94), &layout.rects[0]);  // A disabled label still occludes its neighbor.
+  EXPECT_EQ(pick(270, 94), &layout.rects[1]);
   EXPECT_EQ(pick(265, 85), &layout.rects[1]);
   EXPECT_EQ(pick(420, -70), &layout.rects[1]);
   EXPECT_EQ(pick(392, 150), &layout.rects[2]);
@@ -1937,18 +1966,30 @@ TEST(axismeld_hotbox_menu, MarkingRowsStayCompactWithLongLabels)
       ASSERT_NE(lower, nullptr);
       EXPECT_GE(upper->y - middle->y - middle->height, 4);
       EXPECT_FLOAT_EQ(upper->y - middle->y, middle->y - lower->y);
-      const auto &center = layout.return_regions.back();
-      const float cx = center.x + center.width / 2;
-      const float dx = cx - (upper->x + upper->width / 2);
+      EXPECT_FLOAT_EQ(upper->y - middle->y, 29);
+      EXPECT_FLOAT_EQ(upper->height, 21);
       if (views) {
-        EXPECT_FLOAT_EQ(upper->y - middle->y, 29);
-        EXPECT_FLOAT_EQ(upper->height, 21);
         EXPECT_FLOAT_EQ(rect(layout, "views.perspective")->y - upper->y, 26);
         EXPECT_FLOAT_EQ(lower->y - rect(layout, "views.front")->y, 26);
-        continue;
       }
-      EXPECT_GT(upper->y - middle->y, dx * 0.4142f);
-      EXPECT_LE(upper->y - middle->y, dx * 0.4143f + 10);
+      const auto &center = layout.return_regions.back();
+      const std::array<float, 2> origin{center.x + center.width / 2, center.y + center.height / 2};
+      for (const auto &item : layout.rects) {
+        if (!item.direction_label || item.depth != center.depth || item.retained_only) {
+          continue;
+        }
+        for (const float dy : {0.5f, 10.5f, 20.5f}) {
+          for (const float dx : {0.5f, item.width / 2, item.width - 0.5f}) {
+            EXPECT_EQ(hit_marking_menu_rect(layout, center.id, item.x + dx, item.y + dy, &origin),
+                      &item) << item.id;
+          }
+        }
+      }
+      for (const float dy : {-15.0f, 15.0f}) {
+        const float x = middle->x + middle->width / 2, y = origin[1] + dy;
+        EXPECT_EQ(hit_marking_menu_rect(layout, center.id, x, y, &origin),
+                  nearest_marking_rect(layout, x, y, &origin));
+      }
     }
   }
 }

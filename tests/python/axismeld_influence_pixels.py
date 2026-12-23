@@ -2,11 +2,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Run with the host Python and Pillow against axismeld_influence_events captures."""
 import json
-from math import cos, radians, sin
+from math import cos, hypot, radians, sin
 from pathlib import Path
 import sys
 
 from PIL import Image
+
+
+def expected_rgb(weight):
+    # The viewport encodes the linear overlay framebuffer as sRGB on output.
+    g = max(0, 1 - weight)
+    encoded = 12.92 * g if g <= .0031308 else 1.055 * g ** (1 / 2.4) - .055
+    return (255, round(encoded * 255), 0)
 
 
 def check(root):
@@ -37,21 +44,50 @@ def check(root):
         assert mirrors == ([] if index is None else [index]), (name, mirrors)
         if index is not None:
             assert colors[32] == samples['plain'][32], (name, colors[32])
-    for name in ('linear', 'projected', 'connected'):
-        center, half, outer = samples[name][24:27]
-        assert center[0] - max(center[1:]) > 90, (name, center)
-        assert min(half[:2]) - half[2] > 90, (name, half)
-        assert max(outer) - min(outer) < 25, (name, outer)
+    def compare(name, index, reference):
+        actual = samples[name][index]
+        assert max(abs(a - b) for a, b in zip(actual, reference)) <= 5, (name, index, actual, reference)
+
+    def distance(i, j):
+        return hypot(i % 7 - j % 7, i // 7 - j // 7) / 2
+
+    for name, selected, off in (
+            ('linear', (24,), 'off'), ('projected', (24,), 'off'),
+            ('connected', (24,), 'off'), ('reset-ramp', (24,), 'off'),
+            ('reselected', (26,), 'off'), ('EDGE', (24, 25), 'EDGE-off'),
+            ('FACE', (24, 25, 31, 32), 'FACE-off')):
+        for i in range(49):
+            d = min(distance(i, j) for j in selected)
+            if name == 'connected' and d not in (0, .5):
+                # Topology distance across a diagonal can differ from volume distance.
+                continue
+            if d < 1:
+                compare(name, i, expected_rgb(1 - d))
+            elif name != 'reselected' or i != 24:
+                compare(name, i, samples[off][i])
+            if name in ('EDGE', 'FACE'):
+                compare(name + '-restored', i, samples[off][i])
+    # Same unselected screen location without proportional editing. The grid's
+    # center includes the object origin, which is absent at neighboring points.
+    compare('reselected', 24, samples['plain'][24])
+    compare('custom-ramp', 25, (0, 0, 255))
+    for i in range(49):
+        w = 1 - distance(i, 24) / 1.5
+        if w > 0:
+            compare('larger', i, expected_rgb(w))
+            compare('sharp', i, expected_rgb(w * w))
     # The yellow X handle covers the source and its horizontal neighbors during a
     # drag. Check the two unaffected rows, including half, diagonal and zero weights.
+    motion = json.loads((root / 'influence-motion.json').read_text())
+    assert len(motion) == 49
     for index in (17, 31, 16, 18, 30, 32, 10, 38):
         moving, idle = samples['volume'][index], samples['linear'][index]
         assert max(abs(a - b) for a, b in zip(moving, idle)) <= 4, (index, moving, idle)
+        if motion[index] > .0001:
+            compare('volume', index, expected_rgb(motion[index]))
     for i in (29, 30):
         r, g, b = samples['mirror-volume'][i]
         assert min(g, b) - r > 70, (i, r, g, b)
-    assert samples['larger'][25][1] < samples['linear'][25][1] - 10
-    assert samples['sharp'][25][0] < samples['larger'][25][0] - 10
     assert max(samples['off'][25]) - min(samples['off'][25]) < 25
     # Compare unobstructed parts of the projected ring. Mask the exact screen-space
     # edges of this deformed grid and both native axis handles; a quadrant count alone

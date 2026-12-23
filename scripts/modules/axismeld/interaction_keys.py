@@ -15,7 +15,7 @@ ASSIGN_MATERIAL = 'material.assign_new'
 TOOL_OPTION_KEYS = tuple(TRANSFORM_OPTIONS)
 PERSONAL = {f'hotbox.personal_{i}': root for i, root in enumerate(marking_profile.CUSTOM, 1)}
 VIEW_FALLBACKS = frozenset({VIEW_HOME, SEARCH, ASSIGN_MATERIAL, *TOOL_OPTION_KEYS, *PERSONAL})
-# Unassigned until the user edits the inactive Maya template or binds a profile key.
+WALK_TOOL = 'view.walk'
 ARRANGEMENTS = {
     'panel.previous_arrangement': ('LEFT_BRACKET', 'Previous Arrangement', 'PreviousViewArrangement'),
     'panel.next_arrangement': ('RIGHT_BRACKET', 'Next Arrangement', 'NextViewArrangement'),
@@ -47,7 +47,7 @@ PANEL_CHORDS = {CREATE_CAMERA: 'C', DEFAULT_MATERIAL: 'FIVE'}
 WALK = {'selection.walk_' + direction.lower(): direction for direction in ('UP', 'DOWN', 'LEFT', 'RIGHT')}
 VIEW_TIME = frozenset((*viewport_time.ACTIONS, *viewport_time.PIES))
 REPEAT = viewport_time.REPEAT | frozenset(WALK) | KEY_STEPS
-OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK, *OPTIONAL_OBJECT_KEYS, *OBJECT_CHORDS})
+OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, WALK_TOOL, *WALK, *OPTIONAL_OBJECT_KEYS, *OBJECT_CHORDS})
 VIEW = (menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS |
         {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | VIEW_FALLBACKS | SIZE_KEYS | VIEW_TIME)
 KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
@@ -101,7 +101,7 @@ def backend(key):
         return repeat_pointer
     if key in KEY_STEPS:
         return step_selected_key
-    if key in ARRANGEMENTS:
+    if key in ARRANGEMENTS or key == WALK_TOOL:
         from . import viewport_actions
         return viewport_actions
     if key in VIEW_TIME:
@@ -152,6 +152,9 @@ def available(context, key):
 def run(context, key):
     if key == repeat_pointer.KEY or not available(context, key)[0]:
         return {'CANCELLED'}
+    if key == WALK_TOOL:
+        import bpy
+        return bpy.ops.view3d.walk('INVOKE_DEFAULT', False) if bpy.ops.view3d.walk.poll() else {'CANCELLED'}
     if key == SEARCH:
         import bpy
         return bpy.ops.wm.search_menu('INVOKE_DEFAULT', False)

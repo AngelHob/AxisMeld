@@ -7,7 +7,7 @@ from bl_keymap_utils.io import keyconfig_init_from_data
 
 from .commands import COMMANDS, PRESET_NAME
 from .profiles import load_profiles, resolve_profiles
-from .keymap import generate_keymaps, live_conflicts, validate_global_bindings
+from .keymap import preset_keymaps, live_conflicts, validate_global_bindings
 
 diagnostics = []
 sources = {}
@@ -51,7 +51,7 @@ def load(*, session=None):
     resolved = (load_profiles(directory, session=session, validate=validate) if use_overrides and directory else
                 resolve_profiles([('session', session)] if session is not None else [], validate=validate))
     validate_global_bindings(base, resolved.bindings)
-    data = generate_keymaps(base, resolved.bindings)
+    data = preset_keymaps(base, resolved.bindings)
     diagnostics = list(resolved.diagnostics)
     if bpy.context.preferences.inputs.use_mouse_emulate_3_button:
         diagnostics.append('Emulate 3 Button Mouse uses Alt+LMB; disable it for Maya tumble navigation')

@@ -1413,6 +1413,40 @@ void snap_object_context_destroy(SnapObjectContext *sctx)
   MEM_delete(sctx);
 }
 
+bool axismeld_snap_surface_normal(const SnapObjectContext *sctx,
+                                   eSnapMode hit,
+                                   float r_normal[3])
+{
+  const auto &ret = sctx->ret;
+  if (!ret.ob || ret.ob->type != OB_MESH || !ret.data || GS(ret.data->name) != ID_ME ||
+      ret.index < 0)
+  {
+    return false;
+  }
+  /* In Edit Mode this may be a temporary mesh with its own indices. */
+  const Mesh &mesh = *reinterpret_cast<const Mesh *>(ret.data);
+  const float3x3 inverse = math::invert(float3x3(ret.obmat));
+  const Span<float3> normals = mesh.face_normals();
+  auto world_normal = [&](const int face) {
+    return math::normalize(math::transform_direction_transposed(inverse, normals[face]));
+  };
+  float3 normal(0.0f);
+  if (hit == SCE_SNAP_TO_EDGE && ret.index < mesh.edges_num) {
+    const Span<int> faces = mesh.corner_to_face_map();
+    for (const int corner : mesh.edge_to_corner_map()[ret.index]) {
+      normal += world_normal(faces[corner]);
+    }
+  }
+  else if ((hit & (SCE_SNAP_TO_FACE | SCE_SNAP_TO_FACE_MIDPOINT)) && ret.index < mesh.faces_num) {
+    normal = world_normal(ret.index);
+  }
+  if (!is_finite_v3(normal) || normalize_v3(normal) < 1.0e-6f) {
+    return false;
+  }
+  copy_v3_v3(r_normal, normal);
+  return true;
+}
+
 void snap_object_context_set_editmesh_target(SnapObjectContext *sctx,
                                              const SnapEditMeshTarget target)
 {

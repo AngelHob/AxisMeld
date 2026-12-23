@@ -100,7 +100,7 @@ class ProfilesTest(unittest.TestCase):
             'view.camera_pan_zoom_values', 'view.ignore_2d_pan_zoom', 'view.clip_range', 'view.lock_camera',
             'view.undoable_movement', 'view.sequence_time', 'view.find_perspective_camera',
             'view.find_orthographic_camera', 'view.find_camera_cut', 'view.next_camera_cut',
-            'view.previous_camera_cut', 'panel.previous_arrangement', 'panel.next_arrangement',
+            'view.previous_camera_cut',
             'display.isolation_previous', 'file.import_svg',
             'hotbox.personal_1', 'hotbox.personal_2', 'hotbox.personal_3', 'hotbox.personal_4',
             'transform.move.options', 'transform.scale.options', 'transform.rotate.options',

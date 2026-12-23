@@ -66,6 +66,25 @@ class MenubarCatalogTest(unittest.TestCase):
                 self.assertFalse(node.get('action_key'))
         self.assertEqual(found, expected)
 
+    def test_file_transfer_group_only_exposes_working_formats(self):
+        from axismeld import hotbox_catalog
+
+        keys = ['file.import', 'file.export', 'file.export_selection']
+        for top, roots in ((True, self.catalog['menus']), (False, hotbox_catalog.default_catalog())):
+            menu, = [node for node in walk(roots) if node['id'] == 'common.file']
+            rows = menu['children']
+            names = [item['id'] for item in rows]
+            start = names.index('maya.common.file.import_export') + 1
+            stop = names.index('maya.common.file.references')
+            group = rows[start:stop]
+            self.assertEqual([item['id'].removeprefix('maya.common.file.') for item in group],
+                             ['import', 'export_all', 'export_selection'])
+            for item, key in zip(group, keys, strict=True):
+                self.assertEqual(item['native_key' if top else 'command'], key)
+                options = item['options'] if top else item['children'][0]
+                self.assertEqual(options['command'], key + '.options')
+                self.assertNotEqual(options['kind'], 'disabled')
+
     def test_set_project_is_a_session_shortcut_in_file(self):
         row, = [item for item in self.menus['common.file']['children']
                 if item['id'] == 'maya.common.file.set_project']
@@ -110,6 +129,14 @@ class MenubarCatalogTest(unittest.TestCase):
             'maya.menubar.flow.flow_wedging', 'maya.menubar.flow.flow_wedging.create_new_job',
             'maya.menubar.flow.flow_wedging.open_job_monitor', 'maya.menubar.flow.open_web_monitor',
         }
+        # Both File menus keep the three native format rows in the original order.
+        file_rows = captured['common.file']['children']
+        transfer = [row for row in file_rows if row['id'].startswith('maya.common.file.')]
+        suffixes = [row['id'].removeprefix('maya.common.file.') for row in transfer]
+        obsolete = [row for row in transfer[suffixes.index('import_export') + 1:suffixes.index('references')]
+                    if row['maya_command'] not in {'Import', 'Export', 'ExportSelection'}]
+        self.assertEqual(sum(row['kind'] != 'separator' for row in obsolete), 8)
+        removed.update(row['id'] for row in walk(obsolete))
         # Retire only the captured Maya sculpt subtree and workspace entries.
         # The polygon knife and the native Blender workspace are distinct.
         sculpt = captured['maya.modeling.mesh_tools.sculpting_tools']

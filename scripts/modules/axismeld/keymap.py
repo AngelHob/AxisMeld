@@ -305,7 +305,7 @@ def _history_replaces_parent_key(item, keys):
 
 
 def _component_pivot_available(items, command, event):
-    # A rejected D press must still reach the original annotation tool.
+    # Recognize the Industry anchor. The final preset removes it even if D is unbound.
     matches = [item for item in items if overlaps(item[1], event)]
     if not matches:
         return True
@@ -783,6 +783,12 @@ _TOOL_MODES = {'Object': 'Object Mode', 'Edit Curve': 'Curve', 'Edit Surface': '
                'Edit Grease Pencil': 'Grease Pencil Edit Mode'}
 
 
+def preset_keymaps(base, bindings):
+    """Materialize only the shortcuts supported by the AxisMeld preset."""
+    from .maya_shortcuts import filter_factory_maps
+    return filter_factory_maps(generate_keymaps(base, bindings))
+
+
 def _map_modes(keymap):
     if keymap.is_modal or getattr(keymap, 'region_type', 'WINDOW') != 'WINDOW':
         return frozenset()
@@ -805,7 +811,7 @@ def connect_key_free(keyconfigs, key):
     if (key not in {'RET', 'NUMPAD_ENTER'} or getattr(keyconfigs.active, 'name', '') != PRESET_NAME
             or not keyconfigs.user):
         return False
-    original_rename = key == 'NUMPAD_ENTER'
+    has_commit = False
     for km in keyconfigs.user.keymaps:
         if 'Mesh' not in _map_modes(km):
             continue
@@ -817,6 +823,7 @@ def connect_key_free(keyconfigs, key):
             if not item.any and (item.hyper == 1 or any(getattr(item, m) == 1 for m in MODIFIERS)):
                 continue
             if km.name == 'Mesh' and item.idname == 'mesh.axismeld_connect_tool_commit':
+                has_commit = True
                 continue
             if item.is_user_defined or item.is_user_modified or item.id <= 0:
                 return False
@@ -830,10 +837,9 @@ def connect_key_free(keyconfigs, key):
                 original = next((k for k in base.keymap_items if k.id == item.id), None) if base else None
                 if (original and original.type == key and original.idname == item.idname and
                         original.value == item.value and dict(original.properties.items()) == dict(item.properties.items())):
-                    original_rename = True
                     continue
             return False
-    return original_rename
+    return has_commit
 
 
 def smooth_key_free(keyconfigs, mode, command):

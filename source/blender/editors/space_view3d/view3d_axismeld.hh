@@ -52,6 +52,8 @@ bool axismeld_component_pivot_axes(const bContext *C,
                                    const float point[3],
                                    const float normal[3],
                                    const float obmat[4][4],
+                                   const float ref[3][3],
+                                   const float surface_normal[3],
                                    float r_axes[3][3]);
 void VIEW3D_OT_axismeld_pin_component_pivot(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_unpin_component_pivot(wmOperatorType *ot);

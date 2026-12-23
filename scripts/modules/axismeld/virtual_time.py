@@ -92,8 +92,9 @@ class ANIM_OT_axismeld_virtual_time(bpy.types.Operator):
             return {'PASS_THROUGH'}
         self._key = event.type
         self._mods = _modifiers(event)
-        self._knife = self._key == 'K' and not any(self._mods) and context.mode == 'EDIT_MESH'
-        if self._knife and (self.fallback != 'KNIFE' or not _original_knife(context)):
+        self._knife = (self.fallback == 'KNIFE' and self._key == 'K' and
+                       not any(self._mods) and context.mode == 'EDIT_MESH')
+        if self._knife and not _original_knife(context):
             return {'PASS_THROUGH'}
         self._start = self._last = _frame(context.scene)
         self._anchor = None

@@ -717,7 +717,7 @@ ZH_HANS = {
     'Pick original cage vertices on the subdivision preview. Generated vertices are not selectable.': '拾取细分预览上的原笼顶点。细分生成的顶点不可选',
     'Subdivision cage picking requires meshes without shape keys': '细分笼拾取不支持带形态键的网格',
     'Scene Simplify disables viewport subdivision': '场景简化已禁用视区细分',
-    'Show weights before and during transforms. The default ramp goes from blue through yellow to red.': '变换前和变换中显示权重。默认色带由蓝经黄过渡到红。',
+    'Show weights before and during transforms. The default ramp goes from yellow through orange to red.': '变换前和变换中显示权重。默认色带由黄经橙过渡到红。',
     'Tap to toggle proportional editing, left-drag to adjust the radius, or middle-drag from zero': '轻按切换软选择，左键拖动调整当前半径，中键拖动从零调整',
     'Shape the influence of the selection from its center to the edge': '编辑选区中心至边缘的影响权重',
     'Map soft selection weights to feedback colors': '设置软选择权重的显示颜色',

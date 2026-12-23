@@ -208,3 +208,216 @@ companion,context.modeling_object_menu.polygon_display.face_normals,display.face
 companion,context.modeling_object_menu.polygon_display.border_edges,display.border_edges,热盒与工具,显示开关,object / 独立,再次执行恢复,hotbox_runtime.dispatch
 companion,context.modeling_object_menu.polygon_display.backface_culling,display.backface_culling,热盒与工具,显示开关,object / 独立,再次执行恢复,hotbox_runtime.dispatch
 companion,context.modeling_object_menu.transfer_order,mesh.transfer_vertex_order,修改器与传递,执行并核对属性或数据变化,mesh.transfer_vertex_order,一次恢复,含参数驱动，非鼠标确认
+menu,application.command.object.modeling_edge_angle_options,object.modeling_edge_angle_options,余项核对,同域热盒复用，仅唤起并取消,对象 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,application.command.object.modeling_edge_angle,object.modeling_edge_angle,余项核对,同域热盒复用，核对结果,对象 / sharp 0 → 12,一次恢复,未操作此菜单行
+menu,application.command.object.modeling_soften_edges,object.modeling_soften_edges,余项核对,同域热盒复用，核对结果,对象 / sharp 12 → 0,一次恢复,未操作此菜单行
+menu,application.command.object.modeling_harden_edges,object.modeling_harden_edges,余项核对,同域适配器复用,对象 / 单个带自定义法线圆柱，评估 48 锐边 / 组通过,移除修改器后原法线保持，未测此步撤销,未操作此菜单行。直接通过适配器执行，未操作同名热盒行
+menu,application.command.object.modeling_edge_display,object.modeling_edge_display,余项核对,同域热盒复用，双向开关,对象 / 对象软硬边显示 关→开→关,反向开关,未操作此菜单行
+menu,menubar.command.mesh.colors_reverse,mesh.colors_reverse,菜单命令,反转四个面角颜色,EDIT_MESH 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.colors_rotate,mesh.colors_rotate,菜单命令,轮换四个面角颜色,EDIT_MESH 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,application.command.tool.object_mesh_offset_loop,tool.object_mesh_offset_loop,菜单命令,进入编辑模式并激活偏移环切,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行，未用激活后的工具继续绘制
+menu,application.command.tool.object_mesh_loopcut,tool.object_mesh_loopcut,菜单命令,进入编辑模式并激活环切,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行，未用激活后的工具继续绘制
+menu,application.command.tool.empty_poly_build.options,tool.empty_poly_build.options,菜单命令,新空网格并启用四边形绘制,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行，未用激活后的工具继续绘制
+menu,application.command.tool.empty_poly_build,tool.empty_poly_build,菜单命令,新空网格并启用四边形绘制,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行，未用激活后的工具继续绘制
+menu,menubar.command.mesh.project_cut,mesh.project_cut,菜单命令,曲线投影后原网格增加点和面,EDIT_MESH 4/4/1→8/10/3,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.edit_mesh.split_mesh_with_projected_curve,mesh.split_projected_copy,菜单命令,投影得到独立切割网格,OBJECT 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.edit_mesh.split_mesh_with_projected_curve.options,mesh.split_projected_copy.options,菜单命令,投影得到独立切割网格,OBJECT 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.edit_mesh.project_curve_on_mesh,curve.project_mesh,菜单命令,独立曲线副本绑定目标 Shrinkwrap,OBJECT 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行，仅核对绑定关系
+menu,maya.modeling.edit_mesh.project_curve_on_mesh.options,curve.project_mesh.options,菜单命令,独立曲线副本绑定目标 Shrinkwrap,OBJECT 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行，仅核对绑定关系
+menu,menubar.command.mesh.interactive_bisect,mesh.interactive_bisect,菜单命令,划线平分后增加点和面,EDIT_MESH 9/12/4→12/17/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.interactive_crease_vertices,mesh.interactive_crease_vertices,余项核对,同域热盒复用，核对结果,"顶点 / 折痕 (1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0)",一次恢复,未操作此菜单行。仅核对水平拖动，数字输入未确认
+menu,menubar.command.mesh.interactive_crease_vertices.options,mesh.interactive_crease_vertices.options,余项核对,同域热盒复用，仅唤起并取消,顶点 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.interactive_crease_edges,mesh.interactive_crease_edges,余项核对,同域热盒复用，核对结果,"边 / 折痕 (1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)",一次恢复,未操作此菜单行。仅核对水平拖动，数字输入未确认
+menu,menubar.command.mesh.interactive_crease_edges.options,mesh.interactive_crease_edges.options,余项核对,同域热盒复用，仅唤起并取消,边 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.interactive_vertex_slide,mesh.interactive_vertex_slide,菜单命令,点滑移后坐标改变,EDIT_MESH 9/12/4→9/12/4,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.interactive_edge_slide,mesh.interactive_edge_slide,菜单命令,边滑移后坐标改变,EDIT_MESH 9/12/4→9/12/4,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.interactive_offset_loop,mesh.interactive_offset_loop,菜单命令,偏移环后增加顶点,EDIT_MESH 9/12/4→15/22/8,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.interactive_loopcut,mesh.interactive_loopcut,菜单命令,环切后增加点和面,EDIT_MESH 9/12/4→12/17/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.interactive_knife,mesh.interactive_knife,菜单命令,刀切后增加点和面,EDIT_MESH 9/12/4→12/17/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.connect_edges,mesh.connect_edges,菜单命令,四边面分成两面,EDIT_MESH 4/4/1→6/7/2,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,maya.modeling.mesh_tools.paint_transfer_attributes,mesh.paint_transfer_attributes,菜单命令,进入指定传递权重组,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行，未绘制笔触
+menu,maya.modeling.mesh_tools.paint_transfer_attributes.options,mesh.paint_transfer_attributes.options,菜单命令,进入指定传递权重组,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行，未绘制笔触
+menu,maya.modeling.mesh_tools.paint_reduce_weights,mesh.paint_reduce_weights,菜单命令,进入指定减面权重组,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行，未绘制笔触
+menu,maya.modeling.mesh_tools.paint_reduce_weights.options,mesh.paint_reduce_weights.options,菜单命令,进入指定减面权重组,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行，未绘制笔触
+menu,maya.modeling.mesh_tools.make_hole,mesh.make_hole_copy,菜单命令,嵌套面生成八三角孔面副本,EDIT_MESH 8/8/2→8/8/2,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,maya.modeling.mesh_tools.make_hole.options,mesh.make_hole_copy.options,菜单命令,嵌套面生成八三角孔面副本,EDIT_MESH 8/8/2→8/8/2,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,maya.modeling.mesh_tools.create_polygon,mesh.create_polygon,菜单命令,四点确认创建四边面,OBJECT 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.mesh_tools.create_polygon.options,mesh.create_polygon.options,菜单命令,四点确认创建四边面,OBJECT 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.mirror_faces.options,mesh.mirror_faces.options,余项核对,同域热盒复用，仅唤起并取消,面 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.bevel_region_boundary.options,mesh.bevel_region_boundary.options,余项核对,同域热盒复用，仅唤起并取消,面 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.split_by_edges,mesh.split_by_edges,菜单命令,沿对角线拆成两面,EDIT_MESH 4/5/1→4/5/2,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.edit_mesh.poke.options,mesh.poke_faces.options,余项核对,同域热盒复用，仅唤起并取消,面 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.extract.options,mesh.extract_faces.options,余项核对,同域热盒复用，仅唤起并取消,面 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.duplicate.options,mesh.duplicate_faces.options,余项核对,同域热盒复用，仅唤起并取消,面 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.assign_invisible_faces,mesh.subdiv_hole_copy,余项核对,同域热盒复用，核对结果,面 / 独立副本，节点和细分修改器,一次恢复,未操作此菜单行
+menu,maya.modeling.edit_mesh.assign_invisible_faces.options,mesh.subdiv_hole_copy.options,余项核对,同域热盒复用，仅唤起并取消,面 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.delete_edge_loop,mesh.delete_edge_loop,菜单命令,删环后点面减少,EDIT_MESH 9/12/4→6/7/2,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,menubar.command.mesh.space_loops,mesh.space_loops,菜单命令,不均匀链中点重新等距,EDIT_MESH 9/12/4→9/12/4,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,menubar.command.mesh.screw,mesh.screw,菜单命令,螺旋生成九面,EDIT_MESH 2/1/0→20/28/9,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,maya.modeling.edit_mesh.edit_edge_flow,mesh.edge_flow,余项核对,同域热盒复用，核对结果,"边 / 顶点坐标变化，计数不变 [25, 40, 16]",一次恢复,未操作此菜单行
+menu,maya.modeling.edit_mesh.edit_edge_flow.options,mesh.edge_flow.options,余项核对,同域热盒复用，仅唤起并取消,边 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.rip_extend,mesh.rip_extend,菜单命令,撕裂延展增加顶点,EDIT_MESH 9/12/4→10/13/4,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.rip_fill,mesh.rip_fill,菜单命令,撕裂填充增加点面,EDIT_MESH 9/12/4→10/15/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.rip,mesh.rip,菜单命令,撕裂增加顶点,EDIT_MESH 9/12/4→10/14/4,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.extrude_vertex_faces.options,mesh.extrude_vertex_faces.options,余项核对,同域热盒复用，仅唤起并取消,顶点 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.reorder_vertices,mesh.reorder_vertices,余项核对,同域热盒复用，核对结果,顶点 / 独立副本，顶点重新排序,一次恢复,未操作此菜单行
+menu,maya.modeling.edit_mesh.chamfer_vertices.options,mesh.bevel_vertices.options,余项核对,同域热盒复用，仅唤起并取消,顶点 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.average_vertices.options,mesh.average_vertices.options,余项核对,同域热盒复用，仅唤起并取消,顶点 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.spin,mesh.spin,菜单命令,旋转生成九面,EDIT_MESH 2/1/0→20/28/9,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,menubar.command.mesh.merge_border_edges,mesh.merge_border_edges,余项核对,同域热盒复用，核对结果,"边 / [8, 8, 2] → [6, 7, 2]",一次恢复,未操作此菜单行
+menu,menubar.command.mesh.merge_border_edges.options,mesh.merge_border_edges.options,余项核对,同域热盒复用，仅唤起并取消,边 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.create_crease_set,mesh.create_crease_set,菜单命令,启动后取消,EDIT_MESH 8/12/6→8/12/6,网格快照一致,菜单代理派发，未模拟点击菜单行，未确认计算或新建命名集，单项记录来自未通过整组
+menu,maya.modeling.edit_mesh.flip,mesh.flip,菜单命令,跨中缝交换高低点,EDIT_MESH 9/12/4→9/12/4,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.edit_mesh.merge.options,mesh.merge_distance.options,余项核对,同域热盒复用，仅唤起并取消,顶点 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.extrude.options,mesh.extrude_region.options,余项核对,同域热盒复用，仅唤起并取消,面、边 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.connect.options,mesh.connect_path.options,余项核对,同域热盒复用，仅唤起并取消,面、边、顶点 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.circularize.options,mesh.circularize.options,余项核对,同域热盒复用，仅唤起并取消,面、边、顶点 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.bridge.options,mesh.bridge.options,余项核对,同域热盒复用，仅唤起并取消,边 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行。边桥接与面桥接分开记录
+menu,maya.modeling.edit_mesh.bevel.options,mesh.bevel_edges.options,余项核对,同域热盒复用，仅唤起并取消,边 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.edit_mesh.add_divisions.options,mesh.subdivide.options,余项核对,同域热盒复用，仅唤起并取消,面、边 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,application.command.object.modeling_remesh_options,object.modeling_remesh_options,余项核对,菜单代理确认并核对结果,立方体新增体素重网格修改器，体素 0.1，评估 2648 点、2646 面,一次恢复,基础网格与选中项保持，未物理点击菜单或应用修改器
+menu,application.command.object.modeling_extrude,object.modeling_extrude,余项核对,同域热盒手势复用,对象 / 开放面片挤出,一次恢复,Shift 加右键 S，未操作此菜单行
+menu,application.command.object.modeling_fill_holes,object.modeling_fill_holes,余项核对,同域热盒手势复用,对象 / 开口网格填孔,一次恢复,Shift 加右键 NE，未操作此菜单行
+menu,menubar.command.mesh.preview_smooth,mesh.preview_smooth,菜单命令,平滑预览修改器与笼架,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.preview_both,mesh.preview_both,菜单命令,同时预览修改器与笼架,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.preview_base,mesh.preview_base,菜单命令,原始显示关闭预览,OBJECT 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.mesh.cleanup,mesh.cleanup_selection,菜单命令,切到边模式并选中三面共边,OBJECT 5/7/3→5/7/3,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,maya.modeling.mesh.cleanup.options,mesh.cleanup_selection.options,菜单命令,切到边模式并选中三面共边,OBJECT 5/7/3→5/7/3,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,menubar.command.mesh.sort_material,mesh.sort_material,菜单命令,按材质排序,EDIT_MESH 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.sort_cursor,mesh.sort_cursor,菜单命令,按游标距离排序,EDIT_MESH 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.sort_random,mesh.sort_random,菜单命令,随机重排保持坐标集合,EDIT_MESH 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.sort_reverse,mesh.sort_reverse,菜单命令,逆序顶点,EDIT_MESH 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.sort_selected,mesh.sort_selected,菜单命令,选中顶点置前,EDIT_MESH 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.mesh.clipboard_actions.clear_clipboard,mesh.clear_face_material,菜单命令,清除进程内材质缓存,EDIT_MESH 8/12/6→8/12/6,进程内状态，无网格撤销,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.mesh.clipboard_actions.clear_clipboard.options,mesh.clear_face_material.options,菜单命令,清除进程内材质缓存,EDIT_MESH 8/12/6→8/12/6,进程内状态，无网格撤销,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.mesh.clipboard_actions.paste_attributes,mesh.paste_face_material,菜单命令,粘贴后目标面材质槽变化,EDIT_MESH 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.mesh.clipboard_actions.paste_attributes.options,mesh.paste_face_material.options,菜单命令,粘贴后目标面材质槽变化,EDIT_MESH 8/12/6→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.mesh.clipboard_actions.copy_attributes,mesh.copy_face_material,菜单命令,复制材质标识,EDIT_MESH 8/12/6→8/12/6,进程内状态，无网格撤销,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.mesh.clipboard_actions.copy_attributes.options,mesh.copy_face_material.options,菜单命令,复制材质标识,EDIT_MESH 8/12/6→8/12/6,进程内状态，无网格撤销,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.quad_remesh,mesh.quad_remesh,菜单命令,启动后取消,OBJECT 8/12/6→8/12/6,网格快照一致,菜单代理派发，未模拟点击菜单行，未确认计算或新建命名集
+menu,menubar.command.mesh.remesh_voxel,mesh.remesh_voxel,菜单命令,体素化后点面增加,OBJECT 8/12/6→488/972/486,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.unsubdivide.options,mesh.unsubdivide.options,菜单命令,闭合网格从二十四面还原六面,EDIT_MESH 26/48/24→8/12/6,一次恢复,菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+menu,menubar.command.mesh.smooth_subdivide.options,mesh.smooth_subdivide.options,余项核对,同域热盒复用，仅唤起并取消,面 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.reduce.options,mesh.reduce.options,余项核对,同域热盒复用，仅唤起并取消,面 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,menubar.command.mesh.remesh_faces.options,mesh.remesh_faces.options,余项核对,同域热盒复用，仅唤起并取消,面 / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,未操作此菜单行
+menu,maya.modeling.mesh.retopologize,mesh.retopologize_copy,菜单命令,启动后取消,OBJECT 8/12/6→8/12/6,网格快照一致,菜单代理派发，未模拟点击菜单行，未确认计算或新建命名集
+menu,maya.modeling.mesh.retopologize.options,mesh.retopologize_copy.options,菜单命令,启动后取消,OBJECT 8/12/6→8/12/6,网格快照一致,菜单代理派发，未模拟点击菜单行，未确认计算或新建命名集
+menu,maya.modeling.mesh.conform,mesh.conform,菜单命令,贴合修改器和评估顶点高度,OBJECT 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,maya.modeling.mesh.conform.options,mesh.conform.options,菜单命令,贴合修改器和评估顶点高度,OBJECT 4/4/1→4/4/1,一次恢复,菜单代理派发，未模拟点击菜单行
+menu,menubar.command.mesh.separate_material,mesh.separate_material,菜单命令,按材质分成两个各三面的对象,EDIT_MESH 8/12/6→8/10/3,一次恢复,菜单代理派发，未模拟点击菜单行
+hotbox,context.modeling_object.normals.soften,object.modeling_soften_edges,热盒建模,派发并核对结果,object / sharp 12 → 0,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_object.normals.angle,object.modeling_edge_angle,热盒建模,派发并核对结果,object / sharp 0 → 12,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_object.normals.angle.options,object.modeling_edge_angle_options,热盒建模,仅唤起并取消,object / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_object.normals.harden,object.modeling_harden_edges,热盒建模,复用同域操作结果,object / 单个带自定义法线圆柱，评估 48 锐边 / 组通过,移除修改器后原法线保持，未测此步撤销,0.1.6 同域 adapter.run，未操作此热盒行
+hotbox,context.modeling_object.normals.display,object.modeling_edge_display,热盒建模,开关双向恢复,object / 对象软硬边显示 关→开→关,反向开关,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face.paint,selection.paint,热盒建模,仅核对工具激活,face / 激活 builtin.select_circle，未落笔,切回框选,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face.normals.propagate,normals.reverse_propagate,热盒建模,复用同域操作结果,"face / menubar.command.normals.reverse_propagate / 执行并核验数据或选择变化 / faces,winding,normals / 同组另有失败，按行核验",一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_face.normals.conform,normals.conform_outside,热盒建模,复用同域操作结果,"face / maya.modeling.mesh_display.conform / 执行并核验数据或选择变化 / faces,winding,normals / 同组另有失败，按行核验",一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_face.normals.reverse.options,normals.reverse.options,热盒建模,复用同域操作结果,"face / maya.modeling.mesh_display.reverse.options / 执行并核验数据或选择变化 / faces,winding,normals / 同组另有失败，按行核验",一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_face.extrude,mesh.extrude_region,热盒建模,派发并核对结果,"face / [8, 12, 6] → [12, 20, 10]",一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face.extrude.options,mesh.extrude_region.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face.bevel,mesh.bevel_region_boundary,热盒建模,复用同域操作结果,face / menubar.command.mesh.bevel_region_boundary / 执行并核对结果 / box 8/12/6/1 → 12/20/10/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_face.bevel.options,mesh.bevel_region_boundary.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face.poke.options,mesh.poke_faces.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face.merge,mesh.merge_center,热盒建模,派发并核对结果,"face / [8, 12, 6] → [5, 8, 5]",一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_edge.paint,selection.paint,热盒建模,仅核对工具激活,edge / 激活 builtin.select_circle，未落笔,切回框选,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_edge.normals.harden,normals.harden_edges,热盒建模,派发并核对结果,edge / sharp 0 → 12,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_edge.normals.angle,normals.harden_by_angle,热盒建模,派发并核对结果,edge / sharp 0 → 12,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_edge.normals.angle.options,normals.harden_by_angle.options,热盒建模,复用同域操作结果,"edge / maya.modeling.mesh_display.soften_harden_edges.options / 执行并核验数据或选择变化 / sharp,custom,normals / 同组另有失败，按行核验",一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_edge.normals.soften,normals.soften_edges,热盒建模,派发并核对结果,edge / sharp 12 → 0,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_edge.extrude,mesh.extrude_edges,热盒建模,复用同域操作结果,edge / menubar.command.mesh.extrude_edges / 确认并核对结果 / patch 4/4/1/1 → 6/7/2/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_edge.extrude.options,mesh.extrude_region.options,热盒建模,仅唤起并取消,edge / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_edge.bevel,mesh.bevel_edges,热盒建模,复用同域操作结果,edge / maya.modeling.edit_mesh.bevel / 确认并核对结果 / box 8/12/6/1 → 10/15/7/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_edge.bevel.options,mesh.bevel_edges.options,热盒建模,仅唤起并取消,edge / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_edge.merge.border,mesh.merge_border_edges,热盒建模,派发并核对结果,"edge / [8, 8, 2] → [6, 7, 2]",一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_edge.merge.border.options,mesh.merge_border_edges.options,热盒建模,仅唤起并取消,edge / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_edge.merge.center,mesh.merge_center,热盒建模,派发并核对结果,"edge / [8, 12, 6] → [7, 11, 6]",一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_vertex.paint,selection.paint,热盒建模,仅核对工具激活,vertex / 激活 builtin.select_circle，未落笔,切回框选,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_vertex.normals.from_faces,normals.set_from_faces,热盒建模,派发并核对结果,vertex / 24 面角，自定义法线改变,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_vertex.normals.from_faces.options,normals.set_from_faces.options,热盒建模,仅唤起并取消,vertex / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_vertex.normals.rotate,normals.rotate,热盒建模,同域命令取消未完全还原,vertex / maya.modeling.mesh_display.vertex_normal_edit_tool / 取消未完全还原 / 原无自定义法线层，取消后新增该层，法线方向在 5 位小数精度下未变 / 同组另有失败，按行核验,取消后新增法线层，未完全恢复,0.1.6 同域菜单命令，未操作此热盒行。已有法线层时 24 角中 10 个向量改变，最大夹角约 0.00388°
+hotbox,context.modeling_vertex.normals.average,normals.average_custom,热盒建模,复用同域操作结果,vertex / maya.modeling.mesh_display.average / 执行并核验数据或选择变化 / normals / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_vertex.normals.average.options,normals.average_custom.options,热盒建模,复用同域操作结果,vertex / maya.modeling.mesh_display.average.options / 执行并核验数据或选择变化 / normals / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_vertex.extrude,mesh.extrude_vertex_faces,热盒建模,复用同域操作结果,vertex / menubar.command.mesh.extrude_vertex_faces / 执行并核对结果 / box 8/12/6/1 → 11/18/9/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_vertex.extrude.options,mesh.extrude_vertex_faces.options,热盒建模,仅唤起并取消,vertex / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_vertex.bevel,mesh.bevel_vertices,热盒建模,复用同域操作结果,vertex / maya.modeling.edit_mesh.chamfer_vertices / 确认并核对结果 / box 8/12/6/1 → 10/15/7/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_vertex.bevel.options,mesh.bevel_vertices.options,热盒建模,仅唤起并取消,vertex / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_vertex.average.options,mesh.average_vertices.options,热盒建模,仅唤起并取消,vertex / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_vertex.merge.distance.options,mesh.merge_distance.options,热盒建模,仅唤起并取消,vertex / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.mapping.normal,mapping.face.normal,热盒建模,派发并核对结果,face / UV 仅选中两面变化，有限且非退化,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.mapping.normal.options,mapping.face.normal.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.mapping.camera,mapping.face.camera,热盒建模,派发并核对结果,face / UV 仅选中两面变化，有限且非退化,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.mapping.camera.options,mapping.face.camera.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.mapping.automatic,mapping.face.automatic,热盒建模,派发并核对结果,face / UV 仅选中两面变化，有限且非退化,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.mapping.automatic.options,mapping.face.automatic.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.mapping.spherical,mapping.face.spherical,热盒建模,派发并核对结果,face / UV 仅选中两面变化，有限且非退化,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.mapping.spherical.options,mapping.face.spherical.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.mapping.cylindrical,mapping.face.cylindrical,热盒建模,派发并核对结果,face / UV 仅选中两面变化，有限且非退化,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.mapping.cylindrical.options,mapping.face.cylindrical.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.mapping.planar,mapping.face.planar,热盒建模,派发并核对结果,face / UV 仅选中两面变化，有限且非退化,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.mapping.planar.options,mapping.face.planar.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.mapping.planar_z,,热盒建模,核对禁用占位,face / This 3D projection uses the selection normal. Fixed axes are unavailable,不适用,热盒快照，无命令
+hotbox,context.modeling_face_menu.mapping.planar_y,,热盒建模,核对禁用占位,face / This 3D projection uses the selection normal. Fixed axes are unavailable,不适用,热盒快照，无命令
+hotbox,context.modeling_face_menu.mapping.planar_x,,热盒建模,核对禁用占位,face / This 3D projection uses the selection normal. Fixed axes are unavailable,不适用,热盒快照，无命令
+hotbox,context.modeling_face_menu.duplicate.options,mesh.duplicate_faces.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.extract,mesh.extract_faces,热盒建模,复用同域操作结果,face / maya.modeling.edit_mesh.extract / 执行并核对结果 / grid 9/12/4/1 → 8/10/3/2 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_face_menu.extract.options,mesh.extract_faces.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.mirror,mesh.mirror_faces,热盒建模,复用同域操作结果,face / menubar.command.mesh.mirror_faces / 执行并核对结果 / patch 4/4/1/1 → 8/8/2/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_face_menu.mirror.options,mesh.mirror_faces.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.bridge,mesh.bridge_faces,热盒建模,复用同域操作结果,face / menubar.command.mesh.bridge_faces / 执行并核对结果 / sheets 16/24/12/1 → 16/28/14/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_face_menu.remesh,mesh.remesh_faces,热盒建模,复用同域操作结果,face / menubar.command.mesh.remesh_faces / 确认并核对结果 / grid 9/12/4/1 → 9/12/4/2 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_face_menu.remesh.options,mesh.remesh_faces.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.reduce,mesh.reduce,热盒建模,复用同域操作结果,face / menubar.command.mesh.reduce / 执行并核对结果 / closed 26/48/24/1 → 14/32/20/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_face_menu.reduce.options,mesh.reduce.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.quadrangulate.options,mesh.quadrangulate.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.connect_components,mesh.connect_components,热盒建模,派发并核对结果,"face / [6, 7, 2] → [9, 12, 4]",一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.connect_components.options,mesh.connect_path.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.circularize,mesh.circularize,热盒建模,派发并核对结果,"face / 顶点坐标变化，计数不变 [4, 4, 1]",一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.circularize.options,mesh.circularize.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.subdivide.options,mesh.subdivide.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.invisible,mesh.subdiv_hole_copy,热盒建模,派发并核对结果,face / 独立副本，节点和细分修改器,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.invisible.options,mesh.subdiv_hole_copy.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.smooth.options,mesh.smooth_subdivide.options,热盒建模,仅唤起并取消,face / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_face_menu.smart_extrude,mesh.extrude_manifold,热盒建模,复用同域操作结果,face / maya.modeling.edit_mesh.smart_extrude / 确认并核对结果 / box 8/12/6/1 → 8/12/6/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_edge_menu.polygon_display.texture_border,,热盒建模,核对禁用占位,edge / Maya component semantics not safely adapted; retained placeholder,不适用,热盒快照，无命令
+hotbox,context.modeling_edge_menu.connect_components.options,mesh.connect_path.options,热盒建模,仅唤起并取消,edge / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_edge_menu.bridge.options,mesh.bridge.options,热盒建模,仅唤起并取消,edge / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果。边桥接与面桥接 mesh.bridge_faces.options 分开记录
+hotbox,context.modeling_edge_menu.subdivide.options,mesh.subdivide.options,热盒建模,仅唤起并取消,edge / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_edge_menu.edge_flow,mesh.edge_flow,热盒建模,派发并核对结果,"edge / 顶点坐标变化，计数不变 [25, 40, 16]",一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.edge_flow.options,mesh.edge_flow.options,热盒建模,仅唤起并取消,edge / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_edge_menu.circularize,mesh.circularize,热盒建模,派发并核对结果,"edge / 顶点坐标变化，计数不变 [4, 4, 1]",一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.circularize.options,mesh.circularize.options,热盒建模,仅唤起并取消,edge / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_edge_menu.crease,mesh.interactive_crease_edges,热盒建模,派发并核对结果,"edge / 折痕 (1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)",一次恢复,热盒快照 + hotbox_runtime.dispatch。水平拖动只改变元素 0 与 3，先前模拟数字 1 未得到非零值，未查明原因
+hotbox,context.modeling_edge_menu.crease.options,mesh.interactive_crease_edges.options,热盒建模,仅唤起并取消,edge / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_vertex_menu.apply_color,color.set_value,热盒建模,派发并核对结果,vertex / 仅已选两点颜色变化,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.apply_color.options,color.set_value.options,热盒建模,派发并核对结果,vertex / 仅已选两点颜色变化,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.reorder,mesh.reorder_vertices,热盒建模,派发并核对结果,vertex / 独立副本，顶点重新排序,一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.circularize,mesh.circularize,热盒建模,复用同域操作结果,vertex / maya.modeling.edit_mesh.circularize / 执行并核对结果 / skew 4/5/2/1 → 4/5/2/1 / 同组另有失败，按行核验,一次恢复,0.1.6 同域菜单命令，未操作此热盒行
+hotbox,context.modeling_vertex_menu.circularize.options,mesh.circularize.options,热盒建模,仅唤起并取消,vertex / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_vertex_menu.detach,mesh.detach_selection,热盒建模,派发并核对结果,"vertex / [6, 7, 2] → [8, 8, 2]",一次恢复,热盒快照 + hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.connect_components.options,mesh.connect_path.options,热盒建模,仅唤起并取消,vertex / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+hotbox,context.modeling_vertex_menu.crease,mesh.interactive_crease_vertices,热盒建模,派发并核对结果,"vertex / 折痕 (1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0)",一次恢复,热盒快照 + hotbox_runtime.dispatch。水平拖动只改变元素 0 与 3，先前模拟数字 1 未得到非零值，未查明原因
+hotbox,context.modeling_vertex_menu.crease.options,mesh.interactive_crease_vertices.options,热盒建模,仅唤起并取消,vertex / 选项返回 ['RUNNING_MODAL']，Esc 取消后样件未变,未提交参数，未测执行与撤销,热盒快照 + hotbox_runtime.dispatch。未提交参数，不证明确认或几何结果
+companion,context.modeling_object_menu.polygon_display.texture_border_edges,,余项核对,禁用占位,M2d-P02.polygon_display.texture_border_edges: Object adaptation not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.cleanup,mesh.cleanup_selection.options,余项核对,同域菜单复用，切到边模式并选中三面共边,三面共边 / OBJECT 5/7/3→5/7/3,一次恢复,配套行快照可用，未派发此行。菜单代理派发，未模拟点击菜单行，单项记录来自未通过整组
+companion,context.modeling_object_menu.retopologize,mesh.retopologize_copy,余项核对,同域菜单复用，启动后取消,立方体 / OBJECT 8/12/6→8/12/6,网格快照一致,配套行快照可用，未派发此行。菜单代理派发，未模拟点击菜单行，未确认计算或新建命名集
+companion,context.modeling_object_menu.retopologize.options,mesh.retopologize_copy.options,余项核对,同域菜单复用，启动后取消,立方体 / OBJECT 8/12/6→8/12/6,网格快照一致,配套行快照可用，未派发此行。菜单代理派发，未模拟点击菜单行，未确认计算或新建命名集
+companion,context.modeling_object_menu.mapping.normal,,余项核对,禁用占位,M2d-P02.mapping.normal: Object adaptation not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.normal.options,,余项核对,禁用占位,M2d-P02.mapping.normal.Options: Dedicated parameters not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.camera,,余项核对,禁用占位,M2d-P02.mapping.camera: Object adaptation not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.camera.options,,余项核对,禁用占位,M2d-P02.mapping.camera.Options: Dedicated parameters not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.automatic,,余项核对,禁用占位,M2d-P02.mapping.automatic: Object adaptation not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.automatic.options,,余项核对,禁用占位,M2d-P02.mapping.automatic.Options: Dedicated parameters not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.spherical,,余项核对,禁用占位,M2d-P02.mapping.spherical: Object adaptation not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.spherical.options,,余项核对,禁用占位,M2d-P02.mapping.spherical.Options: Dedicated parameters not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.cylindrical,,余项核对,禁用占位,M2d-P02.mapping.cylindrical: Object adaptation not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.cylindrical.options,,余项核对,禁用占位,M2d-P02.mapping.cylindrical.Options: Dedicated parameters not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.planar,,余项核对,禁用占位,M2d-P02.mapping.planar: Object adaptation not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.planar.options,,余项核对,禁用占位,M2d-P02.mapping.planar.Options: Dedicated parameters not implemented,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.planar_z,,余项核对,禁用占位,M2d-UV.PlanarZ: UV work is postponed,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.planar_y,,余项核对,禁用占位,M2d-UV.PlanarY: UV work is postponed,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.mapping.planar_x,,余项核对,禁用占位,M2d-UV.PlanarX: UV work is postponed,不适用,无命令，单网格对象快照禁用，原因与原表一致
+companion,context.modeling_object_menu.split_projected,mesh.split_projected_copy,余项核对,同域菜单复用，投影得到独立切割网格,单网格及一条曲线 / OBJECT 4/4/1→4/4/1,一次恢复,配套行快照可用，未派发此行。菜单代理派发，未模拟点击菜单行
+companion,context.modeling_object_menu.split_projected.options,mesh.split_projected_copy.options,余项核对,同域菜单复用，投影得到独立切割网格,单网格及一条曲线 / OBJECT 4/4/1→4/4/1,一次恢复,配套行快照可用，未派发此行。菜单代理派发，未模拟点击菜单行
+companion,context.modeling_object_menu.project_curve,curve.project_mesh,余项核对,同域菜单复用，独立曲线副本绑定目标 Shrinkwrap,单网格及一条曲线 / OBJECT 4/4/1→4/4/1,一次恢复,配套行快照可用，未派发此行。菜单代理派发，未模拟点击菜单行，仅核对绑定关系
+companion,context.modeling_object_menu.project_curve.options,curve.project_mesh.options,余项核对,同域菜单复用，独立曲线副本绑定目标 Shrinkwrap,单网格及一条曲线 / OBJECT 4/4/1→4/4/1,一次恢复,配套行快照可用，未派发此行。菜单代理派发，未模拟点击菜单行，仅核对绑定关系

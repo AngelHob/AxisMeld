@@ -384,6 +384,8 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') == 'common.file':
+        return file_workflows.visible_file_rows(children)
     if reference.get('id') == 'modeling.mesh_tools':
         return tuple(child for child in children if child['id'] != 'maya.modeling.mesh_tools.sculpting_tools')
     if reference.get('id') == WORKSPACE_MENU:

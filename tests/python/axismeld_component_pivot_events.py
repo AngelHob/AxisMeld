@@ -73,7 +73,7 @@ def suite():
                 tuple((tuple(v.index for v in e.verts), e.select) for e in bm.edges),
                 tuple((tuple(v.index for v in f.verts), f.select) for f in bm.faces))
 
-    def check(stage, expected, active=False, *, annotate=False):
+    def check(stage, expected, active=False):
         with override():
             operators = [op.bl_idname for op in win.modal_operators]
             saved = bpy.ops.view3d.axismeld_reset_component_pivot.poll()
@@ -81,7 +81,7 @@ def suite():
             assert C.mode == 'EDIT_MESH' and C.edit_object == ob and state() == expected, stage
             assert operators == ([PIVOT] if active else []), stage
             assert not saved, stage
-            assert tool() == ('builtin.annotate' if annotate else initial), stage
+            assert tool() == initial, stage
 
     initial = tool()
     assert not initial.startswith('builtin.annotate')
@@ -132,7 +132,7 @@ def suite():
     assert not any(selected for _, selected in empty[4])
     yield from event('D')
     yield from event('D', 'RELEASE')
-    check('empty-fallback', empty, annotate=True)
+    check('empty-no-annotation', empty)
 
 
 steps = suite()

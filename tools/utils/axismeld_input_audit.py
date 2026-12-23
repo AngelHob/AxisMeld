@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Generate/check the current default input inventory without loading user profiles."""
+"""Audit command overlays before the final keyboard policy. See axismeld_preset_review.py for the shipping maps."""
 import argparse
 from collections import Counter
 from contextlib import contextmanager
@@ -114,8 +114,6 @@ def inactive_commands():
     """Entries exposed in Preferences without a default binding."""
     for key in (*keys.TOOL_OPTION_KEYS, *keys.PERSONAL):
         yield '3D View', key, press('NONE')
-    for key, (bracket, _, _) in keys.ARRANGEMENTS.items():
-        yield 'Object Mode', key, press(bracket, shift=True)
     for key in keys.CAMERA_ACTIONS:
         yield 'Object Mode', key, press('NONE')
 
@@ -299,9 +297,9 @@ def interaction(command):
     if command == 'selection.select_all':
         return 'Ctrl+Shift+A selects objects, components, controls or bones. Pose retains Weight Paint fallbacks.'
     if command in keymap.PIVOT_KEYS:
-        return 'Hold D or toggle Insert for pivot editing. Mesh keeps annotation as the D fallback.'
+        return 'Hold D or toggle Insert for pivot editing. The registered preset removes D annotation shortcuts.'
     if command == keys.VIRTUAL_TIME:
-        return 'K temporarily scrubs time. The mesh tap fallback selects Knife.'
+        return 'K temporarily scrubs time. Tapping K leaves the current tool unchanged.'
     if command in MENU_SET_COMMANDS:
         return 'PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.'
     if command in {'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'}:
@@ -480,7 +478,7 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
                                         'meaning': 'Physical ownership candidates; not command equivalence or GUI acceptance'},
                                     'status': 'removed_by_current_preset_review_if_needed'})
     return json_snapshot({'schema_version': 1,
-            'scope': 'Current public AxisMeld preset; no personal overrides or live addon enumeration',
+            'scope': 'Command overlay before the final keyboard policy. See keyboard-factory-017.csv for the final preset.',
             'verification': {'configuration': 'generated_source_only', 'gui': 'not_run_by_generator',
                              'manual': 'not_reassessed',
                              'reference': 'vendor_defaults_and_official_docs_not_maya_runtime_audit'},
@@ -511,9 +509,9 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
 
 
 def render_markdown(report):
-    lines = ['# 当前默认键位与交互对照（自动生成）', '',
-             '由 `tools/utils/axismeld_input_audit.py` 从当前源码生成；运行 `--check` 检查漂移。', '',
-             '这是静态生成配置与已存 Maya 参考的对照，不是完整 Maya 等价性或 GUI 验收。人工状态：**not_reassessed**；既有人工记录不变。', '',
+    lines = ['# 命令叠加阶段的键位对照（自动生成）', '',
+             '由 `tools/utils/axismeld_input_audit.py` 从当前源码生成。运行 `--check` 检查漂移。', '',
+             '此页记录最终过滤前的差异，仍含将被移除的原生入口和待启用的模板。查询实际出厂键位请看[最终键图](2026-12-23-017-keyboard.md)。本轮人工状态为 **not_reassessed**，原有人工结果保持不变。', '',
              'JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、来源、差异以及原生继承/移除项完整清单。个人配置不读取。', '',
              f"默认命令 {report['counts']['commands_with_default']}；含别名输入 {report['counts']['bindings_including_aliases']}；"
              f"生成 keymap {report['counts']['generated_maps']}；检查未改动的受保护 keymap {report['counts']['protected_maps_checked']}。", '',

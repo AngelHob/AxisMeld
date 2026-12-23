@@ -188,6 +188,7 @@ class HotboxState {
   HotboxAction candidate_ = HotboxAction::None;
   double start_time_ = 0.0;
   double tap_seconds_ = 0.0;
+  bool trigger_released_ = false;
 
  public:
   bool begin(const double now, const double tap_seconds, const bool is_repeat = false)
@@ -198,6 +199,7 @@ class HotboxState {
       return false;
     }
 
+    trigger_released_ = false;
     phase_ = HotboxPhase::Pending;
     candidate_ = HotboxAction::None;
     start_time_ = now;
@@ -233,12 +235,17 @@ class HotboxState {
 
     const HotboxAction action = candidate_;
     candidate_ = HotboxAction::None;
-    phase_ = HotboxPhase::Held;
+    phase_ = trigger_released_ ? HotboxPhase::Idle : HotboxPhase::Held;
     return action;
+  }
+  bool trigger_released() const
+  {
+    return trigger_released_;
   }
   HotboxAction release_trigger(const double now)
   {
-    if (phase_ == HotboxPhase::Idle) {
+    trigger_released_ = true;
+    if (phase_ == HotboxPhase::Idle || phase_ == HotboxPhase::Marking) {
       return HotboxAction::None;
     }
     if (phase_ == HotboxPhase::Cancelled) {

@@ -19,7 +19,10 @@ using bke::AxisMeldSnapKeys;
 AxisMeldSnapKey axismeld_view_snap_target(bContext *C);
 
 /** For an active Transform Modal Map only. Respect custom press and release bindings. */
-bool axismeld_transform_snap_hint(const wmOperator *op, const wmKeyMap *map, int key);
+bool axismeld_transform_snap_hint(const wmOperator *op,
+                                  const wmKeyMap *map,
+                                  int key,
+                                  bool shift = false);
 
 /* Shared by the dedicated slide handler and its status display. */
 bool axismeld_slide_blocks_modal_action(const wmOperator *op, int action);

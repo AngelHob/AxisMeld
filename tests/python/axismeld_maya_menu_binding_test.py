@@ -365,6 +365,11 @@ class FinalCatalogBindingTest(unittest.TestCase):
             'maya.modeling.generate.character_generator',
             'maya.modeling.generate.recap',
         }
+        if expected['id'] == 'common.file':
+            omitted.update('maya.common.file.' + suffix for suffix in (
+                'send_to_3ds_max', 'adobe_r_after_effects_r_live_link', 'export_to_offline_file',
+                'assign_offline_file', 'atom', 'separator_77b24b96d8', 'separator_99147d7272',
+                'separator_f3a43216bd'))
         original = [n for n in expected.get('children', ()) if n['id'] not in omitted]
         self.assertEqual(len(children), len(original), expected['id'])
         return zip(children, original, strict=True)
@@ -482,12 +487,11 @@ class FinalCatalogBindingTest(unittest.TestCase):
         # R11 selects two explicit targets in the same relative shape-key block.
         # R14 adds independent stroke options for Spray, Repeat and Imprint.
         # R15 adds Graph snap settings and two Edit Mode shape-key blend dialogs.
-        self.assertEqual(disabled, {'maya.common.file.export_to_offline_file.options',
-                                    'maya.common.file.assign_offline_file.options',
-                                    'maya.common.modify.asset.export_proxy_asset.options'})
+        self.assertEqual(disabled, {'maya.common.modify.asset.export_proxy_asset.options'})
         # Retiring Sculpting Tools removes 22 paired options, no unrelated cells.
         self.assertEqual(enabled, 344)
-        self.assertEqual(found, 347, 'Review a deliberate reference Options inventory change')
+        # Two unbound Offline File option boxes retired with their parent entries.
+        self.assertEqual(found, 345, 'Review a deliberate reference Options inventory change')
 
 
 if __name__ == '__main__':

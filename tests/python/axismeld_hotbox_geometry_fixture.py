@@ -142,13 +142,11 @@ def view_page(anchor, labels, measure, bounds, scale):
             for w, (nx, ny) in zip(widths, slots):
                 side = (w + aw)/2 + 8
                 x = (0 if nx == 0 else math.copysign(side - (0 if ny == 0 else 16), nx)) - w/2
-                pitch = 28 if compact else 35
-                diagonal_y = max(pitch, math.ceil(((w+aw)/2-8)*math.tan(math.pi/8) + 2))
-                y = (0 if ny == 0 else math.copysign(diagonal_y + (pitch if nx == 0 else 0), ny)) - 12
+                y = (0 if ny == 0 else math.copysign(55 if nx == 0 else 29, ny)) - 10.5
                 clear &= all(x+w+3.999 <= ox or ox+ow+3.999 <= x or
-                             y+24+3.999 <= oy or oy+oh+3.999 <= y
-                             for ox, oy, ow, oh in rectangles)
-                rectangles.append((x, y, w, 24))
+                             y+21+3.999 <= oy or oy+oh+3.999 <= y
+                             for ox, oy, ow, oh in rectangles[1:])
+                rectangles.append((x, y, w, 21))
             if with_style:
                 w = measure('Hotbox Style') + 20 + 60
                 rectangles.append((-w/2, min(r[1] for r in rectangles)-28, w, 24))

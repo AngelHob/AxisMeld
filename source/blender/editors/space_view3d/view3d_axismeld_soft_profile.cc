@@ -48,10 +48,11 @@ void AxisMeldSoftProfile::reset_ramp()
 {
   ramp_ = ColorBand{};
   BKE_colorband_init(&ramp_, true);
-  ramp_.data[0].b = 1.0f;
+  ramp_.data[0].r = ramp_.data[0].g = 1.0f;
   ramp_.data[1].g = ramp_.data[1].b = 0.0f;
   CBData *middle = BKE_colorband_element_add(&ramp_, 0.5f);
-  middle->r = middle->g = 1.0f;
+  middle->r = 1.0f;
+  middle->g = 0.5f;
   middle->b = 0.0f;
   middle->a = 1.0f;
 }
@@ -75,9 +76,9 @@ void AxisMeldSoftProfile::color(const float weight, float rgba[4]) const
   {
     return;
   }
-  rgba[0] = std::min(2.0f * w, 1.0f);
-  rgba[1] = 1.0f - std::abs(2.0f * w - 1.0f);
-  rgba[2] = 1.0f - rgba[0];
+  rgba[0] = 1.0f;
+  rgba[1] = 1.0f - w;
+  rgba[2] = 0.0f;
   rgba[3] = 1.0f;
 }
 

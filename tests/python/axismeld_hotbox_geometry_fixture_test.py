@@ -96,6 +96,17 @@ class VisibleBoundsTest(unittest.TestCase):
                             (0, 0, 460, 460), 1)
         self.assertEqual(compact['items'][0][2], 66)
 
+    def test_views_reference_pitch_survives_long_labels_and_ui_scaling(self):
+        from axismeld_hotbox_geometry_fixture import view_page
+        for scale in (1, 1.25, 1.5, 2):
+            for text in (44, 180):
+                items = view_page((750-50*scale, 450-19*scale, 100*scale, 38*scale),
+                                  [], lambda _: text, (0, 0, 1500, 900), scale)['items']
+                for index, offset in enumerate((55, 0, -29, -55, -29, 0, 29)):
+                    _, y, _, h = items[index]
+                    self.assertEqual(h, 21*scale)
+                    self.assertEqual(y+h/2, 450+offset*scale)
+
     def test_internal_tool_header_trims_top_of_offset_window(self):
         self.assertEqual(
             visible_bounds((2, 95, 392, 281), (

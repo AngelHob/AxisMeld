@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "scope": "Current public AxisMeld preset; no personal overrides or live addon enumeration",
+  "scope": "Command overlay before the final keyboard policy. See keyboard-factory-017.csv for the final preset.",
   "verification": {
     "configuration": "generated_source_only",
     "gui": "not_run_by_generator",
@@ -8,17 +8,239 @@
     "reference": "vendor_defaults_and_official_docs_not_maya_runtime_audit"
   },
   "counts": {
-    "commands_with_default": 130,
-    "bindings_including_aliases": 134,
+    "commands_with_default": 135,
+    "bindings_including_aliases": 139,
     "base_maps": 283,
     "generated_maps": 286,
     "protected_maps_checked": 172,
     "inherited_items": 582,
     "removed_items": 64,
     "owned_auxiliary_items": 122,
-    "inactive_templates": 17
+    "inactive_templates": 15
   },
   "bindings": [
+    {
+      "command": "view.walk",
+      "label": "Walk Tool",
+      "input": "Alt+X",
+      "event": {
+        "type": "X",
+        "value": "PRESS",
+        "alt": true,
+        "ctrl": false,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "Object Mode"
+      ],
+      "placements": [
+        "Object Mode"
+      ],
+      "placement_details": [
+        {
+          "map": "Object Mode",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 35,
+          "operator": "wm.axismeld_command",
+          "event": {
+            "type": "X",
+            "value": "PRESS",
+            "alt": true,
+            "ctrl": false,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.walk"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "WalkTool",
+          "inputs": [
+            {
+              "input": "Alt+X",
+              "event": {
+                "type": "X",
+                "value": "PRESS",
+                "alt": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:735",
+                "named-commands:1936",
+                "runtime:21105"
+              ]
+            }
+          ],
+          "notes": "Start native Walk in an unlocked perspective pane."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
+      "difference": "Requires a single unlocked perspective view in Object Mode.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "panel.previous_arrangement",
+      "label": "Previous Arrangement",
+      "input": "Shift+LEFT_BRACKET",
+      "event": {
+        "type": "LEFT_BRACKET",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": false,
+        "shift": true,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "Object Mode"
+      ],
+      "placements": [
+        "Object Mode"
+      ],
+      "placement_details": [
+        {
+          "map": "Object Mode",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 34,
+          "operator": "wm.axismeld_command",
+          "event": {
+            "type": "LEFT_BRACKET",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": false,
+            "shift": true,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "panel.previous_arrangement"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "PreviousViewArrangement",
+          "inputs": [
+            {
+              "input": "Shift+[",
+              "event": {
+                "type": "LEFT_BRACKET",
+                "value": "PRESS",
+                "shift": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:273",
+                "named-commands:1088",
+                "runtime:7241"
+              ]
+            }
+          ],
+          "notes": "Return from a supported merged layout."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
+      "difference": "Return from the original unsplit pane with the same layout.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "panel.next_arrangement",
+      "label": "Next Arrangement",
+      "input": "Shift+RIGHT_BRACKET",
+      "event": {
+        "type": "RIGHT_BRACKET",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": false,
+        "shift": true,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "Object Mode"
+      ],
+      "placements": [
+        "Object Mode"
+      ],
+      "placement_details": [
+        {
+          "map": "Object Mode",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 33,
+          "operator": "wm.axismeld_command",
+          "event": {
+            "type": "RIGHT_BRACKET",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": false,
+            "shift": true,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "panel.next_arrangement"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "NextViewArrangement",
+          "inputs": [
+            {
+              "input": "Shift+]",
+              "event": {
+                "type": "RIGHT_BRACKET",
+                "value": "PRESS",
+                "shift": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:274",
+                "named-commands:1092",
+                "runtime:7247"
+              ]
+            }
+          ],
+          "notes": "Restore the supported previous arrangement."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
+      "difference": "Requires a previous merge in this unchanged, unlocked layout.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
     {
       "command": "view.use_default_material",
       "label": "Use default material",
@@ -2911,7 +3133,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 64,
+          "index": 67,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "I",
@@ -3447,7 +3669,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 65,
+          "index": 68,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "FIVE",
@@ -3603,7 +3825,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 66,
+          "index": 69,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "Z",
@@ -3753,7 +3975,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 67,
+          "index": 70,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "Z",
@@ -3903,7 +4125,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 68,
+          "index": 71,
           "operator": "wm.axismeld_command",
           "event": {
             "ctrl": true,
@@ -4047,7 +4269,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 69,
+          "index": 72,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "C",
@@ -4111,7 +4333,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 70,
+          "index": 73,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "V",
@@ -4175,7 +4397,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 71,
+          "index": 74,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "X",
@@ -4239,7 +4461,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 72,
+          "index": 75,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "G",
@@ -4303,7 +4525,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 73,
+          "index": 76,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "P",
@@ -4367,7 +4589,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 74,
+          "index": 77,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "P",
@@ -4435,7 +4657,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 75,
+          "index": 78,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "D",
@@ -4524,8 +4746,8 @@
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {
-      "command": "edit.duplicate_linked",
-      "label": "Duplicate Linked",
+      "command": "edit.duplicate_special",
+      "label": "Duplicate Special",
       "input": "Ctrl+Shift+D",
       "event": {
         "type": "D",
@@ -4549,7 +4771,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 76,
+          "index": 79,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "D",
@@ -4563,7 +4785,7 @@
             "properties": [
               [
                 "command",
-                "edit.duplicate_linked"
+                "edit.duplicate_special"
               ]
             ]
           }
@@ -4584,7 +4806,7 @@
       ],
       "reference_comparison": "same_notation",
       "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
-      "difference": "Blender linked object data instance; arbitrary Maya Duplicate Special arrays/history are not implied.",
+      "difference": "Duplicate one local mesh using the last confirmed copy or instance settings.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {
@@ -4613,7 +4835,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 77,
+          "index": 80,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "D",
@@ -4681,7 +4903,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 78,
+          "index": 81,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "DEL",
@@ -4802,7 +5024,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 79,
+          "index": 82,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "H",
@@ -4866,7 +5088,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 80,
+          "index": 83,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "H",
@@ -4930,7 +5152,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 81,
+          "index": 84,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "H",
@@ -4994,7 +5216,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 82,
+          "index": 85,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "H",
@@ -5246,7 +5468,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 83,
+          "index": 86,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "TWO",
@@ -5402,7 +5624,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 84,
+          "index": 87,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "ONE",
@@ -5558,7 +5780,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 85,
+          "index": 88,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "FOUR",
@@ -5714,7 +5936,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 86,
+          "index": 89,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "ONE",
@@ -5870,7 +6092,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 87,
+          "index": 90,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "F",
@@ -6026,7 +6248,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 88,
+          "index": 91,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "F",
@@ -6171,7 +6393,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 89,
+          "index": 92,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "A",
@@ -6403,7 +6625,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 90,
+          "index": 93,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "F7",
@@ -6603,7 +6825,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 91,
+          "index": 94,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "T",
@@ -6742,7 +6964,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 92,
+          "index": 95,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "D",
@@ -7216,7 +7438,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 93,
+          "index": 96,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "ONE",
@@ -7319,7 +7541,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 94,
+          "index": 97,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "TWO",
@@ -7422,7 +7644,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 95,
+          "index": 98,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "THREE",
@@ -7725,7 +7947,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 96,
+          "index": 99,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "ACCENT_GRAVE",
@@ -7800,7 +8022,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 97,
+          "index": 100,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "ACCENT_GRAVE",
@@ -7875,7 +8097,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 98,
+          "index": 101,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "ACCENT_GRAVE",
@@ -8212,7 +8434,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 99,
+          "index": 102,
           "operator": "object.axismeld_object_mesh_entry",
           "event": {
             "type": "Q",
@@ -8313,7 +8535,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 100,
+          "index": 103,
           "operator": "object.axismeld_object_mesh_entry",
           "event": {
             "type": "X",
@@ -8384,6 +8606,155 @@
       "reference_comparison": "same_event_definition",
       "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
       "difference": "Activate the registered Blender tool; subsequent viewport strokes perform edits.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "surface.subdiv_copy",
+      "label": "NURBS to Subdivision Cage Copy",
+      "input": "Alt+ACCENT_GRAVE",
+      "event": {
+        "type": "ACCENT_GRAVE",
+        "value": "PRESS",
+        "alt": true,
+        "ctrl": false,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "Object Mode"
+      ],
+      "placements": [
+        "Object Mode"
+      ],
+      "placement_details": [
+        {
+          "map": "Object Mode",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 104,
+          "operator": "wm.axismeld_command",
+          "event": {
+            "type": "ACCENT_GRAVE",
+            "value": "PRESS",
+            "alt": true,
+            "ctrl": false,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "surface.subdiv_copy"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "CreateSubdivSurface",
+          "inputs": [
+            {
+              "input": "Alt+`",
+              "event": {
+                "type": "ACCENT_GRAVE",
+                "value": "PRESS",
+                "alt": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:710",
+                "named-commands:1487",
+                "runtime:12012"
+              ]
+            }
+          ],
+          "notes": "Sample an independent cage. Original retained."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
+      "difference": "Sample one open NURBS patch into an independent editable quad cage with viewport subdivision. Keep the original. No legacy subdivision history.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "surface.subdiv_copy.options",
+      "label": "NURBS to Subdivision Cage Copy Options...",
+      "input": "Alt+Shift+ACCENT_GRAVE",
+      "event": {
+        "type": "ACCENT_GRAVE",
+        "value": "PRESS",
+        "alt": true,
+        "ctrl": false,
+        "shift": true,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "Object Mode"
+      ],
+      "placements": [
+        "Object Mode"
+      ],
+      "placement_details": [
+        {
+          "map": "Object Mode",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 105,
+          "operator": "wm.axismeld_command",
+          "event": {
+            "type": "ACCENT_GRAVE",
+            "value": "PRESS",
+            "alt": true,
+            "ctrl": false,
+            "shift": true,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "surface.subdiv_copy.options"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "CreateSubdivSurfaceOptions",
+          "inputs": [
+            {
+              "input": "Alt+Shift+`",
+              "event": {
+                "type": "ACCENT_GRAVE",
+                "value": "PRESS",
+                "alt": true,
+                "shift": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:711",
+                "named-commands:1491",
+                "runtime:12018"
+              ]
+            }
+          ],
+          "notes": "Choose cage sampling and subdivision options."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
+      "difference": "Sample one open NURBS patch into an independent editable quad cage with viewport subdivision. Keep the original. No legacy subdivision history.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {
@@ -8853,7 +9224,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 101,
+          "index": 106,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "D",
@@ -9554,7 +9925,7 @@
         }
       ],
       "reference_comparison": "same_event_definition",
-      "interaction": "K temporarily scrubs time. The mesh tap fallback selects Knife.",
+      "interaction": "K temporarily scrubs time. Tapping K leaves the current tool unchanged.",
       "difference": "Hold the shortcut and middle-drag horizontally to scrub time. Esc restores the starting frame",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
@@ -9657,7 +10028,7 @@
         }
       ],
       "reference_comparison": "same_event_definition",
-      "interaction": "Hold D or toggle Insert for pivot editing. Mesh keeps annotation as the D fallback.",
+      "interaction": "Hold D or toggle Insert for pivot editing. The registered preset removes D annotation shortcuts.",
       "difference": "Toggle pivot editing for one static mesh or selected mesh components.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
@@ -9951,7 +10322,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 102,
+          "index": 107,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "Q",
@@ -10104,7 +10475,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 103,
+          "index": 108,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "W",
@@ -10257,7 +10628,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 104,
+          "index": 109,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "E",
@@ -10410,7 +10781,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 105,
+          "index": 110,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "R",
@@ -10923,7 +11294,7 @@
         }
       ],
       "reference_comparison": "same_event_definition",
-      "interaction": "Hold D or toggle Insert for pivot editing. Mesh keeps annotation as the D fallback.",
+      "interaction": "Hold D or toggle Insert for pivot editing. The registered preset removes D annotation shortcuts.",
       "difference": "Hold and drag to move a static mesh origin or set the temporary pivot of selected mesh components.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
@@ -10963,7 +11334,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 106,
+          "index": 111,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "F8",
@@ -11154,7 +11525,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 107,
+          "index": 112,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "F9",
@@ -11245,7 +11616,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 108,
+          "index": 113,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "F10",
@@ -11336,7 +11707,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 109,
+          "index": 114,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "F11",
@@ -11456,7 +11827,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 110,
+          "index": 115,
           "operator": "ui.axismeld_swap_attribute_channel",
           "event": {
             "type": "A",
@@ -11615,7 +11986,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 111,
+          "index": 116,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "A",
@@ -11806,7 +12177,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 112,
+          "index": 117,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "PERIOD",
@@ -11944,7 +12315,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 113,
+          "index": 118,
           "operator": "wm.axismeld_command",
           "event": {
             "type": "COMMA",
@@ -16335,7 +16706,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 33,
+      "index": 36,
       "operator": "screen.frame_offset",
       "event": {
         "type": "LEFT_ARROW",
@@ -16357,7 +16728,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 34,
+      "index": 37,
       "operator": "screen.frame_offset",
       "event": {
         "type": "RIGHT_ARROW",
@@ -16379,7 +16750,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 35,
+      "index": 38,
       "operator": "screen.frame_jump",
       "event": {
         "type": "RIGHT_ARROW",
@@ -16402,7 +16773,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 36,
+      "index": 39,
       "operator": "screen.frame_jump",
       "event": {
         "type": "LEFT_ARROW",
@@ -16425,7 +16796,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 37,
+      "index": 40,
       "operator": "object.select_all",
       "event": {
         "type": "I",
@@ -16448,7 +16819,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 38,
+      "index": 41,
       "operator": "object.select_more",
       "event": {
         "type": "UP_ARROW",
@@ -16464,7 +16835,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 39,
+      "index": 42,
       "operator": "object.select_less",
       "event": {
         "type": "DOWN_ARROW",
@@ -16480,7 +16851,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 40,
+      "index": 43,
       "operator": "object.select_linked",
       "event": {
         "type": "L",
@@ -16496,7 +16867,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 41,
+      "index": 44,
       "operator": "object.select_hierarchy",
       "event": {
         "type": "LEFT_BRACKET",
@@ -16524,7 +16895,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 42,
+      "index": 45,
       "operator": "object.select_hierarchy",
       "event": {
         "type": "RIGHT_BRACKET",
@@ -16552,7 +16923,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 43,
+      "index": 46,
       "operator": "wm.context_toggle",
       "event": {
         "type": "B",
@@ -16574,7 +16945,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 44,
+      "index": 47,
       "operator": "object.location_clear",
       "event": {
         "type": "W",
@@ -16597,7 +16968,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 45,
+      "index": 48,
       "operator": "object.rotation_clear",
       "event": {
         "type": "E",
@@ -16620,7 +16991,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 46,
+      "index": 49,
       "operator": "object.scale_clear",
       "event": {
         "type": "R",
@@ -16643,7 +17014,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 47,
+      "index": 50,
       "operator": "object.delete",
       "event": {
         "type": "BACK_SPACE",
@@ -16669,7 +17040,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 48,
+      "index": 51,
       "operator": "object.delete",
       "event": {
         "type": "BACK_SPACE",
@@ -16696,7 +17067,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 49,
+      "index": 52,
       "operator": "object.delete",
       "event": {
         "type": "DEL",
@@ -16723,7 +17094,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 51,
+      "index": 54,
       "operator": "anim.keyframe_insert",
       "event": {
         "type": "S",
@@ -16739,7 +17110,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 52,
+      "index": 55,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "S",
@@ -16761,7 +17132,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 53,
+      "index": 56,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "W",
@@ -16784,7 +17155,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 54,
+      "index": 57,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "E",
@@ -16807,7 +17178,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 55,
+      "index": 58,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "R",
@@ -16830,7 +17201,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 56,
+      "index": 59,
       "operator": "anim.keyframe_delete_v3d",
       "event": {
         "type": "S",
@@ -16846,7 +17217,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 57,
+      "index": 60,
       "operator": "anim.keying_set_active_set",
       "event": {
         "type": "S",
@@ -16864,7 +17235,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 58,
+      "index": 61,
       "operator": "wm.call_menu",
       "event": {
         "type": "RIGHTMOUSE",
@@ -16886,7 +17257,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 59,
+      "index": 62,
       "operator": "wm.call_menu",
       "event": {
         "type": "APP",
@@ -16908,7 +17279,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 60,
+      "index": 63,
       "operator": "wm.call_menu",
       "event": {
         "type": "G",
@@ -16932,7 +17303,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 61,
+      "index": 64,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "T",
@@ -16958,7 +17329,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 62,
+      "index": 65,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "D",
@@ -16984,7 +17355,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 63,
+      "index": 66,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "M",
@@ -26653,7 +27024,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 50,
+      "index": 53,
       "operator": "anim.axismeld_key_mark_menu",
       "event": {
         "type": "S",
@@ -28492,55 +28863,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 114,
-      "operator": "wm.axismeld_command",
-      "event": {
-        "type": "LEFT_BRACKET",
-        "value": "PRESS",
-        "shift": true
-      },
-      "properties": {
-        "active": false,
-        "properties": [
-          [
-            "command",
-            "panel.previous_arrangement"
-          ]
-        ]
-      },
-      "status": "inactive_template"
-    },
-    {
-      "map": "Object Mode",
-      "context": {
-        "space_type": "EMPTY",
-        "region_type": "WINDOW"
-      },
-      "index": 115,
-      "operator": "wm.axismeld_command",
-      "event": {
-        "type": "RIGHT_BRACKET",
-        "value": "PRESS",
-        "shift": true
-      },
-      "properties": {
-        "active": false,
-        "properties": [
-          [
-            "command",
-            "panel.next_arrangement"
-          ]
-        ]
-      },
-      "status": "inactive_template"
-    },
-    {
-      "map": "Object Mode",
-      "context": {
-        "space_type": "EMPTY",
-        "region_type": "WINDOW"
-      },
-      "index": 116,
+      "index": 119,
       "operator": "wm.axismeld_command",
       "event": {
         "type": "NONE",
@@ -28563,7 +28886,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 117,
+      "index": 120,
       "operator": "wm.axismeld_command",
       "event": {
         "type": "NONE",

@@ -487,6 +487,24 @@ void WM_keymap_remove(wmKeyConfig *keyconf, wmKeyMap *keymap)
   MEM_delete(keymap);
 }
 
+/* AxisMeld registers empty maps explicitly to prevent Blender defaults from taking
+ * over. Keep diagnostics for missing maps and maps emptied by user changes. */
+static bool wm_keymap_empty_in_preset(const bContext *C, const wmKeyMap &keymap)
+{
+  if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    return false;
+  }
+
+  wmWindowManager *wm = CTX_wm_manager(C);
+  wmKeyConfig *config = wm ? WM_keyconfig_active(wm) : nullptr;
+  if (!config || config == wm->runtime->defaultconf) {
+    return false;
+  }
+  const wmKeyMap *factory = WM_keymap_list_find(
+      &config->keymaps, keymap.idname, keymap.spaceid, keymap.regionid);
+  return factory && factory->items.is_empty();
+}
+
 bool WM_keymap_poll(bContext *C, wmKeyMap *keymap)
 {
   /* If we're tagged, only use compatible. */
@@ -511,7 +529,8 @@ bool WM_keymap_poll(bContext *C, wmKeyMap *keymap)
          * default. */
         !STREQ(keymap->idname, "Asset Shelf") &&
         /* Same for the asset browser keymap. */
-        !STREQ(keymap->idname, "Asset Browser Main"))
+        !STREQ(keymap->idname, "Asset Browser Main") &&
+        !wm_keymap_empty_in_preset(C, *keymap))
     {
       CLOG_WARN(WM_LOG_EVENTS, "empty keymap '%s'", keymap->idname);
     }

@@ -250,7 +250,7 @@ def suite():
             width = max(84, blf.dimensions(0, item['label'])[0] / scale +
                         (36 if item['kind'] == 'menu' else 16))
             x = sx * ((width + center_width) / 2 + 8 - (16 if sy else 0)) if sx else 0
-            y = sy * (28 if sx else 56)
+            y = sy * (29 if sx else 55)
             result[item['direction']] = (origin_x + x * scale, origin_y + y * scale)
         return result
 

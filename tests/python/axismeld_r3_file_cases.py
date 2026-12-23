@@ -91,8 +91,38 @@ def _stale(api):
         ctx.view_layer.objects.active = obj
 
 
+def _with_objects(check, api):
+    # The AxisMeld factory startup file may be completely empty.
+    with api['view']():
+        ctx = bpy.context
+        active, selected = ctx.view_layer.objects.active, tuple(ctx.selected_objects)
+        sample = bpy.data.objects.new('File test', bpy.data.meshes.new('File test'))
+        other = bpy.data.objects.new('Selection change', None)
+        ctx.scene.collection.objects.link(sample)
+        ctx.scene.collection.objects.link(other)
+        for obj in selected:
+            obj.select_set(False)
+        sample.select_set(True)
+        ctx.view_layer.objects.active = sample
+    try:
+        yield from check(api)
+    finally:
+        with api['view']():
+            for obj in ctx.selected_objects:
+                obj.select_set(False)
+            mesh = sample.data
+            bpy.data.objects.remove(sample, do_unlink=True)
+            bpy.data.objects.remove(other, do_unlink=True)
+            if not mesh.users:
+                bpy.data.meshes.remove(mesh)
+            for obj in selected:
+                obj.select_set(True)
+            ctx.view_layer.objects.active = active
+
+
 def cases():
-    return [('import', partial(_open, 'file.import.options')),
-            ('export', partial(_open, 'file.export.options')),
-            ('selected', partial(_open, 'file.export_selection.options')),
-            ('stale-export', _stale)]
+    entries = [('import', partial(_open, 'file.import.options')),
+               ('export', partial(_open, 'file.export.options')),
+               ('selected', partial(_open, 'file.export_selection.options')),
+               ('stale-export', _stale)]
+    return [(key, partial(_with_objects, check)) for key, check in entries]

@@ -3042,6 +3042,9 @@ struct RadialControl {
   void *cursor = nullptr;
   NumInput num_input = {};
   int init_event = 0;
+  bool axismeld_hold = false;
+  int drag_button = EVENT_NONE;
+  bool drag_paused = false;
 };
 
 static void radial_control_update_header(wmOperator *op, bContext *C)
@@ -3648,6 +3651,13 @@ static void radial_control_status(bContext *C, const RadialControl *radial_contr
   const char *ui_name = RNA_property_ui_name(radial_control->prop);
 
   WorkspaceStatus status(C);
+  if (radial_control->axismeld_hold) {
+    status.item(IFACE_("Release to Confirm"),
+                radial_control->init_event == EVT_BKEY ? ICON_EVENT_B : ICON_EVENT_M);
+    status.item(IFACE_("Cancel"), ICON_EVENT_ESC, ICON_MOUSE_RMB);
+    status.item(ui_name, ICON_MOUSE_MOVE);
+    return;
+  }
   status.item(IFACE_("Confirm"), ICON_EVENT_RETURN, ICON_MOUSE_LMB);
   status.item(IFACE_("Cancel"), ICON_EVENT_ESC, ICON_MOUSE_RMB);
   status.item(ui_name, ICON_MOUSE_MOVE);
@@ -3657,6 +3667,16 @@ static void radial_control_status(bContext *C, const RadialControl *radial_contr
 
 static wmOperatorStatus radial_control_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
+  const bool hold = RNA_boolean_get(op->ptr, "axismeld_hold");
+  if (hold &&
+      (!CTX_wm_view3d(C) || !CTX_wm_region(C) || CTX_wm_region(C)->regiontype != RGN_TYPE_WINDOW ||
+       CTX_data_mode_enum(C) != CTX_MODE_SCULPT || !ELEM(event->type, EVT_BKEY, EVT_MKEY) ||
+       event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT) ||
+       !RNA_boolean_get(op->ptr, "release_confirm")))
+  {
+    return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+  }
+
   op->customdata = MEM_new<RadialControl>(__func__);
   if (!op->customdata) {
     return OPERATOR_CANCELLED;
@@ -3722,6 +3742,19 @@ static wmOperatorStatus radial_control_invoke(bContext *C, wmOperator *op, const
                "Property must be a none, distance, factor, percentage, angle, or pixel");
     MEM_delete(rc);
     return OPERATOR_CANCELLED;
+  }
+
+  if (hold) {
+    const bool size = event->type == EVT_BKEY;
+    if (!ELEM(rc->ptr.type, RNA_Brush, RNA_UnifiedPaintSettings) ||
+        rc->subtype != (size ? PROP_PIXEL_DIAMETER : PROP_FACTOR) ||
+        !STREQ(RNA_property_identifier(rc->prop), size ? "size" : "strength"))
+    {
+      MEM_delete(rc);
+      op->customdata = nullptr;
+      return OPERATOR_CANCELLED;
+    }
+    rc->axismeld_hold = true;
   }
 
   rc->current_value = rc->initial_value;
@@ -3790,9 +3823,89 @@ static void radial_control_cancel(bContext *C, wmOperator *op)
   MEM_delete(rc);
 }
 
+static wmOperatorStatus radial_control_handle_result(bContext *C,
+                                                     wmOperator *op,
+                                                     const wmOperatorStatus ret)
+{
+  RadialControl *rc = static_cast<RadialControl *>(op->customdata);
+  ED_region_tag_redraw(CTX_wm_region(C));
+  radial_control_update_header(op, C);
+
+  if (ret & OPERATOR_FINISHED) {
+    wmWindowManager *wm = CTX_wm_manager(C);
+    if (wm->op_undo_depth == 0) {
+      ID *id = rc->ptr.owner_id;
+      std::optional<UndoEncodeHints> undo_hints_or_none =
+          ED_undo_is_legacy_compatible_for_property(C, id, rc->ptr, *rc->prop);
+      if (undo_hints_or_none) {
+        ED_undo_push(C, op->type->name, *undo_hints_or_none);
+      }
+    }
+  }
+
+  if (ret != OPERATOR_RUNNING_MODAL) {
+    radial_control_cancel(C, op);
+  }
+
+  if (ret == OPERATOR_RUNNING_MODAL) {
+    radial_control_status(C, rc);
+  }
+  return ret;
+}
+
+/* Preview in the radial cursor only. In particular, avoid round-tripping the linked
+ * unprojected diameter on cancellation or quantizing an idle fractional strength. */
+static wmOperatorStatus radial_control_sculpt_hold(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  RadialControl *rc = static_cast<RadialControl *>(op->customdata);
+  if (event->type == WINDEACTIVATE || !CTX_wm_view3d(C) || !CTX_wm_region(C) ||
+      CTX_data_mode_enum(C) != CTX_MODE_SCULPT ||
+      (ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE) && event->val == KM_PRESS))
+  {
+    radial_control_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+
+  const bool confirm = event->type == rc->init_event && event->val == KM_RELEASE;
+  if (!rc->drag_paused && ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE) && event->val == KM_PRESS &&
+      rc->drag_button == EVENT_NONE)
+  {
+    rc->drag_button = event->type;
+  }
+  const bool mouse_up = rc->drag_button != EVENT_NONE && event->type == rc->drag_button &&
+                        event->val == KM_RELEASE;
+  if (!rc->drag_paused && (ISMOUSE_MOTION(event->type) || mouse_up || confirm)) {
+    const float dx = float(event->xy[0] - rc->initial_co[0]);
+    const float delta = rc->subtype == PROP_PIXEL_DIAMETER ? dx * 2.0f :
+                                                             dx / WM_RADIAL_CONTROL_DISPLAY_WIDTH;
+    rc->current_value = clamp_f(rc->initial_value + delta, rc->min_value, rc->max_value);
+  }
+  if (mouse_up) {
+    rc->drag_button = EVENT_NONE;
+    rc->drag_paused = true;
+  }
+  if (!confirm) {
+    if (ISMOUSE_MOTION(event->type) || mouse_up) {
+      ED_region_tag_redraw(CTX_wm_region(C));
+      radial_control_update_header(op, C);
+    }
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (rc->current_value == rc->initial_value) {
+    radial_control_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  radial_control_set_value(rc, rc->current_value);
+  RNA_property_update(C, &rc->ptr, rc->prop);
+  return radial_control_handle_result(C, op, OPERATOR_FINISHED);
+}
+
 static wmOperatorStatus radial_control_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   RadialControl *rc = static_cast<RadialControl *>(op->customdata);
+  if (rc->axismeld_hold) {
+    return radial_control_sculpt_hold(C, op, event);
+  }
   float new_value, dist = 0.0f, zoom[2];
   float delta[2];
   wmOperatorStatus ret = OPERATOR_RUNNING_MODAL;
@@ -4025,29 +4138,7 @@ static wmOperatorStatus radial_control_modal(bContext *C, wmOperator *op, const 
     ret = OPERATOR_FINISHED;
   }
 
-  ED_region_tag_redraw(CTX_wm_region(C));
-  radial_control_update_header(op, C);
-
-  if (ret & OPERATOR_FINISHED) {
-    wmWindowManager *wm = CTX_wm_manager(C);
-    if (wm->op_undo_depth == 0) {
-      ID *id = rc->ptr.owner_id;
-      std::optional<UndoEncodeHints> undo_hints_or_none =
-          ED_undo_is_legacy_compatible_for_property(C, id, rc->ptr, *rc->prop);
-      if (undo_hints_or_none) {
-        ED_undo_push(C, op->type->name, *undo_hints_or_none);
-      }
-    }
-  }
-
-  if (ret != OPERATOR_RUNNING_MODAL) {
-    radial_control_cancel(C, op);
-  }
-
-  if (ret == OPERATOR_RUNNING_MODAL) {
-    radial_control_status(C, rc);
-  }
-  return ret;
+  return radial_control_handle_result(C, op, ret);
 }
 
 static void WM_OT_radial_control(wmOperatorType *ot)
@@ -4142,6 +4233,13 @@ static void WM_OT_radial_control(wmOperatorType *ot)
   prop = RNA_def_boolean(
       ot->srna, "release_confirm", false, "Confirm On Release", "Finish operation on key release");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_hold",
+                         false,
+                         "Hold Sculpt Brush Key",
+                         "Preview size or strength while holding B or M in Sculpt Mode");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE | PROP_HIDDEN);
 }
 
 /** \} */

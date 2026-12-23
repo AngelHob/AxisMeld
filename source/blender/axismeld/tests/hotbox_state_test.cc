@@ -180,16 +180,29 @@ TEST(axismeld_hotbox_state, DeadZoneGestureConsumesTapEligibility)
   EXPECT_EQ(state.release_trigger(0.2), HotboxAction::Close);
 }
 
-TEST(axismeld_hotbox_state, TriggerReleaseCancelsUnreleasedMouseCandidate)
+TEST(axismeld_hotbox_state, TriggerReleaseHandsOffTheCurrentStrokeUntilMouseUp)
 {
   HotboxState state;
   EXPECT_TRUE(state.begin(0.0, 0.4));
   state.begin_marking();
   state.motion(40.0f, 0.0f, 12.0f);
-  EXPECT_EQ(state.release_trigger(0.1), HotboxAction::Close);
+  EXPECT_EQ(state.release_trigger(0.1), HotboxAction::None);
+  EXPECT_TRUE(state.trigger_released());
+  EXPECT_EQ(state.phase(), HotboxPhase::Marking);
+  EXPECT_EQ(state.candidate(), HotboxAction::Side);
+  state.motion(0.0f, 60.0f, 12.0f);
+  EXPECT_EQ(state.release_mouse(), HotboxAction::Perspective);
   EXPECT_EQ(state.phase(), HotboxPhase::Idle);
-  EXPECT_EQ(state.candidate(), HotboxAction::None);
   EXPECT_EQ(state.release_mouse(), HotboxAction::None);
+  EXPECT_TRUE(state.begin(1.0, 0.4));
+  EXPECT_FALSE(state.trigger_released());
+  state.advance(1.5);
+  state.begin_marking();
+  state.motion(40.0f, 0.0f, 12.0f);
+  EXPECT_EQ(state.release_trigger(1.6), HotboxAction::None);
+  state.motion(0.0f, 0.0f, 12.0f);
+  EXPECT_EQ(state.release_mouse(), HotboxAction::None);
+  EXPECT_EQ(state.phase(), HotboxPhase::Idle);
 }
 
 TEST(axismeld_hotbox_state, CancelConsumesReleaseAndAllowsFreshRepress)

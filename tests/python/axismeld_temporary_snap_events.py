@@ -41,7 +41,14 @@ def suite():
     preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     bpy.utils.keyconfig_set(str(preset))
-    cube = bpy.context.active_object
+    # The AxisMeld factory file can start empty. Use an explicit UV-equipped
+    # cube for the final editor transition as well as the transform probes.
+    with bpy.context.temp_override(window=win, area=area, region=region):
+        bpy.ops.object.select_all(action='DESELECT')
+        check(bpy.ops.mesh.primitive_cube_add(enter_editmode=False, calc_uvs=True) == {'FINISHED'},
+              'Unable to create the transform fixture')
+        cube = bpy.context.active_object
+        check(cube and cube.type == 'MESH' and cube.data.uv_layers.active, 'Expected a cube with UVs')
     mesh_object = cube
     settings = bpy.context.scene.tool_settings
     settings.snap_elements = {'EDGE'}

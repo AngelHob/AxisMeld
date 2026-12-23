@@ -28,7 +28,7 @@ from axismeld import editor_scrub, graph_insert, key_mark, node_editor_ops, pick
 from axismeld import lock_camera, panel_camera_create, skin_weight_ops, stereo_camera
 from axismeld import edit_preselection, virtual_time
 from axismeld.history_hotbox import HISTORY_TRIGGER
-from axismeld import crash_ui, navigation_options, property_navigation, translations
+from axismeld import crash_ui, mcp_ui, navigation_options, property_navigation, translations
 
 
 class VIEW3D_OT_axismeld_panel_display(Operator):
@@ -766,7 +766,8 @@ classes = (*append_polygon.classes, *quad_draw.classes, *tab_stroke.classes, *ed
            *context_uv_links.classes, *context_uv_sets.classes,
            *look_through.classes, *navigation_options.classes, *panel_camera_create.classes,
            *stereo_camera.classes, *lock_camera.classes, *virtual_time.classes,
-           *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
+           *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes,
+           *mcp_ui.classes)
 
 
 def register():
@@ -777,6 +778,7 @@ def register():
         register_class(cls)
     translations.register()
     crash_ui.register()
+    mcp_ui.register()
     quad_draw.register()
     append_polygon.register()
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(key_mark.key_mark_edit.reset))
@@ -798,6 +800,7 @@ def unregister():
     from axismeld import translations
     append_polygon.unregister()
     quad_draw.unregister()
+    mcp_ui.unregister()
     crash_ui.unregister()
     unregister_class(AXISMELD_Preferences)
     del WindowManager.axismeld_hotbox_repeat_row

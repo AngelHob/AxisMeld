@@ -92,7 +92,10 @@ def suite(bpy, output, records):
     prefs.view.show_tooltips = False
     prefs.view.language = 'zh_HANS'
     prefs.view.use_translate_interface = True
-    win, scene, obj = ctx.window, ctx.scene, ctx.active_object
+    win, scene = ctx.window, ctx.scene
+    # The AxisMeld startup scene may have no active object. Animate an isolated fixture.
+    obj = bpy.data.objects.new('Playback sample', None)
+    scene.collection.objects.link(obj)
     preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
                   if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
     assert bpy.utils.keyconfig_set(str(preset))
@@ -128,7 +131,8 @@ def suite(bpy, output, records):
         yield from wait(.35)
         # The ruler is at the bottom of the fixed test window. Blender clamps
         # the popup to its lower edge. Follow the row into the submenu first.
-        row = round(320 * scale)
+        # The time bookmark, speed and loop submenus are now separate rows.
+        row = round(380 * scale)
         submenu = x + round(105 * scale)
         send('MOUSEMOVE', 'NOTHING', at_y=row)
         yield from wait(.62)

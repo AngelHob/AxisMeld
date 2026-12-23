@@ -110,10 +110,9 @@ def observed_axis_rectangles(pixels, scale):
         ny = (north[1] + north[3]) / 2
         for west in boxes:
             cy = (west[1] + west[3]) / 2
-            # The outer rows retain a 28px pitch. Only the center-row gap
-            # grows to keep the diagonal labels in their respective sectors.
-            step = ny - cy - 28*scale
-            if not 25*scale <= step <= 110*scale or not 30*scale < cx - west[2] < 180*scale:
+            # Recover the diagonal center from the observed North button.
+            step = ny - cy - 26*scale
+            if abs(step-29*scale)>2*scale or not 30*scale < cx - west[2] < 180*scale:
                 continue
             left = west[2] + 16*scale
             found = {'N': north, 'W': west}
@@ -132,8 +131,7 @@ def observed_axis_rectangles(pixels, scale):
 def observed_row_scanlines(ring, cy, row, scale):
     """Use measured Y extents only. Horizontal gap checks stay independent."""
     if ring is None:
-        # The separate Views overlay retains 24 px buttons and its own step.
-        lo, hi = (-12, 12) if row == 0 else sorted((row*20, row*44))
+        lo, hi = row*29 - 10, row*29 + 10
         return range(int(cy + lo*scale), int(cy + hi*scale)+1)
     prefix = {1: 'N', 0: '', -1: 'S'}[row]
     boxes = [ring['rects'][prefix + side] for side in ('W', 'E')]

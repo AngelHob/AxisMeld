@@ -101,6 +101,11 @@ struct SnapObjectContext;
 SnapObjectContext *snap_object_context_create();
 void snap_object_context_destroy(SnapObjectContext *sctx);
 
+/** Resolve the hit polygon or the incident faces of the hit edge on the actual snap mesh. */
+bool axismeld_snap_surface_normal(const SnapObjectContext *sctx,
+                                   eSnapMode hit,
+                                   float r_normal[3]);
+
 /** Region pixels in, world coordinates out. The caller resolves the gesture target.
  * Grid keeps the view depth of free_point. A miss leaves r_hit untouched. */
 bool axismeld_snap_draw_point(bContext *C,

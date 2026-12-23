@@ -1138,7 +1138,7 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
   short tap_action = 0;
   if (axismeld_transform_snap_event(t, op, event, tap_action)) {
     /* Reuse native orientation cycling and gizmo updates without replaying a WM event. */
-    if (tap_action == TFM_MODAL_AXIS_X) {
+    if (ELEM(tap_action, TFM_MODAL_AXIS_X, TFM_MODAL_PLANE_X)) {
       transform_event_modal_constraint(t, tap_action);
     }
     else if (tap_action == TFM_MODAL_CONS_OFF && !(t->flag & T_NO_CONSTRAINT)) {

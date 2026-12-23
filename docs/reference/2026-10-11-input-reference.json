@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_on": "2026-12-21",
+  "reviewed_on": "2026-12-23",
   "baseline": "Maya 2026 vendor defaults; Windows; US punctuation notation",
   "scope": "Supplement the modeling reference with checked shortcuts for tools, menus and panel display. Input facts do not certify operation equivalence or human acceptance.",
   "sources": {
@@ -93,6 +93,71 @@
     }
   },
   "maya_actions": [
+    {
+      "commands": ["panel.previous_arrangement"],
+      "identity": "PreviousViewArrangement",
+      "inputs": [
+        {
+          "input": "Shift+[",
+          "event": {"type": "LEFT_BRACKET", "value": "PRESS", "shift": true},
+          "release": "",
+          "source": ["hotkeys:273", "named-commands:1088", "runtime:7241"]
+        }
+      ],
+      "notes": "Return from a supported merged layout."
+    },
+    {
+      "commands": ["panel.next_arrangement"],
+      "identity": "NextViewArrangement",
+      "inputs": [
+        {
+          "input": "Shift+]",
+          "event": {"type": "RIGHT_BRACKET", "value": "PRESS", "shift": true},
+          "release": "",
+          "source": ["hotkeys:274", "named-commands:1092", "runtime:7247"]
+        }
+      ],
+      "notes": "Restore the supported previous arrangement."
+    },
+    {
+      "commands": ["surface.subdiv_copy"],
+      "identity": "CreateSubdivSurface",
+      "inputs": [
+        {
+          "input": "Alt+`",
+          "event": {"type": "ACCENT_GRAVE", "value": "PRESS", "alt": true},
+          "release": "",
+          "source": ["hotkeys:710", "named-commands:1487", "runtime:12012"]
+        }
+      ],
+      "notes": "Sample an independent cage. Original retained."
+    },
+    {
+      "commands": ["surface.subdiv_copy.options"],
+      "identity": "CreateSubdivSurfaceOptions",
+      "inputs": [
+        {
+          "input": "Alt+Shift+`",
+          "event": {"type": "ACCENT_GRAVE", "value": "PRESS", "alt": true, "shift": true},
+          "release": "",
+          "source": ["hotkeys:711", "named-commands:1491", "runtime:12018"]
+        }
+      ],
+      "notes": "Choose cage sampling and subdivision options."
+    },
+    {
+      "commands": ["view.walk"],
+      "identity": "WalkTool",
+      "inputs": [
+        {
+          "input": "Alt+X",
+          "event": {"type": "X", "value": "PRESS", "alt": true},
+          "release": "",
+          "source": ["hotkeys:735", "named-commands:1936", "runtime:21105"]
+        }
+      ],
+      "notes": "Start native Walk in an unlocked perspective pane."
+    },
     {
       "commands": ["display.isolate"],
       "identity": "ToggleIsolateSelect",

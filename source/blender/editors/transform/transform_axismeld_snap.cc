@@ -451,11 +451,12 @@ void axismeld_translate_cursor_update(const TransInfo *t)
 
 /* A custom modal press or release owns the whole keystroke. Check individual items:
  * an unrelated change to the transform keymap must not disable temporary snapping. */
-static bool custom_snap_binding(const wmKeyMap *map, const wmEventType type)
+static bool custom_snap_binding(const wmKeyMap *map, const wmEventType type, const bool shift)
 {
   if (map) {
     wmEvent test{};
     test.type = type;
+    test.modifier = shift ? KM_SHIFT : wmEventModifierFlag(0);
     for (const wmKeyMapItem &item : map->items) {
       if (item.id >= 0 && !(item.flag & KMI_USER_MODIFIED)) {
         continue;
@@ -471,43 +472,53 @@ static bool custom_snap_binding(const wmKeyMap *map, const wmEventType type)
   return false;
 }
 
-static bool snap_tap_action(const wmEventType key, const int action)
+static bool snap_tap_action(const wmEventType key, const int action, const bool shift)
 {
+  if (shift) {
+    return key == EVT_XKEY && action == TFM_MODAL_PLANE_X;
+  }
   return (key == EVT_XKEY && action == TFM_MODAL_AXIS_X) ||
          (key == EVT_CKEY && action == TFM_MODAL_CONS_OFF);
 }
 
 /* WM remaps key presses before the transform sees them. A custom preset may assign
  * X to a different action without marking that item as a user override. */
-static bool snap_hint_binding(const wmOperator *op, const wmKeyMap *map, const wmEventType key)
+static bool snap_hint_binding(const wmOperator *op,
+                              const wmKeyMap *map,
+                              const wmEventType key,
+                              const bool shift)
 {
   if (!map) {
     return true;
   }
-  if (custom_snap_binding(map, key)) {
+  if (custom_snap_binding(map, key, shift)) {
     return false;
   }
   wmEvent test{};
   test.type = key;
+  test.modifier = shift ? KM_SHIFT : wmEventModifierFlag(0);
   test.val = KM_PRESS;
   for (const wmKeyMapItem &item : map->items) {
     if (WM_event_match(&test, &item) &&
         (!map->poll_modal_item || map->poll_modal_item(op, item.propvalue)))
     {
-      return snap_tap_action(key, item.propvalue);
+      return snap_tap_action(key, item.propvalue, shift);
     }
   }
   return true;
 }
 
-bool axismeld_transform_snap_hint(const wmOperator *op, const wmKeyMap *map, const int key)
+bool axismeld_transform_snap_hint(const wmOperator *op,
+                                  const wmKeyMap *map,
+                                  const int key,
+                                  const bool shift)
 {
   const auto *t = static_cast<const TransInfo *>(op->customdata);
   return t && t->axismeld_snap.enabled && supported_mode(t) &&
          (!t->axismeld_snap.projected_center || key != EVT_JKEY) && !hasNumInput(&t->num) &&
          !ED_numinput_is_editing_expression(t->num) && !(t->modifiers & MOD_EDIT_SNAP_SOURCE) &&
          (key != EVT_JKEY || !(t->modifiers & MOD_SNAP_FORCED)) &&
-         snap_hint_binding(op, map, wmEventType(key));
+         snap_hint_binding(op, map, wmEventType(key), shift);
 }
 
 static bool snap_pointer_dragged(const wmEvent *event, const int origin[2])
@@ -533,10 +544,14 @@ bool axismeld_transform_snap_event(TransInfo *t,
   const short value = event->type == EVT_MODAL_MAP ? event->prev_val : event->val;
   /* Apply the same jitter tolerance as native click-drag gestures. Once a
    * drag starts, returning to its origin must not turn it back into a tap. */
+  /* Shift is part of a plane tap. Releasing it before X must not change the
+   * captured action or end a temporary grid drag. */
+  const bool extra_modifier = event->modifier &&
+                              !(state.tap_action == TFM_MODAL_PLANE_X && event->modifier == KM_SHIFT);
   if (state.tap_action &&
       (value == KM_PRESS || type == WINDEACTIVATE ||
        ((ELEM(type, MOUSEMOVE, INBETWEEN_MOUSEMOVE) || value == KM_RELEASE) &&
-        (event->modifier || snap_pointer_dragged(event, state.tap_xy)))))
+        (extra_modifier || snap_pointer_dragged(event, state.tap_xy)))))
   {
     state.tap_action = 0;
   }
@@ -616,10 +631,11 @@ bool axismeld_transform_snap_event(TransInfo *t,
   if (state.pinned() && hasNumInput(&t->num)) {
     return false;
   }
-  /* Keep Shift+X, typed units like cm, and explicit user actions in the native map.
-   * Previously held keys always get their release above. */
-  if (ELEM(key, AxisMeldSnapKey::Grid, AxisMeldSnapKey::Curve) &&
-      (event->modifier || hasNumInput(&t->num) ||
+  /* Maya accepts both cases of X/C/V during a transform. Preserve numeric
+   * input, custom actions and the native source picker. Releases run above. */
+  const bool shift = event->modifier == KM_SHIFT;
+  if (key != AxisMeldSnapKey::Increment &&
+      ((event->modifier && !shift) || hasNumInput(&t->num) ||
        ED_numinput_is_editing_expression(t->num) || (t->modifiers & MOD_EDIT_SNAP_SOURCE)))
   {
     return false;
@@ -637,8 +653,8 @@ bool axismeld_transform_snap_event(TransInfo *t,
   const wmKeyMap *map = op->type->modalkeymap ?
                             WM_keymap_active(CTX_wm_manager(t->context), op->type->modalkeymap) :
                             nullptr;
-  if (custom_snap_binding(map, type) ||
-      (event->type == EVT_MODAL_MAP && !snap_tap_action(type, event->val)))
+  if (custom_snap_binding(map, type, shift) ||
+      (event->type == EVT_MODAL_MAP && !snap_tap_action(type, event->val, shift)))
   {
     return false;
   }

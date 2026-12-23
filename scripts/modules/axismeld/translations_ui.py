@@ -3743,6 +3743,7 @@ ZH_HANS = {
  'Select one or more visible edges': '请至少选择一条可见边',
  'Select one or more visible faces': '请至少选择一个可见面',
  'Select at least two visible vertices on the same mesh': '请在同一网格上至少选择两个可见顶点',
+ 'Select a visible face and a loose edge on the same mesh': '请在同一网格中同时选择可见面和不属于任何面的可见边',
  'Select at least two visible edges on the same mesh': '请在同一网格上至少选择两条可见边',
  'Select at least two visible faces on the same mesh': '请在同一网格上至少选择两个可见面',
  'Select at least two vertices in order, with one active vertex': '请依次选择至少两个顶点，并保留活动顶点',

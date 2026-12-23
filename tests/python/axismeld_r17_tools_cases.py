@@ -39,7 +39,7 @@ def _feedback(api):
     try:
         yield from api['wait'](6)
         with api['view']():
-            check(True, False, 'weights during transforms. The default ramp goes from blue through yellow to red')
+            check(True, False, 'weights before and during transforms. The default ramp goes from yellow through orange to red')
             assert tool_actions.run(ctx, soft_selection.COLOR) == {'FINISHED'}
             overlay.show_overlays = False
             check(True, True, 'paused')
@@ -51,7 +51,7 @@ def _feedback(api):
             assert tool_actions.run(ctx, soft_selection.COLOR) == {'CANCELLED'}
             assert shading.show_xray and not view.axismeld_soft_colors
             shading.show_xray = False
-            check(True, False, 'weights during transforms. The default ramp goes from blue through yellow to red')
+            check(True, False, 'weights before and during transforms. The default ramp goes from yellow through orange to red')
     finally:
         with api['view']():
             (shading.type, shading.color_type, shading.show_xray, overlay.show_overlays,

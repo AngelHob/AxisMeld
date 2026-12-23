@@ -141,7 +141,7 @@ struct HotboxData : HotboxVisual {
   gpu::FrameBuffer *draw_linear_fb = nullptr;
   gpu::FrameBuffer *draw_encoded_fb = nullptr;
   bool draw_failed = false;
-  bool projected_space = false, space_released = false;
+  bool projected_space = false;
   int trigger;
   eContextObjectMode mode;
   unsigned int scene_uid;
@@ -186,6 +186,7 @@ struct HotboxData : HotboxVisual {
   unsigned int object_active_uid = 0;
   std::vector<std::pair<unsigned int, unsigned int>> object_selection;
   wmEventModifierFlag required_modifiers = wmEventModifierFlag(0);
+  wmEventModifierFlag invocation_modifiers = wmEventModifierFlag(0);
   unsigned int control_workspace_uid = 0;
   unsigned int personal_workspace_uid = 0;
   bool control_hover = false;
@@ -1071,7 +1072,7 @@ static bool source_context(bContext *C, const HotboxData &data)
 static wmOperatorStatus close_guard(bContext *C, wmOperator *op, bool trigger_down)
 {
   const auto &data = *static_cast<HotboxData *>(op->customdata);
-  trigger_down &= !data.space_released;
+  trigger_down &= !data.state.trigger_released();
   const int trigger = data.trigger;
   const bool direct = data.component_session || data.creation_session || data.modeling_session || data.direct_context_session;
   const int mouse = direct ? 0 : data.active_mouse;
@@ -3179,6 +3180,7 @@ static const MenuNode *history_child(const MenuNode &menu, const std::string &ro
 static wmOperatorStatus submit(bContext *C,
                                wmOperator *op,
                                const MenuNode &leaf,
+                               const wmEvent *release,
                                std::string title = {})
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
@@ -3332,9 +3334,9 @@ static wmOperatorStatus submit(bContext *C,
       command.starts_with("control."))
   {
     const bool allowed = bezier ?
-                             (data.mode == CTX_MODE_EDIT_CURVE && data.required_modifiers == KM_SHIFT &&
+                             (data.mode == CTX_MODE_EDIT_CURVE && data.invocation_modifiers == KM_SHIFT &&
                               command.starts_with("bezier.") && bezier_allows_command(leaf.id, command)) :
-                             (data.tool_root == control_rmb_root && !data.required_modifiers &&
+                             (data.tool_root == control_rmb_root && !data.invocation_modifiers &&
                               data.cad_control == command.starts_with("control.cad_") &&
                               control_rmb_allows_command(leaf.id, command));
     bool valid = allowed && data.component_session && data.trigger == RIGHTMOUSE &&
@@ -3448,6 +3450,10 @@ static wmOperatorStatus submit(bContext *C,
                                           active ? active->idname : "",
                                           arrangement};
     pending->background = background;
+    const bool last_release = data.state.trigger_released();
+    if (last_release) {
+      pending->trigger = release->type;
+    }
     cleanup(C, op);
     WM_event_add_ui_handler(nullptr,
                             &window->runtime->modalhandlers,
@@ -3455,6 +3461,11 @@ static wmOperatorStatus submit(bContext *C,
                             navigation_remove,
                             pending,
                             WM_HANDLER_ACCEPT_DBL_CLICK);
+    if (last_release) {
+      // The keyboard has already gone up. Reuse the same source validation,
+      // handler cleanup and handoff with the actual final release.
+      navigation_release(C, release, pending);
+    }
     return OPERATOR_FINISHED;
   }
   if (command == "view.tool_settings") {
@@ -3627,7 +3638,9 @@ static wmOperatorStatus submit(bContext *C,
   {
     return close_guard(C, op, true);
   }
-  if (!data.tool_root.empty() && !setting && !angle_options && tool_command_rearms(command)) {
+  if (!data.state.trigger_released() && !data.tool_root.empty() && !setting && !angle_options &&
+      tool_command_rearms(command))
+  {
     rearm_tool(C, data);
     const wmOperatorStatus result = axismeld_hotbox_dispatch(C, command.c_str());
     // An armed, hidden tool has no open path to lay out. The next mouse press
@@ -3642,7 +3655,7 @@ static wmOperatorStatus submit(bContext *C,
   if (!setting && hotbox_command_closes(command)) {
     const int trigger = data.trigger, mouse = data.component_session ? 0 : data.active_mouse;
     const bool tool_session = !data.tool_root.empty();
-    const bool guard_trigger = !data.space_released;
+    const bool guard_trigger = !data.state.trigger_released();
     cleanup(C, op);
     int file_release_token = 0;
     axismeld_hotbox_dispatch(
@@ -3661,7 +3674,7 @@ static wmOperatorStatus submit(bContext *C,
                                                                0,
                                                                title.c_str(),
                                                                title_row.c_str());
-  if (data.space_released) {
+  if (data.state.trigger_released()) {
     return close_guard(C, op, false);
   }
   if (result == OPERATOR_FINISHED) {
@@ -4629,6 +4642,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
   // Keyboard tool bindings may be remapped with modifiers, which must survive each rearmed stroke.
   // Primary Space keeps its independent modifier handling; component invokes are unmodified.
   data->required_modifiers = !tool_root.empty() ? event->modifier : wmEventModifierFlag(0);
+  data->invocation_modifiers = data->required_modifiers;
   data->projected_space = deferred && tool_root.empty();
   data->tap_eligible = (tool_root.empty() && !extended_space && RNA_boolean_get(op->ptr, "tap_quad")) ||
                        (key_mark && !data->graph_space && RNA_boolean_get(op->ptr, "tap") &&
@@ -4772,7 +4786,9 @@ static bool retract_menu(HotboxData &data, const float x, const float y, const b
     const MenuRect &current = data.menu_layout.return_regions.back();
     if (current.id == data.open_path.back() && data.open_path.size() > 1) {
       const auto origin = stroke_center(data);
-      const bool inside = std::abs(x - origin[0]) <= current.width / 2 &&
+      const MenuRect *visible = hit_menu_rect(data.menu_layout, x, y);
+      const bool inside = (!visible || visible->depth < current.depth) &&
+                          std::abs(x - origin[0]) <= current.width / 2 &&
                           std::abs(y - origin[1]) <= current.height / 2;
       target = inside ? current.id : "";
       if (motion && !inside) {
@@ -5026,13 +5042,22 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
         if (node && node->enabled && node->kind == MenuKind::Command) {
           data.history.select(node->command, history_context(C));
         }
+        if (data.state.trigger_released()) {
+          const std::string command = data.history.release_command(history_context(C));
+          close_guard(C, op, false);
+          if (!command.empty()) {
+            const auto result = axismeld_hotbox_dispatch(C, command.c_str());
+            return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
+          }
+          return OPERATOR_FINISHED;
+        }
         rearm_tool(C, data);
         return OPERATOR_RUNNING_MODAL;
       }
       if (node && node->enabled && ELEM(node->kind, MenuKind::Command, MenuKind::Setting)) {
-        return submit(C, op, *node);
+        return submit(C, op, *node, event);
       }
-      if (!direct) {
+      if (!direct && !data.state.trigger_released()) {
         rearm_tool(C, data);
         return OPERATOR_RUNNING_MODAL;
       }
@@ -5143,10 +5168,14 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   const bool previous_escape = event->type == EVT_ESCKEY && event->val == KM_RELEASE &&
                                data.trigger != EVT_ESCKEY &&
                                event->modifier == data.required_modifiers;
-  const bool mask_release = event->val == KM_RELEASE && event->type != data.trigger &&
-                            ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY,
-                                 EVT_LEFTALTKEY, EVT_RIGHTALTKEY) &&
-                            (mask_tool_root(data.tool_root) || !data.key_origin.empty());
+  const auto modifier = ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY) ? KM_SHIFT :
+                        ELEM(event->type, EVT_LEFTCTRLKEY, EVT_RIGHTCTRLKEY) ? KM_CTRL :
+                        ELEM(event->type, EVT_LEFTALTKEY, EVT_RIGHTALTKEY) ? KM_ALT :
+                                                                         wmEventModifierFlag(0);
+  const bool chord_release = event->val == KM_RELEASE && event->type != data.trigger &&
+                             (modifier & data.required_modifiers) &&
+                             (data.active_mouse || mask_tool_root(data.tool_root) ||
+                              !data.key_origin.empty());
   if (data.draw_failed || (event->type == EVT_ESCKEY && !previous_escape) ||
       !source_context(C, data) ||
       ((data.creation_session || data.tool_root == empty_rmb_root) && !empty_object_selection(C))) {
@@ -5155,7 +5184,7 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     }
     const bool trigger_up = event->type == data.trigger && event->val == KM_RELEASE;
     const wmOperatorStatus result = close_guard(C, op, !trigger_up);
-    return mask_release ? result | OPERATOR_PASS_THROUGH : result;
+    return chord_release ? result | OPERATOR_PASS_THROUGH : result;
   }
 #ifdef _WIN32
   if (data.draw_handle) {
@@ -5189,12 +5218,10 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     }
   }
 #endif
-  if (mask_release) {
+  if (chord_release) {
     /* The initiating chord selects the root. Only the trigger owns its lifetime.
      * WM already removed the released modifier. Never adopt unrelated changes. */
-    const auto released = ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY) ? KM_SHIFT :
-                                                                                  KM_ALT;
-    if ((event->modifier | released) != data.required_modifiers) {
+    if ((event->modifier | modifier) != data.required_modifiers) {
       return close_guard(C, op, true) | OPERATOR_PASS_THROUGH;
     }
     data.required_modifiers = event->modifier;
@@ -5208,12 +5235,13 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   if (previous_escape) {
     return OPERATOR_RUNNING_MODAL;
   }
-  if (event->type == EVT_SPACEKEY && data.trigger == EVT_SPACEKEY &&
-      event->val == KM_RELEASE && data.active_mouse == RIGHTMOUSE &&
-      data.tool_root.empty() && !data.navigation_consumed && !data.open_path.empty() &&
-      data.open_path.front() == "center" && (data.marking || active_radial_menu(data)))
+  // Once a stroke starts, only the owning mouse release can submit it.
+  // Keep the same center, hover and dwell even when the key goes up first.
+  if (ISKEYBOARD(data.trigger) && event->type == data.trigger && event->val == KM_RELEASE &&
+      data.active_mouse && data.list_row.empty() && !data.navigation_consumed)
   {
-    data.space_released = true;
+    data.state.begin_marking();
+    data.state.release_trigger(BLI_time_now_seconds());
     data.tap_eligible = false;
     return OPERATOR_RUNNING_MODAL;
   }
@@ -5516,9 +5544,12 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
         {
           data.open_path.clear();
           hotbox_layout(data);
-          return submit(C, op, *action, pressed.id);
+          return submit(C, op, *action, event, pressed.id);
         }
       }
+    }
+    if (data.state.trigger_released()) {
+      return close_guard(C, op, false);
     }
     ED_region_tag_redraw(data.region);
     return OPERATOR_RUNNING_MODAL;
@@ -5568,11 +5599,11 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
       const MenuNode *leaf = hotbox_find_node(data.snapshot.menus, data.pending_leaf);
       data.pending_leaf.clear();
       if (leaf && leaf->enabled && ELEM(leaf->kind, MenuKind::Command, MenuKind::Setting)) {
-        if (submit(C, op, *leaf, title) == OPERATOR_FINISHED) {
+        if (submit(C, op, *leaf, event, title) == OPERATOR_FINISHED) {
           return OPERATOR_FINISHED;
         }
       }
-      if (data.space_released) {
+      if (data.state.trigger_released()) {
         return close_guard(C, op, false);
       }
     }

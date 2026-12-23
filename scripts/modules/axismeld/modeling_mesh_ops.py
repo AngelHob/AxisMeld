@@ -890,6 +890,14 @@ def _menu_query(bm, action):
     return query(action) if query is not None else None
 
 
+def _split_by_edges(context):
+    # The native operator also connects isolated wire islands. Shared endpoints
+    # are not required, but both kinds of selected geometry must be in one mesh.
+    return any(any(face.select and not face.hide for face in bm.faces) and
+               any(edge.select and not edge.hide and edge.is_wire for edge in bm.edges)
+               for bm in _edit_meshes(context))
+
+
 def _bridge(context):
     for bm in _edit_meshes(context):
         result = _menu_query(bm, 'BRIDGE')
@@ -1337,6 +1345,7 @@ COMMAND_POLLS = {
        for suffix in ('union', 'difference', 'intersection', 'difference_reverse')},
     'mesh.boolean_difference_reverse': lambda c: _boolean_poll(c, True),
     'mesh.bridge': _bridge,
+    'mesh.split_by_edges': _split_by_edges,
     'mesh.edge_rotate_cw': _edge_rotate,
     'mesh.edge_rotate_ccw': _edge_rotate,
     'mesh.connect_path': _connect_path,

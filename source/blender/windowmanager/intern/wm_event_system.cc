@@ -5564,7 +5564,7 @@ static void wm_axismeld_snap_highlight(bContext *C, wmWindow &win, const wmEvent
     return;
   }
   if (event.val != KM_PRESS || (event.flag & WM_EVENT_IS_REPEAT) ||
-      (event.modifier && !(event.type == EVT_VKEY && event.modifier == KM_SHIFT)) ||
+      (event.modifier && (event.modifier != KM_SHIFT || event.type == EVT_JKEY)) ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_view_interface(&win) ||
       CTX_data_mode_enum(C) == CTX_MODE_EDIT_TEXT || CTX_wm_region_popup(C))
   {
@@ -5594,7 +5594,8 @@ static void wm_axismeld_snap_highlight(bContext *C, wmWindow &win, const wmEvent
     if (map && STREQ(map->idname, "Transform Modal Map") &&
         STRPREFIX(op->idname, "TRANSFORM_OT_"))
     {
-      if (!ed::transform::axismeld_transform_snap_hint(op, map, event.type) ||
+      if (!ed::transform::axismeld_transform_snap_hint(
+              op, map, event.type, event.modifier == KM_SHIFT) ||
           handler.context.region_type != RGN_TYPE_WINDOW || !handler.context.area ||
           BLI_findindex(&CTX_wm_screen(C)->areabase, handler.context.area) == -1)
       {
@@ -5609,7 +5610,9 @@ static void wm_axismeld_snap_highlight(bContext *C, wmWindow &win, const wmEvent
     return;
   }
   if (!transform) {
-    if (!region || region->regiontype != RGN_TYPE_WINDOW ||
+    /* Shift+X/C are additional aliases only after a native transform has started. */
+    if ((event.modifier && event.type != EVT_VKEY) || !region ||
+        region->regiontype != RGN_TYPE_WINDOW ||
         ED_area_find_region_xy_visual(area, RGN_TYPE_ANY, event.xy) != region ||
         !ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH, CTX_MODE_EDIT_CURVE))
     {

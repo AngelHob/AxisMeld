@@ -257,7 +257,7 @@ def suite():
             # The observed main background excludes the independent 24px Options
             # box. Its center is 12px left of the complete radial slot center.
             x -= options_width / 2
-            y = sy * (28 if sx else 56)
+            y = sy * (29 if sx else 55)
             result[item['direction']] = (origin_x + x * scale, origin_y + y * scale)
         # A lower child can translate the complete parent/child composition again.
         # Match the entire child constellation to observed button centers, never

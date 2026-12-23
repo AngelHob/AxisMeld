@@ -16,23 +16,6 @@
 
 namespace blender {
 
-/* Use the last custom orientation, or the visible tool's frame as a roll reference. */
-static void pivot_reference(const bContext *C, float axes[3][3])
-{
-  if (ED_view3d_axismeld_component_pivot_axes_get(C, axes)) {
-    return;
-  }
-  if (const RegionView3D *rv3d = CTX_wm_region_view3d(C)) {
-    copy_m3_m4(axes, rv3d->twmat);
-    if (is_finite_v3(axes[0]) && is_finite_v3(axes[1]) && is_finite_v3(axes[2]) &&
-        is_orthonormal_m3(axes) && !is_negative_m3(axes))
-    {
-      return;
-    }
-  }
-  unit_m3(axes);
-}
-
 bool axismeld_component_pivot_axes(const bContext *C,
                                    const bool aim,
                                    const eSnapMode hit,
@@ -40,10 +23,11 @@ bool axismeld_component_pivot_axes(const bContext *C,
                                    const float point[3],
                                    const float normal[3],
                                    const float obmat[4][4],
+                                   const float ref[3][3],
+                                   const float surface_normal[3],
                                    float r_axes[3][3])
 {
-  float ref[3][3], direction[3];
-  pivot_reference(C, ref);
+  float direction[3];
   int index = 2;
   if (aim) {
     const int selected = ED_transform_axismeld_pivot_axis(C, true);
@@ -69,7 +53,7 @@ bool axismeld_component_pivot_axes(const bContext *C,
     }
   }
   else if (normal && (hit & (SCE_SNAP_TO_VERTEX | SCE_SNAP_TO_FACE_MIDPOINT | SCE_SNAP_TO_FACE))) {
-    copy_v3_v3(direction, normal);
+    copy_v3_v3(direction, surface_normal ? surface_normal : normal);
   }
   else {
     return false;
@@ -77,6 +61,14 @@ bool axismeld_component_pivot_axes(const bContext *C,
 
   if (!is_finite_v3(direction) || !(normalize_v3(direction) > 1.0e-12f)) {
     return false;
+  }
+  if (!aim && hit == SCE_SNAP_TO_EDGE && surface_normal) {
+    cross_v3_v3v3(r_axes[1], surface_normal, direction);
+    if (normalize_v3(r_axes[1]) > 1.0e-6f) {
+      copy_v3_v3(r_axes[0], direction);
+      cross_v3_v3v3(r_axes[2], direction, r_axes[1]);
+      return is_orthonormal_m3(r_axes) && !is_negative_m3(r_axes);
+    }
   }
   /* Prefer the remaining axis least parallel to the new direction. A cyclic
    * permutation keeps the basis right-handed even when aiming the Y handle. */

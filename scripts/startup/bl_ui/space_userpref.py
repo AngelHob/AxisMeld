@@ -857,7 +857,8 @@ class USERPREF_PT_system_network(SystemPanel, CenterAlignMixIn, Panel):
         layout.row().prop(system, "network_timeout", text="Time Out")
         layout.row().prop(system, "network_connection_limit", text="Connection Limit")
 
-        from axismeld import crash_ui
+        from axismeld import crash_ui, mcp_ui
+        mcp_ui.draw(context, layout)
         crash_ui.draw(layout)
 
 

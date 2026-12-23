@@ -1,0 +1,272 @@
+ref,event,phase,scope,condition,hotkey,command,named,runtime,reason,press_only,matched,same_key
+M021,ctrl+UP_ARROW,PRESS,global,,93,CutSliderExpandShots,2634,4357,有同键，语义或上下文未证,,,F:Text:3:text.move:
+M022,ctrl+DOWN_ARROW,PRESS,global,,94,CutSliderShrinkShots,2639,4363,有同键，语义或上下文未证,,,F:Text:4:text.move:
+M025,A,PRESS,motionMakerEditor,,108,MotionMakerEditorFrameAll,2221,12805,有同键，语义或上下文未证,,,F:3D View:64:wm.axismeld_command:view.frame_all | F:Graph Editor:19:graph.view_all: | F:Image:1:image.view_all: | F:Node Editor:23:node.view_all: | F:Dopesheet:19:action.view_all:
+M026,F,PRESS,motionMakerEditor,,109,MotionMakerEditorFrameSelection,2226,12814,有同键，语义或上下文未证,,,F:Outliner:22:outliner.show_active: | F:3D View:63:wm.axismeld_command:view.focus_selected | F:Graph Editor:21:graph.view_selected: | F:Image:2:image.view_selected: | F:Node Editor:25:node.view_selected: | F:Dopesheet:21:action.view_selected:
+M027,G,PRESS,motionMakerEditor,,110,MotionMakerEditorFramePlaybackRange,2231,12823,有同键，语义或上下文未证,,,F:Screen:1:screen.repeat_last: | F:Graph Editor:34:anim.scene_range_frame: | F:Dopesheet:43:anim.scene_range_frame:
+M028,T,PRESS,motionMakerEditor,,111,MotionMakerEditorCenterCurrentTime,2236,12832,有同键，语义或上下文未证,,,F:Graph Editor:35:graph.view_frame: | F:Dopesheet:44:action.view_frame: | F:Object Mode:19:wm.axismeld_command:transform.show_manipulator | F:Mesh:17:wm.axismeld_command:transform.show_manipulator
+M029,Q,PRESS,timeEditorPanel,,115,TimeEditorSceneAuthoringToggle,2149,6181,有同键，语义或上下文未证,,,F:UV Editor:9:wm.tool_set_by_id: | F:Graph Editor:9:graph.select_box: | F:Node Editor:26:node.select_box: | F:Dopesheet:8:action.select_box: | F:Pose:19:wm.tool_set_by_id: | F:Object Mode:83:wm.axismeld_command:tool.select | F:Curve:6:wm.axismeld_command:tool.select | F:Vertex Paint:11:view3d.axismeld_return_tool:tool.select | F:Weight Paint:9:view3d.axismeld_return_tool:tool.select | F:Sculpt:15:view3d.axismeld_return_tool:tool.select | F:Mesh:66:wm.axismeld_command:tool.select | F:Armature:9:wm.tool_set_by_id: | F:Metaball:2:wm.tool_set_by_id: | F:Lattice:6:wm.axismeld_command:tool.select | F:Curves:1:wm.tool_set_by_id: | F:Grease Pencil Draw Mode:4:view3d.axismeld_return_tool:tool.select
+M030,W,PRESS,timeEditorPanel,,116,TimeEditorClipRazor,1990,6246,有同键，语义或上下文未证,,,F:UV Editor:10:wm.tool_set_by_id: | F:Graph Editor:23:transform.translate: | F:Dopesheet:23:transform.transform: | F:Pose:20:wm.tool_set_by_id: | F:Object Mode:84:wm.axismeld_command:transform.move | F:Curve:5:wm.axismeld_command:transform.move | F:Vertex Paint:12:view3d.axismeld_return_tool:transform.move | F:Weight Paint:6:view3d.axismeld_return_tool:transform.move | F:Sculpt:16:view3d.axismeld_return_tool:transform.move | F:Mesh:67:wm.axismeld_command:transform.move | F:Armature:10:wm.tool_set_by_id: | F:Metaball:3:wm.tool_set_by_id: | F:Lattice:5:wm.axismeld_command:transform.move | F:Curves:2:wm.tool_set_by_id: | F:Grease Pencil Draw Mode:5:view3d.axismeld_return_tool:transform.move
+M031,E,PRESS,timeEditorPanel,,117,TimeEditorClipTrimToggle,2000,6445,有同键，语义或上下文未证,,,F:UV Editor:11:wm.tool_set_by_id: | F:Graph Editor:26:transform.rotate: | F:Pose:21:wm.tool_set_by_id: | F:Object Mode:85:wm.axismeld_command:transform.rotate | F:Curve:4:wm.axismeld_command:transform.rotate | F:Vertex Paint:13:view3d.axismeld_return_tool:transform.rotate | F:Weight Paint:7:view3d.axismeld_return_tool:transform.rotate | F:Sculpt:17:view3d.axismeld_return_tool:transform.rotate | F:Mesh:68:wm.axismeld_command:transform.rotate | F:Armature:11:wm.tool_set_by_id: | F:Metaball:4:wm.tool_set_by_id: | F:Lattice:4:wm.axismeld_command:transform.rotate | F:Curves:3:wm.tool_set_by_id: | F:Grease Pencil Draw Mode:6:view3d.axismeld_return_tool:transform.rotate
+M032,R,PRESS,timeEditorPanel,,118,TimeEditorClipScaleToggle,2005,6454,有同键，语义或上下文未证,,,F:UV Editor:12:wm.tool_set_by_id: | F:Graph Editor:27:transform.resize: | F:Dopesheet:26:transform.transform: | F:Pose:22:wm.tool_set_by_id: | F:Object Mode:86:wm.axismeld_command:transform.scale | F:Curve:3:wm.axismeld_command:transform.scale | F:Vertex Paint:14:view3d.axismeld_return_tool:transform.scale | F:Weight Paint:8:view3d.axismeld_return_tool:transform.scale | F:Sculpt:18:view3d.axismeld_return_tool:transform.scale | F:Mesh:69:wm.axismeld_command:transform.scale | F:Armature:12:wm.tool_set_by_id: | F:Metaball:5:wm.tool_set_by_id: | F:Lattice:3:wm.axismeld_command:transform.scale | F:Curves:4:wm.tool_set_by_id: | F:Grease Pencil Draw Mode:2:view3d.axismeld_return_tool:transform.scale
+M033,T,PRESS,timeEditorPanel,,119,TimeEditorClipLoopToggle,1995,6463,有同键，语义或上下文未证,,,F:Graph Editor:35:graph.view_frame: | F:Dopesheet:44:action.view_frame: | F:Object Mode:19:wm.axismeld_command:transform.show_manipulator | F:Mesh:17:wm.axismeld_command:transform.show_manipulator
+M034,Y,PRESS,timeEditorPanel,,120,TimeEditorClipHoldToggle,2010,6472,有同键，语义或上下文未证,,,F:Object Mode:6:wm.axismeld_command:tool.recent | F:Curve:8:wm.axismeld_command:tool.recent | F:Mesh:6:wm.axismeld_command:tool.recent | F:Lattice:8:wm.axismeld_command:tool.recent
+M035,S,PRESS,timeEditorPanel,,121,TimeEditorSetKey,2209,6325,有同键，语义或上下文未证,,,F:Outliner:23:anim.keyframe_insert: | F:Graph Editor:16:graph.keyframe_insert: | F:Dopesheet:16:action.keyframe_insert: | F:Pose:14:anim.keyframe_insert_by_name: | F:Object Mode:38:anim.keyframe_insert_by_name:
+M036,D,PRESS,timeEditorPanel,,122,TimeEditorSetZeroKey,2214,6332,有同键，语义或上下文未证,,,F:Graph Editor:31:graph.handle_type: | F:Object Mode:1:view3d.axismeld_pivot: | F:Mesh:1:view3d.axismeld_component_pivot:
+M037,M,PRESS,timeEditorPanel,,124,TimeEditorToggleMuteSelectedTracks,2079,6616,有同键，语义或上下文未证,,,F:Sculpt:8:wm.radial_control:
+M038,N,PRESS,timeEditorPanel,,125,TimeEditorToggleSoloSelectedTracks,2074,6623,未见有效非模态同阶段键,,,
+M039,alt+N,PRESS,timeEditorPanel,,126,TimeEditorAddToSoloSelectedTracks,2069,6394,未见有效非模态同阶段键,,,
+M040,B,PRESS,timeEditorPanel,,127,TimeEditorGhostTrackToggle,2025,6631,有同键，语义或上下文未证,,,F:Object Mode:2:view3d.axismeld_soft_selection: | F:Curve:1:view3d.axismeld_soft_selection: | F:Sculpt:7:wm.radial_control: | F:Mesh:2:view3d.axismeld_soft_selection: | F:Lattice:1:view3d.axismeld_soft_selection:
+M041,K,PRESS,timeEditorPanel,,129,TimeEditorToggleTimeCursorPress,2199,6512,有同键，语义或上下文未证,,,F:Graph Editor:30:anim.axismeld_editor_scrub: | F:Dopesheet:12:anim.axismeld_editor_scrub: | F:Pose:3:anim.axismeld_virtual_time: | F:Object Mode:5:anim.axismeld_virtual_time: | F:Curve:7:anim.axismeld_virtual_time: | F:Mesh:5:anim.axismeld_virtual_time: | F:Armature:1:anim.axismeld_virtual_time: | F:Lattice:7:anim.axismeld_virtual_time:
+M042,K,RELEASE,timeEditorPanel,,129,TimeEditorToggleTimeCursorRelease,2204,6519,松开阶段未证；可能由模态接管,F:Graph Editor:30 | F:Dopesheet:12 | F:Pose:3 | F:Object Mode:5 | F:Curve:7 | F:Mesh:5 | F:Armature:1 | F:Lattice:7,,
+M043,ctrl+G,PRESS,timeEditorPanel,,131,TimeEditorCreateGroupFromSelection,2030,6666,有同键，语义或上下文未证,,,F:Object Mode:51:wm.axismeld_command:edit.group
+M044,ctrl+shift+G,PRESS,timeEditorPanel,,132,TimeEditorExplodeGroup,2035,6673,未见有效非模态同阶段键,,,
+M045,ctrl+E,PRESS,timeEditorPanel,,134,TimeEditorExportSelection,2040,6594,有同键，语义或上下文未证,,,F:Text:21:text.move: | F:Mesh:59:wm.axismeld_command:mesh.extrude_region
+M046,shift+I,PRESS,timeEditorPanel,,135,TimeEditorCreateAudioClip,2090,6436,有同键，语义或上下文未证,,,F:Object Mode:8:wm.axismeld_command:display.isolate_selected | F:Mesh:7:wm.axismeld_command:display.isolate_selected
+M047,I,PRESS,timeEditorPanel,,137,TimeEditorImportAnimation,2084,6652,有同键，语义或上下文未证,,,F:Graph Editor:28:graph.axismeld_graph_insert:
+M048,O,PRESS,timeEditorPanel,,138,TimeEditorCreateClip,2095,6408,未见有效非模态同阶段键,,,
+M049,P,PRESS,timeEditorPanel,,139,TimeEditorCreatePoseClip,2179,6422,有同键，语义或上下文未证,,,F:Object Mode:52:wm.axismeld_command:edit.parent | F:Armature:3:armature.parent_set:
+M050,U,PRESS,timeEditorPanel,,140,TimeEditorRippleEditTogglePress,2159,6532,未见有效非模态同阶段键,,,
+M051,U,RELEASE,timeEditorPanel,,140,TimeEditorRippleEditToggleRelease,2164,6553,松开阶段未证；可能由模态接管,,,
+M052,G,PRESS,timeEditorPanel,,141,TimeEditorClipTrimStart,2045,6255,有同键，语义或上下文未证,,,F:Screen:1:screen.repeat_last: | F:Graph Editor:34:anim.scene_range_frame: | F:Dopesheet:43:anim.scene_range_frame:
+M053,H,PRESS,timeEditorPanel,,142,TimeEditorClipTrimEnd,2051,6264,有同键，语义或上下文未证,,,F:Graph Editor:36:anim.channels_setting_enable: | F:Dopesheet:45:anim.channels_setting_enable: | F:Object Mode:21:wm.axismeld_command:display.toggle_visibility | F:Mesh:19:wm.axismeld_command:display.toggle_visibility
+M054,shift+G,PRESS,timeEditorPanel,,143,TimeEditorClipScaleStart,2057,6273,有同键，语义或上下文未证,,,F:Object Mode:27:wm.axismeld_command:create.repeat_under_mouse
+M055,shift+H,PRESS,timeEditorPanel,,144,TimeEditorClipScaleEnd,2063,6282,有同键，语义或上下文未证,,,F:Object Mode:60:wm.axismeld_command:display.show_selected
+M056,L,PRESS,timeEditorPanel,,145,TimeEditorCreateAdditiveLayer,2105,6645,有同键，语义或上下文未证,,,F:Curve:34:transform.axismeld_hold_hull_length:
+M057,shift+L,PRESS,timeEditorPanel,,146,TimeEditorCreateOverrideLayer,2100,6638,未见有效非模态同阶段键,,,
+M058,ctrl+C,PRESS,timeEditorPanel,,149,TimeEditorCopyClips,2119,6318,有同键，语义或上下文未证,,,F:Outliner:25:outliner.id_copy: | F:UV Editor:6:uv.copy: | F:Graph Editor:17:graph.copy: | F:Node Editor:31:node.clipboard_copy: | F:Dopesheet:17:action.copy: | F:Text:10:text.copy: | F:Console:26:console.copy: | F:Pose:12:pose.copy: | F:Object Mode:48:wm.axismeld_command:edit.copy_objects | F:Font:31:font.text_copy:
+M059,ctrl+X,PRESS,timeEditorPanel,,150,TimeEditorCutClips,2020,6300,有同键，语义或上下文未证,,,F:Node Editor:33:node.delete_copy_reconnect: | F:Text:9:text.cut: | F:Console:27:console.copy: | F:Object Mode:50:wm.axismeld_command:edit.cut_objects | F:Font:32:font.text_cut:
+M060,DEL,PRESS,timeEditorPanel,,151,TimeEditorDeleteClips,2114,6309,有同键，语义或上下文未证,,,"F:Outliner:24:outliner.delete: | F:Graph Editor:13:graph.delete: | F:Node Editor:27:node.delete: | F:Dopesheet:14:action.delete: | F:Text:45:text.delete: | F:Console:17:console.delete: | F:Object Mode:57:wm.axismeld_command:edit.delete | F:Curve:24:wm.axismeld_command:edit.delete | F:Mesh:45:wm.axismeld_command:edit.delete | F:Armature:6:wm.call_menu: | F:Font:1:font.delete: | F:3D View Tool: Edit Mesh, Knife:9:mesh.axismeld_knife_dissolve:"
+M061,ctrl+V,PRESS,timeEditorPanel,,152,TimeEditorPasteClips,2124,6237,有同键，语义或上下文未证,,,F:Outliner:26:outliner.id_paste: | F:UV Editor:7:uv.paste: | F:Graph Editor:18:graph.paste: | F:Node Editor:32:node.clipboard_paste: | F:Dopesheet:18:action.paste: | F:Text:11:text.paste: | F:Console:28:console.paste: | F:Pose:13:pose.paste: | F:Object Mode:49:wm.axismeld_command:edit.paste_objects | F:Font:33:font.text_paste:
+M062,A,PRESS,timeEditorPanel,,157,TimeEditorFrameAll,2129,6201,有同键，语义或上下文未证,,,F:3D View:64:wm.axismeld_command:view.frame_all | F:Graph Editor:19:graph.view_all: | F:Image:1:image.view_all: | F:Node Editor:23:node.view_all: | F:Dopesheet:19:action.view_all:
+M063,F,PRESS,timeEditorPanel,,158,TimeEditorFrameSelected,2134,6210,有同键，语义或上下文未证,,,F:Outliner:22:outliner.show_active: | F:3D View:63:wm.axismeld_command:view.focus_selected | F:Graph Editor:21:graph.view_selected: | F:Image:2:image.view_selected: | F:Node Editor:25:node.view_selected: | F:Dopesheet:21:action.view_selected:
+M064,Y,PRESS,timeEditorPanel,,159,TimeEditorFrameCenterView,2144,6228,有同键，语义或上下文未证,,,F:Object Mode:6:wm.axismeld_command:tool.recent | F:Curve:8:wm.axismeld_command:tool.recent | F:Mesh:6:wm.axismeld_command:tool.recent | F:Lattice:8:wm.axismeld_command:tool.recent
+M065,X,PRESS,timeEditorPanel,,160,TimeEditorToggleSnapToClipPress,2189,6492,吸附模态另查,,,
+M066,X,RELEASE,timeEditorPanel,,160,TimeEditorToggleSnapToClipRelease,2194,6505,松开阶段未证；可能由模态接管,,,
+M078,TWO,PRESS,graphEditor,,180,GraphEditorStackedView,2323,13750,有同键，语义或上下文未证,,,F:Node Editor:40:node.axismeld_node_connected: | F:Object Mode:73:wm.axismeld_command:mesh.preview_both | F:Mesh:57:wm.axismeld_command:mesh.preview_both
+M083,L,PRESS,graphEditor,,185,GraphEditorValueLinesToggle,2335,13771,有同键，语义或上下文未证,,,F:Curve:34:transform.axismeld_hold_hull_length:
+M084,B,PRESS,graphEditor,,186,SculptKeysActivateEditRadius,2347,1152,有同键，语义或上下文未证,,,F:Object Mode:2:view3d.axismeld_soft_selection: | F:Curve:1:view3d.axismeld_soft_selection: | F:Sculpt:7:wm.radial_control: | F:Mesh:2:view3d.axismeld_soft_selection: | F:Lattice:1:view3d.axismeld_soft_selection:
+M085,B,RELEASE,graphEditor,,187,SculptKeysDeactivateEditRadius,2351,1158,松开阶段未证；可能由模态接管,F:Object Mode:2 | F:Curve:1 | F:Sculpt:7 | F:Mesh:2 | F:Lattice:1,,
+M086,M,PRESS,graphEditor,,188,SculptKeysActivateEditStrength,2355,1164,有同键，语义或上下文未证,,,F:Sculpt:8:wm.radial_control:
+M087,M,RELEASE,graphEditor,,189,SculptKeysDeactivateEditStrength,2359,1170,松开阶段未证；可能由模态接管,F:Sculpt:8,,
+M088,ctrl+LEFT_ARROW,PRESS,graphEditor,,190,RetimeMoveFrameBackward,,14347,有同键，语义或上下文未证,,,F:3D View:84:anim.axismeld_previous_camera_cut: | F:Image:19:render.axismeld_previous_render_slot: | F:Dopesheet:41:anim.axismeld_previous_camera_cut: | F:Text:1:text.move: | F:Text:25:text.move: | F:Console:1:console.move: | F:Font:10:font.move:
+M089,ctrl+RIGHT_ARROW,PRESS,graphEditor,,191,RetimeMoveFrameForward,,14340,有同键，语义或上下文未证,,,F:3D View:85:anim.axismeld_next_camera_cut: | F:Image:20:render.axismeld_next_render_slot: | F:Dopesheet:42:anim.axismeld_next_camera_cut: | F:Text:2:text.move: | F:Text:26:text.move: | F:Console:3:console.move: | F:Font:11:font.move:
+M092,A,PRESS,global,,262,SelectAllMarkingMenu,379,20103,有同键，语义或上下文未证,,,F:3D View:64:wm.axismeld_command:view.frame_all | F:Graph Editor:19:graph.view_all: | F:Image:1:image.view_all: | F:Node Editor:23:node.view_all: | F:Dopesheet:19:action.view_all:
+M093,A,RELEASE,global,,262,SelectAllMarkingMenuPopDown,383,20109,松开阶段未证；可能由模态接管,F:3D View:64 | F:Graph Editor:19 | F:Image:1 | F:Node Editor:23 | F:Dopesheet:19,,
+M116,F12,PRESS,global,,290,SelectUVMask,540,20329,未见有效非模态同阶段键,,,
+M118,alt+F12,PRESS,global,,292,SelectMeshUVShell,550,20353,未见有效非模态同阶段键,,,
+M123,ctrl+F12,PRESS,global,,299,ConvertSelectionToUVs,1387,11189,未见有效非模态同阶段键,,,
+M129,X,PRESS,global,,306,SnapToGridPress,482,20195,吸附模态另查,,,
+M130,X,RELEASE,global,,306,SnapToGridRelease,487,20201,松开阶段未证；可能由模态接管,,,
+M131,shift+X,PRESS,global,,307,SnapToGridPress,482,20195,吸附模态另查,,,
+M132,shift+X,RELEASE,global,,307,SnapToGridRelease,487,20201,松开阶段未证；可能由模态接管,,,
+M138,C,PRESS,global,,313,SnapToCurvePress,472,20175,吸附模态另查,,,F:Node Editor:47:node.axismeld_node_link:
+M139,C,RELEASE,global,,313,SnapToCurveRelease,477,20181,松开阶段未证；可能由模态接管,F:Node Editor:47,,
+M140,shift+C,PRESS,global,,314,SnapToCurvePress,472,20175,吸附模态另查,,,
+M141,shift+C,RELEASE,global,,314,SnapToCurveRelease,477,20181,松开阶段未证；可能由模态接管,,,
+M142,V,PRESS,global,,315,SnapToPointPress,501,20223,吸附模态另查,,,
+M143,V,RELEASE,global,,315,SnapToPointRelease,506,20229,松开阶段未证；可能由模态接管,,,
+M144,shift+V,PRESS,global,,316,SnapToPointPress,501,20223,吸附模态另查,,,
+M145,shift+V,RELEASE,global,,316,SnapToPointRelease,506,20229,松开阶段未证；可能由模态接管,,,
+M146,Q,PRESS,global,,319,SelectToolOptionsMarkingMenu,689,20644,入口相关，菜单或按住行为未证,,F:Graph Editor:9 | F:Node Editor:26 | F:Dopesheet:8 | F:Pose:19 | F:Object Mode:83 | F:Curve:6 | F:Vertex Paint:11 | F:Weight Paint:9 | F:Sculpt:15 | F:Mesh:66 | F:Armature:9 | F:Metaball:2 | F:Lattice:6 | F:Curves:1 | F:Grease Pencil Draw Mode:4,F:UV Editor:9:wm.tool_set_by_id: | F:Graph Editor:9:graph.select_box: | F:Node Editor:26:node.select_box: | F:Dopesheet:8:action.select_box: | F:Pose:19:wm.tool_set_by_id: | F:Object Mode:83:wm.axismeld_command:tool.select | F:Curve:6:wm.axismeld_command:tool.select | F:Vertex Paint:11:view3d.axismeld_return_tool:tool.select | F:Weight Paint:9:view3d.axismeld_return_tool:tool.select | F:Sculpt:15:view3d.axismeld_return_tool:tool.select | F:Mesh:66:wm.axismeld_command:tool.select | F:Armature:9:wm.tool_set_by_id: | F:Metaball:2:wm.tool_set_by_id: | F:Lattice:6:wm.axismeld_command:tool.select | F:Curves:1:wm.tool_set_by_id: | F:Grease Pencil Draw Mode:4:view3d.axismeld_return_tool:tool.select
+M147,Q,RELEASE,global,,319,SelectToolOptionsMarkingMenuPopDown,694,20650,松开阶段未证；可能由模态接管,F:UV Editor:9 | F:Graph Editor:9 | F:Node Editor:26 | F:Dopesheet:8 | F:Pose:19 | F:Object Mode:83 | F:Curve:6 | F:Vertex Paint:11 | F:Weight Paint:9 | F:Sculpt:15 | F:Mesh:66 | F:Armature:9 | F:Metaball:2 | F:Lattice:6 | F:Curves:1 | F:Grease Pencil Draw Mode:4,,
+M148,shift+Q,PRESS,global,,320,SelectComponentToolMarkingMenu,659,20604,入口相关，菜单或按住行为未证,,F:Object Mode:10 | F:Curve:9 | F:Mesh:9,F:Object Mode:10:wm.axismeld_command:tool.component_mask | F:Curve:9:wm.axismeld_command:tool.component_mask | F:Mesh:9:wm.axismeld_command:tool.component_mask
+M149,shift+Q,RELEASE,global,,320,SelectComponentToolMarkingMenuPopDown,664,20610,松开阶段未证；可能由模态接管,F:Object Mode:10 | F:Curve:9 | F:Mesh:9,,
+M150,alt+Q,PRESS,global,,321,SelectPolygonToolMarkingMenu,669,20618,入口相关，菜单或按住行为未证,,F:Object Mode:9 | F:Mesh:8,F:Object Mode:9:wm.axismeld_command:tool.polygon_mask | F:Mesh:8:wm.axismeld_command:tool.polygon_mask
+M151,alt+Q,RELEASE,global,,321,SelectPolygonToolMarkingMenuPopDown,674,20624,松开阶段未证；可能由模态接管,F:Object Mode:9 | F:Mesh:8,,
+M156,shift+J,PRESS,global,,328,MoveRotateScaleToolToggleSnapRelativeMode,594,2474,吸附模态另查,,,
+M157,shift+J,RELEASE,global,,328,MoveRotateScaleToolToggleSnapRelativeMode,594,2474,松开阶段未证；可能由模态接管,,,
+M158,J,PRESS,global,,329,MoveRotateScaleToolToggleSnapMode,589,2528,吸附模态另查,,,F:Graph Editor:37:anim.channels_setting_disable: | F:Dopesheet:46:anim.channels_setting_disable:
+M159,J,RELEASE,global,,329,MoveRotateScaleToolToggleSnapMode,589,2528,松开阶段未证；可能由模态接管,F:Graph Editor:37 | F:Dopesheet:46,,
+M160,W,PRESS,global,,341,TranslateToolWithSnapMarkingMenu,700,20548,入口相关，菜单或按住行为未证,,F:Graph Editor:23 | F:Dopesheet:23 | F:Pose:20 | F:Object Mode:84 | F:Curve:5 | F:Vertex Paint:12 | F:Weight Paint:6 | F:Sculpt:16 | F:Mesh:67 | F:Armature:10 | F:Metaball:3 | F:Lattice:5 | F:Curves:2 | F:Grease Pencil Draw Mode:5,F:UV Editor:10:wm.tool_set_by_id: | F:Graph Editor:23:transform.translate: | F:Dopesheet:23:transform.transform: | F:Pose:20:wm.tool_set_by_id: | F:Object Mode:84:wm.axismeld_command:transform.move | F:Curve:5:wm.axismeld_command:transform.move | F:Vertex Paint:12:view3d.axismeld_return_tool:transform.move | F:Weight Paint:6:view3d.axismeld_return_tool:transform.move | F:Sculpt:16:view3d.axismeld_return_tool:transform.move | F:Mesh:67:wm.axismeld_command:transform.move | F:Armature:10:wm.tool_set_by_id: | F:Metaball:3:wm.tool_set_by_id: | F:Lattice:5:wm.axismeld_command:transform.move | F:Curves:2:wm.tool_set_by_id: | F:Grease Pencil Draw Mode:5:view3d.axismeld_return_tool:transform.move
+M161,W,RELEASE,global,,341,TranslateToolWithSnapMarkingMenuPopDown,705,20554,松开阶段未证；可能由模态接管,F:UV Editor:10 | F:Graph Editor:23 | F:Dopesheet:23 | F:Pose:20 | F:Object Mode:84 | F:Curve:5 | F:Vertex Paint:12 | F:Weight Paint:6 | F:Sculpt:16 | F:Mesh:67 | F:Armature:10 | F:Metaball:3 | F:Lattice:5 | F:Curves:2 | F:Grease Pencil Draw Mode:5,,
+M162,E,PRESS,global,,343,RotateToolWithSnapMarkingMenu,710,20562,入口相关，菜单或按住行为未证,,F:Graph Editor:26 | F:Pose:21 | F:Object Mode:85 | F:Curve:4 | F:Vertex Paint:13 | F:Weight Paint:7 | F:Sculpt:17 | F:Mesh:68 | F:Armature:11 | F:Metaball:4 | F:Lattice:4 | F:Curves:3 | F:Grease Pencil Draw Mode:6,F:UV Editor:11:wm.tool_set_by_id: | F:Graph Editor:26:transform.rotate: | F:Pose:21:wm.tool_set_by_id: | F:Object Mode:85:wm.axismeld_command:transform.rotate | F:Curve:4:wm.axismeld_command:transform.rotate | F:Vertex Paint:13:view3d.axismeld_return_tool:transform.rotate | F:Weight Paint:7:view3d.axismeld_return_tool:transform.rotate | F:Sculpt:17:view3d.axismeld_return_tool:transform.rotate | F:Mesh:68:wm.axismeld_command:transform.rotate | F:Armature:11:wm.tool_set_by_id: | F:Metaball:4:wm.tool_set_by_id: | F:Lattice:4:wm.axismeld_command:transform.rotate | F:Curves:3:wm.tool_set_by_id: | F:Grease Pencil Draw Mode:6:view3d.axismeld_return_tool:transform.rotate
+M163,E,RELEASE,global,,343,RotateToolWithSnapMarkingMenuPopDown,715,20568,松开阶段未证；可能由模态接管,F:UV Editor:11 | F:Graph Editor:26 | F:Pose:21 | F:Object Mode:85 | F:Curve:4 | F:Vertex Paint:13 | F:Weight Paint:7 | F:Sculpt:17 | F:Mesh:68 | F:Armature:11 | F:Metaball:4 | F:Lattice:4 | F:Curves:3 | F:Grease Pencil Draw Mode:6,,
+M164,R,PRESS,global,,345,ScaleToolWithSnapMarkingMenu,720,20576,入口相关，菜单或按住行为未证,,F:Graph Editor:27 | F:Dopesheet:26 | F:Pose:22 | F:Object Mode:86 | F:Curve:3 | F:Vertex Paint:14 | F:Weight Paint:8 | F:Sculpt:18 | F:Mesh:69 | F:Armature:12 | F:Metaball:5 | F:Lattice:3 | F:Curves:4 | F:Grease Pencil Draw Mode:2,F:UV Editor:12:wm.tool_set_by_id: | F:Graph Editor:27:transform.resize: | F:Dopesheet:26:transform.transform: | F:Pose:22:wm.tool_set_by_id: | F:Object Mode:86:wm.axismeld_command:transform.scale | F:Curve:3:wm.axismeld_command:transform.scale | F:Vertex Paint:14:view3d.axismeld_return_tool:transform.scale | F:Weight Paint:8:view3d.axismeld_return_tool:transform.scale | F:Sculpt:18:view3d.axismeld_return_tool:transform.scale | F:Mesh:69:wm.axismeld_command:transform.scale | F:Armature:12:wm.tool_set_by_id: | F:Metaball:5:wm.tool_set_by_id: | F:Lattice:3:wm.axismeld_command:transform.scale | F:Curves:4:wm.tool_set_by_id: | F:Grease Pencil Draw Mode:2:view3d.axismeld_return_tool:transform.scale
+M165,R,RELEASE,global,,345,ScaleToolWithSnapMarkingMenuPopDown,725,20582,松开阶段未证；可能由模态接管,F:UV Editor:12 | F:Graph Editor:27 | F:Dopesheet:26 | F:Pose:22 | F:Object Mode:86 | F:Curve:3 | F:Vertex Paint:14 | F:Weight Paint:8 | F:Sculpt:18 | F:Mesh:69 | F:Armature:12 | F:Metaball:5 | F:Lattice:3 | F:Curves:4 | F:Grease Pencil Draw Mode:2,,
+M169,ctrl+shift+Q,PRESS,named-only,,353,dR_quadDrawTool,760,,仅名称，局部条件未明,,F:Object Mode:78 | F:Mesh:63,F:Object Mode:78:object.axismeld_object_mesh_entry:tool.mesh_poly_build | F:Mesh:63:wm.axismeld_command:tool.mesh_poly_build
+M170,ctrl+shift+X,PRESS,named-only,,354,dR_multiCutTool,765,,仅名称，局部条件未明,,F:Object Mode:79 | F:Mesh:64,F:Object Mode:79:object.axismeld_object_mesh_entry:tool.mesh_knife | F:Mesh:64:wm.axismeld_command:tool.mesh_knife
+M177,alt+E,PRESS,global,,363,HIKPinRotate,1921,15222,未见有效非模态同阶段键,,,
+M178,alt+W,PRESS,global,,364,HIKPinTranslate,1926,15228,未见有效非模态同阶段键,,,
+M179,alt+S,PRESS,global,,365,HIKSetFullBodyKey,1931,15258,未见有效非模态同阶段键,,,
+M183,K,RELEASE,global,,368,TimeDraggerToolDeactivate,1207,20665,松开阶段未证；可能由模态接管,F:Graph Editor:30 | F:Dopesheet:12 | F:Pose:3 | F:Object Mode:5 | F:Curve:7 | F:Mesh:5 | F:Armature:1 | F:Lattice:7,,
+M185,I,RELEASE,global,,369,InsertKeyToolDeactivate,1317,20710,松开阶段未证；可能由模态接管,F:Graph Editor:28,,
+M186,ZERO,PRESS,global,,370,DefaultQualityDisplay,1341,21601,未见有效非模态同阶段键,,,
+M200,SPACE,RELEASE,global,,386,HideHotbox,1136,21730,松开阶段未证；可能由模态接管,F:AxisMeld Hotbox:1,,
+M201,RET,PRESS,global,,387,CompleteCurrentTool,1108,20726,有同键，语义或上下文未证,,,F:Screen:4:file.execute: | F:Outliner:2:outliner.item_rename: | F:Text:60:text.line_break: | F:Console:24:console.execute: | F:Mesh:78:mesh.axismeld_connect_tool_commit: | F:Font:34:font.line_break:
+M202,ESC,PRESS,global,,388,AbortCurrentTool,1112,20734,有同键，语义或上下文未证,,,F:Screen:6:file.cancel: | F:Screen:9:render.view_cancel: | F:Node Editor:30:node.group_edit: | F:Frames:1:screen.animation_cancel: | F:3D View Tool: Move:3:transform.axismeld_axis_clear: | F:3D View Tool: Rotate:3:transform.axismeld_axis_clear: | F:3D View Tool: Scale:3:transform.axismeld_axis_clear:
+M204,D,RELEASE,global,,389,EnterEditModeRelease,584,20460,松开阶段未证；可能由模态接管,F:Graph Editor:31 | F:Object Mode:1 | F:Mesh:1,,
+M217,ctrl+PAGE_UP,PRESS,global,,402,PickWalkIn,1259,21422,未见有效非模态同阶段键,,,
+M218,ctrl+PAGE_DOWN,PRESS,global,,403,PickWalkOut,1263,21428,未见有效非模态同阶段键,,,
+M235,ctrl+I,PRESS,global,,429,SelectNextIntermediatObject,1369,21654,未见有效非模态同阶段键,,,
+M237,shift+S,PRESS,global,,449,KeyframeTangentMarkingMenu,862,13214,入口相关，菜单或按住行为未证,,F:Graph Editor:29 | F:Object Mode:37,F:Graph Editor:29:anim.axismeld_key_mark_menu: | F:Object Mode:37:anim.axismeld_key_mark_menu:
+M238,shift+S,RELEASE,global,,449,KeyframeTangentMarkingMenuPopDown,867,13220,松开阶段未证；可能由模态接管,F:Graph Editor:29 | F:Object Mode:37,,
+M239,N,PRESS,global,hasTraversalMM,455,TraversalMarkingMenu,874,13230,条件未验,,,
+M240,N,RELEASE,global,hasTraversalMM,455,TraversalMarkingMenuPopDown,879,13237,条件未验,,,
+M241,B,PRESS,bpDraw,,459,BluePencilActivateBrushSize,816,12945,有同键，语义或上下文未证,,,F:Object Mode:2:view3d.axismeld_soft_selection: | F:Curve:1:view3d.axismeld_soft_selection: | F:Sculpt:7:wm.radial_control: | F:Mesh:2:view3d.axismeld_soft_selection: | F:Lattice:1:view3d.axismeld_soft_selection:
+M242,B,RELEASE,bpDraw,,459,BluePencilDeactivateBrushSize,821,12953,松开阶段未证；可能由模态接管,F:Object Mode:2 | F:Curve:1 | F:Sculpt:7 | F:Mesh:2 | F:Lattice:1,,
+M243,M,PRESS,bpDraw,,460,BluePencilActivateOpacity,826,12961,有同键，语义或上下文未证,,,F:Sculpt:8:wm.radial_control:
+M244,M,RELEASE,bpDraw,,460,BluePencilDeactivateOpacity,831,12969,松开阶段未证；可能由模态接管,F:Sculpt:8,,
+M245,shift+alt+COMMA,PRESS,global,,461,PreviousBluePencilFrame,811,12915,未见有效非模态同阶段键,,,
+M246,shift+alt+PERIOD,PRESS,global,,462,NextBluePencilFrame,806,12923,未见有效非模态同阶段键,,,
+M247,U,PRESS,global,,465,PaintOperationMarkingMenuPress,721,21792,未见有效非模态同阶段键,,,
+M248,U,RELEASE,global,,465,PaintOperationMarkingMenuRelease,725,21798,松开阶段未证；可能由模态接管,,,
+M249,B,PRESS,global,,468,ModifyUpperRadiusPress,762,21959,有同键，语义或上下文未证,,,F:Object Mode:2:view3d.axismeld_soft_selection: | F:Curve:1:view3d.axismeld_soft_selection: | F:Sculpt:7:wm.radial_control: | F:Mesh:2:view3d.axismeld_soft_selection: | F:Lattice:1:view3d.axismeld_soft_selection:
+M250,B,RELEASE,global,,468,ModifyUpperRadiusRelease,767,21965,松开阶段未证；可能由模态接管,F:Object Mode:2 | F:Curve:1 | F:Sculpt:7 | F:Mesh:2 | F:Lattice:1,,
+M251,shift+B,PRESS,global,,471,ModifyLowerRadiusPress,752,21971,未见有效非模态同阶段键,,,
+M252,shift+B,RELEASE,global,,471,ModifyLowerRadiusRelease,757,21977,松开阶段未证；可能由模态接管,,,
+M253,SLASH,PRESS,global,,474,PickColorActivate,741,21862,有同键，语义或上下文未证,,,F:Node Editor:44:node.axismeld_node_both:
+M254,SLASH,RELEASE,global,,474,PickColorDeactivate,745,21868,松开阶段未证；可能由模态接管,F:Node Editor:44,,
+M255,N,PRESS,global,,477,ModifyPaintValuePress,782,21755,未见有效非模态同阶段键,,,
+M256,N,RELEASE,global,,477,ModifyPaintValueRelease,786,21761,松开阶段未证；可能由模态接管,,,
+M257,shift+U,PRESS,global,,480,ModifyUVVectorPress,800,21779,未见有效非模态同阶段键,,,
+M258,shift+U,RELEASE,global,,480,ModifyUVVectorRelease,804,21785,松开阶段未证；可能由模态接管,,,
+M259,alt+F,PRESS,global,,483,FloodSurfaces,729,21805,未见有效非模态同阶段键,,,
+M260,alt+C,PRESS,global,,484,ToggleColorFeedback,810,21819,未见有效非模态同阶段键,,,
+M261,alt+J,PRESS,global,,485,ToggleMultiColorFeedback,815,21826,未见有效非模态同阶段键,,,
+M262,ctrl+alt+C,PRESS,global,,486,CopyVertexSkinWeights,819,21833,未见有效非模态同阶段键,,,
+M263,ctrl+alt+V,PRESS,global,,487,PasteVertexSkinWeights,823,21840,未见有效非模态同阶段键,,,
+M264,ctrl+PERIOD,PRESS,global,,488,NextSkinPaintMode,827,21854,未见有效非模态同阶段键,,,
+M265,ctrl+COMMA,PRESS,global,,489,PrevSkinPaintMode,831,21847,未见有效非模态同阶段键,,,
+M266,O,PRESS,global,,490,PolyBrushMarkingMenu,837,21875,未见有效非模态同阶段键,,,
+M267,O,RELEASE,global,,490,PolyBrushMarkingMenuPopDown,842,21881,松开阶段未证；可能由模态接管,,,
+M268,M,PRESS,global,,495,ModifyDisplacementPress,847,21983,有同键，语义或上下文未证,,,F:Sculpt:8:wm.radial_control:
+M269,M,RELEASE,global,,495,ModifyDisplacementRelease,851,21989,松开阶段未证；可能由模态接管,F:Sculpt:8,,
+M277,FOUR,PRESS,nodeEditorPanel,,510,NodeEditorShowCustomAttrs,1537,23286,有同键，语义或上下文未证,,,F:3D View:68:wm.axismeld_command:view.wireframe
+M278,FIVE,PRESS,nodeEditorPanel,,511,NodeEditorToggleNodeTitleMode,1545,23293,有同键，语义或上下文未证,,,F:3D View:69:wm.axismeld_command:view.shaded
+M279,P,PRESS,nodeEditorPanel,,512,NodeEditorToggleNodeSelectedPins,1549,23300,有同键，语义或上下文未证,,,F:Object Mode:52:wm.axismeld_command:edit.parent | F:Armature:3:armature.parent_set:
+M280,V,PRESS,nodeEditorPanel,,513,NodeEditorToggleNodeSwatchSize,1553,23314,未见有效非模态同阶段键,,,
+M283,shift+C,PRESS,nodeEditorPanel,,516,NodeEditorToggleSyncedSelection,1581,23176,未见有效非模态同阶段键,,,
+M284,S,PRESS,nodeEditorPanel,,517,NodeEditorToggleAttrFilter,1585,23307,有同键，语义或上下文未证,,,F:Outliner:23:anim.keyframe_insert: | F:Graph Editor:16:graph.keyframe_insert: | F:Dopesheet:16:action.keyframe_insert: | F:Pose:14:anim.keyframe_insert_by_name: | F:Object Mode:38:anim.keyframe_insert_by_name:
+M285,X,PRESS,nodeEditorPanel,,518,NodeEditorGridToggleSnap,1589,23636,吸附模态另查,,,
+M286,X,RELEASE,nodeEditorPanel,,518,NodeEditorGridToggleSnap,1589,23636,松开阶段未证；可能由模态接管,,,
+M287,L,PRESS,nodeEditorPanel,,519,NodeEditorLayout,1597,23341,有同键，语义或上下文未证,,,F:Curve:34:transform.axismeld_hold_hull_length:
+M290,W,PRESS,nodeEditorPanel,,522,NodeEditorConnectNodeOnCreation,1573,23507,有同键，语义或上下文未证,,,F:UV Editor:10:wm.tool_set_by_id: | F:Graph Editor:23:transform.translate: | F:Dopesheet:23:transform.transform: | F:Pose:20:wm.tool_set_by_id: | F:Object Mode:84:wm.axismeld_command:transform.move | F:Curve:5:wm.axismeld_command:transform.move | F:Vertex Paint:12:view3d.axismeld_return_tool:transform.move | F:Weight Paint:6:view3d.axismeld_return_tool:transform.move | F:Sculpt:16:view3d.axismeld_return_tool:transform.move | F:Mesh:67:wm.axismeld_command:transform.move | F:Armature:10:wm.tool_set_by_id: | F:Metaball:3:wm.tool_set_by_id: | F:Lattice:5:wm.axismeld_command:transform.move | F:Curves:2:wm.tool_set_by_id: | F:Grease Pencil Draw Mode:5:view3d.axismeld_return_tool:transform.move
+M293,shift+SLASH,PRESS,nodeEditorPanel,,525,NodeEditorGraphUpDownstream,1613,23191,未见有效非模态同阶段键,,,
+M294,shift+COMMA,PRESS,nodeEditorPanel,,526,NodeEditorGraphUpstream,1617,23184,有同键，语义或上下文未证,,,F:Object Mode:94:wm.axismeld_command:selection.shrink | F:Curve:40:view3d.axismeld_control_select:selection.shrink | F:Mesh:77:wm.axismeld_command:selection.shrink
+M295,shift+PERIOD,PRESS,nodeEditorPanel,,527,NodeEditorGraphDownstream,1621,23198,有同键，语义或上下文未证,,,F:Object Mode:93:wm.axismeld_command:selection.grow | F:Curve:39:view3d.axismeld_control_select:selection.grow | F:Mesh:76:wm.axismeld_command:selection.grow
+M296,ctrl+L,PRESS,nodeEditorPanel,,528,NodeEditorGraphRemoveSelected,1625,23152,未见有效非模态同阶段键,,,
+M297,ctrl+SLASH,PRESS,nodeEditorPanel,,529,NodeEditorGraphRemoveUnselected,1629,23205,未见有效非模态同阶段键,,,
+M298,ctrl+COMMA,PRESS,nodeEditorPanel,,530,NodeEditorGraphRemoveUpstream,1633,23212,未见有效非模态同阶段键,,,
+M299,ctrl+PERIOD,PRESS,nodeEditorPanel,,531,NodeEditorGraphRemoveDownstream,1637,23219,未见有效非模态同阶段键,,,
+M300,UP_ARROW,PRESS,nodeEditorPanel,,532,NodeEditorPickWalkUp,1641,23086,有同键，语义或上下文未证,,,F:Text:27:text.move: | F:Console:15:console.history_cycle: | F:Object Mode:31:wm.axismeld_command:selection.walk_up | F:Curve:13:view3d.axismeld_walk_control_up: | F:Mesh:29:mesh.axismeld_pick_walk_loop: | F:Lattice:11:view3d.axismeld_walk_control_up: | F:Font:12:font.move:
+M301,DOWN_ARROW,PRESS,nodeEditorPanel,,533,NodeEditorPickWalkDown,1645,23093,有同键，语义或上下文未证,,,F:Text:28:text.move: | F:Console:16:console.history_cycle: | F:Object Mode:30:wm.axismeld_command:selection.walk_down | F:Curve:14:view3d.axismeld_walk_control_down: | F:Mesh:30:mesh.axismeld_pick_walk_loop: | F:Lattice:12:view3d.axismeld_walk_control_down: | F:Font:13:font.move:
+M302,RIGHT_ARROW,PRESS,nodeEditorPanel,,534,NodeEditorPickWalkRight,1649,23107,有同键，语义或上下文未证,,,F:Text:24:text.move: | F:Console:13:console.move: | F:Object Mode:28:wm.axismeld_command:selection.walk_right | F:Curve:36:view3d.axismeld_walk_control_right: | F:Mesh:81:mesh.axismeld_pick_walk_loop: | F:Lattice:28:view3d.axismeld_walk_control_right: | F:Font:9:font.move:
+M303,LEFT_ARROW,PRESS,nodeEditorPanel,,535,NodeEditorPickWalkLeft,1653,23100,有同键，语义或上下文未证,,,F:Text:23:text.move: | F:Console:11:console.move: | F:Object Mode:29:wm.axismeld_command:selection.walk_left | F:Curve:35:view3d.axismeld_walk_control_left: | F:Mesh:80:mesh.axismeld_pick_walk_loop: | F:Lattice:27:view3d.axismeld_walk_control_left: | F:Font:8:font.move:
+M307,DEL,PRESS,polyTexturePlacementPanel,,547,DeleteUVs,1678,22454,有同键，语义或上下文未证,,,"F:Outliner:24:outliner.delete: | F:Graph Editor:13:graph.delete: | F:Node Editor:27:node.delete: | F:Dopesheet:14:action.delete: | F:Text:45:text.delete: | F:Console:17:console.delete: | F:Object Mode:57:wm.axismeld_command:edit.delete | F:Curve:24:wm.axismeld_command:edit.delete | F:Mesh:45:wm.axismeld_command:edit.delete | F:Armature:6:wm.call_menu: | F:Font:1:font.delete: | F:3D View Tool: Edit Mesh, Knife:9:mesh.axismeld_knife_dissolve:"
+M310,ctrl+L,PRESS,polyTexturePlacementPanel,,550,LayoutUV,1690,22353,未见有效非模态同阶段键,,,
+M311,ctrl+U,PRESS,polyTexturePlacementPanel,,551,UnfoldUV,1694,22658,未见有效非模态同阶段键,,,
+M312,shift+X,PRESS,polyTexturePlacementPanel,,552,CutUVs,1698,22395,未见有效非模态同阶段键,,,
+M313,shift+S,PRESS,polyTexturePlacementPanel,,553,SewUVs,1702,22432,有同键，语义或上下文未证,,,F:Graph Editor:29:anim.axismeld_key_mark_menu: | F:Object Mode:37:anim.axismeld_key_mark_menu:
+M314,ctrl+shift+X,PRESS,polyTexturePlacementPanel,,554,CreateUVShellAlongBorder,1706,22700,有同键，语义或上下文未证,,,F:Object Mode:79:object.axismeld_object_mesh_entry:tool.mesh_knife | F:Mesh:64:wm.axismeld_command:tool.mesh_knife
+M315,FOUR,PRESS,polyTexturePlacementPanel,,555,DisplayUVWireframe,1710,22788,有同键，语义或上下文未证,,,F:3D View:68:wm.axismeld_command:view.wireframe
+M316,FIVE,PRESS,polyTexturePlacementPanel,,556,DisplayUVShaded,1714,22802,有同键，语义或上下文未证,,,F:3D View:69:wm.axismeld_command:view.shaded
+M317,SEVEN,PRESS,polyTexturePlacementPanel,,557,ToggleUVDistortion,1718,22816,有同键，语义或上下文未证,,,F:3D View:57:wm.axismeld_command:view.scene_lights
+M318,EIGHT,PRESS,polyTexturePlacementPanel,,558,ToggleUVShellBorder,1722,22832,未见有效非模态同阶段键,,,
+M319,NINE,PRESS,polyTexturePlacementPanel,,559,UVEditorToggleTextureBorderDisplay,1726,22957,未见有效非模态同阶段键,,,
+M320,SIX,PRESS,polyTexturePlacementPanel,,560,ToggleUVTextureImage,1730,22855,有同键，语义或上下文未证,,,F:3D View:70:wm.axismeld_command:view.material_preview
+M321,ctrl+ONE,PRESS,polyTexturePlacementPanel,,561,ToggleUVIsolateViewSelected,1734,22862,有同键，语义或上下文未证,,,F:Object Mode:65:wm.axismeld_command:display.isolate | F:Curve:29:wm.axismeld_command:display.isolate | F:Mesh:50:wm.axismeld_command:display.isolate | F:Lattice:22:wm.axismeld_command:display.isolate
+M322,F,PRESS,polyTexturePlacementPanel,,562,UVEditorFrameSelected,1742,22943,有同键，语义或上下文未证,,,F:Outliner:22:outliner.show_active: | F:3D View:63:wm.axismeld_command:view.focus_selected | F:Graph Editor:21:graph.view_selected: | F:Image:2:image.view_selected: | F:Node Editor:25:node.view_selected: | F:Dopesheet:21:action.view_selected:
+M323,A,PRESS,polyTexturePlacementPanel,,563,UVEditorFrameAll,1738,22936,有同键，语义或上下文未证,,,F:3D View:64:wm.axismeld_command:view.frame_all | F:Graph Editor:19:graph.view_all: | F:Image:1:image.view_all: | F:Node Editor:23:node.view_all: | F:Dopesheet:19:action.view_all:
+M328,ctrl+UP_ARROW,PRESS,polyTexturePlacementPanel,,568,IncreaseCheckerDensity,2594,22474,有同键，语义或上下文未证,,,F:Text:3:text.move:
+M329,ctrl+DOWN_ARROW,PRESS,polyTexturePlacementPanel,,569,DecreaseCheckerDensity,2599,22486,有同键，语义或上下文未证,,,F:Text:4:text.move:
+M330,X,PRESS,polyCutUV,,572,CutUVs3D,1764,22753,未见有效非模态同阶段键,,,
+M331,S,PRESS,polyCutUV,,573,SewUVs3D,1768,22760,有同键，语义或上下文未证,,,F:Outliner:23:anim.keyframe_insert: | F:Graph Editor:16:graph.keyframe_insert: | F:Dopesheet:16:action.keyframe_insert: | F:Pose:14:anim.keyframe_insert_by_name: | F:Object Mode:38:anim.keyframe_insert_by_name:
+M332,D,PRESS,polyCutUV,,574,UnfoldPackUVs3DInCurrentTile,1772,22767,有同键，语义或上下文未证,,,F:Graph Editor:31:graph.handle_type: | F:Object Mode:1:view3d.axismeld_pivot: | F:Mesh:1:view3d.axismeld_component_pivot:
+M333,shift+D,PRESS,polyCutUV,,575,UnfoldPackUVs3DInEmptyTile,1776,22774,有同键，语义或上下文未证,,,F:Object Mode:56:wm.axismeld_command:edit.duplicate_repeat_transform
+M334,ctrl+G,PRESS,shapePanel,,589,ShapeEditorNewGroup,1781,23679,有同键，语义或上下文未证,,,F:Object Mode:51:wm.axismeld_command:edit.group
+M335,ctrl+D,PRESS,shapePanel,,590,ShapeEditorDuplicateTarget,1785,23686,有同键，语义或上下文未证,,,F:Graph Editor:15:graph.duplicate_move: | F:Node Editor:22:node.duplicate_move: | F:Dopesheet:15:action.duplicate_move: | F:Object Mode:54:wm.axismeld_command:edit.duplicate | F:Curve:23:wm.axismeld_command:edit.duplicate | F:Mesh:44:wm.axismeld_command:edit.duplicate | F:Armature:7:armature.duplicate_move:
+M336,alt+D,PRESS,shapePanel,,591,ShapeEditorSelectNone,1789,23693,有同键，语义或上下文未证,,,F:Outliner:30:outliner.select_all: | F:Graph Editor:39:graph.select_all: | F:Node Editor:49:node.select_all: | F:Dopesheet:48:action.select_all: | F:Object Mode:82:wm.axismeld_command:selection.clear | F:Curve:38:view3d.axismeld_control_clear:selection.clear | F:Mesh:65:wm.axismeld_command:selection.clear | F:Lattice:32:view3d.axismeld_control_clear:selection.clear
+M337,ctrl+G,PRESS,posePanel,,594,PoseInterpolatorNewGroup,1794,23705,有同键，语义或上下文未证,,,F:Object Mode:51:wm.axismeld_command:edit.group
+M338,ONE,PRESS,hyperShadePanel,,597,HypershadeHideAttributes,1799,23941,有同键，语义或上下文未证,,,F:Graph Editor:32:wm.context_set_boolean: | F:Node Editor:39:node.axismeld_node_collapse: | F:Object Mode:72:wm.axismeld_command:mesh.preview_base | F:Mesh:56:wm.axismeld_command:mesh.preview_base
+M339,TWO,PRESS,hyperShadePanel,,598,HypershadeShowConnectedAttrs,1803,23948,有同键，语义或上下文未证,,,F:Node Editor:40:node.axismeld_node_connected: | F:Object Mode:73:wm.axismeld_command:mesh.preview_both | F:Mesh:57:wm.axismeld_command:mesh.preview_both
+M340,THREE,PRESS,hyperShadePanel,,599,HypershadeShowAllAttrs,1807,23955,有同键，语义或上下文未证,,,F:Graph Editor:33:wm.context_set_boolean: | F:Node Editor:41:node.axismeld_node_all: | F:Object Mode:74:wm.axismeld_command:mesh.preview_smooth | F:Mesh:58:wm.axismeld_command:mesh.preview_smooth
+M341,FOUR,PRESS,hyperShadePanel,,600,HypershadeShowCustomAttrs,1811,23962,有同键，语义或上下文未证,,,F:3D View:68:wm.axismeld_command:view.wireframe
+M342,FIVE,PRESS,hyperShadePanel,,601,HypershadeToggleNodeTitleMode,1815,23969,有同键，语义或上下文未证,,,F:3D View:69:wm.axismeld_command:view.shaded
+M343,P,PRESS,hyperShadePanel,,602,HypershadePinSelected,1859,24060,有同键，语义或上下文未证,,,F:Object Mode:52:wm.axismeld_command:edit.parent | F:Armature:3:armature.parent_set:
+M344,EQUAL,PRESS,hyperShadePanel,,603,HypershadeToggleZoomIn,1855,24096,有同键，语义或上下文未证,,,F:3D View:3:wm.axismeld_command:view.manipulator_larger | F:Node Editor:45:node.axismeld_node_zoom_in:
+M345,MINUS,PRESS,hyperShadePanel,,604,HypershadeToggleZoomOut,1851,24103,有同键，语义或上下文未证,,,F:3D View:1:wm.axismeld_command:view.manipulator_smaller | F:Node Editor:46:node.axismeld_node_zoom_out:
+M346,SLASH,PRESS,hyperShadePanel,,605,HypershadeSelectConnected,1863,24074,有同键，语义或上下文未证,,,F:Node Editor:44:node.axismeld_node_both:
+M347,COMMA,PRESS,hyperShadePanel,,606,HypershadeSelectUpStream,1867,24081,有同键，语义或上下文未证,,,F:3D View:16:wm.axismeld_command:time.prev_key | F:Node Editor:42:node.axismeld_node_upstream: | F:Dopesheet:28:action.axismeld_time_navigation:PREV_KEY | F:Pose:9:pose.axismeld_bone_command:time.prev_key
+M348,PERIOD,PRESS,hyperShadePanel,,607,HypershadeSelectDownStream,1871,24088,有同键，语义或上下文未证,,,F:3D View:15:wm.axismeld_command:time.next_key | F:Node Editor:43:node.axismeld_node_downstream: | F:Dopesheet:29:action.axismeld_time_navigation:NEXT_KEY | F:Pose:8:pose.axismeld_bone_command:time.next_key
+M349,shift+SLASH,PRESS,hyperShadePanel,,608,HypershadeGraphUpDownstream,1879,23897,未见有效非模态同阶段键,,,
+M350,shift+COMMA,PRESS,hyperShadePanel,,609,HypershadeGraphUpstream,1875,23890,有同键，语义或上下文未证,,,F:Object Mode:94:wm.axismeld_command:selection.shrink | F:Curve:40:view3d.axismeld_control_select:selection.shrink | F:Mesh:77:wm.axismeld_command:selection.shrink
+M351,shift+PERIOD,PRESS,hyperShadePanel,,610,HypershadeGraphDownstream,1883,23904,有同键，语义或上下文未证,,,F:Object Mode:93:wm.axismeld_command:selection.grow | F:Curve:39:view3d.axismeld_control_select:selection.grow | F:Mesh:76:wm.axismeld_command:selection.grow
+M352,ctrl+L,PRESS,hyperShadePanel,,611,HypershadeGraphRemoveSelected,1887,23875,未见有效非模态同阶段键,,,
+M353,ctrl+SLASH,PRESS,hyperShadePanel,,612,HypershadeGraphRemoveUnselected,1823,23983,未见有效非模态同阶段键,,,
+M354,ctrl+COMMA,PRESS,hyperShadePanel,,613,HypershadeGraphRemoveUpstream,1827,23990,未见有效非模态同阶段键,,,
+M355,ctrl+PERIOD,PRESS,hyperShadePanel,,614,HypershadeGraphRemoveDownstream,1831,23997,未见有效非模态同阶段键,,,
+M356,UP_ARROW,PRESS,hyperShadePanel,,615,HypershadePickWalkUp,1835,24004,有同键，语义或上下文未证,,,F:Text:27:text.move: | F:Console:15:console.history_cycle: | F:Object Mode:31:wm.axismeld_command:selection.walk_up | F:Curve:13:view3d.axismeld_walk_control_up: | F:Mesh:29:mesh.axismeld_pick_walk_loop: | F:Lattice:11:view3d.axismeld_walk_control_up: | F:Font:12:font.move:
+M357,DOWN_ARROW,PRESS,hyperShadePanel,,616,HypershadePickWalkDown,1839,24011,有同键，语义或上下文未证,,,F:Text:28:text.move: | F:Console:16:console.history_cycle: | F:Object Mode:30:wm.axismeld_command:selection.walk_down | F:Curve:14:view3d.axismeld_walk_control_down: | F:Mesh:30:mesh.axismeld_pick_walk_loop: | F:Lattice:12:view3d.axismeld_walk_control_down: | F:Font:13:font.move:
+M358,RIGHT_ARROW,PRESS,hyperShadePanel,,617,HypershadePickWalkRight,1843,24025,有同键，语义或上下文未证,,,F:Text:24:text.move: | F:Console:13:console.move: | F:Object Mode:28:wm.axismeld_command:selection.walk_right | F:Curve:36:view3d.axismeld_walk_control_right: | F:Mesh:81:mesh.axismeld_pick_walk_loop: | F:Lattice:28:view3d.axismeld_walk_control_right: | F:Font:9:font.move:
+M359,LEFT_ARROW,PRESS,hyperShadePanel,,618,HypershadePickWalkLeft,1847,24018,有同键，语义或上下文未证,,,F:Text:23:text.move: | F:Console:11:console.move: | F:Object Mode:29:wm.axismeld_command:selection.walk_left | F:Curve:35:view3d.axismeld_walk_control_left: | F:Mesh:80:mesh.axismeld_pick_walk_loop: | F:Lattice:27:view3d.axismeld_walk_control_left: | F:Font:8:font.move:
+M360,shift+ONE,PRESS,hyperShadePanel,,619,SoloLastOutput,1891,23819,未见有效非模态同阶段键,,,
+M361,shift+TWO,PRESS,hyperShadePanel,,620,SoloMaterial,1895,23805,未见有效非模态同阶段键,,,
+M362,shift+THREE,PRESS,hyperShadePanel,,621,RemoveMaterialSoloing,1899,23812,未见有效非模态同阶段键,,,
+M363,ctrl+ZERO,PRESS,xgmIGBrush,,624,XgmSetFreezeBrushTool,2395,10320,未见有效非模态同阶段键,,,
+M364,ctrl+ONE,PRESS,xgmIGBrush,,625,XgmSetDensityBrushTool,2400,10339,有同键，语义或上下文未证,,,F:Object Mode:65:wm.axismeld_command:display.isolate | F:Curve:29:wm.axismeld_command:display.isolate | F:Mesh:50:wm.axismeld_command:display.isolate | F:Lattice:22:wm.axismeld_command:display.isolate
+M365,ctrl+TWO,PRESS,xgmIGBrush,,626,XgmSetCombBrushTool,2370,10226,未见有效非模态同阶段键,,,
+M366,ctrl+THREE,PRESS,xgmIGBrush,,627,XgmSetGrabBrushTool,2365,10207,未见有效非模态同阶段键,,,
+M367,ctrl+FIVE,PRESS,xgmIGBrush,,629,XgmSetDirectionBrushTool,2420,10415,未见有效非模态同阶段键,,,
+M368,ctrl+SIX,PRESS,xgmIGBrush,,630,XgmSetSmoothBrushTool,2375,10244,未见有效非模态同阶段键,,,
+M369,ctrl+SEVEN,PRESS,xgmIGBrush,,631,XgmSetNoiseBrushTool,2430,10454,未见有效非模态同阶段键,,,
+M370,ctrl+EIGHT,PRESS,xgmIGBrush,,632,XgmSetClumpBrushTool,2380,10263,未见有效非模态同阶段键,,,
+M371,ctrl+NINE,PRESS,xgmIGBrush,,633,XgmSetPartBrushTool,2385,10282,未见有效非模态同阶段键,,,
+M372,alt+R,PRESS,global,,636,ToggleReflection,733,21888,未见有效非模态同阶段键,,,
+M373,shift+U,PRESS,sculptMeshCache,,638,SculptMeshUnfreezeAll,2436,10816,未见有效非模态同阶段键,,,
+M374,ctrl+shift+I,PRESS,sculptMeshCache,,639,SculptMeshInvertFreeze,2441,10823,有同键，语义或上下文未证,,,F:Outliner:31:outliner.select_all: | F:Graph Editor:40:graph.select_all: | F:Node Editor:50:node.select_all: | F:Dopesheet:49:action.select_all: | F:Pose:23:pose.axismeld_bone_invert:selection.invert | F:Object Mode:43:wm.axismeld_command:selection.invert | F:Curve:18:wm.axismeld_command:selection.invert | F:Mesh:34:wm.axismeld_command:selection.invert | F:Armature:16:pose.axismeld_bone_invert:selection.invert | F:Lattice:14:wm.axismeld_command:selection.invert
+M375,ctrl+ZERO,PRESS,sculptMeshCache,,641,SetMeshFreezeTool,2491,10803,未见有效非模态同阶段键,,,
+M376,ctrl+ONE,PRESS,sculptMeshCache,,642,SetMeshSculptTool,2446,10475,有同键，语义或上下文未证,,,F:Object Mode:65:wm.axismeld_command:display.isolate | F:Curve:29:wm.axismeld_command:display.isolate | F:Mesh:50:wm.axismeld_command:display.isolate | F:Lattice:22:wm.axismeld_command:display.isolate
+M377,ctrl+TWO,PRESS,sculptMeshCache,,643,SetMeshSmoothTool,2456,10491,未见有效非模态同阶段键,,,
+M378,ctrl+THREE,PRESS,sculptMeshCache,,644,SetMeshRelaxTool,2451,10507,未见有效非模态同阶段键,,,
+M379,ctrl+FOUR,PRESS,sculptMeshCache,,645,SetMeshGrabTool,2461,10523,未见有效非模态同阶段键,,,
+M380,ctrl+FIVE,PRESS,sculptMeshCache,,646,SetMeshPinchTool,2466,10539,未见有效非模态同阶段键,,,
+M381,ctrl+SIX,PRESS,sculptMeshCache,,647,SetMeshFlattenTool,2471,10555,未见有效非模态同阶段键,,,
+M382,ctrl+SEVEN,PRESS,sculptMeshCache,,648,SetMeshFoamyTool,2476,10571,未见有效非模态同阶段键,,,
+M383,ctrl+EIGHT,PRESS,sculptMeshCache,,649,SetMeshSprayTool,2481,10587,未见有效非模态同阶段键,,,
+M384,ctrl+NINE,PRESS,sculptMeshCache,,650,SetMeshRepeatTool,2486,10603,未见有效非模态同阶段键,,,
+M385,F,PRESS,sculptMeshCache,,652,SculptMeshFrame,2496,10830,有同键，语义或上下文未证,,,F:Outliner:22:outliner.show_active: | F:3D View:63:wm.axismeld_command:view.focus_selected | F:Graph Editor:21:graph.view_selected: | F:Image:2:image.view_selected: | F:Node Editor:25:node.view_selected: | F:Dopesheet:21:action.view_selected:
+M387,B,RELEASE,sculptMeshCache,,654,SculptMeshDeactivateBrushSize,2516,10858,松开阶段未证；可能由模态接管,F:Object Mode:2 | F:Curve:1 | F:Sculpt:7 | F:Mesh:2 | F:Lattice:1,,
+M389,M,RELEASE,sculptMeshCache,,655,SculptMeshDeactivateBrushStrength,2506,10844,松开阶段未证；可能由模态接管,F:Sculpt:8,,
+M390,B,PRESS,texSculptCacheContext,,657,TexSculptActivateBrushSize,2531,20839,有同键，语义或上下文未证,,,F:Object Mode:2:view3d.axismeld_soft_selection: | F:Curve:1:view3d.axismeld_soft_selection: | F:Sculpt:7:wm.radial_control: | F:Mesh:2:view3d.axismeld_soft_selection: | F:Lattice:1:view3d.axismeld_soft_selection:
+M391,B,RELEASE,texSculptCacheContext,,657,TexSculptDeactivateBrushSize,2536,20856,松开阶段未证；可能由模态接管,F:Object Mode:2 | F:Curve:1 | F:Sculpt:7 | F:Mesh:2 | F:Lattice:1,,
+M392,M,PRESS,texSculptCacheContext,,658,TexSculptActivateBrushStrength,2521,20870,有同键，语义或上下文未证,,,F:Sculpt:8:wm.radial_control:
+M393,M,RELEASE,texSculptCacheContext,,658,TexSculptDeactivateBrushStrength,2526,20884,松开阶段未证；可能由模态接管,F:Sculpt:8,,
+M394,B,PRESS,Unfold3DBrush,,660,U3DBrushSizeOn,2562,20751,有同键，语义或上下文未证,,,F:Object Mode:2:view3d.axismeld_soft_selection: | F:Curve:1:view3d.axismeld_soft_selection: | F:Sculpt:7:wm.radial_control: | F:Mesh:2:view3d.axismeld_soft_selection: | F:Lattice:1:view3d.axismeld_soft_selection:
+M395,B,RELEASE,Unfold3DBrush,,660,U3DBrushSizeOff,2567,20765,松开阶段未证；可能由模态接管,F:Object Mode:2 | F:Curve:1 | F:Sculpt:7 | F:Mesh:2 | F:Lattice:1,,
+M396,M,PRESS,Unfold3DBrush,,661,U3DBrushPressureOn,2552,20779,有同键，语义或上下文未证,,,F:Sculpt:8:wm.radial_control:
+M397,M,RELEASE,Unfold3DBrush,,661,U3DBrushPressureOff,2557,20793,松开阶段未证；可能由模态接管,F:Sculpt:8,,
+M398,B,PRESS,SymmetrizeUVBrush,,663,SymmetrizeUVBrushSizeOn,2573,20808,有同键，语义或上下文未证,,,F:Object Mode:2:view3d.axismeld_soft_selection: | F:Curve:1:view3d.axismeld_soft_selection: | F:Sculpt:7:wm.radial_control: | F:Mesh:2:view3d.axismeld_soft_selection: | F:Lattice:1:view3d.axismeld_soft_selection:
+M399,B,RELEASE,SymmetrizeUVBrush,,663,SymmetrizeUVBrushSizeOff,2578,20822,松开阶段未证；可能由模态接管,F:Object Mode:2 | F:Curve:1 | F:Sculpt:7 | F:Mesh:2 | F:Lattice:1,,
+M400,B,PRESS,texCutContext,,665,TexSewActivateBrushSize,2583,20898,有同键，语义或上下文未证,,,F:Object Mode:2:view3d.axismeld_soft_selection: | F:Curve:1:view3d.axismeld_soft_selection: | F:Sculpt:7:wm.radial_control: | F:Mesh:2:view3d.axismeld_soft_selection: | F:Lattice:1:view3d.axismeld_soft_selection:
+M401,B,RELEASE,texCutContext,,665,TexSewDeactivateBrushSize,2588,20912,松开阶段未证；可能由模态接管,F:Object Mode:2 | F:Curve:1 | F:Sculpt:7 | F:Mesh:2 | F:Lattice:1,,
+M402,ctrl+UP_ARROW,PRESS,global,SubdivUIExists,689,CoarserSubdivLevel,1495,12236,条件未验,,,F:Text:3:text.move:
+M403,ctrl+DOWN_ARROW,PRESS,global,SubdivUIExists,690,CreateSubdivRegion,1499,12243,条件未验,,,F:Text:4:text.move:
+M404,shift+alt+A,PRESS,global,,694,DecrementFluidCenter,1504,16922,未见有效非模态同阶段键,,,
+M405,shift+alt+S,PRESS,global,,695,IncrementFluidCenter,1507,16928,未见有效非模态同阶段键,,,
+M417,ACCENT_GRAVE,RELEASE,global,,716,STRSTweakModeOff,750,2540,松开阶段未证；可能由模态接管,F:Object Non-modal:1,,
+M419,L,RELEASE,global,,720,UnlockCurveLength,740,8238,松开阶段未证；可能由模态接管,F:Curve:34,,
+M420,alt+G,PRESS,hyperGraphPanel,,723,HypergraphIncreaseDepth,1516,7006,未见有效非模态同阶段键,,,
+M421,alt+T,PRESS,hyperGraphPanel,,724,HypergraphDecreaseDepth,1520,7013,有同键，语义或上下文未证,,,F:Dopesheet:34:action.axismeld_add_bookmark:
+M422,ctrl+shift+W,PRESS,global,steeringWheel,728,ToggleSteeringWheel,1479,21115,条件未验,,,
+M424,BACK_SLASH,RELEASE,global,,732,TogglePanZoomRelease,452,4308,松开阶段未证；可能由模态接管,F:Object Mode:32,,
+M427,ctrl+EQUAL,PRESS,global,,742,IncreaseExposureFine,1942,19235,未见有效非模态同阶段键,,,
+M428,ctrl+MINUS,PRESS,global,,743,DecreaseExposureFine,1952,19247,未见有效非模态同阶段键,,,
+M429,ctrl+QUOTE,PRESS,global,,744,IncreaseGammaFine,1962,19259,未见有效非模态同阶段键,,,
+M430,ctrl+SEMI_COLON,PRESS,global,,745,DecreaseGammaFine,1972,19271,未见有效非模态同阶段键,,,
+M431,ctrl+alt+EQUAL,PRESS,global,,746,IncreaseExposureCoarse,1947,19241,未见有效非模态同阶段键,,,
+M432,ctrl+alt+MINUS,PRESS,global,,747,DecreaseExposureCoarse,1957,19253,未见有效非模态同阶段键,,,
+M433,ctrl+alt+QUOTE,PRESS,global,,748,IncreaseGammaCoarse,1967,19265,未见有效非模态同阶段键,,,
+M434,ctrl+alt+SEMI_COLON,PRESS,global,,749,DecreaseGammaCoarse,1977,19277,未见有效非模态同阶段键,,,
+M435,ctrl+P,PRESS,named-only,,750,colorEditor,1982,,仅名称，局部条件未明,,,
+M436,ctrl+R,PRESS,profilerPanel,,753,ProfilerToolToggleRecording,2605,6027,有同键，语义或上下文未证,,,F:Object Mode:24:wm.axismeld_command:file.create_reference
+M437,ONE,PRESS,profilerPanel,,754,ProfilerToolCategoryView,2610,6041,有同键，语义或上下文未证,,,F:Graph Editor:32:wm.context_set_boolean: | F:Node Editor:39:node.axismeld_node_collapse: | F:Object Mode:72:wm.axismeld_command:mesh.preview_base | F:Mesh:56:wm.axismeld_command:mesh.preview_base
+M438,TWO,PRESS,profilerPanel,,755,ProfilerToolCpuView,2615,6048,有同键，语义或上下文未证,,,F:Node Editor:40:node.axismeld_node_connected: | F:Object Mode:73:wm.axismeld_command:mesh.preview_both | F:Mesh:57:wm.axismeld_command:mesh.preview_both
+M439,THREE,PRESS,profilerPanel,,756,ProfilerToolThreadView,2620,6055,有同键，语义或上下文未证,,,F:Graph Editor:33:wm.context_set_boolean: | F:Node Editor:41:node.axismeld_node_all: | F:Object Mode:74:wm.axismeld_command:mesh.preview_smooth | F:Mesh:58:wm.axismeld_command:mesh.preview_smooth
+M441,ctrl+shift+E,PRESS,global,,763,InsertKeyRotate,1048,12442,有同键，语义或上下文未证,,,F:Text:22:text.move:
+M442,ctrl+shift+W,PRESS,global,,764,InsertKeyTranslate,1056,12435,未见有效非模态同阶段键,,,
+M443,ctrl+shift+R,PRESS,global,,765,InsertKeyScale,1052,12449,未见有效非模态同阶段键,,,
+M444,alt+I,PRESS,global,,766,InsertKey,1325,12427,未见有效非模态同阶段键,,,
+M445,alt+SLASH,PRESS,graphEditor,,768,SnapTimeToSelection,1321,1226,未见有效非模态同阶段键,,,
+M450,shift+ZERO,PRESS,global,,773,NudgeSelectedKeysForward,2273,1068,未见有效非模态同阶段键,,,
+M451,shift+NINE,PRESS,global,,774,NudgeSelectedKeysBackward,2278,1075,未见有效非模态同阶段键,,,

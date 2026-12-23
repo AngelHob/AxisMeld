@@ -9,6 +9,7 @@ import traceback
 
 import bmesh
 import bpy
+from axismeld import soft_selection
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Quaternion, Vector
 
@@ -146,6 +147,52 @@ def suite():
     ts.use_proportional_edit = False
     yield from shot('off')
 
+    # Use real component selections. No transform or hover is needed for these previews.
+    def component(mode, indices):
+        with override():
+            assert bpy.ops.mesh.select_all(action='DESELECT') == {'FINISHED'}
+            assert bpy.ops.mesh.select_mode(type=mode) == {'FINISHED'}
+            bm = bmesh.from_edit_mesh(mesh)
+            bm.verts.index_update()
+            items = bm.edges if mode == 'EDGE' else bm.faces
+            item, = (e for e in items if {v.index for v in e.verts} == indices)
+            item.select_set(True)
+            bm.select_flush_mode()
+            bmesh.update_edit_mesh(mesh, destructive=False)
+            assert {v.index for v in bm.verts if v.select} == indices
+
+    def toggle(enabled):
+        with override():
+            assert soft_selection.run(ctx, soft_selection.TOGGLE) == {'FINISHED'}
+            assert ts.use_proportional_edit == enabled
+
+    for mode, indices in [('EDGE', {24, 25}), ('FACE', {24, 25, 31, 32})]:
+        component(mode, indices)
+        yield from shot(mode + '-off')
+        toggle(True)
+        yield from shot(mode)
+        toggle(False)
+        yield from shot(mode + '-restored')
+    with override():
+        assert bpy.ops.mesh.select_mode(type='VERT') == {'FINISHED'}
+    reset([26])
+    toggle(True)
+    yield from shot('reselected')
+    reset([24])
+    assert not view.axismeld_soft_ramp_enabled
+    view.axismeld_soft_ramp_enabled = True
+    ramp = view.axismeld_soft_ramp
+    assert [(e.position, tuple(e.color)) for e in ramp.elements] == [
+        (0, (1, 1, 0, 1)), (.5, (1, .5, 0, 1)), (1, (1, 0, 0, 1))]
+    ramp.elements[1].color = (0, 0, 1, 1)
+    toggle(False)
+    toggle(True)
+    yield from shot('custom-ramp')
+    view.axismeld_reset_soft_profile(color=True)
+    assert tuple(view.axismeld_soft_ramp.elements[1].color) == (1, .5, 0, 1)
+    yield from shot('reset-ramp')
+    view.axismeld_soft_ramp_enabled = False
+
     def event(key, value, x, y):
         win.event_simulate(type=key, value=value, x=x, y=y)
         yield from wait(5)
@@ -198,6 +245,8 @@ def suite():
     for i, p in enumerate(coords):
         expected = max(0, 1 - Vector(p).length)
         assert (delta[i] - delta[24] * expected).length < .0001, (i, delta[i], expected)
+    (ART / 'influence-motion.json').write_text(json.dumps(
+        [d.dot(delta[24]) / delta[24].length_squared for d in delta]))
     view.axismeld_world_mirror_axis = 'X'
     for soft in (False, True):
         ts.use_proportional_edit = soft

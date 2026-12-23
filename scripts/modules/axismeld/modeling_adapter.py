@@ -193,6 +193,7 @@ _MESH_REQUIREMENTS = {
 
 _SELECTION_HINTS = {
     'mesh.bridge': 'Select two disconnected edge loops on the same mesh',
+    'mesh.split_by_edges': 'Select a visible face and a loose edge on the same mesh',
     'mesh.connect_path': 'Select nonadjacent vertices on a connected mesh or an ordered vertex path',
     'mesh.connect_pairs': 'Select nonadjacent vertices on the same visible face',
     'mesh.connect_components': 'Select opposite edges or adjacent faces in a visible quad strip',
