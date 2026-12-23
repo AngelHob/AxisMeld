@@ -66,6 +66,7 @@ set(SRC
   ../include/ED_mesh.hh
   ../include/ED_mesh_axismeld_connect.hh
   ../include/ED_mesh_loopcut_isolate.hh
+  ../include/ED_mesh_normal_edit.hh
   ../include/ED_node.hh
   ../include/ED_node_c.hh
   ../include/ED_node_preview.hh

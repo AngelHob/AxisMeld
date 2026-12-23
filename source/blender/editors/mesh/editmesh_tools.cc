@@ -69,6 +69,7 @@
 
 #include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
+#include "ED_mesh_normal_edit.hh"
 #include "ED_object.hh"
 #include "ED_outliner.hh"
 #include "ED_screen.hh"
@@ -9171,40 +9172,32 @@ static EnumPropertyItem clnors_pointto_mode_items[] = {
     {0, nullptr, 0, nullptr, nullptr},
 };
 
-/* Initialize loop normal data */
 static bool point_normals_init(bContext *C, wmOperator *op)
 {
-  Object *obedit = CTX_data_edit_object(C);
-  BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
-  BKE_editmesh_lnorspace_update(bm);
-  BMLoopNorEditDataArray *lnors_ed_arr = BM_loop_normal_editdata_array_init(bm, false);
-
-  op->customdata = lnors_ed_arr;
-
-  return (lnors_ed_arr->totloop != 0);
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(CTX_data_edit_object(C));
+  auto *session = MEM_new<ed::mesh::NormalEditSession>(__func__, *bm);
+  op->customdata = session;
+  const BMLoopNorEditDataArray *data = session->data(bm);
+  return data && data->totloop != 0;
 }
 
-static bool point_normals_ensure(bContext *C, wmOperator *op)
+static void point_normals_end(bContext *C, wmOperator *op, const bool cancel)
 {
-  if (op->customdata != nullptr) {
-    return true;
-  }
-  return point_normals_init(C, op);
-}
-
-static void point_normals_free(wmOperator *op)
-{
-  if (op->customdata != nullptr) {
-    BMLoopNorEditDataArray *lnors_ed_arr = static_cast<BMLoopNorEditDataArray *>(op->customdata);
-    BM_loop_normal_editdata_array_free(lnors_ed_arr);
+  auto *session = static_cast<ed::mesh::NormalEditSession *>(op->customdata);
+  if (session) {
+    if (cancel) {
+      Object *obedit = CTX_data_edit_object(C);
+      session->cancel(obedit && obedit->type == OB_MESH ? id_cast<Mesh *>(obedit->data) : nullptr);
+    }
+    MEM_delete(session);
     op->customdata = nullptr;
   }
+  ED_workspace_status_text(C, nullptr);
 }
 
 static void point_normals_cancel(bContext *C, wmOperator *op)
 {
-  point_normals_free(op);
-  ED_workspace_status_text(C, nullptr);
+  point_normals_end(C, op, true);
 }
 
 static void point_normals_update_statusbar(bContext *C, wmOperator *op)
@@ -9262,7 +9255,8 @@ static void point_normals_apply(bContext *C, wmOperator *op, float target[3], co
 {
   Object *obedit = CTX_data_edit_object(C);
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
-  BMLoopNorEditDataArray *lnors_ed_arr = static_cast<BMLoopNorEditDataArray *>(op->customdata);
+  auto *session = static_cast<ed::mesh::NormalEditSession *>(op->customdata);
+  BMLoopNorEditDataArray *lnors_ed_arr = session->data(bm);
 
   const bool do_invert = RNA_boolean_get(op->ptr, "invert");
   const bool do_spherize = RNA_boolean_get(op->ptr, "spherize");
@@ -9325,6 +9319,11 @@ static wmOperatorStatus edbm_point_normals_modal(bContext *C, wmOperator *op, co
   Scene *scene = CTX_data_scene(C);
   Object *obedit = CTX_data_edit_object(C);
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
+  const auto *session = static_cast<ed::mesh::NormalEditSession *>(op->customdata);
+  if (!session || !session->data(bm)) {
+    point_normals_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
 
   float target[3];
 
@@ -9344,9 +9343,8 @@ static wmOperatorStatus edbm_point_normals_modal(bContext *C, wmOperator *op, co
         break;
 
       case EDBM_CLNOR_MODAL_CANCEL:
-        do_reset = true;
-        ret = OPERATOR_CANCELLED;
-        break;
+        point_normals_cancel(C, op);
+        return OPERATOR_CANCELLED;
 
       case EDBM_CLNOR_MODAL_POINTTO_RESET:
         do_reset = true;
@@ -9490,34 +9488,23 @@ static wmOperatorStatus edbm_point_normals_modal(bContext *C, wmOperator *op, co
   }
 
   if (ret != OPERATOR_PASS_THROUGH) {
-    if (!ELEM(ret, OPERATOR_CANCELLED, OPERATOR_FINISHED)) {
+    if (ret != OPERATOR_FINISHED) {
       RNA_property_float_set_array(op->ptr, prop_target, target);
     }
 
-    if (point_normals_ensure(C, op)) {
-      point_normals_apply(C, op, target, do_reset);
-      EDBMUpdate_Params params{};
-      params.calc_looptris = true;
-      params.calc_normals = false;
-      params.is_destructive = false;
-      /* Recheck booleans. */
-      EDBM_update(id_cast<Mesh *>(obedit->data), &params);
+    point_normals_apply(C, op, target, do_reset);
+    EDBMUpdate_Params params{};
+    params.calc_looptris = true;
+    params.calc_normals = false;
+    params.is_destructive = false;
+    EDBM_update(id_cast<Mesh *>(obedit->data), &params);
 
-      point_normals_update_statusbar(C, op);
+    if (ret == OPERATOR_FINISHED) {
+      point_normals_end(C, op, false);
     }
     else {
-      ret = OPERATOR_CANCELLED;
+      point_normals_update_statusbar(C, op);
     }
-  }
-
-  if (ELEM(ret, OPERATOR_CANCELLED, OPERATOR_FINISHED)) {
-    point_normals_cancel(C, op);
-  }
-
-  /* Keep the normal data active while the operator is running,
-   * and only free it when the operation ends or is canceled. */
-  if (ELEM(ret, OPERATOR_FINISHED, OPERATOR_CANCELLED)) {
-    point_normals_free(op);
   }
   return ret;
 }
@@ -9562,7 +9549,7 @@ static wmOperatorStatus edbm_point_normals_exec(bContext *C, wmOperator *op)
   params.calc_normals = false;
   params.is_destructive = false;
   EDBM_update(id_cast<Mesh *>(obedit->data), &params);
-  point_normals_cancel(C, op);
+  point_normals_end(C, op, false);
 
   return OPERATOR_FINISHED;
 }

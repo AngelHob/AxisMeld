@@ -1,0 +1,210 @@
+﻿入口,行标识,命令,范围,0.1.6 补查结果,观察值或测试域,恢复,边界与说明
+menu,menubar.command.display.freestyle_face_clear,display.freestyle_face_clear,热盒与工具,标记、选择、几何,face / 独立,一次恢复,menubar_runtime.run
+menu,menubar.command.display.freestyle_face_mark,display.freestyle_face_mark,热盒与工具,标记、选择、几何,face / 独立,一次恢复,menubar_runtime.run
+menu,menubar.command.display.freestyle_edge_clear,display.freestyle_edge_clear,热盒与工具,标记、选择、几何,edge / 独立,一次恢复,menubar_runtime.run
+menu,menubar.command.display.freestyle_edge_mark,display.freestyle_edge_mark,热盒与工具,标记、选择、几何,edge / 独立,一次恢复,menubar_runtime.run
+menu,menubar.command.display.face_angle,display.face_angle,热盒与工具,显示开关,face / 独立,再次执行恢复,menubar_runtime.run
+menu,menubar.command.display.face_area,display.face_area,热盒与工具,显示开关,face / 独立,再次执行恢复,menubar_runtime.run
+menu,menubar.command.display.edge_angle,display.edge_angle,热盒与工具,显示开关,edge / 独立,再次执行恢复,menubar_runtime.run
+menu,menubar.command.display.edge_length,display.edge_length,热盒与工具,显示开关,edge / 独立,再次执行恢复,menubar_runtime.run
+menu,menubar.command.display.split_normals,display.split_normals,热盒与工具,显示开关,face / 独立,再次执行恢复,menubar_runtime.run
+menu,maya.modeling.mesh_display.per_instance_sharing.share_instances,color.link_preview,显示和法线,执行并核验数据或选择变化,objects,一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.per_instance_sharing.select_shared_instances,color.select_shared_instances,显示和法线,执行并核验数据或选择变化,selected,一次恢复,
+menu,maya.modeling.mesh_display.material_blend_setting.modulate_2x,color.blend_modulate_2x,显示和法线,视口颜色显示参数已变，原始颜色未变,view 6,不适用,
+menu,maya.modeling.mesh_display.material_blend_setting.average,color.blend_average,显示和法线,视口颜色显示参数已变，原始颜色未变,view 5,不适用,
+menu,maya.modeling.mesh_display.material_blend_setting.divide,color.blend_divide,显示和法线,视口颜色显示参数已变，原始颜色未变,view 4,不适用,
+menu,maya.modeling.mesh_display.material_blend_setting.multiply,color.blend_multiply,显示和法线,视口颜色显示参数已变，原始颜色未变,view 3,不适用,
+menu,maya.modeling.mesh_display.material_blend_setting.subtract,color.blend_subtract,显示和法线,视口颜色显示参数已变，原始颜色未变,view 2,不适用,
+menu,maya.modeling.mesh_display.material_blend_setting.add,color.blend_add,显示和法线,视口颜色显示参数已变，原始颜色未变,view 1,不适用,
+menu,maya.modeling.mesh_display.material_blend_setting.overwrite,color.blend_overwrite,显示和法线,视口颜色显示参数已变，原始颜色未变,view 0,不适用,
+menu,maya.modeling.mesh_display.color_material_channel.studio,color.lighting_diffuse,显示和法线,视口颜色显示参数已变，原始颜色未变,view 2,不适用,
+menu,maya.modeling.mesh_display.color_material_channel.emission,color.lighting_emission,显示和法线,视口颜色显示参数已变，原始颜色未变,view 6,不适用,
+menu,maya.modeling.mesh_display.color_material_channel.specular,color.lighting_specular,显示和法线,视口颜色显示参数已变，原始颜色未变,view 5,不适用,
+menu,maya.modeling.mesh_display.color_material_channel.diffuse,color.lighting_diffuse_only,显示和法线,视口颜色显示参数已变，原始颜色未变,view 7,不适用,
+menu,maya.modeling.mesh_display.color_material_channel.ambient_diffuse,color.lighting_ambient_diffuse,显示和法线,视口颜色显示参数已变，原始颜色未变,view 4,不适用,
+menu,maya.modeling.mesh_display.color_material_channel.ambient,color.lighting_ambient,显示和法线,视口颜色显示参数已变，原始颜色未变,view 3,不适用,
+menu,maya.modeling.mesh_display.color_material_channel.none,color.lighting_none,显示和法线,视口颜色显示参数已变，原始颜色未变,view 1,不适用,
+menu,maya.modeling.mesh_display.toggle_display_colors_attribute,color.display_active,显示和法线,视口颜色显示参数已变，原始颜色未变,view vertex,不适用,
+menu,maya.modeling.mesh_display.edit_assigned_set,color.bake_set_edit,显示和法线,代理返回成功，发送 Esc 后快照未变，未验证提交,,未测,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.assign_existing_set.choose,color.bake_set_assign,显示和法线,代理返回成功，发送 Esc 后快照未变，未验证提交,,未测,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.assign_new_set,color.bake_set_new,显示和法线,执行并核验数据或选择变化,presets,一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.prelight_maya,color.prelight,显示和法线,当前条件禁用且代理拒绝，未验证有效输入,,未测,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.prelight_maya.options,color.prelight_options,显示和法线,当前条件禁用且代理拒绝，未验证有效输入,,未测,同组其他项有失败，按行核对
+menu,menubar.command.color.attribute_active,color.attribute_active,显示和法线,代理返回成功，发送 Esc 后快照未变，未验证提交,,未测,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.color_set_editor,color.attribute_editor,显示和法线,代理返回成功，发送 Esc 后快照未变，未验证提交,,未测,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.set_keyframe_for_vertex_color,color.key_selected,显示和法线,代理返回成功，发送 Esc 后快照未变，未验证提交,,未测,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.modify_current_set,color.attribute_convert,显示和法线,代理返回成功，发送 Esc 后快照未变，未验证提交,,未测,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.rename_current_set,color.attribute_rename,显示和法线,代理返回成功，发送 Esc 后快照未变，未验证提交,,未测,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.delete_current_set,color.attribute_remove,显示和法线,执行并核验数据或选择变化,"colors,color",一次恢复,
+menu,maya.modeling.mesh_display.create_empty_set,color.attribute_add,显示和法线,执行并核验数据或选择变化,"colors,color",一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.create_empty_set.options,color.attribute_add.options,显示和法线,执行并核验数据或选择变化,"colors,color",一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.paint_vertex_color_tool,color.paint_mode,显示和法线,进入顶点绘制，未落笔,paint mode,不适用,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.paint_vertex_color_tool.options,color.paint_mode.options,显示和法线,进入顶点绘制，未落笔,paint mode,不适用,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.apply_color,color.set_value,显示和法线,执行并核验数据或选择变化,colors,一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.apply_color.options,color.set_value.options,显示和法线,执行并核验数据或选择变化,colors,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.edit_modifier,normals.edit_modifier,显示和法线,执行并核验数据或选择变化,mods,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.weighted_modifier,normals.weighted_modifier,显示和法线,执行并核验数据或选择变化,mods,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.shade_auto_smooth,normals.shade_auto_smooth,显示和法线,执行并核验数据或选择变化,"smooth,normals,mods",一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.shade_by_angle,normals.shade_by_angle,显示和法线,执行并核验数据或选择变化,"smooth,sharp",一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.shade_flat,normals.shade_flat,显示和法线,执行并核验数据或选择变化,"smooth,normals",一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.face_strength_strong,normals.face_strength_strong,显示和法线,执行并核验数据或选择变化,strength,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.face_strength_medium,normals.face_strength_medium,显示和法线,执行并核验数据或选择变化,strength,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.face_strength_weak,normals.face_strength_weak,显示和法线,执行并核验数据或选择变化,strength,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.point_to_target,normals.point_to_target,显示和法线,取消未完全还原,原无自定义法线层，取消后新增该层，法线方向在 5 位小数精度下未变,未测,"已有自定义层，取消后 10 个角向量变化，最大夹角 0.0038798329 度，最大向量差 6.7710753e-05，变化字段 raw,exact,normals"
+menu,menubar.command.normals.average_corner,normals.average_corner,显示和法线,执行并核验数据或选择变化,normals,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.average_area,normals.average_area,显示和法线,执行并核验数据或选择变化,normals,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.reset_vectors,normals.reset_vectors,显示和法线,执行并核验数据或选择变化,normals,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.paste_vector,normals.paste_vector,显示和法线,执行并核验数据或选择变化,normals,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.copy_vector,normals.copy_vector,显示和法线,场景内部法线向量已核验,internal normal +Z,不适用,同组其他项有失败，按行核对
+menu,menubar.command.normals.smooth_vectors,normals.smooth_vectors,显示和法线,执行并核验数据或选择变化,normals,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.split,normals.split,显示和法线,执行并核验数据或选择变化,"smooth,normals",一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.merge,normals.merge,显示和法线,执行并核验数据或选择变化,"smooth,normals",一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.conform_inside,normals.conform_inside,显示和法线,执行并核验数据或选择变化,"faces,winding,normals",一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.normals.reverse_propagate,normals.reverse_propagate,显示和法线,执行并核验数据或选择变化,"faces,winding,normals",一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.vertex_normal_edit_tool,normals.rotate,显示和法线,取消未完全还原,原无自定义法线层，取消后新增该层，法线方向在 5 位小数精度下未变,未测,"已有自定义层，取消后 10 个角向量变化，最大夹角 0.0038798329 度，最大向量差 6.7710753e-05，变化字段 raw,exact,normals"
+menu,maya.modeling.mesh_display.vertex_normal_edit_tool.options,normals.rotate.options,显示和法线,代理返回成功，发送 Esc 后快照未变，未验证提交,,未测,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.unlock_normals,normals.clear_free,显示和法线,执行并核验数据或选择变化,"custom,normals",一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.lock_normals,normals.store_free,显示和法线,执行并核验数据或选择变化,custom,一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.soften_harden_edges,normals.harden_by_angle,显示和法线,共享既有菜单执行（对象模式）,双圆柱锐边数 32,一次恢复,
+menu,maya.modeling.mesh_display.soften_harden_edges.options,normals.harden_by_angle.options,显示和法线,执行并核验数据或选择变化,"sharp,custom,normals",一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.soften_edge,normals.soften_edges,显示和法线,共享既有菜单执行（对象模式）,双圆柱锐边数 0,一次恢复,
+menu,maya.modeling.mesh_display.harden_edge,normals.harden_edges,显示和法线,共享既有菜单执行（对象模式）,双圆柱锐边数 48,一次恢复,
+menu,maya.modeling.mesh_display.set_vertex_normal,normals.set_vector,显示和法线,执行并核验数据或选择变化,normals,一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.set_vertex_normal.options,normals.set_vector.options,显示和法线,执行并核验数据或选择变化,normals,一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.set_to_face,normals.set_from_faces,显示和法线,复测通过，24 个面角方向和拓扑已核验,24 angle-weighted corners， min dot 1.000000,一次恢复,首轮误用逐面平法线预期，复测按选中面夹角加权
+menu,maya.modeling.mesh_display.set_to_face.options,normals.set_from_faces.options,显示和法线,复测通过，24 个面角方向和拓扑已核验,24 angle-weighted corners， min dot 1.000000,一次恢复,首轮误用逐面平法线预期，复测按选中面夹角加权
+menu,maya.modeling.mesh_display.reverse.options,normals.reverse.options,显示和法线,执行并核验数据或选择变化,"faces,winding,normals",一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.conform,normals.conform_outside,显示和法线,执行并核验数据或选择变化,"faces,winding,normals",一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.average,normals.average_custom,显示和法线,执行并核验数据或选择变化,normals,一次恢复,同组其他项有失败，按行核对
+menu,maya.modeling.mesh_display.average.options,normals.average_custom.options,显示和法线,执行并核验数据或选择变化,normals,一次恢复,同组其他项有失败，按行核对
+menu,menubar.command.display.modeling_toolbar,display.modeling_toolbar,热盒与工具,显示开关,object / 独立,再次执行恢复,menubar_runtime.run
+menu,maya.modeling.mesh_tools.hide_modeling_toolkit,display.modeling_toolkit,热盒与工具,显示开关,object / 独立,再次执行恢复,menubar_runtime.run
+menu,menubar.command.mesh.wireframe_faces,mesh.wireframe_faces,几何和拓扑,执行并核对结果,box 8/12/6/1 → 40/96/48/1,一次恢复,
+menu,menubar.command.mesh.solidify_faces,mesh.solidify_faces,几何和拓扑,执行并核对结果,patch 4/4/1/1 → 8/12/6/1,一次恢复,
+menu,menubar.command.mesh.inset,mesh.inset,几何和拓扑,确认并核对结果,patch 4/4/1/1 → 8/12/5/1,一次恢复,
+menu,menubar.command.mesh.mirror_faces,mesh.mirror_faces,几何和拓扑,执行并核对结果,patch 4/4/1/1 → 8/8/2/1,一次恢复,单片四边形，排除镜像面上的共面面片
+menu,menubar.command.mesh.bridge_faces,mesh.bridge_faces,几何和拓扑,执行并核对结果,sheets 16/24/12/1 → 16/28/14/1,一次恢复,两闭合立方体上的相向端面
+menu,menubar.command.mesh.bridge_faces.options,mesh.bridge_faces.options,编辑弹窗,确认无效,面,未测,0.1.6 原结果。修复回放另记
+menu,menubar.command.mesh.bevel_region_boundary,mesh.bevel_region_boundary,几何和拓扑,执行并核对结果,box 8/12/6/1 → 12/20/10/1,一次恢复,
+menu,menubar.command.mesh.intersect_faces,mesh.intersect_faces,几何和拓扑,执行并核对结果,pair 16/24/12/1 → 28/42/18/1,一次恢复,
+menu,menubar.command.mesh.beautify_fill,mesh.beautify_fill,几何和拓扑,执行并核对结果,flipped 4/5/2/1 → 4/5/2/1,一次恢复,指定四边形确认对角线换边
+menu,menubar.command.mesh.grid_fill,mesh.grid_fill,几何和拓扑,执行并核对结果,loop 4/4/0/1 → 4/4/1/1,一次恢复,
+menu,menubar.command.mesh.extrude_along_normals,mesh.extrude_along_normals,几何和拓扑,确认并核对结果,box 8/12/6/1 → 12/20/10/1,一次恢复,
+menu,menubar.command.mesh.extrude_faces_individual,mesh.extrude_faces_individual,几何和拓扑,确认并核对结果,grid 9/12/4/1 → 17/28/12/1,一次恢复,
+menu,menubar.command.mesh.boolean_faces_intersection,mesh.boolean_faces_intersection,几何和拓扑,执行并核对结果,pair 16/24/12/1 → 8/12/6/1,一次恢复,
+menu,menubar.command.mesh.boolean_faces_difference,mesh.boolean_faces_difference,几何和拓扑,执行并核对结果,pair 16/24/12/1 → 14/21/9/1,一次恢复,
+menu,menubar.command.mesh.boolean_faces_union,mesh.boolean_faces_union,几何和拓扑,执行并核对结果,pair 16/24/12/1 → 20/30/12/1,一次恢复,
+menu,maya.modeling.edit_mesh.wedge,mesh.wedge_face,编辑弹窗,确认无效,面,未测,0.1.6 原结果。修复回放另记
+menu,maya.modeling.edit_mesh.wedge.options,mesh.wedge_face.options,编辑弹窗,确认无效,面,未测,0.1.6 原结果。修复回放另记
+menu,maya.modeling.edit_mesh.extract,mesh.extract_faces,几何和拓扑,执行并核对结果,grid 9/12/4/1 → 8/10/3/2,一次恢复,
+menu,menubar.command.mesh.extrude_edges,mesh.extrude_edges,几何和拓扑,确认并核对结果,patch 4/4/1/1 → 6/7/2/1,一次恢复,
+menu,menubar.command.mesh.average_laplacian,mesh.average_laplacian,几何和拓扑,执行并核对结果,bump 9/12/4/1 → 9/12/4/1,一次恢复,
+menu,menubar.command.mesh.extrude_vertex_faces,mesh.extrude_vertex_faces,几何和拓扑,执行并核对结果,box 8/12/6/1 → 11/18/9/1,一次恢复,
+menu,menubar.command.mesh.extrude_vertices,mesh.extrude_vertices,几何和拓扑,确认并核对结果,patch 4/4/1/1 → 5/5/1/1,一次恢复,
+menu,maya.modeling.edit_mesh.chamfer_vertices,mesh.bevel_vertices,几何和拓扑,确认并核对结果,box 8/12/6/1 → 10/15/7/1,一次恢复,
+menu,menubar.command.mesh.flatten,mesh.flatten,几何和拓扑,执行并核对结果,bump 9/12/4/1 → 9/12/4/1,一次恢复,
+menu,menubar.command.mesh.merge_collapse,mesh.merge_collapse,几何和拓扑,执行并核对结果,patch 4/4/1/1 → 3/3/1/1,一次恢复,
+menu,menubar.command.mesh.merge_cursor,mesh.merge_cursor,几何和拓扑,执行并核对结果,patch 4/4/1/1 → 3/3/1/1,一次恢复,
+menu,menubar.command.mesh.duplicate_whole,mesh.duplicate_whole,几何和拓扑,执行并核对结果,grid 9/12/4/1 → 9/12/4/2,一次恢复,
+menu,maya.modeling.edit_mesh.symmetrize,mesh.symmetrize,几何和拓扑,执行并核对结果,half 8/12/6/1 → 16/24/12/1,一次恢复,核对镜像坐标
+menu,maya.modeling.edit_mesh.transform,mesh.transform_components,编辑弹窗,确认无效,点、边、面,未测,0.1.6 原结果。修复回放另记
+menu,maya.modeling.edit_mesh.transform.options,mesh.transform_components.options,编辑弹窗,确认无效,点、边、面,未测,0.1.6 原结果。修复回放另记
+menu,maya.modeling.edit_mesh.smart_extrude,mesh.extrude_manifold,几何和拓扑,确认并核对结果,box 8/12/6/1 → 8/12/6/1,一次恢复,
+menu,maya.modeling.edit_mesh.circularize,mesh.circularize,几何和拓扑,执行并核对结果,skew 4/5/2/1 → 4/5/2/1,一次恢复,
+menu,maya.modeling.edit_mesh.bevel,mesh.bevel_edges,几何和拓扑,确认并核对结果,box 8/12/6/1 → 10/15/7/1,一次恢复,
+menu,menubar.command.mesh.modifier_build,mesh.modifier_build,修改器与传递,执行并核对属性或数据变化,mesh.modifier_build,一次恢复,代理派发
+menu,menubar.command.mesh.modifier_skin,mesh.modifier_skin,修改器与传递,执行并核对属性或数据变化,mesh.modifier_skin,一次恢复,代理派发
+menu,menubar.command.mesh.modifier_weld,mesh.modifier_weld,修改器与传递,执行并核对属性或数据变化,mesh.modifier_weld,一次恢复,代理派发
+menu,menubar.command.mesh.modifier_wireframe,mesh.modifier_wireframe,修改器与传递,执行并核对属性或数据变化,mesh.modifier_wireframe,一次恢复,代理派发
+menu,menubar.command.mesh.modifier_solidify,mesh.modifier_solidify,修改器与传递,执行并核对属性或数据变化,mesh.modifier_solidify,一次恢复,代理派发
+menu,menubar.command.mesh.modifier_array_legacy,mesh.modifier_array_legacy,修改器与传递,执行并核对属性或数据变化,mesh.modifier_array_legacy,一次恢复,代理派发
+menu,menubar.command.mesh.split_concave,mesh.split_concave,几何和拓扑,执行并核对结果,fan 5/5/1/1 → 5/7/3/1,一次恢复,
+menu,menubar.command.mesh.split_nonplanar,mesh.split_nonplanar,几何和拓扑,执行并核对结果,badquad 4/4/1/1 → 4/5/2/1,一次恢复,
+menu,menubar.command.mesh.cleanup_planar,mesh.cleanup_planar,几何和拓扑,执行并核对结果,badquad 4/4/1/1 → 4/4/1/1,一次恢复,
+menu,menubar.command.mesh.cleanup_limited_dissolve,mesh.cleanup_limited_dissolve,几何和拓扑,执行并核对结果,flat 4/5/2/1 → 4/4/1/1,一次恢复,
+menu,menubar.command.mesh.cleanup_degenerate,mesh.cleanup_degenerate,几何和拓扑,执行并核对结果,tiny 5/5/1/1 → 4/4/1/1,一次恢复,
+menu,menubar.command.mesh.mirror_smooth_proxy,mesh.mirror_smooth_proxy,修改器与传递,执行并核对属性或数据变化,mesh.smooth_proxy / mesh.mirror_smooth_proxy,一次恢复,含参数驱动，非鼠标确认
+menu,maya.modeling.mesh.smooth_proxy.both_proxy_and_subdiv_display,mesh.show_smooth_proxy,修改器与传递,执行并核对属性或数据变化,mesh.smooth_proxy / mesh.toggle_smooth_proxy / mesh.show_smooth_proxy,一次恢复,代理派发
+menu,maya.modeling.mesh.smooth_proxy.toggle_proxy_display,mesh.toggle_smooth_proxy,修改器与传递,执行并核对属性或数据变化,mesh.smooth_proxy / mesh.toggle_smooth_proxy,一次恢复,代理派发
+menu,maya.modeling.mesh.smooth_proxy.remove_subdiv_proxy_mirror,mesh.unmirror_smooth_proxy,修改器与传递,执行并核对属性或数据变化,mesh.smooth_proxy / mesh.mirror_smooth_proxy / mesh.unmirror_smooth_proxy,一次恢复,含参数驱动，非鼠标确认
+menu,maya.modeling.mesh.smooth_proxy.remove_subdiv_proxy_mirror.options,mesh.unmirror_smooth_proxy.options,修改器与传递,执行并核对属性或数据变化,mesh.smooth_proxy / mesh.mirror_smooth_proxy / mesh.unmirror_smooth_proxy.options,一次恢复,含参数驱动，非鼠标确认
+menu,menubar.command.mesh.transfer_crease,mesh.transfer_crease,修改器与传递,执行并核对属性或数据变化,mesh.transfer_crease,一次恢复,代理派发
+menu,menubar.command.mesh.transfer_sharp_edges,mesh.transfer_sharp_edges,修改器与传递,执行并核对属性或数据变化,mesh.transfer_sharp_edges,一次恢复,代理派发
+menu,menubar.command.mesh.transfer_corner_colors,mesh.transfer_corner_colors,修改器与传递,执行并核对属性或数据变化,mesh.transfer_corner_colors,一次恢复,代理派发
+menu,menubar.command.mesh.transfer_point_colors,mesh.transfer_point_colors,修改器与传递,执行并核对属性或数据变化,mesh.transfer_point_colors,一次恢复,代理派发
+menu,menubar.command.mesh.transfer_normals,mesh.transfer_normals,修改器与传递,执行并核对属性或数据变化,mesh.transfer_normals,一次恢复,代理派发
+menu,maya.modeling.mesh.transfer_vertex_order,mesh.transfer_vertex_order,修改器与传递,执行并核对属性或数据变化,mesh.transfer_vertex_order,一次恢复,含参数驱动，非鼠标确认
+menu,maya.modeling.mesh.transfer_shading_sets,mesh.transfer_materials,修改器与传递,执行并核对属性或数据变化,mesh.transfer_materials,一次恢复,代理派发
+menu,maya.modeling.mesh.transfer_shading_sets.options,mesh.transfer_materials.options,修改器与传递,执行并核对属性或数据变化,mesh.transfer_materials.options,一次恢复,含参数驱动，非鼠标确认
+menu,maya.modeling.mesh.transfer_attributes,mesh.transfer_attributes,修改器与传递,执行并核对属性或数据变化,mesh.transfer_attributes,一次恢复,含参数驱动，非鼠标确认
+menu,maya.modeling.mesh.transfer_attributes.options,mesh.transfer_attributes.options,修改器与传递,执行并核对属性或数据变化,mesh.transfer_attributes.options,一次恢复,含参数驱动，非鼠标确认
+menu,menubar.command.mesh.unsubdivide,mesh.unsubdivide,几何和拓扑,执行并核对结果,closed 26/48/24/1 → 8/12/6/1,一次恢复,闭合细分立方体验证。开放片面数 4 到 5，不能保证减面
+menu,menubar.command.mesh.reduce,mesh.reduce,几何和拓扑,执行并核对结果,closed 26/48/24/1 → 14/32/20/1,一次恢复,
+menu,menubar.command.mesh.remesh_faces,mesh.remesh_faces,几何和拓扑,确认并核对结果,grid 9/12/4/1 → 9/12/4/2,一次恢复,独立三角网格线框副本，不参与渲染
+menu,menubar.command.mesh.separate_loose,mesh.separate_loose,几何和拓扑,执行并核对结果,sheets 8/8/2/1 → 4/4/1/2,一次恢复,
+menu,menubar.command.mesh.separate_selection,mesh.separate_selection,几何和拓扑,执行并核对结果,grid 9/12/4/1 → 8/10/3/2,一次恢复,
+hotbox,context.modeling_object.knife.options,tool.mesh_knife.options,热盒与工具,物体、选择、网格与面板,object / 独立,一次恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_object.loopcut.options,tool.mesh_loopcut.options,热盒与工具,物体、选择、网格与面板,object / 独立,一次恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_object.append.options,tool.mesh_append.options,热盒与工具,物体、选择、网格与面板,object / 独立,一次恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_object.weld.options,tool.mesh_target_weld.options,热盒与工具,物体、选择、网格与面板,object / 独立,一次恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_face.knife,tool.mesh_knife,热盒与工具,工具激活或面板关闭，未落笔,face / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_face.knife.options,tool.mesh_knife.options,热盒与工具,工具激活或面板关闭，未落笔,face / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_face.normals.display,display.face_normals,热盒与工具,显示开关,face / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_face.wedge,mesh.wedge_face,编辑弹窗,确认无效,面,未测,0.1.6 原结果。修复回放另记
+hotbox,context.modeling_face.wedge.options,mesh.wedge_face.options,编辑弹窗,确认无效,面,未测,0.1.6 原结果。修复回放另记
+hotbox,context.modeling_edge.knife,tool.mesh_knife,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge.knife.options,tool.mesh_knife.options,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge.normals.display,display.soft_hard_edges,热盒与工具,显示开关,edge / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_edge.merge.target_weld,tool.mesh_target_weld,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge.merge.target_weld.options,tool.mesh_target_weld.options,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex.knife,tool.mesh_knife,热盒与工具,工具激活或面板关闭，未落笔,vertex / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex.knife.options,tool.mesh_knife.options,热盒与工具,工具激活或面板关闭，未落笔,vertex / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex.normals.display,display.vertex_normals,热盒与工具,显示开关,vertex / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex.merge.target_weld,tool.mesh_target_weld,热盒与工具,工具激活或面板关闭，未落笔,vertex / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex.merge.target_weld.options,tool.mesh_target_weld.options,热盒与工具,工具激活或面板关闭，未落笔,vertex / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.polygon_display.reset,display.reset_polygon_display,热盒与工具,重置并清除已有参考,face / 独立,不适用,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.polygon_display.hidden_triangles,display.face_triangles,热盒与工具,显示开关,face / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.polygon_display.numbers,display.component_indices,热盒与工具,显示开关,face / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.polygon_display.normals,display.face_normals,热盒与工具,显示开关,face / 共享同域派发,再次执行恢复,共享 context.modeling_face.normals.display
+hotbox,context.modeling_face_menu.polygon_display.centers,display.face_centers,热盒与工具,显示开关,face / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.polygon_display.backface_culling,display.backface_culling,热盒与工具,显示开关,face / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.target_weld,tool.mesh_target_weld,热盒与工具,工具激活或面板关闭，未落笔,face / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.target_weld.options,tool.mesh_target_weld.options,热盒与工具,工具激活或面板关闭，未落笔,face / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.connect_tool,tool.mesh_connect,热盒与工具,工具激活或面板关闭，未落笔,face / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.connect_tool.options,tool.mesh_connect.options,热盒与工具,工具激活或面板关闭，未落笔,face / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_face_menu.transform,mesh.transform_components,编辑弹窗,确认无效,面,未测,0.1.6 原结果。修复回放另记
+hotbox,context.modeling_face_menu.transform.options,mesh.transform_components.options,编辑弹窗,确认无效,面,未测,0.1.6 原结果。修复回放另记
+hotbox,context.modeling_face_menu.bridge.options,mesh.bridge_faces.options,编辑弹窗,确认无效,面,未测,0.1.6 原结果。修复回放另记
+hotbox,context.modeling_edge_menu.polygon_display.reset,display.reset_polygon_display,热盒与工具,重置并清除已有参考,edge / 独立,不适用,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.polygon_display.soft_edges,display.soft_hard_edges,热盒与工具,显示开关,edge / 共享同域派发,再次执行恢复,共享 context.modeling_edge.normals.display
+hotbox,context.modeling_edge_menu.polygon_display.hidden_triangles,display.face_triangles,热盒与工具,显示开关,edge / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.polygon_display.border,display.border_edges,热盒与工具,显示开关,edge / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.polygon_display.backface_culling,display.backface_culling,热盒与工具,显示开关,edge / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.connect_tool,tool.mesh_connect,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.connect_tool.options,tool.mesh_connect.options,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.transform,mesh.transform_components,编辑弹窗,确认无效,边,未测,0.1.6 原结果。修复回放另记
+hotbox,context.modeling_edge_menu.transform.options,mesh.transform_components.options,编辑弹窗,确认无效,边,未测,0.1.6 原结果。修复回放另记
+hotbox,context.modeling_edge_menu.slide,tool.mesh_edge_slide,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.slide.options,tool.mesh_edge_slide.options,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.insert_loop,tool.mesh_loopcut,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.insert_loop.options,tool.mesh_loopcut.options,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.offset_loop,tool.mesh_offset_loop,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_edge_menu.offset_loop.options,tool.mesh_offset_loop.options,热盒与工具,工具激活或面板关闭，未落笔,edge / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.polygon_display.reset,display.reset_polygon_display,热盒与工具,重置并清除已有参考,vertex / 独立,不适用,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.polygon_display.numbers,display.component_indices,热盒与工具,显示开关,vertex / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.polygon_display.normals,display.vertex_normals,热盒与工具,显示开关,vertex / 共享同域派发,再次执行恢复,共享 context.modeling_vertex.normals.display
+hotbox,context.modeling_vertex_menu.polygon_display.vertices,display.vertex_dots,热盒与工具,顶点模式拒绝，仅有边模式对照,vertex / 独立,顶点执行未验证,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.polygon_display.backface_culling,display.backface_culling,热盒与工具,显示开关,vertex / 独立,再次执行恢复,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.connect_tool,tool.mesh_connect,热盒与工具,工具激活或面板关闭，未落笔,vertex / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.connect_tool.options,tool.mesh_connect.options,热盒与工具,工具激活或面板关闭，未落笔,vertex / 独立,未验证修改,hotbox_runtime.dispatch
+hotbox,context.modeling_vertex_menu.transform,mesh.transform_components,编辑弹窗,确认无效,点,未测,0.1.6 原结果。修复回放另记
+hotbox,context.modeling_vertex_menu.transform.options,mesh.transform_components.options,编辑弹窗,确认无效,点,未测,0.1.6 原结果。修复回放另记
+companion,context.modeling_object_menu.polygon_display.reset,display.reset_polygon_display,热盒与工具,重置并清除已有参考,object / 独立,不适用,hotbox_runtime.dispatch
+companion,context.modeling_object_menu.polygon_display.vertices,display.vertex_dots,热盒与工具,显示开关,object / 独立,再次执行恢复,hotbox_runtime.dispatch
+companion,context.modeling_object_menu.polygon_display.hidden_triangles,display.face_triangles,热盒与工具,显示开关,object / 独立,再次执行恢复,hotbox_runtime.dispatch
+companion,context.modeling_object_menu.polygon_display.face_centers,display.face_centers,热盒与工具,显示开关,object / 独立,再次执行恢复,hotbox_runtime.dispatch
+companion,context.modeling_object_menu.polygon_display.vertex_normals,display.vertex_normals,热盒与工具,显示开关,object / 独立,再次执行恢复,hotbox_runtime.dispatch
+companion,context.modeling_object_menu.polygon_display.face_normals,display.face_normals,热盒与工具,显示开关,object / 独立,再次执行恢复,hotbox_runtime.dispatch
+companion,context.modeling_object_menu.polygon_display.border_edges,display.border_edges,热盒与工具,显示开关,object / 独立,再次执行恢复,hotbox_runtime.dispatch
+companion,context.modeling_object_menu.polygon_display.backface_culling,display.backface_culling,热盒与工具,显示开关,object / 独立,再次执行恢复,hotbox_runtime.dispatch
+companion,context.modeling_object_menu.transfer_order,mesh.transfer_vertex_order,修改器与传递,执行并核对属性或数据变化,mesh.transfer_vertex_order,一次恢复,含参数驱动，非鼠标确认

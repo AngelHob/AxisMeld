@@ -44,7 +44,8 @@ def _snapshot(context):
     # Local ordinal numbers do not rely on writable element indices.
     corners = tuple((loop.vert, loop.edge, tuple(loop.vert.co), loop.edge.calc_length())
                     for loop in face.loops)
-    return source, (len(bm.verts), len(bm.edges), len(bm.faces)), face, corners
+    # The borrowed face and corner handles expire when the edit BMesh wrapper is freed.
+    return source, (len(bm.verts), len(bm.edges), len(bm.faces)), face, corners, bm
 
 
 class MESH_OT_axismeld_wedge_face_options(bpy.types.Operator):

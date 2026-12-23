@@ -139,6 +139,11 @@ def run(group, override, seed, nodes, action, activated, topology, baseline, und
             other.select_set(True)
         return name
 
+    if group == 'edit_dialogs':
+        from axismeld_edit_dialog_cases import run as edit_dialogs
+        yield from edit_dialogs(override, seed, nodes, dispatch, baseline, undo_to, settle, event, record)
+        return
+
     if group == 'inventory':
         for scene in ('opening', 'pair', 'edit'):
             fixture(scene)

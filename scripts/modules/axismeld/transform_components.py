@@ -99,9 +99,10 @@ def _capture(context):
         rows.append((item, verts, tuple(tuple(v.co) for v in verts), *_frame(domain, item, verts, normals)))
     if not rows or len(seen) != mesh.total_vert_sel:
         raise ValueError
+    # The component rows borrow element handles. Retain their wrapper for the dialog's lifetime.
     identity = (context.window.as_pointer(), context.screen.session_uid, context.area.as_pointer(),
                 context.space_data.as_pointer(), context.view_layer.as_pointer(), context.scene.session_uid,
-                obj.session_uid, mesh.session_uid, len(bm.verts), len(bm.edges), len(bm.faces))
+                obj.session_uid, mesh.session_uid, len(bm.verts), len(bm.edges), len(bm.faces), bm)
     return identity, domain, tuple(rows), tuple(map(tuple, linear))
 
 

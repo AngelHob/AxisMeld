@@ -8,6 +8,10 @@
 
 #include <cstdlib>
 
+#include "MEM_guardedalloc.h"
+
+#include "DNA_object_types.h"
+
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
@@ -17,6 +21,7 @@
 #include "BKE_report.hh"
 #include "BKE_unit.hh"
 
+#include "ED_mesh_normal_edit.hh"
 #include "ED_screen.hh"
 
 #include "UI_interface_types.hh"
@@ -33,34 +38,16 @@ namespace blender::ed::transform {
 /** \name Transform (Normal Rotation)
  * \{ */
 
-static void storeCustomLNorValue(TransDataContainer *tc, BMesh *bm)
-{
-  BMLoopNorEditDataArray *lnors_ed_arr = BM_loop_normal_editdata_array_init(bm, false);
-  // BMLoopNorEditData *lnor_ed = lnors_ed_arr->lnor_editdata;
-
-  tc->custom.mode.data = lnors_ed_arr;
-  tc->custom.mode.free_cb = freeCustomNormalArray;
-}
-
 void freeCustomNormalArray(TransInfo *t, TransDataContainer *tc, TransCustomData *custom_data)
 {
-  BMLoopNorEditDataArray *lnors_ed_arr = static_cast<BMLoopNorEditDataArray *>(custom_data->data);
-
-  if (t->state == TRANS_CANCEL) {
-    BMLoopNorEditData *lnor_ed = lnors_ed_arr->lnor_editdata;
-    BMesh *bm = BKE_editmesh_bmesh_get_for_write(tc->obedit);
-
-    /* Restore custom loop normal on cancel. */
-    for (int i = 0; i < lnors_ed_arr->totloop; i++, lnor_ed++) {
-      BKE_lnor_space_custom_normal_to_data(
-          bm->lnor_spacearr->lspacearr[lnor_ed->loop_index], lnor_ed->niloc, lnor_ed->clnors_data);
-    }
+  auto *session = static_cast<ed::mesh::NormalEditSession *>(custom_data->data);
+  /* Switching to a different transform mode also discards the unconfirmed normal preview. */
+  if (t->state != TRANS_CONFIRM) {
+    session->cancel(id_cast<Mesh *>(tc->obedit->data));
   }
-
-  BM_loop_normal_editdata_array_free(lnors_ed_arr);
-
-  tc->custom.mode.data = nullptr;
-  tc->custom.mode.free_cb = nullptr;
+  MEM_delete(session);
+  custom_data->data = nullptr;
+  custom_data->free_cb = nullptr;
 }
 
 /* Works by getting custom normal from clnor_data, transform, then store. */
@@ -97,8 +84,12 @@ static void applyNormalRotation(TransInfo *t)
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {
     BMesh *bm = BKE_editmesh_bmesh_get_for_write(tc->obedit);
 
-    BMLoopNorEditDataArray *lnors_ed_arr = static_cast<BMLoopNorEditDataArray *>(
-        tc->custom.mode.data);
+    auto *session = static_cast<ed::mesh::NormalEditSession *>(tc->custom.mode.data);
+    BMLoopNorEditDataArray *lnors_ed_arr = session->data(bm);
+    if (!lnors_ed_arr) {
+      t->state = TRANS_CANCEL;
+      return;
+    }
     BMLoopNorEditData *lnor_ed = lnors_ed_arr->lnor_editdata;
 
     headerRotation(t, str, sizeof(str), angle);
@@ -140,9 +131,8 @@ static void initNormalRotation(TransInfo *t, wmOperator * /*op*/)
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {
     BMesh *bm = BKE_editmesh_bmesh_get_for_write(tc->obedit);
 
-    BKE_editmesh_lnorspace_update(bm);
-
-    storeCustomLNorValue(tc, bm);
+    tc->custom.mode.data = MEM_new<ed::mesh::NormalEditSession>(__func__, *bm);
+    tc->custom.mode.free_cb = freeCustomNormalArray;
   }
 
   transform_mode_default_modal_orientation_set(t, V3D_ORIENT_VIEW);

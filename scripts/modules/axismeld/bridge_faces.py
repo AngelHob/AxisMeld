@@ -34,9 +34,10 @@ def _capture(context):
                   for face in bm.faces if face.select and not face.hide)
     if len(faces) != 2 or len(faces[0][1]) != len(faces[1][1]):
         return None
+    # Keep the owning Python wrapper alive with the borrowed cap handles until confirmation.
     return (context.window.as_pointer(), context.screen.session_uid, context.area.as_pointer(),
             context.space_data.as_pointer(), context.view_layer.as_pointer(), context.scene.session_uid,
-            obj.session_uid, obj.data.session_uid, len(bm.verts), len(bm.edges), len(bm.faces), faces)
+            obj.session_uid, obj.data.session_uid, len(bm.verts), len(bm.edges), len(bm.faces), bm, faces)
 
 
 class MESH_OT_axismeld_bridge_faces_options(bpy.types.Operator):
