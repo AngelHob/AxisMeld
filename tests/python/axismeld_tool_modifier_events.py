@@ -33,6 +33,8 @@ def settle(count=6):
 def suite():
     from axismeld_scene_fixture import ensure_factory_objects
     ensure_factory_objects()
+    # Let the window process the appended collection before the first simulated key.
+    yield
     from axismeld import runtime
 
     win = bpy.context.window

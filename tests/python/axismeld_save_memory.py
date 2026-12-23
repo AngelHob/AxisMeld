@@ -69,6 +69,7 @@ def launch():
 def observe(bpy, directory):
     import gpu
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
     from axismeld_tool_endurance import resources
 
     print('ENDURANCE_GRAPHICS', os.getpid(), gpu.platform.backend_type_get(), time.time_ns(), flush=True)
@@ -87,6 +88,7 @@ def observe(bpy, directory):
     win = ctx.window_manager.windows[0]
     yield 1.0
     with ctx.temp_override(window=win):
+        ensure_factory_objects()
         scene, layer = ctx.scene, ctx.view_layer
         original = {obj.session_uid for obj in scene.objects}
     assert original
