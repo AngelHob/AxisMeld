@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-24 · R968 公开 0.1.9 试用版
+
+- [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.9-preview)提供 Windows x64 安装包、便携版、对应 CAD 源码和三份 SHA-256。六个公开附件匿名回读，长度和摘要与[验收记录](compatibility/2026-12-24-0.1.9-windows.md)一致。
+- 仓库首页和[测试页](https://angelhob.github.io/AxisMeld/)指向 0.1.9。测试清单共 621 项，保留 615 条历史记录及其中 47 条人工测试状态，RET-69 至 RET-74 等待人工确认。
+- 这一版做了交互回放与安装升级验证。0.1.7 曾在连续工具切换时发生访问冲突，根因仍待确认。0.1.8 的一小时测试只适用于该版。 请用副本试用。Maya 布局下保存会清除所有带 UV 的本地可写网格的接缝标记。
+
 ## 2026-12-24 · R967 0.1.9 Windows 试用包验收
 
 - [安装包和便携版](compatibility/2026-12-24-0.1.9-windows.md)完成新装、两种 0.1.8 升级、缓存更新、布局保留、卸载、LoopTools、内置 CAD、CUDA 和 OptiX 验证。九类功能清单与上版一致。

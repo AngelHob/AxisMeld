@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "projectName": "AxisMeld",
-  "buildId": "axismeld-0.1.8-preview",
+  "buildId": "axismeld-0.1.9-preview",
   "repoUrl": "https://github.com/AngelHob/AxisMeld",
-  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.8-preview",
+  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.9-preview",
   "windowsDownloads": {
-    "setup": "AxisMeld-0.1.8-Setup.exe",
-    "zip": "AxisMeld-0.1.8-preview-windows-x64.zip"
+    "setup": "AxisMeld-0.1.9-Setup.exe",
+    "zip": "AxisMeld-0.1.9-preview-windows-x64.zip"
   },
   "sourceBranch": "axismeld/phase-2a",
   "feedback": {

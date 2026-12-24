@@ -2,19 +2,19 @@
 
 基于 Blender 的 Maya 风格建模工作流，免费、非盈利、自由开源。
 
-## 0.1.8 · Windows x64 试用版
+## 0.1.9 · Windows x64 试用版
 
-**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.8-preview/AxisMeld-0.1.8-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.8-preview/AxisMeld-0.1.8-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.8-preview)**
+**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.9-preview/AxisMeld-0.1.9-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.9-preview/AxisMeld-0.1.9-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.9-preview)**
 
-[测试清单与反馈](https://angelhob.github.io/AxisMeld/) · [版本与升级记录](https://github.com/AngelHob/AxisMeld/blob/11eeb9f388ba8e0dc89d108796bead1760fab272/docs/compatibility/2026-12-23-0.1.8-windows.md) · [完整说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/README.md)
+[测试清单与反馈](https://angelhob.github.io/AxisMeld/) · [版本与升级记录](https://github.com/AngelHob/AxisMeld/blob/f910e67a1e3e6fcdeb952d4bd943b0e2cf9b8e9a/docs/compatibility/2026-12-24-0.1.9-windows.md) · [完整说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/README.md)
 
 **请用工程副本试用，先备份配置。** 在 Maya 布局下保存时，所有带 UV 的本地可写网格会清除接缝标记，包括隐藏、共享和其他场景的网格。UV 坐标保留。需要保留手工标记时，先在首选项切换到 Blender 兼容界面，用副本保存并重开确认。
 
-- **工具架**　调整多边形工具架刷新时的命令解析，九条固定对象命令共用各自的定义。同一轮绘制只需定位一次有效视窗，按钮仍逐个检查选择、模式和可编辑状态。
-- **连续切换**　0.1.8 完成一小时连续工具切换，共 2,874 轮、10,059 次工具交接。14 份阶段副本全部独立重开，几何和选择一致。0.1.7 在第 2,444 轮后发生过一次访问冲突。本次未复现，根因仍未确认。 [查看长测记录](https://github.com/AngelHob/AxisMeld/blob/11eeb9f388ba8e0dc89d108796bead1760fab272/docs/compatibility/2026-12-23-018-endurance.md)
-- **安装与升级**　关闭旧版后运行 `AxisMeld-0.1.8-Setup.exe`，可选择 0.1.7 安装或便携目录升级。单独使用便携版时，完整解压 ZIP 到新目录，再启动 `AxisMeld.exe`。
-- **内置 CAD**　从 3D 视图左上角的模式菜单选择 CAD Mode，打开 CAD Tools。曲线、曲面、STEP 和 IGES 均可离线使用，无需另装扩展。 [下载对应源码](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.8-preview/AxisMeld-0.1.8-CAD-Sources.zip)
-- **使用边界**　基于 Blender 5.4.0 Alpha，Windows x64 未签名。RTX 4090 上已验证 CUDA 与 OptiX 的预览和终帧。AMD、Intel、实体输入和整班大型生产工程待测。 [快捷键基线](https://github.com/AngelHob/AxisMeld/blob/11eeb9f388ba8e0dc89d108796bead1760fab272/docs/compatibility/2026-12-23-017-keyboard.md) · [本机 MCP 指南](https://github.com/AngelHob/AxisMeld/blob/11eeb9f388ba8e0dc89d108796bead1760fab272/docs/compatibility/2026-12-23-017-mcp.md)。MCP 默认关闭，完整权限可以执行任意 Python。
+- **视窗与热盒**　菜单按实际按钮和当前层中心判定外划方向。摄像机下拉菜单切换视角并保留对象选择，旁边的按钮用于按构图创建或选中当前相机。
+- **网格建模**　双击面选择同一网格壳。创建多边形时可以调整视图并右键确认。倒角可用中键逐个调参。关闭线框会同时隐藏软硬边线型。
+- **安装与升级**　关闭旧版后运行 `AxisMeld-0.1.9-Setup.exe`，可选择 0.1.8 安装或便携目录升级。单独使用便携版时，完整解压 ZIP 到新目录，再启动 `AxisMeld.exe`。
+- **内置 CAD**　从 3D 视图左上角的模式菜单选择 CAD Mode，打开 CAD Tools。曲线、曲面、STEP 和 IGES 均可离线使用，无需另装扩展。 [下载对应源码](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.9-preview/AxisMeld-0.1.9-CAD-Sources.zip)
+- **试用范围**　Windows x64 未签名试用版，基于 Blender 5.4.0 Alpha。大工程、实体手写板、持续整班工作和多显卡环境仍需实测。 [0.1.8 长测记录](https://github.com/AngelHob/AxisMeld/blob/f910e67a1e3e6fcdeb952d4bd943b0e2cf9b8e9a/docs/compatibility/2026-12-23-018-endurance.md) · [快捷键基线](https://github.com/AngelHob/AxisMeld/blob/f910e67a1e3e6fcdeb952d4bd943b0e2cf9b8e9a/docs/compatibility/2026-12-23-017-keyboard.md) · [本机 MCP 指南](https://github.com/AngelHob/AxisMeld/blob/f910e67a1e3e6fcdeb952d4bd943b0e2cf9b8e9a/docs/compatibility/2026-12-23-017-mcp.md)。MCP 默认关闭，完整权限可以执行任意 Python。
 
 ## 项目入口
 
