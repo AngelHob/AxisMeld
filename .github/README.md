@@ -7,6 +7,7 @@
     <img src="https://raw.githubusercontent.com/AngelHob/AxisMeld/gh-pages/media/AxisMeld-0.1.9.jpg" alt="AxisMeld 0.1.9 实机录屏，点击播放" width="480"><br>
     <strong>▶ 观看 26 秒演示 · Maya 式选边与 Blender 插件 LoopTools</strong>
   </a>
+  · <a href="https://www.bilibili.com/video/BV16yS8ztEuN/">在 B 站观看</a>
 </p>
 
 ## 0.1.9 · Windows x64 试用版
