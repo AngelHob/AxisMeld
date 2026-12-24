@@ -117,11 +117,17 @@ def main():
         "RET-66": "菜单 · Mesh Display 网格显示",
         "RET-67": "其他 · 预览包与公开测试反馈",
         "RET-68": "通用 · 全局栏与工作区",
+        "RET-69": "通用 · 热盒布局、外划与取消",
+        "RET-70": "通用 · 顶栏、工具架与视图菜单",
+        "RET-71": "菜单 · Select 选择",
+        "RET-72": "通用 · 跨入口操作与回归",
+        "RET-73": "热盒 · Shift+RMB Face 建模",
+        "RET-74": "菜单 · Mesh Display 网格显示",
     }
     assert {item["id"]: item["group"] for item in items if item["id"].startswith("RET-")} == retention_groups
     current = [item for item in items if not item["superseded"]]
-    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (615, 598, 210)
-    assert sum(item["maintainerStatus"] == "pending" for item in current) == 553
+    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (621, 604, 216)
+    assert sum(item["maintainerStatus"] == "pending" for item in current) == 559
     assert sum(item["maintainerStatus"] == "tested" for item in current) == 45
     assert sum(item["maintainerStatus"] == "tested" for item in items) == 47
     recent_ids = production_ids | docking_ids | set(bar_ids) | set(retention_groups)
