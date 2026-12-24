@@ -83,6 +83,14 @@ try {
   const playback = await player.evaluate(v => [v.videoWidth, v.videoHeight, Math.round(v.duration)]);
   assert.deepEqual(playback, [1920, 1080, 26]);
   assert.equal(await demo.locator('a[download]').evaluate(link => link.href), mediaUrl);
+  const mirror = page.locator('#demo-bilibili');
+  if (config.demoBvid) {
+    assert.ok(await mirror.isVisible());
+    assert.equal(await mirror.getAttribute('href'), `https://www.bilibili.com/video/${config.demoBvid}/`);
+    assert.equal(await mirror.getAttribute('rel'), 'noopener noreferrer');
+  } else {
+    assert.equal(await mirror.getAttribute('href'), null);
+  }
   await page.screenshot({ path: path.join(artifacts, 'desktop-demo.png') });
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('#demo-dialog video').paused);
@@ -334,9 +342,10 @@ try {
   malicious.on('pageerror', error => consoleErrors.push(error.message));
   const attack = '<img src=x onerror="window.injected=1"><script>window.injected=2</script>';
   await malicious.route('**/catalog.json', route => route.fulfill({ json: { items: [{ id: 'XSS-1', title: attack, group: attack, steps: [attack], expected: [attack], maintainerStatus: 'passed' }] } }));
-  await malicious.route('**/config.json', route => route.fulfill({ json: { ...config, releaseUrl: 'https://private.chatgpt.site/', feedback: { mode: 'external', externalUrl: 'https://127.0.0.1/private', listUrl: 'file:///C:/private' } } }));
+  await malicious.route('**/config.json', route => route.fulfill({ json: { ...config, demoBvid: 'bad id', releaseUrl: 'https://private.chatgpt.site/', feedback: { mode: 'external', externalUrl: 'https://127.0.0.1/private', listUrl: 'file:///C:/private' } } }));
   await malicious.goto(url);
   await ready(malicious);
+  assert.equal(await malicious.locator('#demo-bilibili').getAttribute('href'), null);
   assert.equal(await malicious.locator('.test-title').textContent(), attack);
   assert.equal(await malicious.locator('.test-card img, .test-card script').count(), 0);
   assert.equal(await malicious.evaluate(() => window.injected), undefined);

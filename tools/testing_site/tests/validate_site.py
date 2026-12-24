@@ -151,6 +151,8 @@ def main():
         if config.get(key):
             url = urlparse(config[key])
             assert url.scheme == "https" and url.netloc == "github.com", key
+    if "demoBvid" in config:
+        assert re.fullmatch(r"BV[A-Za-z0-9]{10}", config["demoBvid"]), "Invalid demo video ID"
     assert config["feedback"]["mode"] in {"github", "external", "disabled"}
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     assets = re.findall(r'(?:src|href)="(\./[^"]+)"', html)

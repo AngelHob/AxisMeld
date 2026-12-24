@@ -8,6 +8,7 @@
     "setup": "AxisMeld-0.1.9-Setup.exe",
     "zip": "AxisMeld-0.1.9-preview-windows-x64.zip"
   },
+  "demoBvid": "BV16yS8ztEuN",
   "sourceBranch": "axismeld/phase-2a",
   "feedback": {
     "mode": "github",

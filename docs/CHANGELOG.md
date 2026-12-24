@@ -1,5 +1,10 @@
 # AxisMeld 修改日志
 
+## 2026-12-25 · R970 增加 B 站观看入口
+
+- [B 站视频](https://www.bilibili.com/video/BV16yS8ztEuN/)已发布。已在未登录的 Edge 窗口确认标题、中文画面、播放进度和简介中的项目链接。
+- 项目首页和测试页播放器内提供可选的 B 站链接，默认仍由 GitHub Pages 提供视频。页面不加载第三方播放器。静态检查、访客状态检查及 17 项浏览器检查通过，包含正常和无效 BV 号。实体手机仍待体验。
+
 ## 2026-12-24 · R969 增加 0.1.9 中文实机演示
 
 - 项目首页和[测试页](https://angelhob.github.io/AxisMeld/)提供同一段 [26 秒演示](https://angelhob.github.io/AxisMeld/media/AxisMeld-0.1.9.mp4)，展示 Maya 式视角控制、右键热盒选边和 Blender 插件 LoopTools 4.7.7 的圆环操作。视频带中文配音和字幕。插件兼容性以实测场景为限。
