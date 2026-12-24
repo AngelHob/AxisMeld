@@ -2,6 +2,13 @@
 
 **Maya-style modeling workflow, built on Blender.**
 
+<p align="center">
+  <a href="https://angelhob.github.io/AxisMeld/media/AxisMeld-0.1.9.mp4">
+    <img src="https://raw.githubusercontent.com/AngelHob/AxisMeld/gh-pages/media/AxisMeld-0.1.9.jpg" alt="AxisMeld 0.1.9 实机录屏，点击播放" width="480"><br>
+    <strong>▶ 观看 26 秒演示 · Maya 式选边与 Blender 插件 LoopTools</strong>
+  </a>
+</p>
+
 AxisMeld 是一个基于 Blender 开发、完全非盈利、自由开源的独立项目。它以 Maya 2026 默认交互为公开基线，在尽量保持 Blender 上游兼容性的前提下，改进快捷键、操作逻辑、热盒、视图导航、建模和 UV 编辑体验。
 
 除继承的 Blender 上游代码和第三方依赖外，AxisMeld 的全部新增代码、测试、构建脚本及项目文档均由 AI 完成；人类负责提出目标、制定需求、进行取舍与最终验收。
