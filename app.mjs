@@ -175,6 +175,10 @@ async function boot() {
     const roadmap = new URL(`${repo.origin}${repo.pathname.replace(/\/$/, '')}/blob/${asText(config.sourceBranch, 'main').split('/').map(encodeURIComponent).join('/')}/docs/ROADMAP.md`);
     link('roadmap-link', roadmap);
   }
+  const bvid = asText(config.demoBvid);
+  if (/^BV[0-9A-Za-z]{10}$/.test(bvid)) {
+    link('demo-bilibili', new URL(`https://www.bilibili.com/video/${bvid}/`));
+  }
   link('download-link', release);
   const windows = config.windowsDownloads;
   const releaseId = /^axismeld-([0-9A-Za-z.-]+)-preview$/.exec(buildId);

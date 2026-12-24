@@ -36,7 +36,7 @@
 #demo-dialog { max-width: 1000px; }
 #demo-dialog video { display: block; width: 100%; aspect-ratio: 16/9; max-height: 65vh; background: #111; }
 #demo-dialog p { margin: 12px 0 6px; }
-#demo-dialog a { font-size: 13px; }
+.demo-links { display: flex; gap: 8px 20px; flex-wrap: wrap; font-size: 13px; }
 @media (max-width: 800px) {
   .intro { display: grid; grid-template-columns: 1fr clamp(142px, 28vw, 192px); gap: 14px; }
   .demo-preview { grid-column: 2; grid-row: 1 / span 2; width: 100%; }
