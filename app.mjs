@@ -111,7 +111,34 @@ function element(tag, className, text) {
   return node;
 }
 
+function setupDemo() {
+  const preview = document.querySelector('.demo-preview');
+  const dialog = document.getElementById('demo-dialog');
+  // A plain MP4 link also works before the module loads and in older browsers.
+  if (!preview || !dialog?.showModal) return;
+  const video = dialog.querySelector('video');
+  const message = dialog.querySelector('#demo-error');
+  video.addEventListener('error', () => { message.hidden = false; });
+  video.addEventListener('playing', () => { message.hidden = true; });
+  preview.setAttribute('aria-haspopup', 'dialog');
+  preview.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!video.src || video.error) video.src = preview.href;
+    dialog.showModal();
+    video.play().catch(error => {
+      // Native controls remain available if playback requires another gesture.
+      if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') {
+        message.hidden = false;
+        console.warn('AxisMeld 演示视频无法开始播放', error);
+      }
+    });
+  });
+  dialog.addEventListener('close', () => video.pause());
+}
+
 async function boot() {
+  setupDemo();
   const byId = id => document.getElementById(id);
   let config;
   let items;
