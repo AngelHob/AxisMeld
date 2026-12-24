@@ -14,8 +14,10 @@ const { chromium } = await import(modulePath ? pathToFileURL(path.resolve(module
 await fs.mkdir(artifacts, { recursive: true });
 const catalog = JSON.parse((await fs.readFile(path.join(root, 'catalog.json'), 'utf8')).replace(/^\uFEFF/, ''));
 const config = JSON.parse((await fs.readFile(path.join(root, 'config.json'), 'utf8')).replace(/^\uFEFF/, ''));
-const assets = new Set(['index.html', 'app.mjs', 'styles.css', 'config.json', 'catalog.json', 'favicon.svg']);
-const contentTypes = { '.html': 'text/html; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
+const demoPath = 'media/AxisMeld-0.1.9.mp4';
+const posterPath = 'media/AxisMeld-0.1.9.jpg';
+const assets = new Set([demoPath, posterPath, 'index.html', 'app.mjs', 'styles.css', 'config.json', 'catalog.json', 'favicon.svg']);
+const contentTypes = { '.html': 'text/html; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
   const name = url.pathname === '/AxisMeld/' ? 'index.html' : url.pathname.replace(/^\/AxisMeld\//, '');
@@ -68,6 +70,45 @@ try {
   assert.equal(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY), null);
   await page.screenshot({ path: path.join(artifacts, 'desktop-initial.png') });
   record(`${catalog.items.length}-item catalog loads under /AxisMeld/; fresh visitor has zero tested`, { catalog: catalog.items.length, active: active.length, initialDOM: await page.locator('.test-card').count() });
+
+  const preview = page.locator('.demo-preview');
+  const demo = page.locator('#demo-dialog');
+  const player = demo.locator('video');
+  const mediaUrl = new URL(demoPath, url).href;
+  assert.equal(await preview.evaluate(node => node.href), mediaUrl);
+  assert.equal(await preview.locator('img').evaluate(img => img.naturalWidth), 1920);
+  assert.ok(!requests.includes(mediaUrl), 'A visitor opening the checklist should not fetch the movie');
+  await preview.click();
+  await page.waitForFunction(() => document.querySelector('#demo-dialog video').currentTime > 0);
+  const playback = await player.evaluate(v => [v.videoWidth, v.videoHeight, Math.round(v.duration)]);
+  assert.deepEqual(playback, [1920, 1080, 26]);
+  assert.equal(await demo.locator('a[download]').evaluate(link => link.href), mediaUrl);
+  await page.screenshot({ path: path.join(artifacts, 'desktop-demo.png') });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('#demo-dialog video').paused);
+  assert.ok(await demo.isHidden());
+  assert.ok(await preview.evaluate(link => document.activeElement === link));
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY), null);
+  record('26-second demo loads only on request, plays, pauses on Escape and leaves test records untouched');
+
+  const fallback = await browser.newPage({ javaScriptEnabled: false });
+  await fallback.goto(url);
+  assert.equal(await fallback.locator('.demo-preview').getAttribute('href'), './' + demoPath);
+  await fallback.close();
+
+  const interrupted = await context.newPage();
+  await interrupted.route(mediaUrl, route => route.fulfill({ status: 404, body: '' }));
+  await interrupted.goto(url);
+  await ready(interrupted);
+  await interrupted.locator('.demo-preview').click();
+  await interrupted.waitForSelector('#demo-error');
+  await interrupted.keyboard.press('Escape');
+  await interrupted.unroute(mediaUrl);
+  await interrupted.locator('.demo-preview').click();
+  await interrupted.waitForFunction(() => document.querySelector('#demo-dialog video').currentTime > 0);
+  assert.ok(await interrupted.locator('#demo-error').isHidden());
+  await interrupted.close();
+  record('MP4 fallback works without JavaScript and a failed request can be retried');
 
   async function checkPagination(items) {
     const pageCount = Math.ceil(items.length / 50);
@@ -206,6 +247,14 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'narrow-screen horizontal overflow');
   await page.screenshot({ path: path.join(artifacts, 'mobile-initial.png') });
+  await preview.click();
+  await page.waitForFunction(() => !document.querySelector('#demo-dialog video').paused);
+  assert.ok(await demo.evaluate(node => node.scrollWidth <= node.clientWidth));
+  await page.screenshot({ path: path.join(artifacts, 'mobile-demo.png') });
+  await demo.locator('.close-button').click();
+  await page.waitForFunction(() => document.querySelector('#demo-dialog video').paused);
+  assert.ok(await demo.isHidden());
+  record('demo fits on a phone and the close button pauses playback');
   await page.locator('#recent-toggle').click();
   if (!await page.locator(`[data-test-id="${id}"] details`).evaluate(details => details.open)) {
     await page.locator(`[data-test-id="${id}"] summary`).click();

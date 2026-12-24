@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-24 · R969 增加 0.1.9 中文实机演示
+
+- 项目首页和[测试页](https://angelhob.github.io/AxisMeld/)提供同一段 [26 秒演示](https://angelhob.github.io/AxisMeld/media/AxisMeld-0.1.9.mp4)，展示 Maya 式视角控制、右键热盒选边和 Blender 插件 LoopTools 4.7.7 的圆环操作。视频带中文配音和字幕。插件兼容性以实测场景为限。
+- 播放器按需加载，关闭即暂停。公开 MP4 与成片的 SHA-256 一致，分段读取返回 206。测试站静态校验、访客记录检查和 17 项浏览器检查通过。线上 Edge 已检查播放、跳转、关闭和窄屏布局。其他浏览器及实体手机待体验。
+- 保留 621 个测试编号和全部既有状态。本次仅更新网站和文档，0.1.9 程序、安装包、版本号及下载地址均未变更。
+
 ## 2026-12-24 · R968 公开 0.1.9 试用版
 
 - [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.9-preview)提供 Windows x64 安装包、便携版、对应 CAD 源码和三份 SHA-256。六个公开附件匿名回读，长度和摘要与[验收记录](compatibility/2026-12-24-0.1.9-windows.md)一致。

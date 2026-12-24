@@ -2,6 +2,13 @@
 
 基于 Blender 的 Maya 风格建模工作流，免费、非盈利、自由开源。
 
+<p align="center">
+  <a href="https://angelhob.github.io/AxisMeld/media/AxisMeld-0.1.9.mp4">
+    <img src="https://raw.githubusercontent.com/AngelHob/AxisMeld/gh-pages/media/AxisMeld-0.1.9.jpg" alt="AxisMeld 0.1.9 实机录屏，点击播放" width="480"><br>
+    <strong>▶ 观看 26 秒演示 · Maya 式选边与 Blender 插件 LoopTools</strong>
+  </a>
+</p>
+
 ## 0.1.9 · Windows x64 试用版
 
 **[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.9-preview/AxisMeld-0.1.9-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.9-preview/AxisMeld-0.1.9-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.9-preview)**
