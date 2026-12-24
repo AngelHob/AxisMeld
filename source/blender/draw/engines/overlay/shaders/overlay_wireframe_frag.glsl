@@ -14,7 +14,9 @@ void main()
 #if !defined(POINTS) && !defined(CURVES)
   /* Needed only because of wireframe slider.
    * If we could get rid of it would be nice because of performance drain of discard. */
-  if (edge_start.r == -1.0f) {
+  if (edge_start.r == -1.0f ||
+      (dash_scale > 0.0f && fract(length(edge_pos - edge_start) * dash_scale) > 0.6f))
+  {
     gpu_discard_fragment();
     return;
   }

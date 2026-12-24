@@ -1155,8 +1155,8 @@ class LayoutBuilder {
       }
       result.supported &= ellipse(owner, ring_anchor, depth, items, 0, nullptr, true);
       if (result.supported) {
-        // Absent directions block gestures but never consume viewport fitting space
-        // or become visible entries. Use the same template at the clamped center.
+        // Record omitted slots for blind strokes and explicitly reserved directions.
+        // They never influence fitting or become visible buttons.
         const auto &center = result.return_regions.back();
         for (const auto &[direction, vector] : directions) {
           if (std::any_of(owner.children.begin(), owner.children.end(), [&](const MenuNode &node) {
@@ -1697,21 +1697,66 @@ static const MenuRect *nearest_marking_rect_impl(const MenuLayout &layout,
       }
     }
   }
-  /* Exact bisectors belong to the cardinal. No per-motion allocations, no
-   * nearest-button fallback and no extension of a neighboring row. */
-  const auto direction = compass(std::abs(dx) <= std::abs(dy) * sector_tangent ? 0 : dx,
-                                 std::abs(dy) <= std::abs(dx) * sector_tangent ? 0 : dy);
-  for (const auto *rects : {&layout.rects, &layout.marking_gaps}) {
-    for (const MenuRect &item : *rects) {
-      if ((!item.retained_only || include_retained) && item.depth >= layout.hit_depth &&
-          item.direction_label && item.depth == center.depth && item.compass == direction &&
-          (!item.native_menu || item.native_menu_standalone))
-      {
-        return &item;
+  // Before the page is drawn the stroke still starts at the actual press/turn.
+  // Preserve the original compass shortcuts, including unassigned slots.
+  if (gesture_origin) {
+    const auto direction = compass(std::abs(dx) <= std::abs(dy) * sector_tangent ? 0 : dx,
+                                   std::abs(dy) <= std::abs(dx) * sector_tangent ? 0 : dy);
+    for (const auto *rects : {&layout.rects, &layout.marking_gaps}) {
+      for (const MenuRect &item : *rects) {
+        if ((!item.retained_only || include_retained) && item.depth >= layout.hit_depth &&
+            item.direction_label && item.depth == center.depth && item.compass == direction &&
+            (!item.native_menu || item.native_menu_standalone))
+        {
+          return &item;
+        }
       }
     }
+    return nullptr;
   }
-  return nullptr;
+
+  // Bisect adjacent rays to *displayed* button centers. Normalizing the target
+  // alone suffices, since the pointer length is common to every dot product.
+  const MenuRect *best = nullptr;
+  double score = 0;
+  const auto consider = [&](const MenuRect &item) {
+    if ((item.retained_only && !include_retained) || item.depth < layout.hit_depth ||
+        !item.direction_label || item.depth != center.depth ||
+        (item.native_menu && !item.native_menu_standalone))
+    {
+      return;
+    }
+    const double vx = item.x + item.width / 2 - cx, vy = item.y + item.height / 2 - cy;
+    const double length = std::sqrt(vx * vx + vy * vy);
+    if (!(length > 0)) {
+      return;
+    }
+    const double projection = (vx * dx + vy * dy) / length;
+    // Stable ownership of exact cardinal ties (E, S, W, N), independent of catalog order.
+    const auto priority = [](const MenuRect &r) {
+      return r.compass[0] == 1 ? 3 : r.compass[1] == -1 ? 2 : r.compass[0] == -1 ? 1 : 0;
+    };
+    if (!best || projection > score ||
+        (projection == score && priority(item) > priority(*best)))
+    {
+      best = &item;
+      score = projection;
+    }
+  };
+  for (const MenuRect &item : layout.rects) {
+    consider(item);
+  }
+  // A compact camera, background RMB cancellation and explicitly unbound personal
+  // slots must stay inert. Ordinary sparse rings divide the circle among actual
+  // targets, e.g. four quadrants for Select and two half-planes for UV.
+  if (center.id == "views" || center.id == empty_rmb_root || personal_marking_branch(center.id) ||
+      layout.marking_gaps.size() >= 7)
+  {
+    for (const MenuRect &gap : layout.marking_gaps) {
+      consider(gap);
+    }
+  }
+  return best;
 }
 
 bool retract_marking_list(MenuLayout &layout,

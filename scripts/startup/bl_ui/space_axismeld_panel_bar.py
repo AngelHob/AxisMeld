@@ -3,7 +3,8 @@
 """Button groups in the second row of a Maya viewport."""
 import bpy
 from bpy.props import IntProperty, StringProperty
-from bpy.types import Operator
+from bpy.types import Menu, Operator
+from axismeld import camera_views
 from axismeld import menubar_runtime as runtime
 from axismeld import panel_icon_bar as config
 from axismeld import viewport_actions as actions
@@ -181,4 +182,102 @@ class PanelBar:
                 op.source = self.token
 
 
-classes = (SCREEN_OT_axismeld_panel_icon_group,)
+def _camera_source(context):
+    from .space_axismeld_view import _view_origin
+    return _view_origin(context) if is_maya_panel(context) else ''
+
+
+class VIEW3D_OT_axismeld_view_camera_switch(Operator):
+    bl_idname = 'view3d.axismeld_view_camera_switch'
+    bl_label = 'Switch View Camera'
+    bl_options = {'INTERNAL'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    target: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.target:
+            return _t(context, 'Navigate this camera in this viewport without changing selection',
+                      '在当前视窗联动此摄像机，保持现有选择')
+        return _t(context, 'Navigate freely without moving the camera', '解除摄像机联动并自由导航')
+
+    def execute(self, context):
+        if not self.source or self.source != _camera_source(context):
+            return {'CANCELLED'}
+        return camera_views.toolbar_choose(context, self.target)
+
+
+class VIEW3D_OT_axismeld_view_camera_button(Operator):
+    bl_idname = 'view3d.axismeld_view_camera_button'
+    bl_label = 'Create or Select View Camera'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    target: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.target:
+            return _t(context, 'Select this viewport’s camera', '选中当前视窗的摄像机')
+        return _t(context, 'Create and select a camera from this view', '按当前构图新建并选中摄像机')
+
+    def execute(self, context):
+        if not self.source or self.source != _camera_source(context):
+            return {'CANCELLED'}
+        current = camera_views.toolbar_current(context.space_data)
+        if self.target != (camera_views.panel_identity(current) if current and current.type == 'CAMERA' else ''):
+            return {'CANCELLED'}
+        result = camera_views.toolbar_button(context, self)
+        if 'CANCELLED' in result:
+            self.report({'WARNING'}, _t(context, 'Cannot create or select a camera in this view',
+                                         '无法在此视窗新建或选择摄像机'))
+        return result
+
+
+class VIEW3D_MT_axismeld_view_camera(Menu):
+    bl_label = 'View Camera'
+
+    @classmethod
+    def poll(cls, context):
+        return is_maya_panel(context) and camera_views.toolbar_available(context.space_data)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.operator_context = 'EXEC_REGION_WIN'
+        source = _camera_source(context)
+        current = camera_views.toolbar_current(context.space_data)
+
+        def item(name, target):
+            icon = 'CHECKMARK' if current == target else ('CAMERA_DATA' if target else 'VIEW_PERSPECTIVE')
+            op = layout.operator('view3d.axismeld_view_camera_switch', text=name, translate=False, icon=icon)
+            op.source = source
+            op.target = camera_views.panel_identity(target) if target else ''
+
+        item(_t(context, 'Free View', '自由视图'), None)
+        for camera in camera_views.toolbar_targets(context.scene):
+            item(camera.name_full, camera)
+
+
+def draw_view_camera(layout, context):
+    if not is_maya_panel(context):
+        return
+    view = context.space_data
+    current = camera_views.toolbar_current(view)
+    name = current.name_full if current else _t(context, 'Free View', '自由视图')
+    row = layout.row(align=True)
+    row.enabled = camera_views.toolbar_available(view)
+    # Keep the camera button in place when switching to a long camera name.
+    selector = row.row(align=True)
+    selector.ui_units_x = 4.6
+    selector.menu('VIEW3D_MT_axismeld_view_camera', text=name, translate=False, icon='DOWNARROW_HLT')
+    button = row.row(align=True)
+    button.enabled = context.mode == 'OBJECT' and (current is None or current.type == 'CAMERA')
+    button.operator_context = 'EXEC_REGION_WIN'
+    op = button.operator('view3d.axismeld_view_camera_button', text='', icon='CAMERA_DATA')
+    op.source = _camera_source(context)
+    op.target = camera_views.panel_identity(current) if current and current.type == 'CAMERA' else ''
+
+
+classes = (SCREEN_OT_axismeld_panel_icon_group, VIEW3D_OT_axismeld_view_camera_switch,
+           VIEW3D_OT_axismeld_view_camera_button, VIEW3D_MT_axismeld_view_camera)

@@ -85,6 +85,9 @@ class UV_OT_axismeld_uv_marking(Operator):
 
         ring = Ring(position, self.bounds, uv.RINGS[name], rows, width)
         self.stack.append((name, ring, labels))
+        self.parked = position
+        self.return_armed = False
+        self.painted = False
         self.hot = None
         self.hover = None
 
@@ -146,7 +149,11 @@ class UV_OT_axismeld_uv_marking(Operator):
         blf.size(0, self.size)
         ascent = blf.dimensions(0, 'Ag')[1]
         boxes = [b for b in (*ring.buttons, *ring.rows) if b.key]
-        trail = [tuple(p * scale for p in item.origin) for _, item, _ in self.stack]
+        if not self.painted:
+            self.painted = True
+            if not self.parked:
+                self._highlight(ring.hit(*self.mouse))
+        trail = [(item.center.x * scale, item.center.y * scale) for _, item, _ in self.stack]
         trail.append(tuple(p * scale for p in self.mouse))
         draw('LINES', [p for segment in zip(trail, trail[1:]) for p in segment], (.55, .88, .82, .85))
         for origin in trail[:-1]:
@@ -174,13 +181,26 @@ class UV_OT_axismeld_uv_marking(Operator):
     def _update(self, context, event):
         self.mouse = self._mouse(event)
         _, ring, _ = self.stack[-1]
-        if len(self.stack) > 1:
-            parent = self.stack[-2][1]
-            if parent.center.contains(*self.mouse):
+        if self.parked:
+            if (self.mouse[0] - self.parked[0]) ** 2 + (self.mouse[1] - self.parked[1]) ** 2 <= 3 ** 2:
+                return
+            self.parked = None
+        current = ring.hit(*self.mouse, blind=not self.painted)
+        if len(self.stack) > 1 and self.painted:
+            if current or not ring.center.contains(*self.mouse):
+                self.return_armed = True
+            elif self.return_armed:
+                # Returning to this layer's center retracts exactly one page.
+                # The hidden parent center can overlap a valid child stroke.
                 self.stack.pop()
+                self.parked = self.mouse
+                self.return_armed = False
+                self.painted = False
                 self.hot = self.hover = None
                 return
-        current = ring.hit(*self.mouse)
+        self._highlight(current)
+
+    def _highlight(self, current):
         if current != self.hot:
             self.hot = current
             self.hover = monotonic() if current and current.key.startswith(':') else None

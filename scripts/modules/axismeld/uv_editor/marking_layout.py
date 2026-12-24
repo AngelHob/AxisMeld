@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """UV marking targets in logical pixels. No Blender imports or event handlers."""
+from math import hypot
 from typing import NamedTuple
 
 DIRECTIONS = ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW')
@@ -16,13 +17,9 @@ class Box(NamedTuple):
     def contains(self, x, y):
         return abs(x - self.x) <= self.width / 2 and abs(y - self.y) <= self.height / 2
 
-    def distance(self, x, y):
-        return (max(0, abs(x - self.x) - self.width / 2) ** 2 +
-                max(0, abs(y - self.y) - self.height / 2) ** 2)
-
 
 class Ring:
-    """Match the measured four-view center, retaining the holes for absent directions."""
+    """Match the four-view geometry and bisect the rays of the displayed targets."""
 
     def __init__(self, origin, bounds, directions, rows, width):
         self.origin = origin
@@ -52,35 +49,35 @@ class Ring:
             if w <= right - left - 12:
                 self.rows = [Box(key, cx, y - 83 - 18 * i, w, 18) for i, key in enumerate(rows)]
 
-    def hit(self, x, y):
+        # Cache unit vectors per layout, including the measured label widths.
+        self.rays = []
+        for direction, b in zip(DIRECTIONS, self.buttons):
+            if not b.key:
+                continue
+            dx, dy = b.x - x, b.y - y
+            length = hypot(dx, dy)
+            priority = 3 if 'E' in direction else 2 if 'S' in direction else 1 if 'W' in direction else 0
+            self.rays.append((dx / length, dy / length, priority, b))
+
+    def hit(self, x, y, *, blind=False):
         left, bottom, right, top = self.bounds
         if not (left <= x <= right and bottom <= y <= top):
             return None
-        ox, oy = self.origin
-        if (x - ox) ** 2 + (y - oy) ** 2 <= 12 ** 2 or self.center.contains(x, y):
-            return None
+        if blind:
+            dx, dy = x - self.origin[0], y - self.origin[1]
+            if dx * dx + dy * dy <= 12 ** 2:
+                return None
+            # Before draw, no list or shifted label can intercept a stroke.
+            tangent = 2 ** .5 - 1
+            ns = '' if abs(dy) <= abs(dx) * tangent else 'N' if dy > 0 else 'S'
+            ew = '' if abs(dx) <= abs(dy) * tangent else 'E' if dx > 0 else 'W'
+            b = self.buttons[DIRECTIONS.index(ns + ew)]
+            return b if b.key else None
+
         for b in (*self.rows, *self.buttons):
-            if b.contains(x, y):
-                return b if b.key else None
-        # Keep all inner gaps inert. Only extend a gesture beyond the visible
-        # ring, resolving against all eight slots, even if some are absent.
-        dx, dy = abs(x - self.center.x), abs(y - self.center.y)
-        if dx < self.center.width / 2 - 8 and dy < 44:
+            if b.key and b.contains(x, y):
+                return b
+        if self.center.contains(x, y) or not self.rays:
             return None
-        if dy < 68 and dx < self.center.width / 2 + 92:
-            return None
-        if self.rows and y < self.center.y - 68 and dx < self.rows[0].width / 2 + 4:
-            return None
-        # Extend the actual row before comparing distances. A wide diagonal
-        # must never steal a horizontal stroke from a shorter button or a gap.
-        for b in self.buttons:
-            if abs(y - b.y) <= b.height / 2 and (
-                    b.x <= self.center.x and x < b.x - b.width / 2 or
-                    b.x >= self.center.x and x > b.x + b.width / 2):
-                return b if b.key else None
-        low = min(b.x - b.width / 2 for b in self.buttons)
-        high = max(b.x + b.width / 2 for b in self.buttons)
-        px = min(high, max(x, low))
-        py = min(self.center.y + 68, max(y, self.center.y - 68))
-        b = min(self.buttons, key=lambda b: (b.distance(px, py), (px - b.x) ** 2 + (py - b.y) ** 2))
-        return b if b.key else None
+        dx, dy = x - self.center.x, y - self.center.y
+        return max(self.rays, key=lambda ray: (dx * ray[0] + dy * ray[1], ray[2]))[3]

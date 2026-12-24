@@ -57,11 +57,15 @@ class Wireframe : Overlay {
       default_pass = &parent->sub("Default");
     }
 
-    PassMain::Sub *get(const int rgb)
+    PassMain::Sub *get(const int rgb, const bool styled)
     {
-      return colors.lookup_or_add_cb(rgb, [&]() {
+      /* RGB uses 24 bits. Reserve a separate key for each styled variant, including
+       * the theme color (-1), so that a sub-pass never changes style between objects. */
+      const int key = (rgb + 1) * 2 + int(styled);
+      return colors.lookup_or_add_cb(key, [&]() {
         auto &sub = parent->sub("Layer Wire Color");
         sub.push_constant("axismeld_wire_rgb", rgb);
+        sub.push_constant("axismeld_wire_style", styled);
         return &sub;
       });
     }
@@ -118,6 +122,7 @@ class Wireframe : Overlay {
             sub.shader_set(shader);
             if (res.shaders->wireframe_mesh.get() == shader) {
               sub.push_constant("axismeld_wire_rgb", -1);
+              sub.push_constant("axismeld_wire_style", false);
             }
             sub.bind_texture("depth_tx", depth_tex);
             sub.push_constant("wire_opacity", state.overlay.wireframe_opacity);
@@ -219,20 +224,14 @@ class Wireframe : Overlay {
                                  !state.is_material_select && !state.is_depth_only_drawing &&
                                  !state.is_image_render && !state.is_viewport_image_render;
         const int rgb = allow_color ? DRW_context_get()->axismeld_layer_wire_color(ob_ref) : -1;
-        const auto mesh_pass = [&](const bool all) {
-          if (rgb < 0) {
+        const auto mesh_pass = [&](const bool all, const bool styled = false) {
+          if (rgb < 0 && !styled) {
             return all ? coloring.mesh_all_edges_ps_ : coloring.mesh_ps_;
           }
-          return (all ? layer_all_edges_ : layer_mesh_).get(rgb);
+          return (all ? layer_all_edges_ : layer_mesh_).get(rgb, styled);
         };
 
-        /* The polygon guide pass supplies the visible face edges for styled object meshes.
-         * Keep loose geometry, selection passes, layer colors and instances on native paths. */
-        const bool styled = edge_styles_ && show_surface_wire && rgb < 0 && !selection_wire &&
-                            !in_edit_mode && !ob_ref.is_dupli() &&
-                            ED_view3d_axismeld_edge_style(
-                                state.v3d, DRW_context_get()->depsgraph, ob_ref.object);
-        if (show_surface_wire && !styled) {
+        if (show_surface_wire) {
           if (BKE_sculptsession_use_pbvh_draw(ob_ref.object, state.rv3d)) {
             ResourceHandleRange handle = manager.unique_handle(ob_ref);
 
@@ -245,7 +244,11 @@ class Wireframe : Overlay {
              * Otherwise the wireframe will conflict with the edit cage drawing and produce
              * unpleasant aliasing. */
             gpu::Batch *geom = DRW_cache_mesh_face_wireframe_get(ob_ref.object);
-            mesh_pass(all_edges)->draw(
+            const bool styled = edge_styles_ && !selection_wire && !in_edit_mode &&
+                                !in_edit_paint_mode && !ob_ref.is_dupli() &&
+                                ED_view3d_axismeld_edge_style(
+                                    state.v3d, DRW_context_get()->depsgraph, ob_ref.object);
+            mesh_pass(all_edges, styled)->draw(
                 geom, manager.unique_handle(ob_ref), res.select_id(ob_ref).get());
           }
         }

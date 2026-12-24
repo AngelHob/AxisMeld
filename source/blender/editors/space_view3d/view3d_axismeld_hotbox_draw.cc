@@ -316,14 +316,15 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
   }
   std::vector<std::array<float, 2>> corners;
   if (data.active_mouse) {
-    corners.push_back({data.press_position[0], data.press_position[1]});
-    // A retracted child may still have a cached center. Only trace the current path.
-    for (const auto &id : data.open_path) {
-      if (const auto posted = data.radial_centers.find(id); posted != data.radial_centers.end()) {
-        if (corners.back() != posted->second) {
-          corners.push_back(posted->second);
-        }
+    // Use the same fitted pivots as hit testing. Never trace a retracted layer.
+    for (const MenuRect &ring : data.menu_layout.return_regions) {
+      const std::array<float, 2> center{ring.x + ring.width / 2, ring.y + ring.height / 2};
+      if (corners.empty() || corners.back() != center) {
+        corners.push_back(center);
       }
+    }
+    if (corners.empty()) {
+      corners.push_back({data.press_position[0], data.press_position[1]});
     }
   }
   ui::draw_roundbox_corner_set(ui::CNR_ALL);

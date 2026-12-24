@@ -12,6 +12,7 @@
 #include "MEM_guardedalloc.h"
 
 #include "DNA_mesh_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_object_types.h"
 
 #include "BLI_math_matrix_c.hh"
@@ -32,6 +33,7 @@
 #include "RNA_prototypes.hh"
 
 #include "WM_api.hh"
+#include "WM_event_types.hh"
 #include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
@@ -94,8 +96,14 @@ struct BevelData {
 
   /* modal only */
   int launch_event;
+  /* Maya command invocations edit one parameter per middle drag. Tool strokes retain
+   * Blender's launch/release behavior, including their radial mouse guide. */
+  bool middle_edit = false;
+  bool middle_held = false;
+  int middle_x = 0;
+  float middle_value = 0.0f;
   float mcenter[2];
-  void *draw_handle_pixel;
+  void *draw_handle_pixel = nullptr;
   short value_mode; /* Which value does mouse movement and numeric input affect? */
   float segments;   /* Segments as float so smooth mouse pan works in small increments */
 
@@ -196,6 +204,13 @@ static void edbm_bevel_update_status_text(bContext *C, wmOperator *op)
       C, op->ptr, prop, RNA_property_enum_get(op->ptr, prop), &affect_str);
 
   WorkspaceStatus status(C);
+  if (opdata->middle_edit) {
+    const int mode = opdata->value_mode;
+    status.item(mode == SEGMENTS_VALUE ? IFACE_("Segments") :
+                mode == PROFILE_VALUE  ? IFACE_("Profile Shape") :
+                                         IFACE_("Width"),
+                ICON_MOUSE_MMB_DRAG);
+  }
   status.opmodal(IFACE_("Confirm"), op->type, BEV_MODAL_CONFIRM);
   status.opmodal(IFACE_("Cancel"), op->type, BEV_MODAL_CANCEL);
   status.opmodal(
@@ -204,7 +219,8 @@ static void edbm_bevel_update_status_text(bContext *C, wmOperator *op)
   status.opmodal(IFACE_("Width Type"), op->type, BEV_MODAL_OFFSET_MODE_CHANGE);
 
   status.opmodal(
-      IFACE_("Width"), op->type, BEV_MODAL_VALUE_OFFSET, opdata->value_mode == OFFSET_VALUE);
+      IFACE_("Width"), op->type, BEV_MODAL_VALUE_OFFSET,
+      ELEM(opdata->value_mode, OFFSET_VALUE, OFFSET_VALUE_PERCENT));
   status.opmodal(IFACE_("Segments"),
                  op->type,
                  BEV_MODAL_VALUE_SEGMENTS,
@@ -247,6 +263,19 @@ static void edbm_bevel_update_status_text(bContext *C, wmOperator *op)
   status.opmodal(desc, op->type, BEV_MODAL_VERTEX_MESH_CHANGE);
 }
 
+static void edbm_bevel_init_numinput(NumInput &input, const int mode, const Scene &scene)
+{
+  initNumInput(&input);
+  input.val_flag[0] |= NUM_NO_NEGATIVE;
+  if (mode == SEGMENTS_VALUE) {
+    input.val_flag[0] |= NUM_NO_FRACTION | NUM_NO_ZERO;
+  }
+  if (mode == OFFSET_VALUE) {
+    input.unit_sys = scene.unit.system;
+    input.unit_type[0] = B_UNIT_LENGTH;
+  }
+}
+
 static bool edbm_bevel_init(bContext *C, wmOperator *op, const bool is_modal)
 {
   const Main *bmain = CTX_data_main(C);
@@ -255,13 +284,29 @@ static bool edbm_bevel_init(bContext *C, wmOperator *op, const bool is_modal)
   ToolSettings *ts = CTX_data_tool_settings(C);
   ViewLayer *view_layer = CTX_data_view_layer(C);
 
-  if (is_modal) {
-    RNA_float_set(op->ptr, "offset", 0.0f);
-    RNA_float_set(op->ptr, "offset_pct", 0.0f);
-  }
-
   op->customdata = MEM_new<BevelData>(__func__);
   BevelData *opdata = static_cast<BevelData *>(op->customdata);
+  if (is_modal) {
+    opdata->middle_edit = STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+                          ED_view3d_axismeld_maya_panel(C) &&
+                          RNA_enum_get(op->ptr, "affect") == BEVEL_AFFECT_EDGES &&
+                          !RNA_boolean_get(op->ptr, "release_confirm");
+    if (opdata->middle_edit) {
+      /* Match mesh_parameters.py. Ignore saved values from an earlier modal invocation. */
+      for (const int mode : {OFFSET_VALUE, OFFSET_VALUE_PERCENT}) {
+        const char *name = value_rna_name[mode];
+        if (!RNA_struct_property_is_set_ex(op->ptr, name, false) ||
+            RNA_float_get(op->ptr, name) <= 0.0f)
+        {
+          RNA_float_set(op->ptr, name, mode == OFFSET_VALUE ? 0.1f : 10.0f);
+        }
+      }
+    }
+    else {
+      RNA_float_set(op->ptr, "offset", 0.0f);
+      RNA_float_set(op->ptr, "offset_pct", 0.0f);
+    }
+  }
   opdata->max_obj_scale = FLT_MIN;
 
   /* Put the Curve Profile from the toolsettings into the opdata struct */
@@ -295,17 +340,7 @@ static bool edbm_bevel_init(bContext *C, wmOperator *op, const bool is_modal)
     /* NOTE: scale for #OFFSET_VALUE will get overwritten in #edbm_bevel_invoke. */
     opdata->scale[i] = value_scale_per_inch[i] / pixels_per_inch;
 
-    initNumInput(&opdata->num_input[i]);
-    opdata->num_input[i].idx_max = 0;
-    opdata->num_input[i].val_flag[0] |= NUM_NO_NEGATIVE;
-    opdata->num_input[i].unit_type[0] = B_UNIT_NONE;
-    if (i == SEGMENTS_VALUE) {
-      opdata->num_input[i].val_flag[0] |= NUM_NO_FRACTION | NUM_NO_ZERO;
-    }
-    if (i == OFFSET_VALUE) {
-      opdata->num_input[i].unit_sys = scene->unit.system;
-      opdata->num_input[i].unit_type[0] = B_UNIT_LENGTH;
-    }
+    edbm_bevel_init_numinput(opdata->num_input[i], i, *scene);
   }
 
   /* avoid the cost of allocating a bm copy */
@@ -317,10 +352,12 @@ static bool edbm_bevel_init(bContext *C, wmOperator *op, const bool is_modal)
       BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
       ob_store.mesh_backup = EDBM_redo_state_store(bm);
     }
-    opdata->draw_handle_pixel = ED_region_draw_cb_activate(region->runtime->type,
-                                                           ED_region_draw_mouse_line_cb,
-                                                           opdata->mcenter,
-                                                           REGION_DRAW_POST_PIXEL);
+    if (!opdata->middle_edit) {
+      opdata->draw_handle_pixel = ED_region_draw_cb_activate(region->runtime->type,
+                                                             ED_region_draw_mouse_line_cb,
+                                                             opdata->mcenter,
+                                                             REGION_DRAW_POST_PIXEL);
+    }
     G.moving = G_TRANSFORM_EDIT;
   }
 
@@ -458,7 +495,9 @@ static void edbm_bevel_exit(bContext *C, wmOperator *op)
     for (BevelObjectStore &ob_store : opdata->ob_store) {
       EDBM_redo_state_free(&ob_store.mesh_backup);
     }
-    ED_region_draw_cb_exit(region->runtime->type, opdata->draw_handle_pixel);
+    if (opdata->draw_handle_pixel) {
+      ED_region_draw_cb_exit(region->runtime->type, opdata->draw_handle_pixel);
+    }
     G.moving = 0;
   }
   MEM_delete(opdata);
@@ -509,6 +548,13 @@ static wmOperatorStatus edbm_bevel_exec(bContext *C, wmOperator *op)
 static void edbm_bevel_calc_initial_length(wmOperator *op, const wmEvent *event, bool mode_changed)
 {
   BevelData *opdata = static_cast<BevelData *>(op->customdata);
+  if (opdata->middle_edit) {
+    const int mode = opdata->value_mode;
+    opdata->middle_x = event->xy[0];
+    opdata->middle_value = mode == SEGMENTS_VALUE ? float(RNA_int_get(op->ptr, "segments")) :
+                                                   RNA_float_get(op->ptr, value_rna_name[mode]);
+    return;
+  }
   const float mlen[2] = {
       opdata->mcenter[0] - event->mval[0],
       opdata->mcenter[1] - event->mval[1],
@@ -569,8 +615,13 @@ static wmOperatorStatus edbm_bevel_invoke(bContext *C, wmOperator *op, const wmE
   }
 
   WM_modal_tool_handoff_set(
-      WM_event_add_modal_handler(C, op), [](wmOperator *step, int) {
+      WM_event_add_modal_handler(C, op), [](wmOperator *step, int action) {
         const auto &data = *static_cast<const BevelData *>(step->customdata);
+        if (data.middle_edit &&
+            ELEM(action, BEV_MODAL_VALUE_OFFSET, BEV_MODAL_VALUE_PROFILE, BEV_MODAL_VALUE_SEGMENTS))
+        {
+          return wmToolHandoff::Keep;
+        }
         return ED_numinput_is_editing_expression(data.num_input[data.value_mode]) ?
                    wmToolHandoff::Keep :
                    wmToolHandoff::Confirm;
@@ -584,27 +635,30 @@ static void edbm_bevel_mouse_set_value(wmOperator *op, const wmEvent *event)
   BevelData *opdata = static_cast<BevelData *>(op->customdata);
   int vmode = opdata->value_mode;
 
-  const float mdiff[2] = {
-      opdata->mcenter[0] - event->mval[0],
-      opdata->mcenter[1] - event->mval[1],
-  };
-
-  float value = ((len_v2(mdiff) - MVAL_PIXEL_MARGIN) - opdata->initial_length[vmode]);
-
-  /* Scale according to value mode */
-  value = value_start[vmode] + value * opdata->scale[vmode];
-
-  /* Fake shift-transform... */
-  if (opdata->use_precision) {
-    if (opdata->shift_value[vmode] < 0.0f) {
-      opdata->shift_value[vmode] = (vmode == SEGMENTS_VALUE) ?
-                                       opdata->segments :
-                                       RNA_float_get(op->ptr, value_rna_name[vmode]);
-    }
-    value = (value - opdata->shift_value[vmode]) * 0.1f + opdata->shift_value[vmode];
+  float value;
+  if (opdata->middle_edit) {
+    const float delta = float(event->xy[0] - opdata->middle_x);
+    const float precision = opdata->use_precision ? 0.1f : 1.0f;
+    value = opdata->middle_value + delta * opdata->scale[vmode] * precision;
   }
-  else if (opdata->shift_value[vmode] >= 0.0f) {
-    opdata->shift_value[vmode] = -1.0f;
+  else {
+    const float mdiff[2] = {
+        opdata->mcenter[0] - event->mval[0],
+        opdata->mcenter[1] - event->mval[1],
+    };
+    const float delta = len_v2(mdiff) - MVAL_PIXEL_MARGIN - opdata->initial_length[vmode];
+    value = value_start[vmode] + delta * opdata->scale[vmode];
+    if (opdata->use_precision) {
+      if (opdata->shift_value[vmode] < 0.0f) {
+        opdata->shift_value[vmode] = (vmode == SEGMENTS_VALUE) ?
+                                         opdata->segments :
+                                         RNA_float_get(op->ptr, value_rna_name[vmode]);
+      }
+      value = (value - opdata->shift_value[vmode]) * 0.1f + opdata->shift_value[vmode];
+    }
+    else if (opdata->shift_value[vmode] >= 0.0f) {
+      opdata->shift_value[vmode] = -1.0f;
+    }
   }
 
   if (opdata->use_snap) {
@@ -620,7 +674,7 @@ static void edbm_bevel_mouse_set_value(wmOperator *op, const wmEvent *event)
   /* Clamp according to value mode, and store value back. */
   CLAMP(value, value_clamp_min[vmode], value_clamp_max[vmode]);
   if (vmode == SEGMENTS_VALUE) {
-    opdata->segments = value;
+    opdata->segments = opdata->middle_edit ? roundf(value) : value;
     RNA_int_set(op->ptr, "segments", int(value + 0.5f));
   }
   else {
@@ -731,6 +785,27 @@ static wmOperatorStatus edbm_bevel_modal(bContext *C, wmOperator *op, const wmEv
   short etype = event->type;
   short eval = event->val;
 
+  if (opdata->middle_edit) {
+    if (etype == WINDEACTIVATE) {
+      opdata->middle_held = false;
+    }
+    if (etype == MIDDLEMOUSE) {
+      if (eval == KM_PRESS && !(event->modifier & (KM_ALT | KM_OSKEY))) {
+        opdata->middle_held = true;
+        edbm_bevel_calc_initial_length(op, event, true);
+        /* Keep the typed value as the drag origin, not as a prefix for future input. */
+        if (has_numinput) {
+          const int mode = opdata->value_mode;
+          edbm_bevel_init_numinput(opdata->num_input[mode], mode, *CTX_data_scene(C));
+        }
+      }
+      else if (eval == KM_RELEASE) {
+        opdata->middle_held = false;
+      }
+      return OPERATOR_RUNNING_MODAL;
+    }
+  }
+
   /* When activated from toolbar, need to convert left-mouse release to confirm. */
   if (ELEM(etype, LEFTMOUSE, opdata->launch_event) && (eval == KM_RELEASE) &&
       RNA_boolean_get(op->ptr, "release_confirm"))
@@ -748,7 +823,7 @@ static wmOperatorStatus edbm_bevel_modal(bContext *C, wmOperator *op, const wmEv
     return OPERATOR_RUNNING_MODAL;
   }
   if (etype == MOUSEMOVE) {
-    if (!has_numinput) {
+    if (opdata->middle_edit ? opdata->middle_held : !has_numinput) {
       edbm_bevel_mouse_set_value(op, event);
       edbm_bevel_calc(op);
       edbm_bevel_update_status_text(C, op);
@@ -810,12 +885,14 @@ static wmOperatorStatus edbm_bevel_modal(bContext *C, wmOperator *op, const wmEv
           opdata->value_mode = OFFSET_VALUE;
         }
         RNA_enum_set(op->ptr, "offset_type", type);
-        if (opdata->initial_length[opdata->value_mode] == -1.0f) {
+        if (opdata->middle_edit || opdata->initial_length[opdata->value_mode] == -1.0f) {
           edbm_bevel_calc_initial_length(op, event, true);
         }
       }
         /* Update offset accordingly to new offset_type. */
-        if (!has_numinput && ELEM(opdata->value_mode, OFFSET_VALUE, OFFSET_VALUE_PERCENT)) {
+        if (!opdata->middle_edit && !has_numinput &&
+            ELEM(opdata->value_mode, OFFSET_VALUE, OFFSET_VALUE_PERCENT))
+        {
           edbm_bevel_mouse_set_value(op, event);
         }
         edbm_bevel_calc(op);
@@ -833,18 +910,21 @@ static wmOperatorStatus edbm_bevel_modal(bContext *C, wmOperator *op, const wmEv
       }
 
       case BEV_MODAL_VALUE_OFFSET:
-        opdata->value_mode = OFFSET_VALUE;
-        edbm_bevel_calc_initial_length(op, event, true);
-        break;
-
       case BEV_MODAL_VALUE_PROFILE:
-        opdata->value_mode = PROFILE_VALUE;
-        edbm_bevel_calc_initial_length(op, event, true);
-        break;
-
       case BEV_MODAL_VALUE_SEGMENTS:
-        opdata->value_mode = SEGMENTS_VALUE;
+        if (eval == BEV_MODAL_VALUE_OFFSET) {
+          const bool percent = opdata->middle_edit &&
+                               RNA_enum_get(op->ptr, "offset_type") == BEVEL_AMT_PERCENT;
+          opdata->value_mode = percent ? OFFSET_VALUE_PERCENT : OFFSET_VALUE;
+        }
+        else {
+          opdata->value_mode = eval == BEV_MODAL_VALUE_PROFILE ? PROFILE_VALUE : SEGMENTS_VALUE;
+        }
         edbm_bevel_calc_initial_length(op, event, true);
+        if (opdata->middle_edit) {
+          edbm_bevel_update_status_text(C, op);
+          handled = true;
+        }
         break;
 
       case BEV_MODAL_AFFECT_CHANGE: {

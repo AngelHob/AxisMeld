@@ -16,6 +16,7 @@
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector.hh"
 #include "BLI_rect.hh"
+#include "BLI_string.hh"
 
 #include "BKE_context.hh"
 #include "BKE_layer.hh"
@@ -411,6 +412,7 @@ void ViewOpsData::end_navigation(bContext *C)
 
   if (this->timer) {
     WM_event_timer_remove(CTX_wm_manager(C), this->timer->win, this->timer);
+    this->timer = nullptr;
   }
 
   if (this->init.dial) {
@@ -438,7 +440,7 @@ struct ViewOpsData_Utility : ViewOpsData {
   /* Used by #ED_view3d_navigation_do. */
   bool is_modal_event = false;
 
-  ViewOpsData_Utility(bContext *C, const wmKeyMapItem *kmi_merge = nullptr)
+  ViewOpsData_Utility(bContext *C, const wmKeyMapItem *kmi_merge, bool use_axismeld_commands)
       : ViewOpsData(), keymap_items()
   {
     this->init_context(C);
@@ -451,17 +453,40 @@ struct ViewOpsData_Utility : ViewOpsData {
     wmKeyMap keymap_tmp = {};
 
     for (wmKeyMapItem &kmi : keymap->items) {
-      if (!STRPREFIX(kmi.idname, "VIEW3D")) {
-        continue;
-      }
       if (kmi.flag & KMI_INACTIVE) {
         continue;
       }
-      if (view3d_navigation_type_from_idname(kmi.idname) == nullptr) {
+      /* Maya routes these user bindings through adapter.VIEW_OPS. Resolve only known
+       * navigation commands on the private copy, never invoke a script during a gesture. */
+      const char *native = nullptr;
+      if (use_axismeld_commands && STREQ(kmi.idname, "WM_OT_axismeld_command") && kmi.ptr &&
+          RNA_struct_find_property(kmi.ptr, "command"))
+      {
+        const std::string command = RNA_string_get(kmi.ptr, "command");
+        if (command == "view.orbit") {
+          native = ViewOpsType_rotate.idname;
+        }
+        else if (command == "view.pan") {
+          native = ViewOpsType_move.idname;
+        }
+        else if (command == "view.dolly") {
+          native = ViewOpsType_zoom.idname;
+        }
+      }
+      if (!native && (!STRPREFIX(kmi.idname, "VIEW3D") ||
+                      view3d_navigation_type_from_idname(kmi.idname) == nullptr))
+      {
         continue;
       }
 
       wmKeyMapItem *kmi_cpy = WM_keymap_add_item_copy(&keymap_tmp, &kmi);
+      if (native) {
+        STRNCPY(kmi_cpy->idname, native);
+        WM_keymap_item_properties_reset(kmi_cpy, nullptr);
+        if (STREQ(native, ViewOpsType_zoom.idname)) {
+          RNA_boolean_set(kmi_cpy->ptr, "use_axismeld_dolly", true);
+        }
+      }
       if (kmi_merge) {
         if (kmi_merge->shift == KM_MOD_HELD ||
             ELEM(kmi_merge->type, EVT_RIGHTSHIFTKEY, EVT_LEFTSHIFTKEY))
@@ -1230,7 +1255,9 @@ static const ViewOpsType *view3d_navigation_type_from_idname(const char *idname)
   return nullptr;
 }
 
-ViewOpsData *ED_view3d_navigation_init(bContext *C, const wmKeyMapItem *kmi_merge)
+ViewOpsData *ED_view3d_navigation_init(bContext *C,
+                                       const wmKeyMapItem *kmi_merge,
+                                       const bool use_axismeld_commands)
 {
   /* Unlike #viewops_data_create, #ED_view3d_navigation_init creates a navigation context along
    * with an array of `wmKeyMapItem`s used for navigation. */
@@ -1238,7 +1265,7 @@ ViewOpsData *ED_view3d_navigation_init(bContext *C, const wmKeyMapItem *kmi_merg
     return nullptr;
   }
 
-  return new ViewOpsData_Utility(C, kmi_merge);
+  return new ViewOpsData_Utility(C, kmi_merge, use_axismeld_commands);
 }
 
 bool ED_view3d_navigation_do(bContext *C,

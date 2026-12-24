@@ -1601,6 +1601,7 @@ def draw_buttons(layout, context):
             cad.draw_menus(layout, context)
     if cad.active(context):
         return cad.draw_buttons(layout, context)
+    panel_bar.draw_view_camera(layout, context)
     _selection_modes(layout, context)
     bar = panel_bar.PanelBar(context)
     if bar.show_camera:

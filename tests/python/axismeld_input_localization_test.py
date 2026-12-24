@@ -29,7 +29,7 @@ class InputLocalization(unittest.TestCase):
             self.assertIn('父级' if suffix.endswith('parent') else '子级', self.translated(spec.label))
             self.assertIn('可选', self.translated(spec.difference))
         hint = self.translated(COMMANDS['hotbox.open'].difference)
-        for term in ('按住', '轻点', '播放'):
+        for term in ('按住', '轻按切换视图', 'Alt+V', '播放'):
             self.assertIn(term, hint)
         for reason in HELD_MENU_ROWS.values():
             self.translated(reason)

@@ -52,6 +52,7 @@ wmGesture *WM_gesture_new(wmWindow *window, const ARegion *region, const wmEvent
   gesture->modal_state = GESTURE_MODAL_NOP;
   gesture->move = false;
   gesture->draw_lasso_open = false;
+  gesture->draw_polyline_solid = false;
 
   int xy[2];
   WM_event_drag_start_xy(event, xy);
@@ -492,6 +493,33 @@ static void draw_start_vertex_circle(const wmGesture &gt, const uint shdr_pos)
 
 static void wm_gesture_draw_polyline(wmGesture *gt)
 {
+  if (gt->draw_polyline_solid && gt->points > 0) {
+    const auto *xy = static_cast<const short (*)[2]>(gt->customdata);
+    const uint pos = GPU_vertformat_attr_add(
+        immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+    /* One continuous strip including the cursor and closing edge, outlined for contrast. */
+    immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+    for (const bool outline : {true, false}) {
+      GPU_line_width((outline ? 4.0f : 2.0f) * UI_SCALE_FAC);
+      if (outline) {
+        immUniformColor3ub(22, 22, 22);
+      }
+      else {
+        immUniformColor3ub(255, 231, 142);
+      }
+      immBegin(GPU_PRIM_LINE_STRIP, gt->points + 2);
+      for (int i = 0; i < gt->points; i++) {
+        immVertex2f(pos, xy[i][0], xy[i][1]);
+      }
+      immVertex2f(pos, gt->mval.x, gt->mval.y);
+      immVertex2f(pos, xy[0][0], xy[0][1]);
+      immEnd();
+    }
+    GPU_line_width(1.0f);
+    immUnbindProgram();
+    draw_start_vertex_circle(*gt, pos);
+    return;
+  }
   draw_filled_lasso(gt, &gt->mval);
 
   const int numverts = gt->points + 1;

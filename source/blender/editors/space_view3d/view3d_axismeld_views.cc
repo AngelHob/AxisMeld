@@ -603,7 +603,13 @@ static bool supported(bContext *C, wmOperator *op, const HotboxAction action)
 {
   View3D *v3d = CTX_wm_view3d(C);
   RegionView3D *rv = CTX_wm_region_view3d(C);
-  if (rv->persp == RV3D_CAMOB || (v3d->flag2 & V3D_LOCK_CAMERA) ||
+  /* A confirmed direction leaves a camera in this pane only. Keep layout taps, XR,
+   * local view, locks in free views and non-Maya screens on their original path. */
+  const bool camera_direction = rv->persp == RV3D_CAMOB && !v3d->localvd && !rv->localvd &&
+                                action != HotboxAction::ToggleQuad &&
+                                window_regions(CTX_wm_area(C)).size() == 1 &&
+                                ED_view3d_axismeld_maya_panel(C);
+  if ((!camera_direction && (rv->persp == RV3D_CAMOB || (v3d->flag2 & V3D_LOCK_CAMERA))) ||
       (v3d->flag & (V3D_XR_SESSION_MIRROR | V3D_XR_SESSION_SURFACE)) ||
       (v3d->runtime.flag & V3D_RUNTIME_XR_SESSION_ROOT))
   {
@@ -4363,8 +4369,17 @@ bool axismeld_view_action(bContext *C, wmOperator *op, const HotboxAction action
   if (action == HotboxAction::ToggleQuad) {
     return toggle_quad(C, shared, cache);
   }
-  ED_view3d_smooth_view_force_finish(C, v3d, region);
   RegionView3D &rv = *CTX_wm_region_view3d(C);
+  const bool leave_camera = rv.persp == RV3D_CAMOB;
+  if (leave_camera) {
+    v3d->flag2 &= ~V3D_LOCK_CAMERA;
+  }
+  ED_view3d_smooth_view_force_finish(C, v3d, region);
+  if (leave_camera) {
+    /* No camera pose or camera lock in free-view history. */
+    rv.persp = RV3D_PERSP;
+    rv.view = RV3D_VIEW_USER;
+  }
   int index = cache.selected;
   const auto regions = window_regions(area);
   if (regions.size() == 4) {
@@ -4412,7 +4427,12 @@ bool axismeld_view_action(bContext *C, wmOperator *op, const HotboxAction action
   navigation_record(C, *region, true);
   slot.capture(rv, cache.initialized && regions.size() == 1);
   refresh_quad_clipping(C, cache, false);
-  ED_region_tag_redraw(region);
+  if (leave_camera) {
+    ED_area_tag_redraw(area);
+  }
+  else {
+    ED_region_tag_redraw(region);
+  }
   return true;
 }
 

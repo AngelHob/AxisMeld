@@ -152,7 +152,7 @@ struct HotboxData : HotboxVisual {
   bool mouse_moved_since_press = false;
   /* An explicit click on a command in an already posted Space zone. */
   std::string zone_click_id;
-  std::string painted_personal_page;
+  std::string painted_ring;
   /* An explicit list action has its own release path, separate from a marking stroke. */
   std::string list_row, list_owner;
   bool list_option_box = false;
@@ -347,6 +347,8 @@ static void cleanup(bContext *C, wmOperator *op)
   cleanup(C, op, true);
 }
 
+static const MenuRect *pointer_menu_hit(const HotboxData &data, float x, float y);
+
 static void hotbox_window_draw(const wmWindow *window, void *customdata)
 {
   auto &data = *static_cast<HotboxData *>(customdata);
@@ -387,15 +389,31 @@ static void hotbox_window_draw(const wmWindow *window, void *customdata)
   ui::theme::bThemeState previous_theme;
   ui::theme::theme_store(&previous_theme);
   ui::theme::theme_set(data.graph_space ? SPACE_GRAPH : SPACE_VIEW3D, RGN_TYPE_WINDOW);
-  hotbox_draw(draw_context, data, offset);
-  if (data.menu_layout.supported && !data.open_path.empty() &&
-      personal_marking_branch(data.open_path.back()))
-  {
-    data.painted_personal_page = data.open_path.back();
+  if (data.menu_layout.supported && !data.menu_layout.return_regions.empty()) {
+    const auto &ring = data.menu_layout.return_regions.back();
+    if (data.painted_ring != ring.id) {
+      data.painted_ring = ring.id;
+      // Motion can precede the first draw. Resolve that preview against the fitted
+      // layer before painting, so a stationary release cannot switch targets.
+      if (data.active_mouse && !data.dwell.parked() && !data.open_path.empty() &&
+          data.open_path.back() == ring.id &&
+          (data.pointer_position[0] != data.press_position[0] ||
+           data.pointer_position[1] != data.press_position[1]))
+      {
+        const MenuRect *hit = pointer_menu_hit(
+            data, data.pointer_position[0], data.pointer_position[1]);
+        data.hover_id = hit ? hit->id : "";
+        data.hover_depth = hit ? hit->depth : -1;
+        if (data.marking) {
+          data.pending_leaf = hit && hit->interactive ? hit->id : "";
+        }
+      }
+    }
   }
   else {
-    data.painted_personal_page.clear();
+    data.painted_ring.clear();
   }
+  hotbox_draw(draw_context, data, offset);
   // Restore encoded pixels without another transfer-function conversion.
   GPU_framebuffer_bind(data.draw_encoded_fb);
   GPU_framebuffer_blit(data.draw_encoded_fb, 0, window_fb, 0, GPU_COLOR_BIT);
@@ -1128,7 +1146,7 @@ static void install_snapshot(HotboxData &data, MenuSnapshot &&snapshot)
   data.command_shortcuts.clear();
   data.shortcut_candidates.clear();
   data.shortcut_indexed = false;
-  data.painted_personal_page.clear();
+  data.painted_ring.clear();
   data.outer_zones = data.tool_root.empty() && data.snapshot.style != "center" &&
                      radial_root(data.snapshot, "zone.north") != nullptr;
   data.center_popup.clear();
@@ -1291,6 +1309,7 @@ static void rearm_tool(bContext *C, HotboxData &data)
   data.dwell.clear();
   data.cascade_deadline = 0;
   data.radial_centers.clear();
+  data.painted_ring.clear();
   data.tool_shown = false;
   data.active_mouse = 0;
   data.open_path.clear();
@@ -3205,7 +3224,7 @@ static wmOperatorStatus submit(bContext *C,
         !owner->enabled || owner->presentation != "radial" ||
         !leaf.enabled || leaf.kind != MenuKind::Command || !leaf.command.starts_with("zone.") ||
         !personal_marking_leaf(leaf.id, owner->id, leaf.direction) ||
-        (leaf.direction.empty() && data.painted_personal_page != owner->id) ||
+        (leaf.direction.empty() && data.painted_ring != owner->id) ||
         std::none_of(owner->children.begin(), owner->children.end(), [&](const MenuNode &item) {
           return &item == &leaf;
         }))
@@ -3703,7 +3722,7 @@ static bool try_menu_path(bContext *C,
   if (data.menu_layout.supported) {
     cache_shortcuts(C, data);
     if (path != data.open_path) {
-      data.painted_personal_page.clear();
+      data.painted_ring.clear();
     }
     return true;
   }
@@ -4689,6 +4708,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
     data->origin[0] = data->press_position[0] = data->pointer_position[0] = data->center[0];
     data->origin[1] = data->press_position[1] = data->pointer_position[1] = data->center[1];
     data->open_path = {tool_root};
+    data->dwell.park(data->origin[0], data->origin[1]);
     hotbox_layout(*data);
     if (!data->menu_layout.supported && data->connect_completion.selection) {
       /* Never sacrifice the original component ring or its list on a short viewport. */
@@ -4725,10 +4745,19 @@ static wmOperatorStatus invoke_key_mark(bContext *C, wmOperator *op, const wmEve
 
 /* Layout fitting may move paint to keep complete labels within a window.
  * Input always belongs to the last posted layer, including on fast release. */
+static bool ring_drawn(const HotboxData &data)
+{
+  return !data.menu_layout.return_regions.empty() &&
+         data.painted_ring == data.menu_layout.return_regions.back().id;
+}
+
 static std::array<float, 2> stroke_center(const HotboxData &data)
 {
   if (!data.menu_layout.return_regions.empty()) {
     const auto &ring = data.menu_layout.return_regions.back();
+    if (ring_drawn(data)) {
+      return {ring.x + ring.width / 2, ring.y + ring.height / 2};
+    }
     if (const auto point = data.radial_centers.find(ring.id); point != data.radial_centers.end()) {
       return point->second;
     }
@@ -4744,26 +4773,21 @@ static const MenuRect *radial_hover(const HotboxData &data, const float x, const
     return nullptr;
   }
   const auto origin = stroke_center(data);
-  return hit_marking_menu_rect(data.menu_layout, data.open_path.back(), x, y, &origin);
+  return hit_marking_menu_rect(
+      data.menu_layout, data.open_path.back(), x, y, ring_drawn(data) ? nullptr : &origin);
 }
 
 static bool at_root_cancel(const HotboxData &data, const float x, const float y)
 {
+  // Once drawn, the active layer owns both its buttons and its cancellation
+  // region. The initial stationary release is guarded separately by dwell.park.
+  if (ring_drawn(data) || data.menu_layout.return_regions.size() > 1) {
+    return false;
+  }
   const float *origin = !data.tool_root.empty() || data.marking || data.in_outer_zone() ?
                             data.origin : data.press_position;
   const float dx = x - origin[0], dy = y - origin[1];
-  if (dx * dx + dy * dy > 12 * 12) {
-    return false;
-  }
-  /* Preserve the direct return through an empty direction (e.g. UV west).
-   * Never steal a real child slot, including a disabled one, for its parent. */
-  if (data.menu_layout.return_regions.size() > 1) {
-    const MenuRect *hit = radial_hover(data, x, y);
-    if (hit && !hit->id.starts_with("@gap:")) {
-      return false;
-    }
-  }
-  return true;
+  return dx * dx + dy * dy <= 12 * 12;
 }
 
 /* A center return consumes this event. A sibling return keeps it for normal
@@ -4814,7 +4838,9 @@ static bool retract_menu(HotboxData &data, const float x, const float y, const b
   }
   if (target.empty() && current_owner && current_owner->presentation == "list") {
     const auto origin = stroke_center(data);
-    if (retract_marking_list(data.menu_layout, data.open_path, x, y, &origin)) {
+    if (retract_marking_list(
+            data.menu_layout, data.open_path, x, y, ring_drawn(data) ? nullptr : &origin))
+    {
       data.dwell.clear();
       data.return_path.clear();
       data.center_return_armed = false;
@@ -4826,7 +4852,7 @@ static bool retract_menu(HotboxData &data, const float x, const float y, const b
     return false;
   }
   data.return_path.clear();
-  data.painted_personal_page.clear();
+  data.painted_ring.clear();
   data.center_return_armed = false;
   data.hover_id.clear();
   data.hover_depth = -1;
@@ -4848,7 +4874,7 @@ static const MenuRect *pointer_menu_hit(const HotboxData &data, const float x, c
 {
   if (data.active_mouse && !data.open_path.empty() &&
       personal_marking_branch(data.open_path.back()) &&
-      data.painted_personal_page != data.open_path.back())
+      data.painted_ring != data.open_path.back())
   {
     const MenuNode *owner = active_radial_menu(data);
     if (owner && !owner->children.empty() && owner->children.back().direction.empty()) {
@@ -4869,7 +4895,7 @@ static bool zone_command_button(const HotboxData &data, const MenuRect &rect)
     return true;
   }
   return rect.companion && !data.open_path.empty() && rect.owner == data.open_path.back() &&
-         data.painted_personal_page == rect.owner && personal_marking_leaf(rect.id, rect.owner, "");
+         data.painted_ring == rect.owner && personal_marking_leaf(rect.id, rect.owner, "");
 }
 
 /* A posted zone can be clicked again while Space remains down. Use this press
@@ -5005,6 +5031,7 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     data.pointer_position[0] = x;
     data.pointer_position[1] = y;
     data.open_path = {data.tool_root};
+    data.dwell.park(x, y);
     if (!refresh(C, data, true)) {
       return close_guard(C, op, true);
     }
@@ -5018,8 +5045,6 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     const bool blocked = block_child_hit(data, *event, x, y);
     const bool at_origin = at_root_cancel(data, x, y);
     const bool returned = !blocked && retract_menu(data, x, y, ISMOUSE_MOTION(event->type));
-    // Edge clamping may move a button under the real press origin. The dead zone wins
-    // over all menu hit testing, including reopening a child after returning to cancel it.
     const MenuRect *hover = blocked || at_origin || returned ?
                                 nullptr : pointer_menu_hit(data, x, y);
     const MenuRect rect = hover ? *hover : MenuRect{};
@@ -5236,9 +5261,11 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     return OPERATOR_RUNNING_MODAL;
   }
   // Once a stroke starts, only the owning mouse release can submit it.
-  // Keep the same center, hover and dwell even when the key goes up first.
+  // A direct menu bound to a key stores that key in active_mouse too. Its release
+  // must reach tool_modal. Only wait for an independent mouse stroke.
   if (ISKEYBOARD(data.trigger) && event->type == data.trigger && event->val == KM_RELEASE &&
-      data.active_mouse && data.list_row.empty() && !data.navigation_consumed)
+      data.active_mouse && data.active_mouse != data.trigger && data.list_row.empty() &&
+      !data.navigation_consumed)
   {
     data.state.begin_marking();
     data.state.release_trigger(BLI_time_now_seconds());
@@ -5472,6 +5499,9 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
         }
         if (try_menu_path(C, data, {"center", mapping}, data.companion_path, views)) {
           data.menu_entered_on_press = !radial;
+          if (radial) {
+            data.dwell.park(x, y);
+          }
         }
         else {
           data.navigation_consumed = true;
@@ -5568,17 +5598,8 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
                             (event->type == data.active_mouse && event->val == KM_RELEASE)))
   {
     if (data.marking) {
-      const float dx = x - data.origin[0], dy = y - data.origin[1];
-      if (dx * dx + dy * dy <= 12 * 12 && data.open_path.size() > 2) {
-        // Returning to the real gesture origin backs out of Style without releasing
-        // the owner. A new outward stroke can select a view in the same gesture.
-        data.open_path.resize(2);
-        hotbox_layout(data);
-      }
-      /* Views uses the very same slot for hover and submit. Never fall through
-       * an empty/disabled direction to a camera shortcut or a retained parent. */
-      data.pending_leaf = dx * dx + dy * dy > 12 * 12 && node &&
-                                  (rect.direction_label || node->kind == MenuKind::Setting) ?
+      // The current layer has already resolved button priority and cancellation.
+      data.pending_leaf = node && (rect.direction_label || node->kind == MenuKind::Setting) ?
                               item : "";
     }
     else {
@@ -5748,11 +5769,11 @@ CompletionPick completion_event(bContext *C, CompletionRing &ring, const wmEvent
   data.pointer_position[0] = x;
   data.pointer_position[1] = y;
   const float dx = x - data.origin[0], dy = y - data.origin[1];
-  data.marking = ring.moved && dx * dx + dy * dy > 144.0f;
+  data.marking = ring.moved && (ring_drawn(data) || dx * dx + dy * dy > 144.0f);
   const std::array<float, 2> origin{data.origin[0], data.origin[1]};
   const MenuRect *hit = data.marking ?
                             hit_marking_menu_rect(data.menu_layout, data.tool_root, x, y,
-                                                  &origin) :
+                                                  ring_drawn(data) ? nullptr : &origin) :
                             nullptr;
   if (ring.pivot) {
     if (const MenuRect *row = hit_menu_rect(data.menu_layout, x, y); row && row->companion) {

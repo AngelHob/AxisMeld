@@ -61,6 +61,87 @@ def choose(context, identity):
     return _look_through(context, target)
 
 
+def toolbar_targets(scene):
+    """Include hidden cameras. Switching views never selects or unhides a camera."""
+    return sorted((ob for ob in scene.objects if ob.type == 'CAMERA' and ob.data),
+                  key=lambda ob: (ob.name.casefold(), ob.name_full))
+
+
+def toolbar_available(view):
+    # Quad regions share one SpaceView3D.camera and one lock. Do not retarget siblings.
+    return (getattr(view, 'type', None) == 'VIEW_3D' and view.region_3d is not None and
+            not view.region_quadviews and not view.local_view and not view.mirror_xr_session and
+            not view.lock_cursor and view.lock_object is None)
+
+
+def toolbar_current(view):
+    if view.region_3d and view.region_3d.view_perspective == 'CAMERA':
+        return view.camera
+    return None
+
+
+def toolbar_choose(context, identity):
+    view, rv = context.space_data, context.region_data
+    if not toolbar_available(view) or rv != view.region_3d:
+        return {'CANCELLED'}
+    target = None
+    if identity:
+        target = next((obj for obj in toolbar_targets(context.scene) if panel_identity(obj) == identity), None)
+        if target is None:
+            return {'CANCELLED'}
+    previous = view.use_local_camera, view.camera, rv.view_perspective
+    locks = view.lock_camera, rv.lock_rotation
+    try:
+        view.lock_camera = False
+        if target is None:
+            if rv.view_perspective == 'CAMERA':
+                rv.view_perspective = 'PERSP'
+        else:
+            # A hotbox axis may still have its rotation lock. Release it before entering
+            # camera view so native pan, orbit and dolly all follow this local camera.
+            rv.lock_rotation = False
+            view.use_local_camera = True
+            if not view.use_local_camera:
+                raise RuntimeError('Local camera unavailable')
+            view.camera = target
+            if view.camera != target:
+                raise RuntimeError('Camera assignment failed')
+            rv.view_perspective = 'CAMERA'
+            view.lock_camera = True
+        view_bookmarks.forget_camera_frame(view)
+        context.area.tag_redraw()
+        return {'FINISHED'}
+    except _ERRORS:
+        _restore(context, previous)
+        view.lock_camera, rv.lock_rotation = locks
+        return {'CANCELLED'}
+
+
+def _select_camera(context):
+    import bpy
+    camera = context.space_data.camera
+    # Native Select Camera respects use_local_camera, but clears selection before
+    # checking selectability. Reject hidden, excluded or protected targets first.
+    if (not camera or camera.type != 'CAMERA' or camera not in context.selectable_objects or
+            not bpy.ops.object.select_camera.poll()):
+        return {'CANCELLED'}
+    return bpy.ops.object.select_camera('EXEC_DEFAULT', False, extend=False)
+
+
+def toolbar_button(context, operator):
+    view, rv = context.space_data, context.region_data
+    if context.mode != 'OBJECT' or not toolbar_available(view) or rv != view.region_3d:
+        return {'CANCELLED'}
+    if rv.view_perspective == 'CAMERA':
+        return _select_camera(context)
+    locks = view.lock_camera, rv.lock_rotation
+    view.lock_camera = rv.lock_rotation = False
+    result = create(context, operator, select_and_lock=True)
+    if 'FINISHED' not in result:
+        view.lock_camera, rv.lock_rotation = locks
+    return result
+
+
 def _look_through(context, target):
     import bpy
     view = context.space_data
@@ -124,7 +205,7 @@ def can_create(context):
                 camera.visible_get(view_layer=context.view_layer, viewport=context.space_data))
 
 
-def create(context, operator):
+def create(context, operator, *, select_and_lock=False):
     import bpy
     if not can_create(context):
         return {'CANCELLED'}
@@ -160,6 +241,10 @@ def create(context, operator):
                 raise RuntimeError('Align camera to view failed')
             rv.view_camera_zoom = _framing_zoom(context)
             rv.view_camera_offset = (0.0, 0.0)
+        if select_and_lock:
+            if 'FINISHED' not in _select_camera(context):
+                raise RuntimeError('Cannot select the new camera')
+            view.lock_camera = True
         context.area.tag_redraw()
         view_bookmarks.forget_camera_frame(view)
         return {'FINISHED'}

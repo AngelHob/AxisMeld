@@ -714,6 +714,8 @@ struct wmGesture {
   uint use_smooth : 1;
   /** Draw only the open stroke while retaining closed lasso selection semantics. */
   uint draw_lasso_open : 1;
+  /** Solid, contrasting outline for a construction polyline. */
+  uint draw_polyline_solid : 1;
 
   /**
    * customdata

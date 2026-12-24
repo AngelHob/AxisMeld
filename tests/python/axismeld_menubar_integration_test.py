@@ -79,6 +79,11 @@ class MenubarIsolationTests(unittest.TestCase):
         """Only restore the removed 0.1.6 transfer placeholders for the historical digest."""
         old = json.loads(Path(__file__).with_name('axismeld_hotbox_retired_transfers.json').read_text('utf8'))
         index = {node['id']: node for node in walk(tree)}
+        # #96 changes only the drawing hint. Assert it before comparing older snapshots.
+        polygon = index['context.create.polygon']
+        self.assertEqual(polygon['reason'],
+                         'Click to place corners. Alt-drag to navigate. Right-click or Enter to create, Esc to cancel.')
+        polygon['reason'] = 'Click corners on the view plane at the 3D cursor, Enter to create, Esc to cancel'
         self.assertTrue(all(not entry['command'] and entry['id'] not in index for entry in walk(old)))
         # The immediate command no longer opens a dialog. Keep the historical
         # punctuation for the frozen 0.1.6 tree only.

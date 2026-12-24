@@ -103,7 +103,7 @@ def creation_menu(node):
         return (node(CREATE_ROOT + '.' + suffix + '.options', 'disabled', 'Options', enabled=False,
                      reason='M2c-P02.' + suffix + ': Read-only creation parameters not implemented'),)
     children = [node(CREATE_ROOT + '.polygon', 'command', 'Create Polygon Tool', command='mesh.create_polygon',
-                     reason='Click corners on the view plane at the 3D cursor, Enter to create, Esc to cancel',
+                     reason='Click to place corners. Alt-drag to navigate. Right-click or Enter to create, Esc to cancel.',
                      direction='N', children=options('polygon'))]
     children.extend(node(CREATE_ROOT + '.' + name, 'command', label,
                          command='mesh.create_' + name, direction=direction, children=options(name))

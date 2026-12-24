@@ -3672,6 +3672,7 @@ ZH_HANS = {
  'Connect Selected Edges': '连接选中的边',
  'Choose equal cuts across preselected opposite edges on a single visible quad strip. Splits the end edges too. No slide or pinch handles.': '在连续四边面带上先选对边，再按指定数量等分。会切分两端的边，暂不支持滑动和收缩手柄。',
  'Click corners on a plane through the 3D cursor facing the view. Enter creates one new polygon object, Esc cancels. No holes or snapping.': '在经过 3D 游标且朝向视图的平面上点击角点。回车创建一个多边形对象，Esc 取消。暂不支持打孔和捕捉。',
+ 'Click to place corners. Alt-drag to navigate. Right-click or Enter to create, Esc to cancel.': '单击放点，按住 Alt 拖动调整视图。右键或回车创建，Esc 取消。',
  'Click corners on the view plane at the 3D cursor, Enter to create, Esc to cancel': '在 3D 游标所在的视平面上点击角点，回车创建，Esc 取消',
  'Move the 3D cursor inside the view depth range': '请将 3D 游标移到视图的可见深度范围内',
  'Draw a simple outline without overlapping or flat corners': '请绘制无交叉、无重合且无平角的轮廓',

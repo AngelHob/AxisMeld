@@ -8,6 +8,8 @@
 
 #include "BLI_math_vector.hh"
 
+#include "BKE_attribute.hh"
+
 #include "GPU_capabilities.hh"
 
 #include "draw_subdivision.hh"
@@ -125,6 +127,17 @@ gpu::VertBufPtr extract_edge_factor(const MeshRenderData &mr)
   MutableSpan vbo_data = vbo->data<float>();
   if (mr.extract_type == MeshExtractType::Mesh) {
     extract_edge_factor_mesh(mr, vbo_data);
+    /* Preserve the full threshold magnitude. The sign marks soft mesh edges, including
+     * -0.0 for creased geometry. Other batch types keep their original unsigned factors. */
+    const VArraySpan sharp = *mr.mesh->attributes().lookup<bool>("sharp_edge",
+                                                                bke::AttrDomain::Edge);
+    threading::parallel_for(mr.corner_edges.index_range(), 4096, [&](const IndexRange range) {
+      for (const int corner : range) {
+        if (sharp.is_empty() || !sharp[mr.corner_edges[corner]]) {
+          vbo_data[corner] = -vbo_data[corner];
+        }
+      }
+    });
   }
   else {
     extract_edge_factor_bm(mr, vbo_data);

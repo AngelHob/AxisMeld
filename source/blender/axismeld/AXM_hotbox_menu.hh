@@ -131,7 +131,7 @@ struct MenuLayout {
   std::unordered_map<std::string, MenuScrollBounds> native_scroll_bounds;
   // Invisible visual-center regions retained for gesture backtracking.
   std::vector<MenuRect> return_regions;
-  // Absent/compact-hidden directions occlude outward marking without affecting layout fitting.
+  // Unpainted slots for blind strokes, compact Views and other explicitly reserved gaps.
   std::vector<MenuRect> marking_gaps;
   std::vector<MenuRect> occlusion_regions;  // Native-list gaps/corridors never dispatch.
   std::vector<MenuRect> native_columns;     // Complete per-column backdrop and hit bounds.
@@ -210,7 +210,8 @@ bool retract_marking_list(MenuLayout &layout,
                           float x,
                           float y,
                           const std::array<float, 2> *gesture_origin = nullptr);
-/* Current 45-degree sector, including disabled occlusion; never native lists. */
+/* Nearest displayed angular target, including disabled occlusion. Only provide an origin
+ * for a blind stroke before the first paint of this layer. */
 const MenuRect *nearest_marking_rect(const MenuLayout &layout, float x, float y,
                                     const std::array<float, 2> *gesture_origin = nullptr);
 /* Current radial owner only; preserves visible/disabled/gap candidates. Never native lists.

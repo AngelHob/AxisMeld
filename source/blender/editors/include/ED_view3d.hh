@@ -378,7 +378,9 @@ bool ED_view3d_has_depth_buffer_updated(const Depsgraph *depsgraph, const View3D
  *
  * \note modal map events can also be used in #ED_view3d_navigation_do.
  */
-ViewOpsData *ED_view3d_navigation_init(bContext *C, const wmKeyMapItem *kmi_merge);
+ViewOpsData *ED_view3d_navigation_init(bContext *C,
+                                       const wmKeyMapItem *kmi_merge,
+                                       bool use_axismeld_commands = false);
 bool ED_view3d_navigation_do(bContext *C,
                              ViewOpsData *vod,
                              const wmEvent *event,

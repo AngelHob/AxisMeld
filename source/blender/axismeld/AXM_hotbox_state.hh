@@ -122,6 +122,12 @@ class RadialDwell {
     parked_ = true;
   }
 
+  /* Drawing must never consume the opening guard on behalf of pointer motion. */
+  bool parked() const
+  {
+    return parked_;
+  }
+
   bool blocks_hit(const float x, const float y)
   {
     if (parked_ && moved(x, y)) {

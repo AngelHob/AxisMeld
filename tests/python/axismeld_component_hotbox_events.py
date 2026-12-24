@@ -136,8 +136,14 @@ def suite():
                 yield from settle()
                 check(not modals(), 'UV release left handlers: ' + str(modals()))
                 return
-            # The parent is hidden. Retract to the original physical press before choosing a sibling.
-            event('MOUSEMOVE', 'NOTHING', (0, 0))
+            # The parent's center can now belong to UV Shell. Arm a return by
+            # leaving the child center, then revisit this turn to expose siblings.
+            turn = tuple(pos)
+            pos[1] -= round(55 * scale)
+            event('MOUSEMOVE', 'NOTHING')
+            yield from settle()
+            pos[:] = turn
+            event('MOUSEMOVE', 'NOTHING')
             yield from settle()
         # PRESS/GPU pick and physical-origin cancellation stay at (cx, cy).
         # Only visible target coordinates follow the actually rendered composition.
@@ -263,7 +269,7 @@ def suite():
     for delta, cancel in [('NW-outer', False), ((0, 0), False), ('NE', True)]:
         yield from gesture(delta, via_uv=True, cancel=cancel)
         check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == (True, False, False),
-              'Empty NW, origin or Esc after UV must not change component mode')
+              'NW toward Vertex, origin or Esc after UV must keep Vertex mode')
     yield from gesture('NE-outer', via_uv=True, release_only=True)
     check(bpy.context.mode == 'OBJECT', 'RMB via UV to outer NE on release must enter Object Mode')
     print('PASS UV ring return to visible and outer sibling, final release, origin, Multi, missing NW and Esc', flush=True)
@@ -304,10 +310,14 @@ def suite():
           'companion separator must cancel instead of falling through to S')
     yield from gesture('NE-outer')
     check(bpy.context.mode == 'OBJECT', 'RMB outer NE stroke must enter Object Mode')
-    for delta in ['NW-outer', 'E-outer', 'SW-outer']:
+    yield from gesture('NW-outer')
+    check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == (True, False, False),
+          'Sparse NW toward the left must extend Vertex')
+    yield from gesture('NE')
+    for delta in ['E-outer', 'SW-outer']:
         yield from gesture(delta)
         check(bpy.context.mode == 'OBJECT', 'RMB missing or cancelled outer direction must not select neighbour')
-    print('PASS RMB unobstructed extended directions, S main-row release, companion separator cancellation and missing NW occlusion', flush=True)
+    print('PASS RMB unobstructed extended directions, S main-row release, companion separator cancellation and NW toward Vertex', flush=True)
     yield from gesture('SE-outer')
     check_multi('SE outer from object')
     yield from gesture('N')

@@ -331,6 +331,16 @@ def _insert_missing(items, index, rows):
     items[index:index] = [row for row in rows if row not in items]
 
 
+def _add_face_shell_pick(items):
+    # Preserve the Industry row as the native fallback outside pure face selection.
+    gesture = {'type': 'LEFTMOUSE', 'value': 'DOUBLE_CLICK'}
+    native = ('mesh.loop_select', gesture, {'properties': [('extend', False), ('deselect', False),
+                                                         ('toggle', False)]})
+    hits = [row for row in items if row[1].get('value') in {'DOUBLE_CLICK', 'ANY'} and overlaps(row[1], gesture)]
+    if hits == [native]:
+        items.insert(items.index(native), ('mesh.axismeld_select_face_shell', gesture, None))
+
+
 def generate_keymaps(base, bindings):
     result = deepcopy(base)
     history_keys = {event['type'] for key, event in bindings.items()
@@ -522,6 +532,10 @@ def generate_keymaps(base, bindings):
                             and ((name in {'3D View Tool: Move', '3D View Tool: Rotate', '3D View Tool: Scale'} and
                                   item[0] in {'transform.axismeld_axis_drag', 'transform.axismeld_edge_drag', 'transform.axismeld_axis_clear'}) or
                                  (name == 'Object Non-modal' and item[0] in {'transform.axismeld_tweak_hold', 'transform.axismeld_tweak_move'}) or
+                                 # Preserve wildcard bindings that also own the plain double-click.
+                                 # Explicit Alt gestures still follow the preset's navigation rules.
+                                 (mode_map and name == 'Mesh' and item[1].get('value') == 'DOUBLE_CLICK' and
+                                  overlaps(item[1], {'type': 'LEFTMOUSE'})) or
                                  not any(overlaps(item[1], event) for event in local_owned))]
         for command, event in binding_events(bindings):
             if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in VIEW_MODE_KEYS)
@@ -628,6 +642,7 @@ def generate_keymaps(base, bindings):
                     event and overlaps(event, gesture) for _, event in binding_events(bindings)):
                 content['items'].append(('transform.axismeld_hold_hull_length', gesture, None))
         if mode_map and name == 'Mesh':
+            _add_face_shell_pick(content['items'])
             # Rebuild only the exact generated tails after the profile bindings.
             tails = [('mesh.axismeld_connect_tool_commit', {'type': key, 'value': 'PRESS'}, None)
                      for key in ('RET', 'NUMPAD_ENTER')]

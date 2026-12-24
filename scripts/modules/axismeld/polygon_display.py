@@ -31,6 +31,13 @@ class _View:
     def active(self):
         return bool(self.defaults or self.exceptions)
 
+    @property
+    def needs_guides(self):
+        # The native overlay owns the style. A style-only view needs no Python draw
+        # callback or depsgraph handler, even when its scope contains many objects.
+        native = {'soft_hard_edges'}
+        return not self.defaults <= native or any(not flags <= native for flags in self.exceptions.values())
+
     def flags(self, uid):
         return self.exceptions.get(uid, self.defaults)
 
@@ -62,7 +69,6 @@ class _View:
 _views = {}
 _undo_layers = {}
 _handle = None
-_dash_shader = None
 _colors = {
     'hole_faces': (1.0, 0.12, 0.44, 0.58),
     'tangents': (1.0, 0.12, 0.08, 1.0),
@@ -291,44 +297,7 @@ def state(context, command, scope='AUTO', *, cache=None):
     return None
 
 
-def _dashed_shader():
-    """Interpolate the projected distance from each edge start, independent of mesh scale."""
-    global _dash_shader
-    if _dash_shader is not None:
-        return _dash_shader
-    import gpu
-    interface = gpu.types.GPUStageInterfaceInfo('axismeld_soft_wire')
-    interface.no_perspective('FLOAT', 'distance_px')
-    info = gpu.types.GPUShaderCreateInfo()
-    info.push_constant('MAT4', 'matrix')
-    info.push_constant('VEC2', 'pixel_scale')
-    info.push_constant('VEC4', 'color')
-    info.vertex_in(0, 'VEC3', 'pos')
-    info.vertex_in(1, 'VEC3', 'start_pos')
-    info.vertex_out(interface)
-    info.fragment_out(0, 'VEC4', 'out_color')
-    info.vertex_source("""
-        void main() {
-            vec4 a = matrix * vec4(start_pos, 1.0);
-            vec4 b = matrix * vec4(pos, 1.0);
-            gl_Position = b;
-            vec2 delta = a.xy / max(a.w, 1e-6) - b.xy / max(b.w, 1e-6);
-            distance_px = length(delta * pixel_scale);
-        }
-    """)
-    info.fragment_source("""
-        void main() {
-            out_color = color;
-            if (fract(distance_px * 0.1) > 0.6) {
-                out_color.a = 0.0;
-            }
-        }
-    """)
-    _dash_shader = gpu.shader.create_from_info(info)
-    return _dash_shader
-
-
-def _batches(mesh, flags, length, edit, matrix, hole_layer=None, *, style=False):
+def _batches(mesh, flags, length, edit, matrix, hole_layer=None):
     import gpu
     from gpu_extras.batch import batch_for_shader
     parts = geometry.edit_guides(mesh, flags) if edit else geometry.object_guides(mesh, flags, length, matrix)
@@ -338,24 +307,15 @@ def _batches(mesh, flags, length, edit, matrix, hole_layer=None, *, style=False)
         if len(points):
             shader = gpu.shader.from_builtin('UNIFORM_COLOR')
             result.append(('hole_faces', False, shader, batch_for_shader(shader, 'TRIS', {'pos': points})))
-    return _guide_batches(parts, result, style=style)
+    return _guide_batches(parts, result)
 
 
-def _guide_batches(parts, result, *, style=False):
+def _guide_batches(parts, result):
     import gpu
     from gpu_extras.batch import batch_for_shader
     for kind, points, indices in parts:
         if not len(points) or (indices is not None and not len(indices)):
             continue
-        if style and kind == 'soft_edges':
-            # Expand only once per geometry change. No CPU screen projection while orbiting.
-            endpoints = points[indices].reshape((-1, 3)) if indices is not None else points
-            shader = _dashed_shader()
-            batch = batch_for_shader(shader, 'LINES', {'pos': endpoints, 'start_pos': endpoints[::2].repeat(2, axis=0)})
-            result.append(('wire_dashed', False, shader, batch))
-            continue
-        if style and kind == 'hard_edges':
-            kind = 'wire_solid'
         dots = kind in {'vertex_dots', 'face_centers'}
         shader = gpu.shader.from_builtin('POINT_UNIFORM_COLOR' if dots else 'POLYLINE_UNIFORM_COLOR')
         batch = batch_for_shader(shader, 'POINTS' if dots else 'LINES', {'pos': points}, indices=indices)
@@ -368,36 +328,12 @@ def _draw_batch(context, obj, batches):
     ui_scale = context.preferences.system.ui_scale
     theme = context.preferences.themes[0].view_3d
     size = theme.vertex_size
-    wire = None
     with gpu.matrix.push_pop():
         gpu.matrix.multiply_matrix(obj.matrix_world)
         for kind, dots, shader, batch in batches:
             shader.bind()
-            if kind in {'wire_dashed', 'wire_solid'}:
-                if wire is None:
-                    wire = theme.wire
-                    space = context.space_data
-                    # When the outline cannot convey selection, keep the theme selection feedback.
-                    if (space.shading.type == 'WIREFRAME' or obj.display_type == 'WIRE' or
-                            (not space.overlay.show_outline_selected and
-                             (space.overlay.show_wireframes or obj.show_wire))):
-                        original = obj.original
-                        if original.select_get(view_layer=context.view_layer):
-                            wire = theme.object_active if original == context.active_object else theme.object_selected
-                shader.uniform_float('color', (*wire[:3], 1.0))
-            else:
-                shader.uniform_float('color', _colors[kind])
-            if kind == 'wire_dashed':
-                shader.uniform_float('matrix', gpu.matrix.get_projection_matrix() @ gpu.matrix.get_model_view_matrix())
-                shader.uniform_float('pixel_scale', tuple(v * .5 / max(1.0, context.preferences.system.pixel_size)
-                                                          for v in gpu.state.viewport_get()[2:]))
-                width = gpu.state.line_width_get()
-                try:
-                    gpu.state.line_width_set(ui_scale * theme.edge_width)
-                    batch.draw(shader)
-                finally:
-                    gpu.state.line_width_set(width)
-            elif kind == 'hole_faces':
+            shader.uniform_float('color', _colors[kind])
+            if kind == 'hole_faces':
                 batch.draw(shader)
             elif dots:
                 shader.uniform_float('size', ui_scale * (max(2.0, 2.0 * size) if kind == 'vertex_dots' else 4.0))
@@ -409,7 +345,7 @@ def _draw_batch(context, obj, batches):
             else:
                 shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
                 edge = theme.edge_width
-                width = edge + 1 if kind in {'hard_edges', 'border_edges'} else edge if kind in {'soft_edges', 'wire_solid'} else 1.0
+                width = edge + 1 if kind in {'hard_edges', 'border_edges'} else edge if kind == 'soft_edges' else 1.0
                 shader.uniform_float('lineWidth', ui_scale * width)
                 batch.draw(shader)
 
@@ -483,9 +419,9 @@ def _draw_view(context, view):
                     if not flags:
                         continue
                 edit = original.data.is_editmode
-                style = 'soft_hard_edges' in flags and hasattr(space, 'axismeld_edge_style')
-                if style and edit:
-                    # Native edit wires own selection, hidden geometry, occlusion and dash spacing.
+                # Styling belongs to the native wire pass. Never submit an independent
+                # set of lines, including when overlays are off or this object has no wire.
+                if 'soft_hard_edges' in flags:
                     flags = flags.difference(('soft_hard_edges', 'hard_edges'))
                     if not flags:
                         continue
@@ -505,7 +441,7 @@ def _draw_view(context, view):
                         continue
                 if edit:
                     # Normals and dots in Edit Mode still belong to Blender's overlay engine.
-                    flags = flags.intersection({'border_edges', 'hard_edges', 'soft_hard_edges', 'face_triangles', 'hole_faces'})
+                    flags = flags.intersection({'border_edges', 'hard_edges', 'face_triangles', 'hole_faces'})
                     if not flags or any(m.show_viewport and m.show_in_editmode and m.show_on_cage
                                         for m in original.modifiers):
                         continue
@@ -521,7 +457,7 @@ def _draw_view(context, view):
                 current = view.cache.get(uid)
                 if current is None or current[0] != token:
                     try:
-                        parts = _batches(mesh, flags, length, edit, matrix, hole_layer, style=style)
+                        parts = _batches(mesh, flags, length, edit, matrix, hole_layer)
                     except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError):
                         # An unavailable evaluated mesh must not prevent drawing the remaining objects.
                         parts = []
@@ -542,7 +478,7 @@ def _draw():
     context = bpy.context
     if in_maya(context):
         view = _views.get(_key(context))
-        if view and view.active:
+        if view and view.needs_guides:
             _draw_view(context, view)
 
 
@@ -570,7 +506,7 @@ def _changed(scene, depsgraph):
 def _listen():
     global _handle
     attributes.listen(any(view.attribute_owner for view in _views.values()))
-    active = any(view.active for view in _views.values())
+    active = any(view.needs_guides for view in _views.values())
     if active and _handle is None:
         _handle = bpy.types.SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_VIEW')
         bpy.app.handlers.depsgraph_update_post.append(_changed)
@@ -608,8 +544,6 @@ def _sync_edge_styles(*, clear):
 
 @persistent
 def _reset(_unused):
-    global _dash_shader
-    _dash_shader = None
     _sync_edge_styles(clear=True)
     _undo_layers.clear()
     _views.clear()

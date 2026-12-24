@@ -374,9 +374,12 @@ TEST(axismeld_hotbox_state, RadialOpeningUnderPointerNeedsANewStrokeBeforeSelect
   dwell.track("select", 1, 756, 503, 0.0);
   EXPECT_TRUE(dwell.consume("select", 1, 0.150));
   dwell.park(758, 503);
+  EXPECT_TRUE(dwell.parked());
   EXPECT_TRUE(dwell.blocks_hit(758, 503));
   EXPECT_TRUE(dwell.blocks_hit(761, 503));
+  EXPECT_TRUE(dwell.parked());
   EXPECT_FALSE(dwell.blocks_hit(761, 504));
+  EXPECT_FALSE(dwell.parked());
   EXPECT_FALSE(dwell.blocks_hit(758, 503));
   dwell.park(758, 503);
   dwell.clear();

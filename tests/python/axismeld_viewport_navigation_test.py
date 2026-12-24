@@ -29,6 +29,29 @@ def _flatten(rows):
 
 
 class NavigationTest(unittest.TestCase):
+    def test_face_shell_precedes_only_the_plain_industry_double_click(self):
+        event = {'type': 'LEFTMOUSE', 'value': 'DOUBLE_CLICK'}
+        native = ('mesh.loop_select', event, {'properties': [('extend', False), ('deselect', False),
+                                                             ('toggle', False)]})
+        shifted = ('mesh.loop_select', dict(event, shift=True), {'properties': [('extend', True)]})
+        shell = ('mesh.axismeld_select_face_shell', event, None)
+
+        def clicks(maps):
+            return [row for row in maps[0][2]['items'] if row[1].get('value') == 'DOUBLE_CLICK']
+
+        alt = ('mesh.edgering_select', dict(event, alt=True), None)
+        ctrl = ('mesh.loop_select', dict(event, ctrl=True), {'properties': [('deselect', True)]})
+        generated = generate_keymaps([_map('Mesh', 'EMPTY', native, shifted, alt, ctrl)], baseline_bindings())
+        expected = [shell, native, shifted, ctrl]
+        self.assertEqual(clicks(generated), expected)
+        self.assertEqual(clicks(generate_keymaps(generated, baseline_bindings())), expected)
+        for name, rows in (('Object Mode', [native]), ('Mesh', [shifted]),
+                           ('Mesh', [('mesh.loop_select', event, None)]),
+                           ('Mesh', [('wm.custom', event, None), native]),
+                           ('Mesh', [('wm.custom', dict(event, any=True), None), native])):
+            with self.subTest(name=name, rows=rows):
+                self.assertEqual(clicks(generate_keymaps([_map(name, 'EMPTY', *rows)], baseline_bindings())), rows)
+
     def test_default_view_keys_preserve_other_editors_and_native_menus(self):
         pies = [('wm.call_menu_pie', dict(type=event, value='PRESS'),
                  {'properties': [('name', 'VIEW3D_MT_' + menu + '_pie')]})

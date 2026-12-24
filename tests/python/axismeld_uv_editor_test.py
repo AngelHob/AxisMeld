@@ -132,7 +132,7 @@ class EditorCatalog(unittest.TestCase):
                         return title_width if key == 'AxisMeld' else len(key) * 7
                     ring = Ring(press, bounds, entries, uv.RING_LISTS.get(name, ()), measure)
                     with self.subTest(name=name, press=press, width=title_width):
-                        self.assertIsNone(ring.hit(*press))
+                        self.assertIsNone(ring.hit(*press, blind=True))
                         x, y = ring.center.x, ring.center.y
                         self.assertIsNone(ring.hit(x, y))
                         self.assertIsNone(ring.hit(x + 24, y))
@@ -140,14 +140,24 @@ class EditorCatalog(unittest.TestCase):
                         for a, b, expected in [('NW', 'NE', 24), ('W', 'E', 56), ('SW', 'SE', 24)]:
                             gap = boxes[b].x - boxes[b].width / 2 - boxes[a].x - boxes[a].width / 2
                             self.assertEqual(gap, title_width + expected)
-                            self.assertIsNone(ring.hit(x + gap / 2 - 1, boxes[a].y))
+                            point = x + gap / 2 - 1, boxes[a].y
+                            self.assertFalse(any(b.contains(*point) for b in boxes.values()))
+                            self.assertIn(ring.hit(*point).key, entries.values())
                         for b in (*ring.buttons, *ring.rows):
                             self.assertGreaterEqual(b.x - b.width / 2, 0)
                             self.assertLessEqual(b.x + b.width / 2, bounds[2])
-                            self.assertEqual(ring.hit(b.x, b.y), b if b.key else None)
+                            if b.key:
+                                self.assertEqual(ring.hit(b.x, b.y), b)
+                            else:
+                                self.assertIn(ring.hit(b.x, b.y).key, entries.values())
                         if press == (420, 290):
-                            self.assertEqual(ring.hit(x + 295, y), boxes['E'] if boxes['E'].key else None)
-                            self.assertEqual(ring.hit(x, y + 186), boxes['N'] if boxes['N'].key else None)
+                            for direction, point in [('E', (x + 295, y)), ('N', (x, y + 186))]:
+                                b = boxes[direction]
+                                self.assertEqual(ring.hit(*point, blind=True), b if b.key else None)
+                                if b.key:
+                                    self.assertEqual(ring.hit(*point), b)
+                                else:
+                                    self.assertIn(ring.hit(*point).key, entries.values())
         with self.assertRaises(ValueError):
             Ring((30, 30), (0, 0, 110, 90), uv.RINGS['components'], (), len)
 

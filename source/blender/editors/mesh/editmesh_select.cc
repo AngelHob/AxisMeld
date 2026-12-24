@@ -3548,10 +3548,10 @@ static void axismeld_expand_pick(bContext *C,
   EDBM_uvselect_clear(bm);
 }
 
-bool EDBM_select_pick(bContext *C,
-                      const int mval[2],
-                      const SelectPick_Params &params,
-                      const bool use_view_constraints)
+static bool edbm_select_pick_with_constraint(bContext *C,
+                                             const int mval[2],
+                                             const SelectPick_Params &params,
+                                             int constraint)
 {
   int base_index_active = -1;
   BMVert *eve = nullptr;
@@ -3570,9 +3570,9 @@ bool EDBM_select_pick(bContext *C,
   bool found = unified_findnearest(&vc, bases, &base_index_active, &eve, &eed, &efa);
   /* unified_findnearest supplies a single owning Base even in multi-object edit mode.
    * Expand only inside that Base's BMesh, after the native selection operation. */
-  int constraint = use_view_constraints && found && vc.v3d ?
-                       (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) :
-                       V3D_AXIS_PICK_OFF;
+  if (!found) {
+    constraint = V3D_AXIS_PICK_OFF;
+  }
   const ed::mesh::isolate::Mask *pick_mask = nullptr;
   if (constraint != V3D_AXIS_PICK_OFF && ed::mesh::isolate::active_session(vc.v3d)) {
     const short mode = vc.scene->toolsettings->selectmode;
@@ -3821,6 +3821,55 @@ bool EDBM_select_pick(bContext *C,
   }
 
   return changed;
+}
+
+bool EDBM_select_pick(bContext *C,
+                      const int mval[2],
+                      const SelectPick_Params &params,
+                      const bool use_view_constraints)
+{
+  const View3D *v3d = use_view_constraints ? CTX_wm_view3d(C) : nullptr;
+  const int constraint = v3d ? (v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) :
+                               V3D_AXIS_PICK_OFF;
+  return edbm_select_pick_with_constraint(C, mval, params, constraint);
+}
+
+static bool axismeld_select_face_shell_poll(bContext *C)
+{
+  if (!ED_operator_editmesh_region_view3d(C) || !CTX_wm_window(C) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      !screen_maya_view_interface(CTX_wm_window(C)))
+  {
+    return false;
+  }
+  const BMEditMesh *em = BKE_editmesh_from_object(CTX_data_edit_object(C));
+  return em && em->selectmode == SCE_SELECT_FACE &&
+         CTX_data_scene(C)->toolsettings->selectmode == SCE_SELECT_FACE;
+}
+
+static wmOperatorStatus axismeld_select_face_shell_invoke(bContext *C,
+                                                          wmOperator * /*op*/,
+                                                          const wmEvent *event)
+{
+  const View3D *v3d = CTX_wm_view3d(C);
+  if (!v3d || ED_view3d_axismeld_controls_hidden(C, v3d, OB_MESH)) {
+    return OPERATOR_CANCELLED;
+  }
+  /* A shell pick is a one-shot override. Keep the view constraint for the next single
+   * click. A miss must not fall through to a nearby edge loop. */
+  const bool changed = edbm_select_pick_with_constraint(
+      C, event->mval, SelectPick_Params{}, V3D_AXIS_PICK_SHELL);
+  return changed ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+void MESH_OT_axismeld_select_face_shell(wmOperatorType *ot)
+{
+  ot->name = "Select Face Shell";
+  ot->idname = "MESH_OT_axismeld_select_face_shell";
+  ot->description = "Select the connected polygon shell under the cursor";
+  ot->poll = axismeld_select_face_shell_poll;
+  ot->invoke = axismeld_select_face_shell_invoke;
+  ot->flag = OPTYPE_UNDO | OPTYPE_DEPENDS_ON_CURSOR;
 }
 
 /** \} */

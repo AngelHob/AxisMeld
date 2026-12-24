@@ -129,7 +129,7 @@ void main()
   if (!use_custom_depth_bias) {
     float facing_ratio = clamp(1.0f - facing * facing, 0.0f, 1.0f);
     float flip = sign(facing); /* Flip when not facing the normal (i.e.: back-facing). */
-    float curvature = (1.0f - wd * 0.75f); /* Avoid making things worse for curvy areas. */
+    float curvature = (1.0f - abs(wd) * 0.75f); /* Avoid making things worse for curvy areas. */
     float3 wofs = wnor * (facing_ratio * curvature * flip);
     wofs = drw_normal_world_to_view(wofs);
 
@@ -162,6 +162,13 @@ void main()
   /* Convert to screen position [0..sizeVp]. */
   edge_start = ((gl_Position.xy / gl_Position.w) * 0.5f + 0.5f) * uniform_buf.size_viewport;
   edge_pos = edge_start;
+  dash_scale = 0.0f;
+#  if !defined(CURVES) && !defined(SELECT_ENABLE)
+  /* First corner is the provoking vertex. Preserve signed zero for soft boundaries. */
+  if (axismeld_wire_style && floatBitsToInt(wd) < 0) {
+    dash_scale = 0.1f / max(theme.sizes.pixel, 1.0f);
+  }
+#  endif
 
 #  if !defined(SELECT_ENABLE)
   facing = clamp(abs(facing), 0.0f, 1.0f);
@@ -185,7 +192,7 @@ void main()
 
 #  if !defined(CURVES)
   /* Cull flat edges below threshold. */
-  if (!no_attr && !is_edge_sharpness_visible(wd)) {
+  if (!no_attr && !is_edge_sharpness_visible(abs(wd))) {
     edge_start = float2(-1.0f);
   }
 #  endif

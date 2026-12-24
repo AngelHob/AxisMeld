@@ -2602,7 +2602,8 @@ def _channel_shape(layout, context, obj, *, include_blends=False):
     fields = channel_shape.available(context, obj)
     blends = include_blends and getattr(data, 'shape_keys', None) is not None
     if fields or blends:
-        row, body = layout.panel('AXISMELD_PT_channel_data_' + obj.type, default_closed=True)
+        row, body = layout.panel('AXISMELD_PT_channel_data_' + obj.type,
+                                 default_closed=not (channel_host.is_common(context.area) and obj.type == 'CAMERA'))
     else:
         row, body = layout.row(), None
     if source:
