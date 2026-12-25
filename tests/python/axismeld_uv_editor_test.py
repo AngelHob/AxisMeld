@@ -9,6 +9,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from axismeld_hotbox_geometry_fixture import view_page
 from axismeld.workflows import uv
 from axismeld.uv_editor.marking_layout import DIRECTIONS, Ring
 
@@ -125,6 +127,48 @@ class EditorCatalog(unittest.TestCase):
                     self.assertIn(item, actions)
         for name, command in uv.RING_DEFAULTS.items():
             self.assertIn(command, uv.RINGS[name].values())
+
+    def test_marking_matches_views(self):
+        # Views index 9 mirrors NW into the undrawn NE slot.
+        indices = (0, 9, 1, 2, 3, 4, 5, 6)
+        for scale in (1, 1.25, 1.5, 2):
+            for text in (32, 72, 180):
+                def measure(key):
+                    return 60 if key == 'AxisMeld' else text
+                anchor = (750 - 50 * scale, 450 - 19 * scale, 100 * scale, 38 * scale)
+                bounds = (0, 0, 1500, 900)
+                items = view_page(anchor, [], lambda _: text, bounds, scale)['items']
+                origin = (750 / scale, 450 / scale)
+                for name, entries in uv.RINGS.items():
+                    with self.subTest(name=name, scale=scale, text=text):
+                        ring = Ring(origin, tuple(v / scale for v in bounds), entries,
+                                    uv.RING_LISTS.get(name, ()), measure)
+                        x, y = origin
+                        self.assertEqual(ring.center, ('', x, y, 100, 24))
+                        self.assertIsNone(ring.hit(x, y + 12))
+                        self.assertIsNotNone(ring.hit(x, y + 12.01))
+                        self.assertTrue(all(row.height == 18 for row in ring.rows))
+                        for direction, b, index in zip(DIRECTIONS, ring.buttons, indices):
+                            vx, vy, vw, vh = items[index]
+                            self.assertAlmostEqual(b.height * scale, vh)
+                            self.assertAlmostEqual(b.y * scale, vy + vh / 2)
+                            sign = int('E' in direction) - int('W' in direction)
+                            # Compare inner edges: radial widths vary, Views widths are uniform.
+                            self.assertAlmostEqual((b.x - sign * b.width / 2) * scale,
+                                                   vx + (1 - sign) * vw / 2)
+                            decorated = b.key.startswith((':', '/')) or b.key in uv.RINGS['components'].values()
+                            expected = text + (36 if decorated else 16) if b.key else 0
+                            self.assertEqual(b.width, max(84, expected))
+                            dx = sign * 40
+                            dy = (int('N' in direction) - int('S' in direction)) * 40
+                            self.assertEqual(ring.hit(x + dx, y + dy, blind=True), b if b.key else None)
+                            if b.key:
+                                self.assertEqual(ring.hit(b.x, b.y + 10.5), b)
+                                self.assertFalse(b.contains(b.x, b.y + 10.51))
+                                # The first companion row owns the extended south ray.
+                                point = x + 1.5 * (b.x - x), y + 1.5 * (b.y - y)
+                                expected = ring.rows[0] if direction == 'S' and ring.rows else b
+                                self.assertEqual(ring.hit(*point), expected)
 
     def test_marking_geometry(self):
         bounds = (0, 0, 850, 550)

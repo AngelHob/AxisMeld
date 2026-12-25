@@ -56,8 +56,9 @@ struct KnifeMenuState {
   unsigned int object_uid = 0;
   unsigned int mesh_uid = 0;
   int isolate_session = 0;
-  int step = 2;
+  int step = 4;
   int divisions = 3;
+  float percent = 25.0f;
   bool snap_first = false;
   bool through = false;
   bool running = false;

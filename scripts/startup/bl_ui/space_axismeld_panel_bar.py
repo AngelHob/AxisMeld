@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Button groups in the second row of a Maya viewport."""
 import bpy
-from bpy.props import IntProperty, StringProperty
-from bpy.types import Menu, Operator
+from bpy.props import BoolProperty, IntProperty, StringProperty
+from bpy.types import Menu, Operator, Panel
 from axismeld import camera_views
 from axismeld import menubar_runtime as runtime
 from axismeld import panel_icon_bar as config
@@ -187,6 +187,159 @@ def _camera_source(context):
     return _view_origin(context) if is_maya_panel(context) else ''
 
 
+# Session-only host -> viewport tokens. Never retain RNA across redraws.
+_free_requests = {}
+_RNA_ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError)
+
+
+def _view_token(context, area):
+    from .space_axismeld_dock import _panel_token
+    # Match _view_origin, also when drawing from a Properties region.
+    return (f'{_panel_token(context, area)}:{context.screen.session_uid}:'
+            f'{context.scene.session_uid}:{context.view_layer.as_pointer()}')
+
+
+def _free_space(context, source):
+    try:
+        window = context.window
+        if (not source or not is_maya_panel(context) or window.scene != context.scene or
+                window.view_layer != context.view_layer):
+            return None
+        for area in context.screen.areas:
+            if area.type == 'VIEW_3D' and _view_token(context, area) == source:
+                space = area.spaces.active
+                return space if camera_views.toolbar_current(space) is None else None
+    except _RNA_ERRORS:
+        pass
+    return None
+
+
+def _clear_free(context, source):
+    for host, token in tuple(_free_requests.items()):
+        if token == source:
+            del _free_requests[host]
+            for area in context.screen.areas:
+                if area.type == 'PROPERTIES' and _view_token(context, area) == host:
+                    area.tag_redraw()
+
+
+def _common_target(context):
+    from . import space_axismeld_channel_host as channel_host
+    from .space_axismeld_dock import _show_common
+
+    def usable(area):
+        return (area.type == 'PROPERTIES' and not area.spaces.active.use_pin_id and
+                any(r.type == 'WINDOW' and r.width > 1 and r.height > 1 for r in area.regions))
+
+    try:
+        props = channel_host.properties_for(context, context.area)
+        if props is None:
+            candidates = [a for a in context.screen.areas if usable(a)]
+            if len(candidates) != 1:
+                return None
+            props = candidates[0]
+        if not usable(props):
+            return None
+        _show_common(props)
+        if channel_host.is_common(props):
+            return props
+    except _RNA_ERRORS:
+        pass
+    return None
+
+
+def _requested_free(context):
+    from . import space_axismeld_channel_host as channel_host
+    try:
+        area = context.area
+        if (not is_maya_panel(context) or not channel_host.is_common(area) or
+                area.spaces.active != context.space_data):
+            return None
+        host = _view_token(context, area)
+        source = _free_requests.get(host)
+        if source and _free_space(context, source) is not None:
+            return source
+        _free_requests.pop(host, None)
+    except _RNA_ERRORS:
+        pass
+    return None
+
+
+def _draw_free(layout, context, source):
+    space = _free_space(context, source)
+    if space is not None:
+        try:
+            invalid = space.clip_start >= space.clip_end
+            layout.prop(space, 'lens', text=_t(context, 'Lens (mm)', '焦距 (mm)'), translate=False)
+            clips = layout.column(align=True)
+            clips.alert = invalid
+            clips.prop(space, 'clip_start', text=_t(context, 'Clip Start', '近裁剪'), translate=False)
+            clips.prop(space, 'clip_end', text=_t(context, 'Clip End', '远裁剪'), translate=False)
+            return
+        except _RNA_ERRORS:
+            pass
+    layout.label(text=_t(context, 'Free View is no longer available', '自由视图已不可用'),
+                 icon='INFO', translate=False)
+
+
+def _show_camera_properties(context, source, free):
+    _clear_free(context, source)
+    props = _common_target(context)
+    if props is not None:
+        host = _view_token(context, props)
+        if free:
+            _free_requests[host] = source
+        else:
+            _free_requests.pop(host, None)
+        props.tag_redraw()
+    elif free:
+        def draw(self, popup_context):
+            _draw_free(self.layout, popup_context, source)
+
+        context.window_manager.popup_menu(draw, title=_t(context, 'Free View', '自由视图'),
+                                          icon='VIEW_PERSPECTIVE')
+
+
+class SCREEN_OT_axismeld_dismiss_free_view(Operator):
+    bl_idname = 'screen.axismeld_dismiss_free_view'
+    bl_label = 'Dismiss Free View'
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Hide Free View properties', '隐藏自由视图属性')
+
+    def execute(self, context):
+        if not _requested_free(context):
+            return {'CANCELLED'}
+        _free_requests.pop(_view_token(context, context.area), None)
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+class PROPERTIES_PT_axismeld_free_view(Panel):
+    bl_label = 'Free View'
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = 'axismeld_channel'
+    bl_order = 0
+    bl_options = {'HIDE_HEADER'}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(_requested_free(context))
+
+    def draw(self, context):
+        source = _requested_free(context)
+        if not source:
+            return
+        box = self.layout.box()
+        row = box.row()
+        row.label(text=_t(context, 'Free View', '自由视图'), icon='VIEW_PERSPECTIVE', translate=False)
+        row.operator('screen.axismeld_dismiss_free_view', text='', icon='X', emboss=False)
+        _draw_free(box, context, source)
+
+
 class VIEW3D_OT_axismeld_view_camera_switch(Operator):
     bl_idname = 'view3d.axismeld_view_camera_switch'
     bl_label = 'Switch View Camera'
@@ -205,7 +358,10 @@ class VIEW3D_OT_axismeld_view_camera_switch(Operator):
     def execute(self, context):
         if not self.source or self.source != _camera_source(context):
             return {'CANCELLED'}
-        return camera_views.toolbar_choose(context, self.target)
+        result = camera_views.toolbar_choose(context, self.target)
+        if 'FINISHED' in result:
+            _clear_free(context, self.source)
+        return result
 
 
 class VIEW3D_OT_axismeld_view_camera_button(Operator):
@@ -215,21 +371,34 @@ class VIEW3D_OT_axismeld_view_camera_button(Operator):
 
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     target: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    create: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
+        if properties.create:
+            return _t(context, 'Create and select a camera from this view', '按当前构图新建并选中摄像机')
         if properties.target:
             return _t(context, 'Select this viewport’s camera', '选中当前视窗的摄像机')
-        return _t(context, 'Create and select a camera from this view', '按当前构图新建并选中摄像机')
+        return _t(context, 'Show Free View properties', '显示自由视图属性')
 
     def execute(self, context):
-        if not self.source or self.source != _camera_source(context):
+        try:
+            if not self.source or self.source != _camera_source(context):
+                return {'CANCELLED'}
+            current = camera_views.toolbar_current(context.space_data)
+            if current is not None and current.type != 'CAMERA':
+                return {'CANCELLED'}
+            if self.target != (camera_views.panel_identity(current) if current else ''):
+                return {'CANCELLED'}
+        except _RNA_ERRORS:
             return {'CANCELLED'}
-        current = camera_views.toolbar_current(context.space_data)
-        if self.target != (camera_views.panel_identity(current) if current and current.type == 'CAMERA' else ''):
-            return {'CANCELLED'}
-        result = camera_views.toolbar_button(context, self)
-        if 'CANCELLED' in result:
+        if self.create:
+            result = camera_views.toolbar_create(context, self)
+        else:
+            result = camera_views.toolbar_button(context, self)
+        if 'FINISHED' in result:
+            _show_camera_properties(context, self.source, not self.create and current is None)
+        elif 'CANCELLED' in result:
             self.report({'WARNING'}, _t(context, 'Cannot create or select a camera in this view',
                                          '无法在此视窗新建或选择摄像机'))
         return result
@@ -240,44 +409,60 @@ class VIEW3D_MT_axismeld_view_camera(Menu):
 
     @classmethod
     def poll(cls, context):
-        return is_maya_panel(context) and camera_views.toolbar_available(context.space_data)
+        return is_maya_panel(context)
 
     def draw(self, context):
         layout = self.layout
         layout.operator_context = 'EXEC_REGION_WIN'
-        source = _camera_source(context)
-        current = camera_views.toolbar_current(context.space_data)
-
-        def item(name, target):
-            icon = 'CHECKMARK' if current == target else ('CAMERA_DATA' if target else 'VIEW_PERSPECTIVE')
+        try:
+            source = _camera_source(context)
+            current = camera_views.toolbar_current(context.space_data)
+            items = [(_t(context, 'Free View', '自由视图'), '', current is None)]
+            items.extend((camera.name_full, camera_views.panel_identity(camera), current == camera)
+                         for camera in camera_views.toolbar_targets(context.scene))
+        except _RNA_ERRORS:
+            return
+        for name, target, active in items:
+            icon = 'CHECKMARK' if active else ('CAMERA_DATA' if target else 'VIEW_PERSPECTIVE')
             op = layout.operator('view3d.axismeld_view_camera_switch', text=name, translate=False, icon=icon)
             op.source = source
-            op.target = camera_views.panel_identity(target) if target else ''
-
-        item(_t(context, 'Free View', '自由视图'), None)
-        for camera in camera_views.toolbar_targets(context.scene):
-            item(camera.name_full, camera)
+            op.target = target
 
 
 def draw_view_camera(layout, context):
     if not is_maya_panel(context):
         return
-    view = context.space_data
-    current = camera_views.toolbar_current(view)
-    name = current.name_full if current else _t(context, 'Free View', '自由视图')
-    row = layout.row(align=True)
-    row.enabled = camera_views.toolbar_available(view)
-    # Keep the camera button in place when switching to a long camera name.
-    selector = row.row(align=True)
+    try:
+        view = context.space_data
+        source = _camera_source(context)
+        current = camera_views.toolbar_current(view)
+        name = current.name_full if current else _t(context, 'Free View', '自由视图')
+        valid = current is None or current.type == 'CAMERA'
+        target = camera_views.panel_identity(current) if current and valid else ''
+        available = camera_views.toolbar_available(view)
+    except _RNA_ERRORS:
+        name = _t(context, 'Free View', '自由视图')
+        source = target = ''
+        available = valid = False
+        current = None
+
+    # Separate the fixed-width menu from the two single-icon hit regions.
+    row = layout.row(align=False)
+    selector = row.row(align=False)
     selector.ui_units_x = 4.6
-    selector.menu('VIEW3D_MT_axismeld_view_camera', text=name, translate=False, icon='DOWNARROW_HLT')
-    button = row.row(align=True)
-    button.enabled = context.mode == 'OBJECT' and (current is None or current.type == 'CAMERA')
-    button.operator_context = 'EXEC_REGION_WIN'
-    op = button.operator('view3d.axismeld_view_camera_button', text='', icon='CAMERA_DATA')
-    op.source = _camera_source(context)
-    op.target = camera_views.panel_identity(current) if current and current.type == 'CAMERA' else ''
+    selector.enabled = available
+    selector.context_string_set('axismeld_view_camera', name)
+    selector.context_string_set('axismeld_help', name)
+    selector.menu('VIEW3D_MT_axismeld_view_camera', text=name, translate=False)
+    for icon, create in (('CAMERA_DATA', False), ('ADD', True)):
+        button = row.row(align=False)
+        button.enabled = (available and valid and bool(source) and
+                          (context.mode == 'OBJECT' or (not create and current is None)))
+        button.operator_context = 'EXEC_REGION_WIN'
+        op = button.operator('view3d.axismeld_view_camera_button', text='', icon=icon)
+        op.source, op.target, op.create = source, target, create
 
 
 classes = (SCREEN_OT_axismeld_panel_icon_group, VIEW3D_OT_axismeld_view_camera_switch,
-           VIEW3D_OT_axismeld_view_camera_button, VIEW3D_MT_axismeld_view_camera)
+           VIEW3D_OT_axismeld_view_camera_button, VIEW3D_MT_axismeld_view_camera,
+           SCREEN_OT_axismeld_dismiss_free_view, PROPERTIES_PT_axismeld_free_view)

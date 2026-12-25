@@ -67,9 +67,6 @@ class VIEW3D_HT_tool_header(Header):
         from bl_ui import space_axismeld_view
         if space_axismeld_view.compact(context):
             space_axismeld_view.draw_menus(layout, context)
-            if context.mode == 'EDIT_MESH':
-                layout.separator_spacer()
-                self.draw_mode_settings(context, mirror_only=True)
             return
         self.draw_tool_settings(context)
 
@@ -900,7 +897,7 @@ class VIEW3D_HT_header(Header):
 
         from bl_ui import space_axismeld_view
         if space_axismeld_view.compact(context):
-            space_axismeld_view.draw_buttons(layout, context)
+            space_axismeld_view.draw_buttons(layout, context, header=self)
             return
         layout.row(align=True).template_header()
 

@@ -27,11 +27,13 @@ class Ring:
         buttons = []
         for direction in DIRECTIONS:
             key = directions.get(direction, '')
-            w = max(84, width(key) + 16) if key else 84
+            # Text-only measurement; native drawing supplies arrows and mask radios.
+            decorated = key.startswith((':', '/')) or key in ('vertex', 'edge', 'face', 'uv', 'island')
+            w = max(84, width(key) + (36 if decorated else 16)) if key else 84
             x = ((center + w) / 2 + (8 if len(direction) == 1 else -8))
             x *= int('E' in direction) - int('W' in direction)
-            y = (56 if len(direction) == 1 else 28) * (int('N' in direction) - int('S' in direction))
-            buttons.append(Box(key, x, y, w, 24))
+            y = (55 if len(direction) == 1 else 29) * (int('N' in direction) - int('S' in direction))
+            buttons.append(Box(key, x, y, w, 21))
         left, bottom, right, top = bounds
         self.bounds = bounds
         low_x = left + 6 - min(b.x - b.width / 2 for b in buttons)
@@ -40,7 +42,7 @@ class Ring:
             raise ValueError('No room for a marking menu')
         x = min(high_x, max(origin[0], low_x))
         y = min(top - 74, max(origin[1], bottom + 74 + 18 * len(rows)))
-        self.center = Box('', x, y, center, 28)
+        self.center = Box('', x, y, center, 24)
         self.buttons = tuple(b._replace(x=x + b.x, y=y + b.y) for b in buttons)
         self.rows = []
         if rows and y - 74 - 18 * len(rows) >= bottom:

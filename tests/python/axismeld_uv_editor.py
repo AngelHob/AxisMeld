@@ -2941,6 +2941,104 @@ def shell_checks():
     failures = [e for e in events if 'expected' in e and e['selected'] != e['expected']]
     assert not failures, failures
 
+    # #100: start each object-mode stroke with clean UVs, never reset after RMB.
+    object_menu = REPORT['objectMenu'] = []
+
+    def leave_edit():
+        assert bpy.ops.uv.select_all(action='DESELECT') == DONE
+        assert selected() == [0] * 4
+        assert bpy.ops.object.mode_set(mode='OBJECT') == DONE
+
+    def activate(target):
+        for item in C.selected_objects:
+            item.select_set(False)
+        target.select_set(True)
+        C.view_layer.objects.active = target
+
+    def snapshot(target):
+        data = target.data
+        return ([tuple(p.vector) for p in data.uv_layers['Game UV'].uv],
+                [item.select for items in (data.vertices, data.edges, data.polygons) for item in items])
+
+    with editor(win, area):
+        select()
+        leave_edit()
+        a = obj.copy()
+        a.data = obj.data.copy()
+        C.scene.collection.objects.link(a)
+        activate(a)
+        assert C.active_object == a and a.data != obj.data
+        untouched = snapshot(a)
+    yield from wait(3)
+    with editor(win, area):
+        activate(obj)
+    yield from wait(3)
+
+    def object_stroke(case, dx, dy, mask=None):
+        with editor(win, area):
+            assert C.mode == 'OBJECT' and C.active_object == obj
+            previous = buttons.active_mask(C.tool_settings)
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+        yield from wait(2)
+        win.event_simulate(type='RIGHTMOUSE', value='PRESS', x=x, y=y)
+        yield from wait(4)
+        assert marking._active, case
+        pos = dict(x=x + round(dx * scale), y=y + round(dy * scale))
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', **pos)
+        yield from wait(3)
+        with editor(win, area):
+            assert marking._active and C.mode == 'OBJECT' and C.active_object == obj, case
+            assert buttons.active_mask(C.tool_settings) == previous
+            if case == 'switch':
+                activate(a)
+        if case == 'escape':
+            win.event_simulate(type='ESC', value='PRESS', **pos)
+            yield from wait(2)
+            assert not marking._active
+            win.event_simulate(type='ESC', value='RELEASE', **pos)
+        win.event_simulate(type='RIGHTMOUSE', value='RELEASE', **pos)
+        yield from wait(4)
+        assert not marking._active, case
+        with editor(win, area):
+            target = a if case == 'switch' else obj
+            assert C.active_object == target and C.selected_objects == [target], case
+            actual = buttons.active_mask(C.tool_settings)
+            object_menu.append(dict(case=case, stroke=(dx, dy), mode=C.mode, mask=actual, target=target.name))
+            assert snapshot(a) == untouched, case
+            if mask is None:
+                assert C.mode == 'OBJECT' and actual == previous, object_menu[-1]
+                if case == 'switch':
+                    activate(obj)
+            else:
+                assert C.mode == 'EDIT_MESH' and C.edit_object == obj and actual == mask, object_menu[-1]
+                assert selected() == [0] * 4 and coords() == base
+
+    yield from object_stroke('center', 0, 0)
+    yield from object_stroke('empty_slot', 82, 29)
+    yield from object_stroke('disabled_edge', 0, 55)
+    yield from object_stroke('escape', -82, 28)
+    yield from object_stroke('switch', -82, 28)
+    for mask, dx, dy, point, expected in (
+            ('island', -82, 28, (.2, .5), [4, 4, 0, 0]),
+            ('uv', 96, 0, (.08, .3), [1, 0, 0, 0])):
+        yield from object_stroke(mask, dx, dy, mask)
+        with editor(win, area):
+            u, v = C.region.view2d.view_to_region(*point, clip=False)
+            assert left < u < right and bottom < v < top, (point, u, v)
+            actual = tuple(C.region.view2d.region_to_view(u, v))
+            assert math.dist(actual, point) < .01, (point, actual)
+            px, py = C.region.x + u, C.region.y + v
+        yield from send(win, px, py)
+        with editor(win, area):
+            assert C.edit_object == obj and buttons.active_mask(C.tool_settings) == mask
+            object_menu[-1].update(point=point, actual=actual, selected=selected(), expected=expected)
+            assert object_menu[-1]['selected'] == expected, object_menu[-1]
+            assert coords() == base and snapshot(a) == untouched
+            if mask == 'island':
+                leave_edit()
+        yield from wait(3)
+    write(WORK / 'objectMenu.json', object_menu)
+
 
 def key_checks():
     """Replay in a real floating UV editor, with a new user profile and no system input."""

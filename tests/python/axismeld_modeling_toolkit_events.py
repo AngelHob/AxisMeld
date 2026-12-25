@@ -188,19 +188,18 @@ def test():
         with view():
             assert bpy.ops.wm.axismeld_modeling_options(action='select') == {'FINISHED'}
         yield from wait()
-    header = next(r for r in area.regions if r.type == 'TOOL_HEADER')
-    assert header.width > 1 and header.height > 1
+    header = next(r for r in area.regions if r.type == 'HEADER' and r.width > 1 and r.height > 1)
     if os.environ.get('AXISMELD_TOOLKIT_MEASURE'):
         # Isolated calibration. Do not emit a passing click result here.
         geometry = {name: [r.x, r.y, r.width, r.height]
-                    for name, r in [('sidebar', ui), ('tool_header', header), ('viewport', region)]}
+                    for name, r in [('sidebar', ui), ('header', header), ('viewport', region)]}
         geometry.update(scale=scale, window=[win.width, win.height])
         (ROOT / 'toolkit-geometry.json').write_text(json.dumps(geometry, indent=2), 'utf8')
         print('TOOLKIT_CAPTURED', flush=True)
         return
     # Measured in the factory 1x window. The axes immediately precede auto merge.
-    assert scale == 1 and ui.width == 275 and header.height == 22, (scale, ui.width, header.height)
-    points = [(header.x + header.width - dx, header.y + header.height // 2) for dx in (77, 60, 43)]
+    assert scale == 1 and ui.width == 275, (scale, ui.width)
+    points = [(header.x + header.width - dx, header.y + header.height // 2) for dx in (642, 625, 607)]
     def axes():
         obj = ctx.active_object
         return obj.use_mesh_mirror_x, obj.use_mesh_mirror_y, obj.use_mesh_mirror_z
@@ -213,6 +212,11 @@ def test():
         yield from click(*point)
         assert axes() == before
         assert ctx.tool_settings.use_mesh_automerge == auto_merge
+    merge = (header.x + header.width - 583, header.y + header.height // 2)
+    yield from click(*merge)
+    assert ctx.tool_settings.use_mesh_automerge != auto_merge and axes() == before
+    yield from click(*merge)
+    assert ctx.tool_settings.use_mesh_automerge == auto_merge and axes() == before
     from axismeld_menu_palette_events import find, pixels
     screen = pixels(ROOT / 'edit-F11.png')[:, :, :3].min(axis=2)
     knife = ui.x + 66, ui.y + ui.height - 312

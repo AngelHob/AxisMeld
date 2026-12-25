@@ -71,13 +71,35 @@ def toolbar_available(view):
     # Quad regions share one SpaceView3D.camera and one lock. Do not retarget siblings.
     return (getattr(view, 'type', None) == 'VIEW_3D' and view.region_3d is not None and
             not view.region_quadviews and not view.local_view and not view.mirror_xr_session and
-            not view.lock_cursor and view.lock_object is None)
+            not view.lock_cursor)
 
 
 def toolbar_current(view):
     if view.region_3d and view.region_3d.view_perspective == 'CAMERA':
         return view.camera
     return None
+
+
+def _toolbar_locks(view, rv):
+    return view.lock_camera, rv.lock_rotation, view.lock_object, view.lock_bone
+
+
+def _toolbar_unlock(view, rv):
+    view.lock_camera = False
+    rv.lock_rotation = False
+    if view.lock_object is not None:
+        view.lock_bone = ''
+        view.lock_object = None
+
+
+def _toolbar_restore_locks(view, rv, locks):
+    camera, rotation, target, bone = locks
+    try:
+        view.lock_object = target
+        view.lock_bone = bone
+    finally:
+        rv.lock_rotation = rotation
+        view.lock_camera = camera
 
 
 def toolbar_choose(context, identity):
@@ -90,16 +112,14 @@ def toolbar_choose(context, identity):
         if target is None:
             return {'CANCELLED'}
     previous = view.use_local_camera, view.camera, rv.view_perspective
-    locks = view.lock_camera, rv.lock_rotation
+    locks = _toolbar_locks(view, rv)
     try:
-        view.lock_camera = False
         if target is None:
+            view.lock_camera = False
             if rv.view_perspective == 'CAMERA':
                 rv.view_perspective = 'PERSP'
         else:
-            # A hotbox axis may still have its rotation lock. Release it before entering
-            # camera view so native pan, orbit and dolly all follow this local camera.
-            rv.lock_rotation = False
+            _toolbar_unlock(view, rv)
             view.use_local_camera = True
             if not view.use_local_camera:
                 raise RuntimeError('Local camera unavailable')
@@ -112,8 +132,10 @@ def toolbar_choose(context, identity):
         context.area.tag_redraw()
         return {'FINISHED'}
     except _ERRORS:
-        _restore(context, previous)
-        view.lock_camera, rv.lock_rotation = locks
+        try:
+            _restore(context, previous)
+        finally:
+            _toolbar_restore_locks(view, rv, locks)
         return {'CANCELLED'}
 
 
@@ -130,16 +152,44 @@ def _select_camera(context):
 
 def toolbar_button(context, operator):
     view, rv = context.space_data, context.region_data
-    if context.mode != 'OBJECT' or not toolbar_available(view) or rv != view.region_3d:
+    if not toolbar_available(view) or rv != view.region_3d:
         return {'CANCELLED'}
     if rv.view_perspective == 'CAMERA':
-        return _select_camera(context)
-    locks = view.lock_camera, rv.lock_rotation
-    view.lock_camera = rv.lock_rotation = False
-    result = create(context, operator, select_and_lock=True)
-    if 'FINISHED' not in result:
-        view.lock_camera, rv.lock_rotation = locks
-    return result
+        return _select_camera(context) if context.mode == 'OBJECT' else {'CANCELLED'}
+    return {'FINISHED'}
+
+
+def toolbar_create(context, operator):
+    view, rv = context.space_data, context.region_data
+    if context.mode != 'OBJECT' or not toolbar_available(view) or rv != view.region_3d:
+        return {'CANCELLED'}
+    locks = _toolbar_locks(view, rv)
+    previous = view.use_local_camera, view.camera, rv.view_perspective
+    zoom, offset = rv.view_camera_zoom, tuple(rv.view_camera_offset)
+    world = None
+    committed = False
+    try:
+        if locks[2] is not None and rv.view_perspective != 'CAMERA':
+            # Capture the evaluated target, bone and pan before releasing the lock.
+            world = rv.view_matrix.inverted()
+            if rv.view_perspective == 'ORTHO':
+                # Locked orthographic views have no distance translation.
+                world.translation += world.col[2].xyz * rv.view_distance
+        _toolbar_unlock(view, rv)
+        if not can_create(context):
+            return {'CANCELLED'}
+        result, committed = _create_checked(context, operator, True, world)
+        return result
+    except _ERRORS:
+        return {'CANCELLED'}
+    finally:
+        if not committed:
+            try:
+                _restore(context, previous)
+                rv.view_camera_zoom = zoom
+                rv.view_camera_offset = offset
+            finally:
+                _toolbar_restore_locks(view, rv, locks)
 
 
 def _look_through(context, target):
@@ -206,9 +256,16 @@ def can_create(context):
 
 
 def create(context, operator, *, select_and_lock=False):
-    import bpy
     if not can_create(context):
         return {'CANCELLED'}
+    result, _ = _create_checked(context, operator, select_and_lock)
+    return result
+
+
+def _create_checked(context, operator, select_and_lock, world=None):
+    # Both entry points must pass can_create. FINISHED may also request an
+    # undo step after incomplete cleanup; only a real commit releases locks.
+    import bpy
     view, rv = context.space_data, context.region_data
     previous = view.use_local_camera, view.camera, rv.view_perspective
     source = view.camera if rv.view_perspective == 'CAMERA' else None
@@ -227,6 +284,8 @@ def create(context, operator, *, select_and_lock=False):
                 # BKE_camera_params_from_view3d uses the default horizontal sensor in free views.
                 data.ortho_scale = rv.view_distance * data.sensor_width / view.lens
             obj = bpy.data.objects.new('Camera', data)
+            if world is not None:
+                obj.matrix_world = world
         context.view_layer.active_layer_collection.collection.objects.link(obj)
         context.view_layer.update()
         # SpaceView3D.camera writes Scene.camera unless local mode was set first.
@@ -237,7 +296,9 @@ def create(context, operator, *, select_and_lock=False):
         if view.camera != obj:
             raise RuntimeError('Camera assignment failed')
         if not source:
-            if 'FINISHED' not in bpy.ops.view3d.camera_to_view('EXEC_DEFAULT', False):
+            if world is not None:
+                rv.view_perspective = 'CAMERA'
+            elif 'FINISHED' not in bpy.ops.view3d.camera_to_view('EXEC_DEFAULT', False):
                 raise RuntimeError('Align camera to view failed')
             rv.view_camera_zoom = _framing_zoom(context)
             rv.view_camera_offset = (0.0, 0.0)
@@ -247,7 +308,7 @@ def create(context, operator, *, select_and_lock=False):
             view.lock_camera = True
         context.area.tag_redraw()
         view_bookmarks.forget_camera_frame(view)
-        return {'FINISHED'}
+        return {'FINISHED'}, True
     except _ERRORS:
         from .translations import iface
         try:
@@ -258,6 +319,6 @@ def create(context, operator, *, select_and_lock=False):
                 bpy.data.cameras.remove(data)
         except _ERRORS:
             operator.report({'WARNING'}, iface('Could not restore all changes. Use Undo.'))
-            return {'FINISHED'}
+            return {'FINISHED'}, False
         operator.report({'WARNING'}, iface('Cannot create a camera in this view'))
-        return {'CANCELLED'}
+        return {'CANCELLED'}, False

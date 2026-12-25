@@ -60,7 +60,7 @@ def prepare(task, model, tokens):
         raise ValueError('Task and source files are required.')
     for item in task['files']:
         path = item['path']
-        if (not re.fullmatch(r'(scripts|source/blender|tests/python|tools/axismeld|docs)/[\w./-]+\.(py|cc|hh|h|md)', path)
+        if (not re.fullmatch(r'(scripts|source/blender|tests/python|tools/axismeld|docs)/[\w./-]+\.(py|cc|hh|h|md|glsl)', path)
                 or '..' in path or path in sources or Path(path).as_posix() != path):
             raise ValueError('Invalid or duplicate source path.')
         # Read committed blobs only. No working files, untracked data, symlinks or submodules.

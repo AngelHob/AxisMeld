@@ -115,10 +115,11 @@ def suite():
         assert camera_views.toolbar_current(view) == target and view.lock_camera == bool(target)
         assert ctx.scene.camera == render
 
-    def button(target=None):
+    def button(target):
         count = len(bpy.data.cameras)
         identity = camera_views.panel_identity(target) if target else ''
-        assert bpy.ops.view3d.axismeld_view_camera_button(source=_view_origin(ctx), target=identity) == {'FINISHED'}
+        assert bpy.ops.view3d.axismeld_view_camera_button(
+            source=_view_origin(ctx), target=identity, create=target is None) == {'FINISHED'}
         assert len(bpy.data.cameras) == count + int(target is None)
         assert ctx.active_object == view.camera and tuple(ctx.selected_objects) == (view.camera,)
         assert rv.view_perspective == 'CAMERA' and view.lock_camera and view.use_local_camera
@@ -185,7 +186,10 @@ def suite():
         return [location_3d_to_region_2d(region, rv, Vector(p)) for p in (
             (-.8, .7, .45), (.75, .6, -.4), (.65, -.8, .55), (-.7, -.65, -.5))]
 
-    for mode in ('PERSP', 'ORTHO'):
+    with override():
+        cube.location = (.85, -.55, .35)
+        ctx.view_layer.update()
+    for mode, follow in ((mode, follow) for mode in ('PERSP', 'ORTHO') for follow in (None, cube)):
         with override():
             switch(other)
             assert not rv.lock_rotation
@@ -194,16 +198,31 @@ def suite():
             rv.view_rotation = Euler((.28, -.17, .35)).to_quaternion()
             rv.view_location, rv.view_distance = (0, 0, 0), 12
             view.lens = 46
+            view.lock_object = follow
             area.tag_redraw()
         yield from wait(10)
         with override():
             initial = points()
-            button()
+            selected = set(ctx.selected_objects), ctx.active_object
+            count = len(bpy.data.cameras)
+            locks = view.lock_camera, rv.lock_rotation, view.lock_bone
+            assert bpy.ops.view3d.axismeld_view_camera_button(
+                source=_view_origin(ctx), target='') == {'FINISHED'}
+        yield from wait()
+        with override():
+            assert len(bpy.data.cameras) == count and ctx.scene.camera == render
+            assert selected == (set(ctx.selected_objects), ctx.active_object)
+            assert rv.view_perspective == mode and view.lock_object == follow
+            assert (view.lock_camera, rv.lock_rotation, view.lock_bone) == locks
+            assert max((a - b).length for a, b in zip(initial, points())) < .1
+            button(None)
             created = view.camera
+            assert view.lock_object is None and not view.lock_bone and not rv.lock_rotation
             assert created.data.type == mode and created.data.lens == 46
         yield from wait(12)
+        assert ctx.scene.camera == render and render.matrix_world == original
         errors = [(a - b).length for a, b in zip(initial, points())]
-        print('AXM019_CAMERA_PIXELS', mode, errors, flush=True)
+        print('AXM019_CAMERA_PIXELS', mode, bool(follow), errors, flush=True)
         assert max(errors) < .1, errors
         common = next(a for a in win.screen.areas if host.is_common(a))
         with ctx.temp_override(window=win, area=common, region=host.host_region(common)):

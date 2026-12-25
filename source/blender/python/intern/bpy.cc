@@ -14,7 +14,11 @@
 #define PY_SSIZE_T_CLEAN
 
 #include <Python.h>
+#include <array>
+#include <cmath>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "BLI_string.hh"
 #include "BLI_string_utils.hh"
@@ -23,18 +27,30 @@
 #include "BKE_appdir.hh"
 #include "BKE_blender_version.h"
 #include "BKE_bpath.hh"
+#include "BKE_context.hh"
 #include "BKE_global.hh" /* XXX, G_MAIN only */
+#include "BKE_screen.hh"
+
+#include "DNA_screen_types.h"
+#include "DNA_space_types.h"
 
 #include "RNA_access.hh"
 #include "RNA_enum_types.hh"
 #include "RNA_prototypes.hh"
 
+#include "GPU_context.hh"
 #include "GPU_state.hh"
+
+#include "UI_interface_c.hh"
+#include "UI_interface_icons.hh"
+#include "UI_menu_overlay.hh"
+#include "UI_resources.hh"
 
 #include "WM_api.hh" /* For #WM_ghost_backend */
 
 #include "bpy.hh"
 #include "bpy_app.hh"
+#include "bpy_capi_utils.hh"
 #include "bpy_cli_command.hh"
 #include "bpy_driver.hh"
 #include "bpy_geometry_set.hh"
@@ -666,6 +682,190 @@ static PyObject *bpy_wm_capabilities(PyObject *self)
   return result;
 }
 
+namespace {
+using UVPoint = std::array<float, 2>;
+
+/* Exact primitives only: never invoke user conversion or iteration callbacks while
+ * reading the immutable argument tree. Copy all label storage before drawing. */
+bool uv_tuple(PyObject *value, const Py_ssize_t size)
+{
+  return PyTuple_CheckExact(value) && PyTuple_GET_SIZE(value) == size;
+}
+
+bool uv_number(PyObject *value, float &result)
+{
+  if (!PyFloat_CheckExact(value) && !PyLong_CheckExact(value)) {
+    return false;
+  }
+  const double number = PyFloat_AsDouble(value);
+  if (PyErr_Occurred() || !std::isfinite(number) || std::abs(number) > 1000000.0) {
+    return false;
+  }
+  result = float(number);
+  return true;
+}
+
+bool uv_point(PyObject *value, UVPoint &point)
+{
+  return uv_tuple(value, 2) && uv_number(PyTuple_GET_ITEM(value, 0), point[0]) &&
+         uv_number(PyTuple_GET_ITEM(value, 1), point[1]);
+}
+
+bool uv_items(PyObject *values,
+              const bool directions,
+              const bool deep,
+              const float scale,
+              std::vector<std::string> &labels,
+              std::vector<ui::MenuOverlayItem> &items)
+{
+  const Py_ssize_t count = PyTuple_GET_SIZE(values);
+  items.reserve(count);
+  for (Py_ssize_t i = 0; i < count; ++i) {
+    PyObject *entry = PyTuple_GET_ITEM(values, i);
+    if (!uv_tuple(entry, 9)) {
+      return false;
+    }
+    PyObject *label = PyTuple_GET_ITEM(entry, 0);
+    if (!PyUnicode_CheckExact(label) || PyUnicode_GET_LENGTH(label) > 4096) {
+      return false;
+    }
+    Py_ssize_t length;
+    const char *text = PyUnicode_AsUTF8AndSize(label, &length);
+    if (!text || length <= 0 || length > 4096) {
+      return false;
+    }
+    labels.emplace_back(text, size_t(length));
+    if (labels.back().find('\0') != std::string::npos) {
+      return false;
+    }
+    float x, y, width, height;
+    if (!uv_number(PyTuple_GET_ITEM(entry, 1), x) ||
+        !uv_number(PyTuple_GET_ITEM(entry, 2), y) ||
+        !uv_number(PyTuple_GET_ITEM(entry, 3), width) ||
+        !uv_number(PyTuple_GET_ITEM(entry, 4), height) || width <= 0 || height <= 0)
+    {
+      return false;
+    }
+    for (int j = 5; j < 9; ++j) {
+      if (!PyBool_Check(PyTuple_GET_ITEM(entry, j))) {
+        return false;
+      }
+    }
+    /* The input and scale bounds above keep every conversion within int range. */
+    const rcti rect = {int((x - width / 2) * scale),
+                       int((x + width / 2) * scale),
+                       int((y - height / 2) * scale),
+                       int((y + height / 2) * scale)};
+    if (rect.xmin >= rect.xmax || rect.ymin >= rect.ymax) {
+      return false;
+    }
+    if (!directions && !items.empty()) {
+      const rcti &previous = items.back().rect;
+      if (rect.xmin != previous.xmin || rect.xmax != previous.xmax ||
+          rect.ymax != previous.ymin)
+      {
+        return false;
+      }
+    }
+    ui::MenuOverlayItem item{};
+    item.label = labels.back();
+    item.rect = rect;
+    item.hovered = PyTuple_GET_ITEM(entry, 5) == Py_True;
+    item.enabled = PyTuple_GET_ITEM(entry, 6) == Py_True;
+    item.submenu = PyTuple_GET_ITEM(entry, 7) == Py_True;
+    item.centered = directions && !item.submenu;
+    item.state_icon = PyTuple_GET_ITEM(entry, 8) == Py_True ? ICON_RADIOBUT_ON : ICON_NONE;
+    item.marking_selection = directions && deep && item.enabled;
+    items.push_back(item);
+  }
+  return true;
+}
+}  // namespace
+
+static PyObject *bpy_axismeld_uv_marking_draw(PyObject * /*self*/, PyObject *args)
+{
+  bContext *C = BPY_context_get();
+  ScrArea *area = C ? CTX_wm_area(C) : nullptr;
+  ARegion *region = C ? CTX_wm_region(C) : nullptr;
+  if (!area || area->spacetype != SPACE_IMAGE || !region ||
+      region->regiontype != RGN_TYPE_WINDOW || !region->runtime ||
+      !(region->runtime->do_draw & RGN_DRAWING) || !GPU_context_active_get())
+  {
+    PyErr_SetString(PyExc_RuntimeError, "Expected an active Image Editor window draw callback");
+    return nullptr;
+  }
+
+  PyObject *buttons, *rows, *centers, *mouse, *origin, *scale_arg, *tool;
+  if (!PyArg_UnpackTuple(args, "axismeld_uv_marking_draw", 7, 7,
+                         &buttons, &rows, &centers, &mouse, &origin, &scale_arg, &tool))
+  {
+    return nullptr;
+  }
+  const auto invalid = []() -> PyObject * {
+    if (!PyErr_Occurred()) {
+      PyErr_SetString(PyExc_ValueError, "Invalid UV marking overlay data");
+    }
+    return nullptr;
+  };
+  float scale;
+  UVPoint pointer, press;
+  if (!PyTuple_CheckExact(buttons) || PyTuple_GET_SIZE(buttons) > 8 ||
+      !PyTuple_CheckExact(rows) || PyTuple_GET_SIZE(rows) > 1024 ||
+      !PyTuple_CheckExact(centers) || PyTuple_GET_SIZE(centers) < 1 ||
+      PyTuple_GET_SIZE(centers) > 4096 || !PyBool_Check(tool) ||
+      !uv_number(scale_arg, scale) || scale <= 0.0f || scale > 64.0f ||
+      !uv_point(mouse, pointer) || !uv_point(origin, press))
+  {
+    return invalid();
+  }
+  const Py_ssize_t depth = PyTuple_GET_SIZE(centers);
+  std::vector<UVPoint> corners;
+  corners.reserve(depth);
+  for (Py_ssize_t i = 0; i < depth; ++i) {
+    UVPoint center;
+    if (!uv_point(PyTuple_GET_ITEM(centers, i), center)) {
+      return invalid();
+    }
+    if (corners.empty() || corners.back() != center) {
+      corners.push_back(center);
+    }
+  }
+
+  /* Reserve once so MenuOverlayItem string references remain stable, including SSO. */
+  std::vector<std::string> labels;
+  labels.reserve(PyTuple_GET_SIZE(buttons) + PyTuple_GET_SIZE(rows));
+  std::vector<ui::MenuOverlayItem> directions, list;
+  if (!uv_items(buttons, true, depth > 1, scale, labels, directions) ||
+      !uv_items(rows, false, depth > 1, scale, labels, list))
+  {
+    return invalid();
+  }
+
+  const auto blend = GPU_blend_get();
+  GPU_blend(GPU_BLEND_ALPHA);
+  ui::draw_roundbox_corner_set(ui::CNR_ALL);
+  if (tool == Py_True && depth == 1) {
+    const auto &[x, y] = corners.front();
+    constexpr float radius = 6.5f;
+    const rctf bounds = {(x - radius) * scale,
+                         (x + radius) * scale,
+                         (y - radius) * scale,
+                         (y + radius) * scale};
+    ui::menu_overlay_tool_dot(bounds, scale);
+  }
+  for (const ui::MenuOverlayItem &item : directions) {
+    ui::menu_overlay_draw(C, Span<ui::MenuOverlayItem>(&item, 1), true);
+  }
+  if (!list.empty()) {
+    ui::menu_overlay_draw(C, list, true, 0.75f);
+  }
+  if (corners.size() > 1 || pointer != press) {
+    ui::menu_overlay_trail(corners, pointer.data(), scale, 0.0f, 0.0f);
+  }
+  GPU_blend(blend);
+  Py_RETURN_NONE;
+}
+
 #ifdef __GNUC__
 #  ifdef __clang__
 #    pragma clang diagnostic push
@@ -719,6 +919,7 @@ static PyMethodDef bpy_methods[] = {
      bpy_rna_enum_items_static_doc},
 
     /* Private functions (not part of the public API and may be removed at any time). */
+    {"axismeld_uv_marking_draw", bpy_axismeld_uv_marking_draw, METH_VARARGS, nullptr},
     {"_driver_secure_code_test",
      reinterpret_cast<PyCFunction>(bpy_driver_secure_code_test),
      METH_VARARGS | METH_KEYWORDS,

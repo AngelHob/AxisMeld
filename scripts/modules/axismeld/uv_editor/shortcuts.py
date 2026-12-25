@@ -7,7 +7,7 @@ from bpy.types import Operator
 
 from axismeld.commands import PRESET_NAME
 from axismeld.workflows import uv
-from . import buttons, can_edit, display, translate as t
+from . import buttons, can_edit, display, in_editor, translate as t
 
 _items = []
 _paint_timers = {}
@@ -18,6 +18,43 @@ def enabled(context):
     return (context.region and context.region.type == 'WINDOW' and
             wm.keyconfigs.active and wm.keyconfigs.active.name == PRESET_NAME and
             wm.axismeld_uv_fields.use_shortcuts and can_edit(context))
+
+
+def object_source(context):
+    """Validate the object entry and snapshot identities without retaining RNA."""
+    from .geometry import mesh_busy
+    wm = context.window_manager
+    configs = wm.keyconfigs
+    if (context.mode != 'OBJECT' or not context.region or context.region.type != 'WINDOW' or
+            not in_editor(context) or not configs.active or configs.active.name != PRESET_NAME or
+            not wm.axismeld_uv_fields.use_shortcuts or mesh_busy(context)):
+        return None
+    # The Image binding must follow the user's original UV Editor binding.
+    km = configs.user and configs.user.keymaps.get('UV Editor')
+    if not km or not any(item.idname == 'uv.axismeld_uv_marking' and
+                         item.properties.root == 'components' and item.active and
+                         item.type == 'RIGHTMOUSE' and item.value == 'PRESS' and
+                         item.key_modifier == 'NONE' and not item.any and
+                         not (item.ctrl or item.shift or item.alt or item.oskey)
+                         for item in km.keymap_items):
+        return None
+    active = context.active_object
+    selected = context.selected_objects or ()
+    if (not active or active.type != 'MESH' or active not in selected or
+            not active.select_get() or not bpy.ops.object.mode_set.poll()):
+        return None
+    targets = []
+    for ob in selected:
+        if ob.type != 'MESH':
+            continue
+        mesh = ob.data
+        if (ob.mode != 'OBJECT' or not ob.is_editable or not mesh or not mesh.is_editable or
+                mesh.is_editmode or not mesh.polygons or not mesh.uv_layers.active):
+            return None
+        layer = mesh.uv_layers.active
+        targets.append((ob.session_uid, mesh.session_uid, mesh.uv_layers.active_index,
+                        layer.name, layer.as_pointer()))
+    return (active.session_uid, tuple(sorted(ob.session_uid for ob in selected)), tuple(sorted(targets)))
 
 
 def reserved(context, event, held='NONE', tool_map=None):
@@ -238,6 +275,11 @@ def register():
                                        ctrl='C' in mods, shift='S' in mods, alt='A' in mods)
         _items.append((target, item))
         item.properties.action = action
+    # UV Editor only polls in Edit Mode. Keep the object entry local to Image.
+    image = addon.keymaps.new(name='Image', space_type='IMAGE_EDITOR', region_type='WINDOW')
+    item = image.keymap_items.new('uv.axismeld_uv_marking', 'RIGHTMOUSE', 'PRESS')
+    item.properties.root = 'object_components'
+    _items.append((image, item))
     for key, mods, held, root in uv.MARKING_KEYS:
         # The image region runs Frames before UV Editor. Add a polled Space
         # binding there, never remove or edit the native playback shortcut.

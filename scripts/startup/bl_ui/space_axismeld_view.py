@@ -1592,8 +1592,8 @@ def _selection_modes(layout, context):
     row.prop(props, 'mode', text='', expand=True, icon_only=True)
 
 
-def draw_buttons(layout, context):
-    from .space_view3d import VIEW3D_HT_header
+def draw_buttons(layout, context, *, header=None):
+    from .space_view3d import VIEW3D_HT_header, VIEW3D_HT_tool_header
     if not context.space_data.show_region_tool_header:
         layout.template_header()
         _draw_mode_switch(layout, context)
@@ -1603,6 +1603,11 @@ def draw_buttons(layout, context):
         return cad.draw_buttons(layout, context)
     panel_bar.draw_view_camera(layout, context)
     _selection_modes(layout, context)
+    mirror = header is not None and context.mode == 'EDIT_MESH'
+    # Keep the native group accessible before optional tools on short headers.
+    narrow = context.region.width < 1250 * context.preferences.system.ui_scale
+    if mirror and narrow:
+        VIEW3D_HT_tool_header.draw_mode_settings(header, context, mirror_only=True)
     bar = panel_bar.PanelBar(context)
     if bar.show_camera:
         layout.separator(type='LINE', factor=1.6)
@@ -1671,6 +1676,8 @@ def draw_buttons(layout, context):
     layout.separator_spacer()
     VIEW3D_HT_header.draw_xform_template(layout, context)
     layout.separator_spacer()
+    if mirror and not narrow:
+        VIEW3D_HT_tool_header.draw_mode_settings(header, context, mirror_only=True)
     colors = layout.row(align=True)
     colors.context_string_set('axismeld_panel_group', '6')
     _preview_colors(colors, context, bar.group(colors, 6))

@@ -527,6 +527,9 @@ def _edge_settings(view):
 def _sync_edge_styles(*, clear):
     if not _views:
         return
+    # Blender restricts bpy.data during shutdown.
+    if clear and not hasattr(bpy.data, 'screens'):
+        return
     spaces = {(screen.session_uid, space.as_pointer()): space
               for screen in bpy.data.screens for area in screen.areas for space in area.spaces
               if space.type == 'VIEW_3D' and hasattr(space, 'axismeld_edge_style')}

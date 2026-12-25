@@ -452,8 +452,13 @@ class UV_OT_axismeld_uv_marking_selection(Operator):
         from .geometry import mesh_busy
         key = UV_ROWS.get(self.row)
         ob = context.active_object
-        if (not key or getattr(context.area, 'type', '') != 'VIEW_3D' or
-                getattr(context.region, 'type', '') != 'WINDOW' or mesh_busy(context) or
+        if getattr(context.area, 'type', '') == 'IMAGE_EDITOR':
+            from . import shortcuts
+            if self.row not in UV_MASKS or shortcuts.object_source(context) is None:
+                return {'CANCELLED'}
+        elif getattr(context.area, 'type', '') != 'VIEW_3D':
+            return {'CANCELLED'}
+        if (not key or getattr(context.region, 'type', '') != 'WINDOW' or mesh_busy(context) or
                 not ob or ob.type != 'MESH' or not ob.is_editable or not ob.data.is_editable or
                 not ob.data.uv_layers.active):
             return {'CANCELLED'}

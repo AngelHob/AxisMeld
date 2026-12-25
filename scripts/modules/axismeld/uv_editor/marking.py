@@ -4,6 +4,7 @@
 import sys
 from time import monotonic
 
+import _bpy
 import blf
 import bpy
 from bpy.props import StringProperty
@@ -11,7 +12,6 @@ from bpy.types import Operator, SpaceImageEditor
 
 from axismeld.workflows import uv
 from . import buttons, shortcuts, translate as t
-from .drawing import draw, square
 from .geometry import edit_source
 from .marking_layout import Ring
 from .navigation import visible_bounds
@@ -46,18 +46,12 @@ def _label(context, key):
     if key == 'AxisMeld':
         return key
     if key.startswith(':'):
-        return t(context, *uv.RING_NAMES[key[1:]]) + '  ›'
+        return t(context, *uv.RING_NAMES[key[1:]])
     if key.startswith('/'):
         entry = (uv.MENUS.get(key[1:]) or uv.SUBMENUS[key[1:]])
-        return t(context, *entry[:2]) + '  ›'
+        return t(context, *entry[:2])
     entry = uv.TOOLKIT_ACTIONS.get(key) or uv.EDITOR_ACTIONS[key]
     return t(context, *entry[:2])
-
-
-def _rect(box, scale, inset=0):
-    x, y = box.x * scale, box.y * scale
-    w, h = box.width * scale / 2 - inset, box.height * scale / 2 - inset
-    return ((x-w, y-h), (x+w, y-h), (x+w, y+h), (x+w, y+h), (x-w, y+h), (x-w, y-h))
 
 
 class UV_OT_axismeld_uv_marking(Operator):
@@ -70,10 +64,12 @@ class UV_OT_axismeld_uv_marking(Operator):
 
     @classmethod
     def poll(cls, context):
+        if context.mode == 'OBJECT':
+            return shortcuts.object_source(context) is not None
         return bool(shortcuts.enabled(context))
 
     def _open(self, context, name, position):
-        rows = uv.RING_LISTS.get(name, ())
+        rows = () if self.from_object else uv.RING_LISTS.get(name, ())
         if name in uv.MASKS:
             rows += uv.CONTEXT_TAIL
         blf.size(0, self.size)
@@ -97,8 +93,20 @@ class UV_OT_axismeld_uv_marking(Operator):
     def invoke(self, context, event):
         self.system_capture = False
         self.token = _token(context)
-        self.source = edit_source(context)
-        self.held = next((k for _, _, k, name in uv.MARKING_KEYS if name == self.root), None)
+        self.from_object = self.root == 'object_components'
+        if self.from_object:
+            if (event.type != 'RIGHTMOUSE' or event.value != 'PRESS' or
+                    event.ctrl or event.shift or event.alt or event.oskey):
+                return {'PASS_THROUGH'}
+            self.source = shortcuts.object_source(context)
+            if self.source is None:
+                return {'PASS_THROUGH'}
+            self.held = 'NONE'
+        else:
+            if not shortcuts.enabled(context):
+                return {'PASS_THROUGH'}
+            self.source = edit_source(context)
+            self.held = next((k for _, _, k, name in uv.MARKING_KEYS if name == self.root), None)
         if not self.held or self.token in _active or shortcuts.reserved(context, event, self.held):
             return {'PASS_THROUGH'}
         self.trigger = 'LEFTMOUSE' if self.held != 'NONE' else event.type
@@ -106,7 +114,7 @@ class UV_OT_axismeld_uv_marking(Operator):
         self.size = context.preferences.ui_styles[0].widget.points * self.scale
         self.bounds = visible_bounds(context, self.scale)
         self.stack = []
-        self.mask = buttons.active_mask(context.tool_settings)
+        self.mask = None if self.from_object else buttons.active_mask(context.tool_settings)
         self.mouse = self._mouse(event)
         x, y = self.mouse
         left, bottom, right, top = self.bounds
@@ -125,8 +133,11 @@ class UV_OT_axismeld_uv_marking(Operator):
         self.mouse = self._mouse(event)
         self.stack.clear()
         try:
-            self._open(context, self.mask if self.root == 'context' else self.root, self.mouse)
+            name = self.mask if self.root == 'context' else self.root
+            self._open(context, 'components' if self.from_object else name, self.mouse)
         except ValueError:
+            if self.from_object:
+                return {'CANCELLED'}
             # Do not compress direction targets when a region cannot fit the ring.
             bpy.ops.wm.call_menu(name='IMAGE_MT_axismeld_uv_editor')
             return {'FINISHED'}
@@ -145,31 +156,24 @@ class UV_OT_axismeld_uv_marking(Operator):
         if self.token != _token(bpy.context) or self.token not in _active:
             return
         _, ring, labels = self.stack[-1]
-        scale = self.scale
-        blf.size(0, self.size)
-        ascent = blf.dimensions(0, 'Ag')[1]
-        boxes = [b for b in (*ring.buttons, *ring.rows) if b.key]
         if not self.painted:
             self.painted = True
             if not self.parked:
                 self._highlight(ring.hit(*self.mouse))
-        trail = [(item.center.x * scale, item.center.y * scale) for _, item, _ in self.stack]
-        trail.append(tuple(p * scale for p in self.mouse))
-        draw('LINES', [p for segment in zip(trail, trail[1:]) for p in segment], (.55, .88, .82, .85))
-        for origin in trail[:-1]:
-            draw('TRIS', square(origin, 2 * scale), (.5, .94, .76, 1.))
-        draw('TRIS', [v for b in boxes for v in _rect(b, scale)], (.025, .025, .025, .95))
-        for b in boxes:
-            color = (.14, .44, .66, 1.) if b == self.hot else (.18, .19, .2, .98)
-            draw('TRIS', _rect(b, scale, 1), color)
-            label = labels[b.key]
-            width = blf.dimensions(0, label)[0]
-            blf.position(0, round(b.x * scale - width / 2), round(b.y * scale - ascent * .36), 0)
-            if b.key == self.mask:
-                blf.color(0, .56, 1., .79, 1.)
-            else:
-                blf.color(0, 1., 1., 1., 1.)
-            blf.draw(0, label)
+
+        def entry(box):
+            key = box.key
+            submenu = key.startswith((':', '/'))
+            enabled = not self.from_object or key in ('uv', 'island')
+            return (labels[key], box.x, box.y, box.width, box.height,
+                    box == self.hot, enabled, submenu, key == self.mask)
+
+        _bpy.axismeld_uv_marking_draw(
+            tuple(entry(box) for box in ring.buttons if box.key),
+            tuple(entry(box) for box in ring.rows if box.key),
+            tuple((layer.center.x, layer.center.y) for _, layer, _ in self.stack),
+            self.mouse, self.stack[0][1].origin, self.scale, self.held != 'NONE',
+        )
 
     def cancel(self, context):
         _remove(self.token, context.window_manager)
@@ -201,11 +205,22 @@ class UV_OT_axismeld_uv_marking(Operator):
         self._highlight(current)
 
     def _highlight(self, current):
+        if self.from_object and current:
+            ring = self.stack[-1][1]
+            if (current.key not in {'uv', 'island'} or
+                    (self.painted and any(not b.key and b.contains(*self.mouse) for b in ring.buttons))):
+                current = None
         if current != self.hot:
             self.hot = current
             self.hover = monotonic() if current and current.key.startswith(':') else None
 
     def _dispatch(self, context, key):
+        if self.from_object:
+            from axismeld.context_hotbox import UV_MASKS
+            row = next((row for row, mask in UV_MASKS.items() if mask == key), None)
+            if not row or key not in {'uv', 'island'}:
+                return {'CANCELLED'}
+            return bpy.ops.uv.axismeld_uv_marking_selection('EXEC_REGION_WIN', True, row=row)
         if key.startswith(':'):
             target = key[1:]
             key = uv.RING_DEFAULTS.get(target)
@@ -224,7 +239,9 @@ class UV_OT_axismeld_uv_marking(Operator):
         return {'CANCELLED'} if 'CANCELLED' in result else {'FINISHED'}
 
     def modal(self, context, event):
-        if (self.token != _token(context) or not self.poll(context) or self.source != edit_source(context) or
+        if (self.token != _token(context) or
+                (self.from_object and self.source != shortcuts.object_source(context)) or
+                (not self.from_object and (not shortcuts.enabled(context) or self.source != edit_source(context))) or
                 event.type == 'WINDOW_DEACTIVATE' or (event.type == 'ESC' and event.value == 'PRESS') or
                 (event.type == self.held and event.value == 'RELEASE') or
                 self.bounds != visible_bounds(context, self.scale)):

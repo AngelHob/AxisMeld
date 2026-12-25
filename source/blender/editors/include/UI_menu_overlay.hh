@@ -2,6 +2,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma once
 
+#include <array>
+
 #include "BLI_rect.hh"
 #include "BLI_span.hh"
 #include "BLI_string_ref.hh"
@@ -11,6 +13,16 @@ struct bContext;
 namespace ui {
 /** Draw only the dotted grip. The native row or hotbox owns the full hit rectangle. */
 void draw_maya_menu_grip(const rcti &rect, float scale, bool hovered);
+
+/** Draw the tool marker before the native menu blocks, in region pixels. */
+void menu_overlay_tool_dot(const rctf &bounds, float scale);
+
+/** Draw last. Centers and pointer are logical coordinates; offsets are region pixels. */
+void menu_overlay_trail(Span<std::array<float, 2>> corners,
+                        const float pointer[2],
+                        float scale,
+                        float offset_x,
+                        float offset_y);
 
 struct MenuOverlayItem {
   StringRef label;

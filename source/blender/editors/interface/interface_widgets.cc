@@ -1871,7 +1871,9 @@ static void text_clip_middle(const uiFontStyle *fstyle, Button *but, const rcti 
                          0 :
                          int(UI_TEXT_CLIP_MARGIN + 0.5f);
   const float okwidth = float(max_ii(BLI_rcti_size_x(rect) - border, 0));
-  const float minwidth = UI_ICON_SIZE / but->block->aspect * 2.0f;
+  const bool camera_selector = but->type == ButtonType::Menu && but->context &&
+                               button_context_string_get(but, "axismeld_view_camera").has_value();
+  const float minwidth = camera_selector ? okwidth : UI_ICON_SIZE / but->block->aspect * 2.0f;
 
   const bool clip_right_if_tight = true;
   const bool shorten_template_variables = but->rnaprop && (RNA_property_flag(but->rnaprop) &
@@ -6328,10 +6330,13 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
       }
     }
   }
+  bool camera_selector = false;
   if (wt->draw == widget_menubut && state.emboss == EmbossType::Emboss && region &&
       ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER) && maya_workspace(C))
   {
     maya_selector_colors(wt->wcol, state);
+    camera_selector = but->context &&
+                      button_context_string_get(but, "axismeld_view_camera").has_value();
   }
   if (but->emboss == EmbossType::Pulldown && but->type == ButtonType::But && but->optype &&
       STREQ(but->optype->idname, "SCREEN_OT_axismeld_tear_off_menu") &&
@@ -6366,6 +6371,30 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
       theme::get_color_4fv(TH_TAB_TEXT_HI, color);
       draw_roundbox_4fv(&line, true, 0, color);
     }
+  }
+  else if (camera_selector) {
+    WidgetBase wtb;
+    widget_init(&wtb);
+    const float rad = widget_radius_from_zoom(zoom, &wt->wcol);
+    round_box_edges(&wtb, roundboxalign, rect, rad);
+    widgetbase_draw(&wtb, &wt->wcol);
+
+    /* Draw the single arrow over the cached button face. */
+    GPU_blend(GPU_BLEND_ALPHA);
+    widgetbase_draw_cache_flush();
+    GPU_blend(GPU_BLEND_NONE);
+
+    const float height = BLI_rcti_size_y(rect);
+    const float x = rect->xmax - 0.3f * height;
+    const float y = 0.5f * (rect->ymin + rect->ymax);
+    const float dx = 0.15f * height;
+    const float dy = 0.09f * height;
+    float col[4];
+    rgba_uchar_to_float(col, wt->wcol.text);
+    draw_anti_tria(x - dx, y + dy, x + dx, y + dy, x, y - dy, col);
+
+    /* Keep the native menu button's text padding. */
+    rect->xmax -= (6 * BLI_rcti_size_y(rect)) / 10;
   }
   else if (wt->custom) {
     wt->custom(but, &wt->wcol, rect, &state, roundboxalign, zoom);

@@ -3118,7 +3118,8 @@ void Layout::menu(MenuType *mt, const std::optional<StringRef> name_opt, int ico
                                  "AXISMELD_MT_menu_set",
                                  "AXISMELD_MT_quick_mode",
                                  "AXISMELD_MT_general_workspace",
-                                 "VIEW3D_MT_axismeld_modes") &&
+                                 "VIEW3D_MT_axismeld_modes",
+                                 "VIEW3D_MT_axismeld_view_camera") &&
                         CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C));
   item_menu(this,
             name,

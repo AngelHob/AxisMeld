@@ -155,6 +155,19 @@ class Meshes : Overlay {
                             ED_view3d_axismeld_maya_panel(ctx->evil_C);
     if (maya_panel) {
       data_mask[1] &= ~VFLAG_EDGE_SHARP;
+      if ((state.object_mode & OB_MODE_EDIT) &&
+          ELEM(tsettings->selectmode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE, SCE_SELECT_FACE))
+      {
+        if (!select_face_) {
+          data_mask[0] &= ~(VFLAG_FACE_SELECTED | VFLAG_FACE_ACTIVE);
+        }
+        if (!select_edge_) {
+          data_mask[1] &= ~(VFLAG_EDGE_SELECTED | VFLAG_EDGE_ACTIVE);
+        }
+        if (!select_vert_) {
+          data_mask[1] &= ~(VFLAG_VERT_SELECTED | VFLAG_VERT_ACTIVE);
+        }
+      }
     }
     edge_mask_ = int4(data_mask);
 
@@ -786,6 +799,17 @@ class MeshUVs : Overlay {
     const bool do_smooth_wire = (U.gpu_flag & USER_GPU_FLAG_OVERLAY_SMOOTH_WIRE) != 0;
     const float dash_length = 4.0f * UI_SCALE_FAC;
 
+    const DRWContext *ctx = DRW_context_get();
+    const bool maya_uv = show_uv_edit_ && ctx->mode == DRWContext::VIEWPORT && ctx->evil_C &&
+                         ED_view3d_axismeld_maya_panel(ctx->evil_C);
+    const bool sync = (tool_setting->uv_flag & UV_FLAG_SELECT_SYNC) != 0;
+    const bool maya_vert = maya_uv && (sync ? tool_setting->selectmode == SCE_SELECT_VERTEX :
+                                             tool_setting->uv_selectmode == UV_SELECT_VERT);
+    const bool maya_edge = maya_uv && (sync ? tool_setting->selectmode == SCE_SELECT_EDGE :
+                                             tool_setting->uv_selectmode == UV_SELECT_EDGE);
+    const bool maya_face = maya_uv && (sync ? tool_setting->selectmode == SCE_SELECT_FACE :
+                                             tool_setting->uv_selectmode == UV_SELECT_FACE);
+
     if (show_wireframe_) {
       auto &pass = wireframe_ps_;
       pass.init();
@@ -810,6 +834,7 @@ class MeshUVs : Overlay {
       pass.bind_ubo(OVERLAY_GLOBALS_SLOT, &res.globals_buf);
       pass.bind_ubo(DRW_CLIPPING_UBO_SLOT, &res.clip_planes_buf);
       pass.push_constant("line_style", int(edit_uv_line_style_from_space_image(space_image)));
+      pass.push_constant("suppress_selection", maya_vert || maya_face);
 
       /* The `uv_opacity` setting does not apply to vertices & face-dots.
        * This means it may be useful show vertices/faces while hiding the wire-frame.
@@ -838,6 +863,7 @@ class MeshUVs : Overlay {
       pass.bind_ubo(DRW_CLIPPING_UBO_SLOT, &res.clip_planes_buf);
       pass.push_constant("dot_size", (dot_size + 1.5f) * float(M_SQRT2));
       pass.push_constant("outline_width", 0.75f);
+      pass.push_constant("suppress_selection", maya_edge || maya_face);
       pass.push_constant("color", theme_color);
     }
 
@@ -866,6 +892,7 @@ class MeshUVs : Overlay {
       pass.bind_ubo(OVERLAY_GLOBALS_SLOT, &res.globals_buf);
       pass.bind_ubo(DRW_CLIPPING_UBO_SLOT, &res.clip_planes_buf);
       pass.push_constant("uv_opacity", opacity);
+      pass.push_constant("suppress_selection", maya_vert || maya_edge);
     }
 
     if (show_mesh_analysis_) {

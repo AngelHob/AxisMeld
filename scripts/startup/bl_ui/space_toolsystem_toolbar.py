@@ -1616,14 +1616,25 @@ class _defs_edit_mesh:
                     first_click = True
             return first_click
 
+        def foldout(layout, props, name, title):
+            expanded = getattr(props, name)
+            row = layout.row()
+            row.use_property_split = False
+            row.prop(props, name, text=title, icon='TRIA_DOWN' if expanded else 'TRIA_RIGHT',
+                     emboss=False, translate=False)
+            return layout.column() if expanded else None
+
         def draw_settings(_context, layout, tool, *, extra=False):
             show_extra = False
             props = tool.operator_properties("mesh.knife_tool")
+            maya = (getattr(bpy.context.window_manager.keyconfigs.active, "name", "") == "AxisMeld_Maya_2026" and
+                    not bpy.context.preferences.view.use_axismeld_blender_ui)
             if not extra:
-                layout.prop(props, "use_occlude_geometry")
-                layout.prop(props, "only_selected")
-                layout.prop(props, "xray")
                 region_is_header = bpy.context.region.type == 'TOOL_HEADER'
+                if not maya or region_is_header:
+                    layout.prop(props, "use_occlude_geometry")
+                    layout.prop(props, "only_selected")
+                    layout.prop(props, "xray")
                 if region_is_header:
                     show_extra = True
                 else:
@@ -1632,20 +1643,17 @@ class _defs_edit_mesh:
                 layout.use_property_decorate = False
                 layout.use_property_split = True
 
-                layout.prop(props, "visible_measurements")
-                layout.prop(props, "angle_snapping")
-                layout.prop(props, "angle_snapping_increment", text="Snap Increment")
-                if (getattr(bpy.context.window_manager.keyconfigs.active, "name", "") == "AxisMeld_Maya_2026" and
-                        not bpy.context.preferences.view.use_axismeld_blender_ui):
+                if not maya:
+                    layout.prop(props, "visible_measurements")
+                    layout.prop(props, "angle_snapping")
+                    layout.prop(props, "angle_snapping_increment", text="Snap Increment")
+                else:
                     from axismeld.smooth_display import draw_knife_preview
                     from .space_axismeld_layout import _t, is_maya_panel
-                    draw_knife_preview(bpy.context, layout, tool)
-                    label = _t(bpy.context, "Edge Snap Step", "边吸附步长")
+
+                    label = _t(bpy.context, "Snap Step %", "吸附步长 %")
                     keymap = bpy.context.window_manager.keyconfigs.user.keymaps.get("Knife Tool Modal Map")
                     stock = keymap and keymap.is_modal and not keymap.is_user_modified
-                    if stock:
-                        layout.prop(props, "axismeld_maya_modifiers",
-                                    text=_t(bpy.context, "Maya Cut Modifiers", "Maya 切割修饰键"), translate=False)
                     if stock and props.axismeld_maya_modifiers:
                         label = f"{label} (Shift)"
                     elif keymap and keymap.is_modal:
@@ -1654,39 +1662,42 @@ class _defs_edit_mesh:
                                          item.value == 'PRESS'), "")
                         if shortcut:
                             label = f"{label} ({shortcut})"
-                    layout.prop(props, "axismeld_snap_step", text=label, translate=False)
-                    if props.axismeld_snap_step == 'CUSTOM':
-                        divisions = props.axismeld_snap_divisions
-                        step = f"{100 / divisions:.2f}".rstrip('0').rstrip('.')
-                        title = _t(bpy.context, "Edge Divisions", "边等分数")
-                        layout.prop(props, "axismeld_snap_divisions",
-                                    text=f"{title} ({step}%)", translate=False)
-                    if is_maya_panel(bpy.context):
-                        layout.prop(props, "axismeld_loop_flow", slider=True,
-                                    text=_t(bpy.context, "Loop Edge Flow", "插环边流"), translate=False)
-                    layout.prop(props, "axismeld_cut_segments",
-                                text=_t(bpy.context, "New Edge Segments", "新边段数"), translate=False)
+                    layout.prop(props, "axismeld_snap_percent", text=label, translate=False)
+                    layout.prop(props, "axismeld_snap_first",
+                                text=_t(bpy.context, "Snap First Point", "首点按步长吸附"), translate=False)
                     layout.prop(props, "axismeld_set_cut_smoothing",
                                 text=_t(bpy.context, "Set New Edge Smoothing", "设置新边软硬"), translate=False)
-                    if props.axismeld_set_cut_smoothing:
-                        layout.prop(props, "axismeld_smoothing_angle",
-                                    text=_t(bpy.context, "Smoothing Angle", "平滑角度"), translate=False)
-                    if is_maya_panel(bpy.context) and hasattr(props, "axismeld_line_color"):
-                        palette = layout.row(align=True)
-                        palette.use_property_split = False
-                        for channel, en, zh in (("line", "Line", "刀线"), ("vertex", "Vertex", "顶点"),
-                                                ("edge", "Edge", "边"), ("face", "Face", "面")):
-                            cell = palette.column(align=True)
-                            cell.label(text=_t(bpy.context, en, zh), translate=False)
-                            cell.prop(props, "axismeld_" + channel + "_color", text="")
-                    layout.prop(props, "axismeld_snap_first",
-                                text=_t(bpy.context, "Snap First Point to Step", "首点按步长吸附"), translate=False)
-                    if stock:
-                        layout.prop(props, "axismeld_slice_clicks",
-                                    text=_t(bpy.context, "Two-Click Slice", "两点切片"), translate=False)
-                    layout.prop(props, "axismeld_slice_visible_only",
-                                text=_t(bpy.context, "Slice Visible Faces Only", "切片仅限可见面"), translate=False)
-                    if (stock and bpy.context.area and bpy.context.area.type == "VIEW_3D" and
+                    angle = layout.row()
+                    angle.enabled = props.axismeld_set_cut_smoothing
+                    angle.prop(props, "axismeld_smoothing_angle",
+                               text=_t(bpy.context, "Smoothing Angle", "平滑角度"), translate=False)
+                    layout.prop(props, "axismeld_cut_segments",
+                                text=_t(bpy.context, "New Edge Segments", "新边段数"), translate=False)
+
+                    root = layout
+                    layout = foldout(root, props, "axismeld_expand_loop",
+                                     _t(bpy.context, "Loop & Edge Divisions", "插环与边等分"))
+                    if layout is not None:
+                        layout.prop(props, "axismeld_snap_step",
+                                    text=_t(bpy.context, "Step Preset", "步长预设"), translate=False)
+                        if props.axismeld_snap_step == 'CUSTOM':
+                            divisions = props.axismeld_snap_divisions
+                            step = f"{100 / divisions:.2f}".rstrip('0').rstrip('.')
+                            title = _t(bpy.context, "Edge Divisions", "边等分数")
+                            layout.prop(props, "axismeld_snap_divisions",
+                                        text=f"{title} ({step}%)", translate=False)
+                        if is_maya_panel(bpy.context):
+                            layout.prop(props, "axismeld_loop_flow", slider=True,
+                                        text=_t(bpy.context, "Loop Edge Flow", "插环边流"), translate=False)
+
+                    layout = foldout(root, props, "axismeld_expand_slice", _t(bpy.context, "Slice", "切片"))
+                    if layout is not None:
+                        if stock:
+                            layout.prop(props, "axismeld_slice_clicks",
+                                        text=_t(bpy.context, "Two-Click Slice", "两点切片"), translate=False)
+                        layout.prop(props, "axismeld_slice_visible_only",
+                                    text=_t(bpy.context, "Slice Visible Faces Only", "切片仅限可见面"), translate=False)
+                    if (layout is not None and stock and bpy.context.area and bpy.context.area.type == "VIEW_3D" and
                             is_maya_panel(bpy.context)):
                         side = layout.column(align=True)
                         side.label(text=_t(bpy.context, "Slice Result · Ctrl Shift RMB", "切片结果 · Ctrl Shift 右键"),
@@ -1715,6 +1726,36 @@ class _defs_edit_mesh:
                             op.axismeld_extract_offset = props.axismeld_extract_offset
                             op.use_fill = op.clear_inner = op.clear_outer = False
                             op.threshold = 0.00001
+
+                    layout = foldout(root, props, "axismeld_expand_preview", _t(bpy.context, "Preview", "预览"))
+                    if layout is not None:
+                        draw_knife_preview(bpy.context, layout, tool)
+                        if is_maya_panel(bpy.context) and hasattr(props, "axismeld_line_color"):
+                            palette = layout.row(align=True)
+                            palette.use_property_split = False
+                            for channel, en, zh in (("line", "Line", "刀线"), ("vertex", "Vertex", "顶点"),
+                                                    ("edge", "Edge", "边"), ("face", "Face", "面")):
+                                cell = palette.column(align=True)
+                                cell.label(text=_t(bpy.context, en, zh), translate=False)
+                                cell.prop(props, "axismeld_" + channel + "_color", text="")
+                        layout.prop(props, "xray", text=_t(bpy.context, "X-Ray", "透视显示"), translate=False)
+                        layout.prop(props, "visible_measurements",
+                                    text=_t(bpy.context, "Measurements", "测量显示"), translate=False)
+
+                    layout = foldout(root, props, "axismeld_expand_more", _t(bpy.context, "More Options", "更多选项"))
+                    if layout is None:
+                        return
+                    if stock:
+                        layout.prop(props, "axismeld_maya_modifiers",
+                                    text=_t(bpy.context, "Maya Cut Modifiers", "Maya 切割修饰键"), translate=False)
+                    layout.prop(props, "angle_snapping",
+                                text=_t(bpy.context, "Angle Snap", "角度吸附"), translate=False)
+                    layout.prop(props, "angle_snapping_increment",
+                                text=_t(bpy.context, "Snap Increment", "角度步长"), translate=False)
+                    layout.prop(props, "use_occlude_geometry",
+                                text=_t(bpy.context, "Occlude Geometry", "遮挡几何体"), translate=False)
+                    layout.prop(props, "only_selected",
+                                text=_t(bpy.context, "Only Selected", "仅选中项"), translate=False)
                     tool_map = bpy.context.window_manager.keyconfigs.user.keymaps.get(
                         "3D View Tool: Edit Mesh, Knife")
                     if tool_map:

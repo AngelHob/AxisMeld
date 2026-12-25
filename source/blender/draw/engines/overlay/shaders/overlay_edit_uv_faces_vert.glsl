@@ -16,8 +16,8 @@ void main()
   float3 world_pos = float3(au, 0.0f);
   gl_Position = drw_point_world_to_homogenous(world_pos);
 
-  bool is_selected = (flag & FACE_UV_SELECT) != 0u;
-  bool is_active = (flag & FACE_UV_ACTIVE) != 0u;
+  bool is_selected = !suppress_selection && (flag & FACE_UV_SELECT) != 0u;
+  bool is_active = !suppress_selection && (flag & FACE_UV_ACTIVE) != 0u;
   eObjectInfoFlag ob_flag = drw_object_infos().flag;
   bool is_object_active = flag_test(ob_flag, OBJECT_ACTIVE_EDIT_MODE);
 

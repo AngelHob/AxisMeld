@@ -14,7 +14,7 @@ void main()
   /* TODO: Theme? */
   constexpr float4 pinned_col = float4(1.0f, 0.0f, 0.0f, 1.0f);
 
-  bool is_selected = (flag & (VERT_UV_SELECT | FACE_UV_SELECT)) != 0u;
+  bool is_selected = !suppress_selection && (flag & (VERT_UV_SELECT | FACE_UV_SELECT)) != 0u;
   bool is_pinned = (flag & VERT_UV_PINNED) != 0u;
   float4 deselect_col = (is_pinned) ? pinned_col : float4(color.rgb, 1.0f);
   fill_color = (is_selected) ? theme.colors.vert_select : deselect_col;

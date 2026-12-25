@@ -103,26 +103,56 @@ def _sync():
     return .25 if views or _hidden or _live_uv or _live_path else None
 
 
-def _points(data, scope):
-    bm = bmesh.from_edit_mesh(data)
+def edge_color(context):
+    themes = context.preferences.themes
+    theme = themes[0] if themes else None
+    color = getattr(getattr(theme, 'view_3d', None), 'edge_mode_select', (1., .55, 0.))
+    return (*color[:3], 1.)
+
+
+def _cuts(bm, scope):
     layer = bm.loops.layers.uv.active
     if layer is None:
-        return []
+        return
     faces = {f for i, f in enumerate(bm.faces) if i in scope} if scope is not None else None
-    return [tuple(v.co) for e in bm.edges if not e.hide and not e.is_boundary and not e.is_wire
-            and all(not f.hide and (faces is None or f in faces) for f in e.link_faces)
-            and split_edge(e, layer) for v in e.verts]
+    for i, e in enumerate(bm.edges):
+        if not e.hide and not e.is_boundary and not e.is_wire and all(
+                not f.hide and (faces is None or f in faces) for f in e.link_faces) and split_edge(e, layer):
+            yield i, tuple(tuple(v.co) for v in e.verts)
 
 
-def _batch(obj, scope):
+def _points(data, scope):
+    return [point for _, segment in _cuts(bmesh.from_edit_mesh(data), scope) for point in segment]
+
+
+def _batch(obj, scope, edge_mode):
     from gpu_extras.batch import batch_for_shader
 
     data = obj.data
-    key = data.session_uid, data.uv_layers.active_index, scope
-    if key not in _cache:
-        points = _points(data, scope)
-        _cache[key] = batch_for_shader(_shader, 'LINES', {'pos': points}) if points else None
-    return _cache[key]
+    key = 'cuts', data.session_uid, data.uv_layers.active_index, scope
+    bm = bmesh.from_edit_mesh(data)
+    size = len(bm.verts), len(bm.edges), len(bm.faces)
+    entry = _cache.get(key)
+    if entry is None or entry[0] != size:
+        # Ordinals follow BMesh iteration order, not potentially dirty .index values.
+        cuts = tuple(_cuts(bm, scope))
+        entry = _cache[key] = (size, cuts, None, None)
+    _, cuts, previous, batches = entry
+    if not cuts:
+        return None
+    if edge_mode:
+        bm.edges.ensure_lookup_table()
+        mask = bytes(bm.edges[i].select for i, _ in cuts)
+    else:
+        mask = b''
+    if mask != previous:
+        groups = ([], [])
+        for n, (_, segment) in enumerate(cuts):
+            groups[mask[n] if mask else 0].extend(segment)
+        batches = tuple(batch_for_shader(_shader, 'LINES', {'pos': points}) if points else None
+                        for points in groups)
+        _cache[key] = (size, cuts, mask, batches)
+    return batches
 
 
 @persistent
@@ -167,7 +197,9 @@ def _draw():
     if _shader is None:
         _shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
     scope = viewport_scope(ctx)
-    batches = [(obj, _batch(obj, scope) if seams else None,
+    edge_mode = tuple(ctx.tool_settings.mesh_select_mode) == (False, True, False)
+    colors = ((*fields.border_color, .92), edge_color(ctx))
+    batches = [(obj, _batch(obj, scope, edge_mode) if seams else None,
                 _shade(obj, scope, ctx) if shade else None)
                for obj in ctx.objects_in_mode if obj.type == 'MESH' and obj.data.uv_layers.active
                and obj.visible_get(viewport=space)]
@@ -196,8 +228,10 @@ def _draw():
                         _shader.bind()
                         _shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
                         _shader.uniform_float('lineWidth', fields.border_width * ctx.preferences.system.ui_scale)
-                        _shader.uniform_float('color', (*fields.border_color, .92))
-                        batch.draw(_shader)
+                        for lines, color in zip(batch, colors):
+                            if lines:
+                                _shader.uniform_float('color', color)
+                                lines.draw(_shader)
     finally:
         gpu.state.blend_set(blend)
         gpu.state.depth_mask_set(write)
@@ -220,9 +254,17 @@ def resume(*_):
         bpy.app.timers.register(_sync)
 
 
+@persistent
+def _history_changed(*_):
+    from .display import invalidate_geometry
+    _cache.clear()
+    invalidate_geometry()
+
+
 def _handlers():
     h = bpy.app.handlers
     return ((h.depsgraph_update_post, _dirty), (h.load_pre, release),
+            (h.undo_post, _history_changed), (h.redo_post, _history_changed),
             (h.save_pre, release), (h.save_post, resume), (h.save_post_fail, resume))
 
 

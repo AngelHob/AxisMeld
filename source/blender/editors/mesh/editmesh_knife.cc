@@ -478,6 +478,8 @@ struct KnifeTool_OpData : KnifeStroke {
   float3 guide_axes[2]{};
   Vector<float2> step_marks;
   int axismeld_snap_divisions = 0;
+  /* Non-zero only for percentage steps; divisions is then the exclusive upper bound. */
+  float axismeld_snap_percent = 0.0f;
   bool axismeld_snap_first = false;
   /* Backspace can leave the original tool modal waiting for a fresh start. */
   bool axismeld_can_restart = false;
@@ -518,6 +520,12 @@ struct KnifeTool_OpData : KnifeStroke {
   bool show_dist_angle;
 
   bool depth_test;
+
+  bool has_non_midpoint_steps() const
+  {
+    /* A percentage above 50 still has one interior point, but it is not the midpoint. */
+    return axismeld_snap_divisions > 2 || axismeld_snap_percent > 50.0f;
+  }
 };
 
 enum {
@@ -1722,8 +1730,8 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
     knife_point_redo_hint(C, op, status);
   }
   status.opmodal(IFACE_("Pan View"), op->type, KNF_MODAL_PANNING);
-  const char *step = kcd->axismeld_snap_divisions > 2 ? IFACE_("Edge Step Snap") :
-                                                        IFACE_("Midpoint Snap");
+  const char *step = kcd->has_non_midpoint_steps() ? IFACE_("Edge Step Snap") :
+                                                    IFACE_("Midpoint Snap");
   if (kcd->axismeld_maya_modifiers) {
     status.item_bool(step, kcd->snap_midpoints, ICON_EVENT_SHIFT);
     status.item_bool(IFACE_("Ignore Snap"), kcd->ignore_vert_snapping, ICON_EVENT_CTRL);
@@ -3544,6 +3552,15 @@ static bool knife_linehit_face_test(KnifeTool_OpData *kcd,
   return true;
 }
 
+static float knife_step_fraction(const KnifeTool_OpData &data, const int index)
+{
+  if (data.axismeld_snap_percent > 0.0f) {
+    return std::min(float(double(index) * data.axismeld_snap_percent / 100.0),
+                    std::nextafter(1.0f, 0.0f));
+  }
+  return float(index) / data.axismeld_snap_divisions;
+}
+
 /* Use the cage parameter, not screen distance. Test visibility at the actual cut as well
  * as at the initial candidate, which can be far away on a long edge. */
 static bool knife_axismeld_edge_step(KnifeTool_OpData *kcd,
@@ -3561,9 +3578,12 @@ static bool knife_axismeld_edge_step(KnifeTool_OpData *kcd,
   if (!std::isfinite(t)) {
     return false;
   }
-  const float divisions = float(kcd->axismeld_snap_divisions);
-  const float step = std::clamp(std::round(t * divisions), 1.0f, divisions - 1.0f);
-  cage = start + delta * (step / divisions);
+  const double scaled = kcd->axismeld_snap_percent > 0.0f ?
+                            double(t) * 100.0 / kcd->axismeld_snap_percent :
+                            double(t * kcd->axismeld_snap_divisions);
+  const int step = int(
+      std::clamp(std::round(scaled), 1.0, double(kcd->axismeld_snap_divisions - 1)));
+  cage = start + delta * knife_step_fraction(*kcd, step);
   const auto clip = eV3DProjTest(V3D_PROJ_TEST_CLIP_WIN | V3D_PROJ_TEST_CLIP_NEAR |
                                  V3D_PROJ_TEST_CLIP_FAR);
   return ED_view3d_project_float_global(kcd->region, cage, screen, clip) == V3D_PROJ_RET_OK &&
@@ -4029,6 +4049,13 @@ static int knife_sample_screen_density_from_closest_face(
   return c;
 }
 
+/* Scale after sampling to preserve the existing density estimate. */
+static float knife_snap_radius_scale(const KnifeTool_OpData *kcd)
+{
+  const bool maya = kcd->axismeld_edge_snap && !(U.flag & USER_AXISMELD_BLENDER_UI);
+  return maya ? 1.5f : 1.0f;
+}
+
 /**
  * \return the snapping distance for edges/verts, scaled by the density of the
  * surrounding mesh (in screen space).
@@ -4092,6 +4119,7 @@ static bool knife_find_closest_edge_of_face(KnifeTool_OpData *kcd,
     if (kcd->axismeld_edge_snap) {
       maxdist = max_ff(maxdist, 6.0f * UI_SCALE_FAC);
     }
+    maxdist *= knife_snap_radius_scale(kcd);
 
     if (kcd->ignore_vert_snapping) {
       maxdist *= 0.5f;
@@ -4189,7 +4217,7 @@ static bool knife_find_closest_vert_of_edge(KnifeTool_OpData *kcd,
   float maxdist;
 
   if (kcd->is_interactive) {
-    maxdist = knife_snap_size(kcd, kcd->vthresh);
+    maxdist = knife_snap_size(kcd, kcd->vthresh) * knife_snap_radius_scale(kcd);
     if (kcd->ignore_vert_snapping) {
       maxdist *= 0.5f;
     }
@@ -4582,13 +4610,14 @@ static void knife_snap_nearby_boundary(KnifeTool_OpData *kcd,
 {
   const KnifePosData original = kcd->curr;
   KnifePosData best = original;
-  float distance_sq = square_f(kcd->ethresh);
+  const float probe_distance = kcd->ethresh * knife_snap_radius_scale(kcd);
+  float distance_sq = square_f(probe_distance);
   BMFace *seen[16];
   int count = 0;
   for (const float radius : {0.5f, 1.1f}) {
     for (int i = 0; i < 8; i++) {
       const float angle = i * float(M_PI_4);
-      const float2 probe = mval + float2(cosf(angle), sinf(angle)) * (radius * kcd->ethresh);
+      const float2 probe = mval + float2(cosf(angle), sinf(angle)) * (radius * probe_distance);
       float3 origin, direction, hit;
       ED_view3d_win_to_ray_clipped(
           kcd->vc.depsgraph, kcd->region, kcd->vc.v3d, probe, origin, direction, false);
@@ -4622,7 +4651,7 @@ static void knife_snap_nearby_boundary(KnifeTool_OpData *kcd,
   if (best.edge && !kcd->ignore_vert_snapping &&
       !(kcd->axismeld_maya_modifiers && kcd->snap_midpoints))
   {
-    const bool fine_step = kcd->snap_midpoints && kcd->axismeld_snap_divisions > 2;
+    const bool fine_step = kcd->snap_midpoints && kcd->has_non_midpoint_steps();
     knife_find_closest_vert_of_edge(kcd, best.edge, fine_step ? mval : best.mval, &kcd->curr);
   }
 }
@@ -4657,7 +4686,7 @@ static void knife_snap_curr(KnifeTool_OpData *kcd,
           kcd->curr = kpos_tmp;
         }
         if (!kcd->ignore_vert_snapping && !(kcd->axismeld_maya_modifiers && kcd->snap_midpoints)) {
-          const bool fine_step = kcd->snap_midpoints && kcd->axismeld_snap_divisions > 2;
+          const bool fine_step = kcd->snap_midpoints && kcd->has_non_midpoint_steps();
           knife_find_closest_vert_of_edge(
               kcd, kpos_tmp.edge, fine_step ? mval : kpos_tmp.mval, &kcd->curr);
         }
@@ -5327,7 +5356,8 @@ static void knife_step_marks(KnifeTool_OpData &data, const bool show)
   const float gap = 6.0f * scale;
   const int stride = (steps + 31) / 32;
   for (int i = stride; i < steps; i += stride) {
-    const float3 cage = math::interpolate(edge->v1->cageco, edge->v2->cageco, float(i) / steps);
+    const float3 cage = math::interpolate(
+        edge->v1->cageco, edge->v2->cageco, knife_step_fraction(data, i));
     float2 point;
     if (ED_view3d_project_float_global(data.region, cage, point, clip) != V3D_PROJ_RET_OK ||
         math::length_squared(point - data.curr.mval) < gap * gap ||
@@ -7565,6 +7595,48 @@ static bool knife_preview_poll(bContext *C)
 
 /* Preset values are denominators >= 2. Zero means native behavior. */
 static constexpr int KNIFE_AXISMELD_CUSTOM_STEP = 1;
+static constexpr int KNIFE_AXISMELD_PERCENT_STEP = -1;
+
+static float knife_snap_percent_get(PointerRNA *ptr, PropertyRNA * /*prop*/)
+{
+  const int step = RNA_enum_get(ptr, "axismeld_snap_step");
+  if (step == KNIFE_AXISMELD_PERCENT_STEP) {
+    const float value = RNA_float_get(ptr, "axismeld_snap_percent_value");
+    return std::isfinite(value) ? std::clamp(value, 1.0f, 99.0f) : 25.0f;
+  }
+  const int divisions = step == KNIFE_AXISMELD_CUSTOM_STEP ?
+                            RNA_int_get(ptr, "axismeld_snap_divisions") :
+                            step;
+  return divisions > 0 ? 100.0f / divisions : 25.0f;
+}
+
+static void knife_snap_percent_set(PointerRNA *ptr, PropertyRNA * /*prop*/, float value)
+{
+  value = std::isfinite(value) ? std::clamp(value, 1.0f, 99.0f) : 25.0f;
+  for (const int divisions : {2, 4, 5, 10, 20}) {
+    if (value == 100.0f / divisions) {
+      RNA_enum_set(ptr, "axismeld_snap_step", divisions);
+      return;
+    }
+  }
+  RNA_float_set(ptr, "axismeld_snap_percent_value", value);
+  RNA_enum_set(ptr, "axismeld_snap_step", KNIFE_AXISMELD_PERCENT_STEP);
+}
+
+static void knife_axismeld_step_set(KnifeTool_OpData &data, PointerRNA *props)
+{
+  const int step = RNA_enum_get(props, "axismeld_snap_step");
+  data.axismeld_snap_percent = 0.0f;
+  if (step == KNIFE_AXISMELD_PERCENT_STEP) {
+    data.axismeld_snap_percent = RNA_float_get(props, "axismeld_snap_percent");
+    data.axismeld_snap_divisions = int(std::ceil(100.0 / data.axismeld_snap_percent));
+  }
+  else {
+    data.axismeld_snap_divisions = step == KNIFE_AXISMELD_CUSTOM_STEP ?
+                                        RNA_int_get(props, "axismeld_snap_divisions") :
+                                        step;
+  }
+}
 
 /* A first point may inherit a key pressed before Knife was modal. Only take
  * ownership of the preset LMB route, never a user's X/V gesture. */
@@ -7634,11 +7706,7 @@ static void knife_axismeld_step_init(KnifeTool_OpData &data,
                                       const bool first_click)
 {
   if (data.axismeld_edge_snap && !(U.flag & USER_AXISMELD_BLENDER_UI)) {
-    const int step = RNA_enum_get(props, "axismeld_snap_step");
-    data.axismeld_snap_divisions = step;
-    if (step == KNIFE_AXISMELD_CUSTOM_STEP) {
-      data.axismeld_snap_divisions = RNA_int_get(props, "axismeld_snap_divisions");
-    }
+    knife_axismeld_step_set(data, props);
     data.axismeld_snap_first = first_click && RNA_boolean_get(props, "axismeld_snap_first");
   }
 }
@@ -7666,6 +7734,7 @@ bool EDBM_knife_menu_state(bContext *C, KnifeMenuState &state)
   if (WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
     state.step = RNA_enum_get(&props, "axismeld_snap_step");
     state.divisions = RNA_int_get(&props, "axismeld_snap_divisions");
+    state.percent = RNA_float_get(&props, "axismeld_snap_percent");
     state.snap_first = RNA_boolean_get(&props, "axismeld_snap_first");
     state.through = !RNA_boolean_get(&props, "use_occlude_geometry");
   }
@@ -7690,6 +7759,7 @@ bool EDBM_knife_menu_state(bContext *C, KnifeMenuState &state)
     state.through = data->cut_through;
     state.step = RNA_enum_get(op->ptr, "axismeld_snap_step");
     state.divisions = RNA_int_get(op->ptr, "axismeld_snap_divisions");
+    state.percent = RNA_float_get(op->ptr, "axismeld_snap_percent");
   }
   return true;
 }
@@ -7742,9 +7812,7 @@ bool EDBM_knife_menu_apply(bContext *C,
       RNA_enum_set(&props, "axismeld_snap_step", step);
       if (data) {
         RNA_enum_set(op->ptr, "axismeld_snap_step", step);
-        data->axismeld_snap_divisions = step == KNIFE_AXISMELD_CUSTOM_STEP ?
-                                            current.divisions :
-                                            step;
+        knife_axismeld_step_set(*data, op->ptr);
       }
       break;
     case KnifeMenuSetting::First:
@@ -7922,6 +7990,7 @@ static bool knife_loop_path(KnifeTool_OpData &data,
   data.axismeld_snap_first = mode != KNIFE_LOOP_POINTER;
   if (mode == KNIFE_LOOP_CENTER) {
     data.axismeld_snap_divisions = 2;
+    data.axismeld_snap_percent = 0.0f;
   }
   knife_start_cut(&data, mval);
   KnifeEdge *seed = data.curr.edge;
@@ -8246,6 +8315,9 @@ static void knife_preview_query(bContext *C,
     data.cut_through = !RNA_boolean_get(&props, "use_occlude_geometry");
     knife_axismeld_step_init(data, &props, true);
   }
+  else if (!(U.flag & USER_AXISMELD_BLENDER_UI)) {
+    data.axismeld_snap_divisions = 4;
+  }
   data.ethresh = knife_edge_snap_radius(true);
   data.vthresh = KMAXDIST - 1;
   knife_recalc_ortho(&data);
@@ -8301,7 +8373,7 @@ static void knife_preview_query(bContext *C,
       KnifePosData probe = data.curr;
       const bool saved_midpoints = data.snap_midpoints;
       data.snap_midpoints = true;
-      const float2 &sample = data.axismeld_snap_divisions > 2 ? mouse : probe.mval;
+      const float2 &sample = data.has_non_midpoint_steps() ? mouse : probe.mval;
       endpoint = knife_find_closest_vert_of_edge(&data, probe.edge, sample, &probe);
       data.snap_midpoints = saved_midpoints;
     }
@@ -8998,6 +9070,7 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
       {10, "TENTH", 0, "10%", ""},
       {20, "TWENTIETH", 0, "5%", ""},
       {KNIFE_AXISMELD_CUSTOM_STEP, "CUSTOM", 0, "Custom", ""},
+      {KNIFE_AXISMELD_PERCENT_STEP, "PERCENT", 0, "Percentage", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
   static const EnumPropertyItem visible_measurements_items[] = {
@@ -9029,9 +9102,9 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
   prop = RNA_def_enum(ot->srna,
                       "axismeld_snap_step",
                       axismeld_snap_steps,
-                      2,
+                      4,
                       "Edge Snap Step",
-                      "Snap to equal divisions of each edge while holding the midpoint snap key");
+                      "Snap to interior edge steps while holding the midpoint snap key");
   RNA_def_property_flag(prop, PROP_HIDDEN);
   prop = RNA_def_int(ot->srna,
                      "axismeld_snap_divisions",
@@ -9043,6 +9116,24 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                      2,
                      100);
   RNA_def_property_flag(prop, PROP_HIDDEN);
+  prop = RNA_def_float(ot->srna,
+                       "axismeld_snap_percent_value",
+                       25.0f,
+                       1.0f,
+                       99.0f,
+                       "Stored Edge Step Percentage",
+                       "Step used only in percentage mode",
+                       1.0f,
+                       99.0f);
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  prop = RNA_def_property(ot->srna, "axismeld_snap_percent", PROP_FLOAT, PROP_PERCENTAGE);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_float_default(prop, 25.0f);
+  RNA_def_property_range(prop, 1.0f, 99.0f);
+  RNA_def_property_ui_range(prop, 1.0f, 99.0f, 1.0f, 2);
+  RNA_def_property_ui_text(prop, "Edge Snap Step", "Percentage of edge length between snap points");
+  RNA_def_property_float_funcs_runtime(
+      prop, knife_snap_percent_get, knife_snap_percent_set, nullptr, nullptr, nullptr);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_maya_modifiers",
                          true,
@@ -9094,6 +9185,19 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
     RNA_def_property_subtype(prop, PROP_COLOR_GAMMA);
     RNA_def_property_flag(prop, PROP_HIDDEN);
   }
+  prop = RNA_def_boolean(
+      ot->srna, "axismeld_expand_loop", false, "Loop & Edge Divisions", "Show loop and division settings");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(
+      ot->srna, "axismeld_expand_slice", false, "Slice", "Show slice settings");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(
+      ot->srna, "axismeld_expand_preview", false, "Preview", "Show preview settings");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(
+      ot->srna, "axismeld_expand_more", false, "More Options", "Show additional settings and shortcuts");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_snap_first",
                          false,

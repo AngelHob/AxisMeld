@@ -50,10 +50,14 @@ def _stop_observing():
         _history_handle = None
 
 
+def invalidate_geometry():
+    for settings in _states.values():
+        settings.pop('cache', None)
+
+
 def _dirty(scene, depsgraph):
     if depsgraph.id_type_updated('MESH') or depsgraph.id_type_updated('OBJECT'):
-        for settings in _states.values():
-            settings.pop('cache', None)
+        invalidate_geometry()
 
 
 def pressed(context, key):
@@ -148,36 +152,87 @@ def _previewable(context):
     return (context.mode == 'OBJECT' and not mesh_busy(context)) or can_edit(context)
 
 
+def _border_probe(m):
+    # Retain only face/corner ordinals and bits, never edit-mode wrappers.
+    borders = set(m.borders)
+    faces = {l.face for l in borders}
+    rows = tuple((i, len(face.loops), tuple((j, bool(m.edge(l)))
+                  for j, l in enumerate(face.loops) if l in borders))
+                 for i, face in enumerate(m.bm.faces) if face in faces)
+    return len(m.bm.faces), m.mesh_selection, rows
+
+
+def _borders_current(sources, probes, tools):
+    import bmesh
+    for obj in sources:
+        probe = probes.get(obj.data.session_uid)
+        if probe is None:
+            continue
+        count, mesh_selection, rows = probe
+        bm = bmesh.from_edit_mesh(obj.data)
+        # Match UVMap.edge(), including valid independent UV sides under sync.
+        use_mesh = tools.use_uv_select_sync and (
+            not bm.uv_select_sync_valid or tools.uv_sticky_select_mode == 'SHARED_VERTEX')
+        if len(bm.faces) != count or use_mesh != mesh_selection:
+            return False
+        bm.faces.ensure_lookup_table()
+        for i, size, corners in rows:
+            face = bm.faces[i]
+            if face.hide or (not tools.use_uv_select_sync and not face.select) or len(face.loops) != size:
+                return False
+            # Materialize each relevant face once, including large n-gons.
+            loops = tuple(face.loops)
+            for j, previous in corners:
+                loop = loops[j]
+                selected = loop.edge.select if use_mesh else loop.uv_select_edge
+                if selected != previous:
+                    return False
+    return True
+
+
 def _geometry(context, settings):
     from . import visual
     f = context.window_manager.axismeld_uv_fields
     uv = context.space_data.uv_editor
-    sources = visual.objects(context)
-    signature = (context.mode, uv.show_faces, uv.show_stretch, tuple(
+    tools = context.tool_settings
+    sync = tools.use_uv_select_sync
+    mode = tuple(tools.mesh_select_mode) if sync else tools.uv_select_mode
+    edge_mode = (context.mode == 'EDIT_MESH' and
+                 (mode == (False, True, False) if sync else mode == 'EDGE'))
+    sources = tuple(visual.objects(context))
+    signature = (context.mode, uv.show_faces, uv.show_stretch, sync, mode,
+                 tools.uv_sticky_select_mode, tuple(
         (obj.data.session_uid, obj.data.uv_layers.active_index, obj.data.total_face_sel,
          obj.data.total_vert_sel, obj.data.total_edge_sel) for obj in sources))
     cache = settings.get('cache')
-    if cache and cache[0] == signature:
-        return cache[1:]
+    if cache and cache[0] == signature and (not cache[1] or _borders_current(sources, cache[1], tools)):
+        return cache[2]
+    probes = {}
     with visual.preview_maps(context, sources) as meshes:
-        result = _overlay_geometry(meshes, uv, f, settings)
-    settings['cache'] = (signature, *result)
+        result = _overlay_geometry(meshes, uv, f, settings, edge_mode, probes)
+    settings['cache'] = (signature, probes, result)
     return result
 
 
-def _overlay_geometry(meshes, uv, f, settings):
+def _overlay_geometry(meshes, uv, f, settings, edge_mode=False, probes=None):
     from . import visual
-    edges, colors = [], [[] for _ in range(8)]
+    edges, selected_edges, colors = [], [], [[] for _ in range(8)]
     wire, surfaces = [], []
     counts, metrics = visual.statistics(meshes, f) if settings.get('stats') else ((0, 0, 0), {})
     offset = 0
     for m in meshes:
         if settings.get('border') or settings.get('shell_border'):
-            selected = {l.edge for l in m.loops if m.edge(l)}
+            if edge_mode and probes is not None:
+                probes[m.obj.data.session_uid] = _border_probe(m)
+            # Keep the existing shell palette outside edge mode. In edge mode
+            # opposite sides of a split mesh edge may have different selection.
+            shell_edges = ({l.edge for l in m.loops if m.edge(l)}
+                           if settings.get('shell_border') and not edge_mode else set())
             for l in m.borders:
                 side = [tuple(m.co(l)), tuple(m.co(l.link_loop_next))]
-                edges.extend(side)
-                if l.edge in selected:
+                selected = edge_mode and m.edge(l)
+                (selected_edges if selected else edges).extend(side)
+                if settings.get('shell_border') and (selected or l.edge in shell_edges):
                     colors[l.edge.index % len(colors)].extend(side)
         if uv.show_stretch:
             if settings.get('distortion'):
@@ -191,7 +246,7 @@ def _overlay_geometry(meshes, uv, f, settings):
                 if not any(m.edge(l) for l in sides):
                     l = sides[0]
                     wire.extend((tuple(m.co(l)), tuple(m.co(l.link_loop_next))))
-    return edges, colors, counts, metrics, wire, surfaces
+    return (edges, selected_edges), colors, counts, metrics, wire, surfaces
 
 
 def _rect(x, y, w, h):
@@ -264,7 +319,7 @@ def _overlay():
     styles = ('border', 'shell_border', 'shade', 'wire', 'distortion')
     if any(settings.get(k) for k in styles) and _previewable(context):
         from .visual import draw_surface
-        edges, colors, _, _, wire, surfaces = _geometry(context, settings)
+        (edges, selected_edges), colors, _, _, wire, surfaces = _geometry(context, settings)
         for surface in surfaces:
             draw_surface(surface)
         if wire:
@@ -276,6 +331,9 @@ def _overlay():
         if settings.get('shell_border'):
             for i, segments in enumerate(colors):
                 _lines(segments, (*hsv_to_rgb(i / len(colors), .86, 1.), 1.), 3 * scale)
+        if settings.get('border') and selected_edges:
+            from .overlay import edge_color
+            _lines(selected_edges, edge_color(context), f.border_width * scale)
 
 
 def _intervals(context, f):
