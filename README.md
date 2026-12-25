@@ -24,6 +24,8 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 [程序与安装器源码](https://github.com/AngelHob/AxisMeld/tree/56eeddb6b5909f57d8f6eca0a6c39ad1b993ff6e) · [验收与升级记录](https://github.com/AngelHob/AxisMeld/blob/f910e67a1e3e6fcdeb952d4bd943b0e2cf9b8e9a/docs/compatibility/2026-12-24-0.1.9-windows.md) · [测试与反馈](https://angelhob.github.io/AxisMeld/) · [AI 查询最新版本与下载地址](#ai-查询最新版本与下载地址)
 
+> **反馈权限**　为防止有人在反馈中夹带指令，诱导我的 AI 执行恶意代码，目前只有获得授权的用户可以在 GitHub 提交反馈。想深入试用、提交详细反馈的同学，欢迎通过 **QQ 285638030** 私聊我，我会为你开通权限。
+
 **请用工程副本试用，先备份配置。** 在 Maya 布局下保存时，所有带 UV 的本地可写网格会清除接缝标记，包括隐藏、共享和其他场景的网格。UV 坐标保留。需要保留手工标记时，先在首选项切换到 Blender 兼容界面，用副本保存并重开确认。
 
 - **视窗与热盒**　菜单按实际按钮和当前层中心判定外划方向。摄像机下拉菜单切换视角并保留对象选择，旁边的按钮用于按构图创建或选中当前相机。
