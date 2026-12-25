@@ -1,0 +1,13 @@
+{
+  "task": "AxisMeld #99. In a Maya UV editor with an editable active mesh, holding RMB must open the marking menu. Releasing over NW must enter UV Shell. Clicking within either of two UV shells on a single connected mesh must select just that shell. Switching to UV points and back must work. In 0.1.9 Windows replay the RMB binding is not reserved, invoke returns RUNNING_MODAL and draws, but on the next event poll via shortcuts.enabled returns false and modal cancels even with the same window, region and mesh. Trace: mesh_busy sees only UV_OT_axismeld_uv_marking when it blocks the menu. Temporarily ignoring only this passive operator permits mode switching. Account for the nested command poll during release. In a connected four-quad strip with two disjoint UV shells, x=[.08,.32,.56] and [.58,.62,.66], y=[.3,.7], clicking (.55,.50) in the left shell incorrectly selects the right pair [0,0,4,4] instead of [4,4,0,0]. Center picks and UV point mode work after bypassing the first bug. Propose a minimal production fix if still needed. Preserve transforms, other data-mutating modal guards across all windows, cancellation, undo, key overrides, original UV seams and native compatibility. Review the native face click path for an interior point closer to another shell's center. Keep any change there specific to the Maya UV Shell mode and preserve fallback off faces. No new selection algorithms. If already fixed, review the implementation and identify concrete risks only.",
+  "files": [
+    {"path": "scripts/modules/axismeld/uv_editor/geometry.py", "edit": true, "lines": [[166,184]]},
+    {"path": "scripts/modules/axismeld/uv_editor/__init__.py", "lines": [[10,51]]},
+    {"path": "scripts/modules/axismeld/uv_editor/shortcuts.py", "lines": [[14,67]]},
+    {"path": "scripts/modules/axismeld/uv_editor/marking.py", "edit": true, "lines": [[62,144],[174,285]]},
+    {"path": "scripts/modules/axismeld/uv_editor/actions.py", "lines": [[43,51],[96,110]]},
+    {"path": "scripts/modules/axismeld/uv_editor/selection.py", "lines": [[164,185]]},
+    {"path": "source/blender/editors/uvedit/uvedit_select.cc", "edit": true, "lines": [[39,66],[1376,1449],[3675,3802]]},
+    {"path": "source/blender/editors/space_view3d/view3d_draw.cc", "lines": [[2086,2101]]}
+  ]
+}

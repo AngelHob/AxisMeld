@@ -175,7 +175,9 @@ def mesh_busy(context):
     # In this Blender build even bmesh.from_edit_mesh() acquires the mesh for
     # writing. Reading it mid-transform can detach the native cancellation
     # buffer. Observe modal ownership in every window sharing this data.
-    return any(op.bl_idname.startswith(('TRANSFORM_OT_', 'MESH_OT_', 'UV_OT_', 'SCULPT_OT_', 'GIZMOGROUP_OT_'))
+    # The passive marking menu remains modal during its nested command poll.
+    return any(op.bl_idname != 'UV_OT_axismeld_uv_marking' and
+               op.bl_idname.startswith(('TRANSFORM_OT_', 'MESH_OT_', 'UV_OT_', 'SCULPT_OT_', 'GIZMOGROUP_OT_'))
                for window in context.window_manager.windows for op in window.modal_operators)
 
 

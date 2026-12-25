@@ -53,6 +53,7 @@
 #include "ED_screen.hh"
 #include "ED_select_utils.hh"
 #include "ED_uvedit.hh"
+#include "ED_view3d.hh"
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -3758,15 +3759,30 @@ static bool uv_mouse_select_multi(bContext *C,
     }
   }
   else if (selectmode == UV_SELECT_FACE) {
-    /* find face */
-    found_item = uv_find_nearest_face_multi(scene, objects, co, &hit);
-
-    if (!found_item) {
-      /* Fallback, perform a second pass without a limited threshold,
-       * which succeeds as long as the cursor is inside the UV face.
-       * Useful when zoomed in, to select faces with distant screen-space face centers. */
+    /* In Maya UV Shell mode, a nearby center may belong to another shell. */
+    if (use_select_linked && (ts->uv_flag & UV_FLAG_SELECT_SYNC) &&
+        STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && ED_view3d_axismeld_maya_panel(C))
+    {
+      const float dist_sq_limit = hit.dist_sq;
       hit.dist_sq = FLT_MAX;
       found_item = uv_find_nearest_face_multi_ex(scene, objects, co, &hit, true);
+      if (!found_item) {
+        /* Off faces, retain the native distance-limited center pick. */
+        hit.dist_sq = dist_sq_limit;
+        found_item = uv_find_nearest_face_multi(scene, objects, co, &hit);
+      }
+    }
+    else {
+      /* find face */
+      found_item = uv_find_nearest_face_multi(scene, objects, co, &hit);
+
+      if (!found_item) {
+        /* Fallback, perform a second pass without a limited threshold,
+         * which succeeds as long as the cursor is inside the UV face.
+         * Useful when zoomed in, to select faces with distant screen-space face centers. */
+        hit.dist_sq = FLT_MAX;
+        found_item = uv_find_nearest_face_multi_ex(scene, objects, co, &hit, true);
+      }
     }
 
     if (found_item) {

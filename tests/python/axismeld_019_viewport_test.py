@@ -49,7 +49,8 @@ class ToolbarTests(unittest.TestCase):
                     node.name == 'VIEW3D_MT_axismeld_view_camera')
         draw = next(node for node in menu.body if isinstance(node, ast.FunctionDef) and node.name == 'draw')
         button = next(node for node in nodes if isinstance(node, ast.FunctionDef) and node.name == 'draw_view_camera')
-        self.a.name = self.a.name_full = 'A 机位'
+        long_name = 'A 机位 - Very Long Camera Name For Viewport Selector'
+        self.a.name = self.a.name_full = long_name
         for chinese in (True, False):
             scope = {'_camera_source': lambda ctx: 'source', 'camera_views': cameras,
                      '_t': lambda ctx, en, zh: zh if chinese else en, 'is_maya_panel': lambda ctx: True}
@@ -58,12 +59,23 @@ class ToolbarTests(unittest.TestCase):
             layout = Mock()
             scope['draw'](NS(layout=layout), self.ctx)
             labels = [item.kwargs['text'] for item in layout.operator.call_args_list]
-            self.assertEqual(labels, ['自由视图' if chinese else 'Free View', 'A 机位', 'B'])
+            free_name = '自由视图' if chinese else 'Free View'
+            self.assertEqual(labels, [free_name, long_name, 'B'])
             self.assertTrue(all(item.kwargs['translate'] is False for item in layout.operator.call_args_list))
-            self.switch(self.a)
-            scope['draw_view_camera'](layout, self.ctx)
-            layout.row.return_value.menu.assert_called_once_with(
-                'VIEW3D_MT_axismeld_view_camera', text='A 机位', translate=False)
+            for current, name in ((self.a, long_name), (None, free_name)):
+                self.switch(current)
+                layout = Mock()
+                selector, button_row = Mock(), Mock()
+                layout.row.return_value.row.side_effect = [selector, button_row]
+                scope['draw_view_camera'](layout, self.ctx)
+                self.assertEqual(selector.ui_units_x, 4.6)
+                selector.menu.assert_called_once_with(
+                    'VIEW3D_MT_axismeld_view_camera', text=name, translate=False, icon='DOWNARROW_HLT')
+                button_row.operator.assert_called_once_with(
+                    'view3d.axismeld_view_camera_button', text='', icon='CAMERA_DATA')
+                op = button_row.operator.return_value
+                self.assertEqual(op.source, 'source')
+                self.assertEqual(op.target, cameras.panel_identity(current) if current else '')
 
     def test_selecting_view_preserves_scene_and_selection(self):
         for active, selected in [('Cube', ['Cube', 'Plane']), ('Cube', ['Cube']), (None, [])]:

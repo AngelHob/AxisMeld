@@ -1,11 +1,14 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Offline checks for the UV editor contribution. No Blender import or host required."""
+import ast
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts/modules'))
 from axismeld.workflows import uv
 from axismeld.uv_editor.marking_layout import DIRECTIONS, Ring
 
@@ -177,6 +180,27 @@ class EditorCatalog(unittest.TestCase):
                 ('bottom', 'Y', 'MIN'), ('mean_v', 'Y', 'MEAN'), ('top', 'Y', 'MAX')):
             self.assertEqual(uv.EDITOR_ACTIONS[name][3:],
                              ('uv.align', {'axis': 'ALIGN_' + axis, 'position_mode': position}))
+
+    def test_mesh_busy_modal_ownership(self):
+        path = ROOT / 'scripts/modules/axismeld/uv_editor/geometry.py'
+        tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+        function = next(node for node in tree.body
+                        if isinstance(node, ast.FunctionDef) and node.name == 'mesh_busy')
+        namespace = {}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), 'exec'), namespace)
+        mesh_busy = namespace['mesh_busy']
+
+        marking = SimpleNamespace(bl_idname='UV_OT_axismeld_uv_marking')
+        first = SimpleNamespace(modal_operators=[marking])
+        second = SimpleNamespace(modal_operators=[])
+        context = SimpleNamespace(window_manager=SimpleNamespace(windows=[first, second]))
+        self.assertFalse(mesh_busy(context))
+        for identifier in ('UV_OT_axismeld_uv_marking_extra', 'UV_OT_axismeld_uv_stitch',
+                           'UV_OT_pack_islands', 'TRANSFORM_OT_translate', 'MESH_OT_extrude_region',
+                           'SCULPT_OT_brush_stroke', 'GIZMOGROUP_OT_gizmo_tweak'):
+            with self.subTest(identifier=identifier):
+                second.modal_operators = [SimpleNamespace(bl_idname=identifier)]
+                self.assertTrue(mesh_busy(context))
 
     def test_native_actions_and_modal_boundaries(self):
         self.assertEqual(uv.EDITOR_ACTIONS['shell'][3:], ('uv.select_linked', {'delimit': ()}))

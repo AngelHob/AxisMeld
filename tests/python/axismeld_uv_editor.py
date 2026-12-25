@@ -14,6 +14,7 @@ import traceback
 
 SCRIPT = Path(__file__).resolve()
 SOURCES = ('startup/uv_axismeld.py', 'modules/axismeld/workflows/uv.py', 'startup/bl_ui/space_axismeld_menubar.py')
+WINDOW_STAGES = ('tools', 'menu', 'keys', 'click', 'manage', 'shell')
 
 
 def digest(path):
@@ -40,7 +41,7 @@ def launch():
     parser.add_argument('--manage', action='store_true', help='Check UV sync, the split dock and ID filter')
     parser.add_argument('--keys', action='store_true', help='Replay UV shortcuts and marking menus')
     parser.add_argument('--menu', action='store_true', help='Test Modeling > UV and 3D brushes')
-    parser.add_argument('--only', nargs='+', choices=('tools', 'menu', 'keys', 'click', 'manage'),
+    parser.add_argument('--only', nargs='+', choices=WINDOW_STAGES,
                         help='Run only independent window stages, without recreating the project')
     parser.add_argument('--gpu-backend', choices=('opengl', 'vulkan', 'metal'))
     args = parser.parse_args()
@@ -77,20 +78,32 @@ def launch():
             work = root / stage
             work.mkdir()
             flags = ['--background', '--factory-startup', '--threads', '4']
-            if stage in {'menu', 'keys', 'click', 'manage', 'tools'}:
+            if stage in WINDOW_STAGES:
                 flags = ['--enable-event-simulate', '--no-window-focus', '--window-border',
                          '--window-geometry', '25', '25', '1440', '960']
+                if stage == 'shell':
+                    flags.append('--factory-startup')
                 if args.gpu_backend:
                     flags.extend(['--gpu-backend', args.gpu_backend])
             command = [str(exe), '--offline-mode', '--disable-autoexec', *flags,
                        '--python-exit-code', '1', '--python', str(SCRIPT), '--', stage]
             log = work / 'events.log'
-            with log.open('xb') as output:
-                result = subprocess.run(command, cwd=work, env=isolated_environment(work), startupinfo=startup,
-                                        stdout=output, stderr=subprocess.STDOUT, timeout=360)
+            env = isolated_environment(work)
+            if stage == 'shell' and sys.platform == 'win32':
+                from axismeld_monitor_runner import run_private
+                (work / 'local').mkdir()
+                env['LOCALAPPDATA'] = str(work / 'local')
+                stats = run_private(command, env, log, timeout=120)
+                report['desktop'] = stats
+                assert stats['samples'] and not stats['foreground'], stats
+                returncode = stats['returncode']
+            else:
+                with log.open('xb') as output:
+                    returncode = subprocess.run(command, cwd=work, env=env, startupinfo=startup, stdout=output,
+                                                stderr=subprocess.STDOUT, timeout=360).returncode
             data = log.read_bytes()
             sys.stdout.buffer.write(data)
-            assert result.returncode == 0 and data.rstrip().endswith(b'Blender quit'), log
+            assert returncode == 0 and data.rstrip().endswith(b'Blender quit'), log
             assert not any(w in data.lower() for w in (b'traceback', b'error: python', b'not freed memory blocks')), log
             assert ('UV_EDITOR_PASS ' + stage).encode() in data, log
             report['stages'][stage] = read(work / 'checks.json')
@@ -2825,6 +2838,110 @@ def menu_checks():
     REPORT.update(brushCommit=True, cancel=True, undo=True, checker=True, automatic=True)
 
 
+def shell_checks():
+    """#99: check the marking menu, its release and the subsequent UV hits independently."""
+    from axismeld.uv_editor import marking, shortcuts
+    from axismeld.uv_editor.navigation import visible_bounds
+
+    assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
+    yield from wait(12)
+    main = next(w for w in C.window_manager.windows if not w.parent)
+    if not main.workspace.get('axismeld_maya_layout'):
+        assert bpy.ops.workspace.axismeld_maya_layout() == DONE
+        yield from wait(20)
+    view = max((a for a in main.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
+    with editor(main, view):
+        assert bpy.ops.screen.axismeld_open_editor(editor='UV') == DONE
+    yield from wait(18)
+    win = next(w for w in C.window_manager.windows if w.parent == main)
+    area = win.screen.areas[0]
+    with editor(win, area):
+        for item in C.selected_objects:
+            item.select_set(False)
+        data = bpy.data.meshes.new('Connected strip')
+        data.from_pydata([(x, y, 0) for y in range(2) for x in range(5)], [],
+                         [(i, i + 1, i + 6, i + 5) for i in range(4)])
+        data.update()
+        layer = data.uv_layers.new(name='Game UV')
+        # Faces 1 and 2 share a mesh edge, with two different UV endpoints on each side.
+        spans = ((.08, .32), (.32, .56), (.58, .62), (.62, .66))
+        for face, (left, right) in zip(data.polygons, spans, strict=True):
+            corners = ((left, .3), (right, .3), (right, .7), (left, .7))
+            for i, uv_point in zip(face.loop_indices, corners, strict=True):
+                layer.uv[i].vector = uv_point
+        obj = bpy.data.objects.new('Two UV shells', data)
+        C.scene.collection.objects.link(obj)
+        C.view_layer.objects.active = obj
+        obj.select_set(True)
+        C.tool_settings.use_uv_select_sync = True
+        edit()
+        assert shortcuts.enabled(C), (C.window_manager.keyconfigs.active.name, C.mode, uv_editor.unavailable(C))
+        assert shell_count() == 2
+        assert bpy.ops.image.view_all(fit_view=True) == DONE
+        fields = C.window_manager.axismeld_uv_fields
+        assert fields.limit == fields.symmetry == 'OFF'
+        base = coords()
+    yield from wait(6)
+    with editor(win, area):
+        left, bottom, right, top = visible_bounds(C)
+        x = C.region.x + round((left + right) / 2)
+        y = C.region.y + round((bottom + top) / 2)
+        scale = C.preferences.system.ui_scale
+    events = REPORT['events'] = []
+
+    def gesture(dx, dy, *, fast=False):
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+        yield from wait(2)
+        win.event_simulate(type='RIGHTMOUSE', value='PRESS', x=x, y=y)
+        if not fast:
+            yield from wait(5)
+            assert marking._active, 'UV marking menu not active while holding RMB'
+        pos = dict(x=x + round(dx * scale), y=y + round(dy * scale))
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', **pos)
+        if not fast:
+            yield from wait(3)
+        win.event_simulate(type='RIGHTMOUSE', value='RELEASE', **pos)
+        yield from wait(4)
+        assert not marking._active
+        mask = buttons.active_mask(C.tool_settings)
+        events.append(dict(stroke=(dx, dy), queued=fast, mask=mask))
+        print('UV_RELEASE', events[-1], flush=True)
+
+    def pick(point, expected):
+        with editor(win, area):
+            assert bpy.ops.uv.select_all(action='DESELECT') == DONE
+            assert selected() == [0] * 4
+            u, v = C.region.view2d.view_to_region(*point, clip=False)
+            assert left < u < right and bottom < v < top, (point, u, v)
+            actual = tuple(C.region.view2d.region_to_view(u, v))
+            assert math.dist(actual, point) < .01, (point, actual)
+            px, py = C.region.x + u, C.region.y + v
+        yield from send(win, px, py)
+        with editor(win, area):
+            events.append(dict(point=point, actual=actual, mask=buttons.active_mask(C.tool_settings),
+                               selected=selected(), expected=expected))
+            print('UV_HIT', events[-1], flush=True)
+            assert coords() == base
+
+    # Queue before a redraw, then replay the same stroke with the menu visible.
+    yield from gesture(-82, 28, fast=True)
+    yield from gesture(-82, 28)
+    assert events[-1]['mask'] == 'island', events
+    yield from pick((.2, .5), [4, 4, 0, 0])
+    yield from pick((.6, .5), [0, 0, 4, 4])
+    # Inside the left shell, but closer to the right shell's face center.
+    yield from pick((.55, .5), [4, 4, 0, 0])
+    yield from gesture(96, 0)
+    assert events[-1]['mask'] == 'uv', events
+    yield from pick((.08, .3), [1, 0, 0, 0])
+    yield from gesture(-82, 28)
+    assert events[-1]['mask'] == 'island', events
+    yield from pick((.64, .5), [0, 0, 4, 4])
+    write(WORK / 'hits.json', events)
+    failures = [e for e in events if 'expected' in e and e['selected'] != e['expected']]
+    assert not failures, failures
+
+
 def key_checks():
     """Replay in a real floating UV editor, with a new user profile and no system input."""
     from axismeld.uv_editor import marking, shortcuts
@@ -3646,9 +3763,10 @@ def tick():
 
 
 preflight()
-if STAGE in {'menu', 'click', 'keys', 'manage', 'tools'}:
+if STAGE in WINDOW_STAGES:
     assert not bpy.app.background
-    steps = {'menu': menu_checks, 'click': click, 'keys': key_checks, 'manage': manage, 'tools': tools_checks}[STAGE]()
+    steps = {'menu': menu_checks, 'click': click, 'keys': key_checks, 'manage': manage,
+             'tools': tools_checks, 'shell': shell_checks}[STAGE]()
     bpy.app.timers.register(tick, first_interval=.6)
 else:
     assert bpy.app.background
