@@ -8,9 +8,9 @@
 
 ## 0.1.1 起的试用版交付
 
-先读[三段版本号](development/2026-12-21-preview-version.md)和[构建命令](development/2026-12-15-reproducible-windows.md)。公开包、清单和卸载项共用 AxisMeld 版本号，保留 Blender 接口版本。0.1.1 的上一版是 2026.12.21-RC6。后续每次发行都提高版本号，公开回读后再更新测试站。
+先读[三段版本号](development/2026-12-21-preview-version.md)和[构建命令](development/2026-12-15-reproducible-windows.md)。公开包、清单和卸载项共用 AxisMeld 版本号，保留 Blender 接口版本。0.1.1 的上一版是 2026.12.21-RC6。后续每次发行都提高版本号，公开回读后再更新下载页。
 
-公开下载确认后，同步 `tools/testing_site/config.json` 和 `gh-pages` 的 `config.json`。开发分支与默认分支的 `README.md` 和 `.github/README.md` 都有下载入口。GitHub 首页优先展示后者。请用未登录的浏览器打开仓库首页和测试页，核对安装包、便携版与发布说明的实际链接。每个附件地址应与本次 GitHub 发布记录中的 `browser_download_url` 一致。
+公开下载确认后，同步 `tools/testing_site/` 和 `gh-pages` 的 `index.html`、`config.json` 及相关资源。开发分支与默认分支的 `README.md` 和 `.github/README.md` 都有下载入口。GitHub 首页优先展示后者。请用未登录的浏览器打开仓库首页和下载页，核对安装包、便携版与发布说明的实际链接。每个附件地址应与本次 GitHub 发布记录中的 `browser_download_url` 一致。
 
 ## 开发构建与启动
 
@@ -167,7 +167,7 @@ Windows x64 Release 重新编译。原生与 Python 源码对应同一提交。�
 
 公开 Pages 本批六资源已逐字节核验通过，提交 `22f6ad60ddac2261e44ac26e64540dc8b390f74b`；最终网站配置下 14 项浏览器检查通过。 详见[本批验收](compatibility/2026-10-29-property-navigation-acceptance.md)与[发布快照](compatibility/2026-10-29-property-navigation-preview-snapshot.json)。
 
-当前人工维护且按入口分组的 tools/testing_site/catalog.json 是公开目录权威来源。不要运行旧 tools/utils/axismeld_public_test_catalog.py 导出：它遗漏多段 BI 编号和新组，会把当前目录回退；同步维护人工 ledger 与按入口索引。
+旧手动清单仅作[历史存档](compatibility/2026-12-24-0.1.9-catalog.json)。停止使用旧的目录导出器。
 
 以下原日期记录保留历史证据；当前交付与计数以上段及本批快照为准。
 
@@ -546,24 +546,23 @@ python tools/utils/axismeld_python_preview_package.py --repo $Repo `
 
 ### 门户部署
 
-门户源目录是 `tools/testing_site/`，运行时无 npm 构建依赖。访客状态在各自浏览器 localStorage，**不跨设备自动同步**。页面可导出 JSON 供自行转移、备份或反馈；目前没有导入功能，不能承诺换机后恢复网页勾选。私人 Sites 数据库和备注不进入公开 catalog。
+下载页源目录是 `tools/testing_site/`，无需 npm 构建。按[反馈流程](development/2026-12-25-github-feedback.md) 发布下载和 GitHub Issues 入口。页面不读取浏览器中的历史记录。
 
 ```powershell
 Set-Location $Repo
-python tools/utils/axismeld_public_test_catalog.py --check
 python tools/testing_site/tests/validate_site.py
 node tools/testing_site/tests/state_check.mjs
 python -m http.server 8765 --bind 127.0.0.1 --directory tools/testing_site
 ```
 
-浏览器验收需独立 Playwright 开发依赖，按 [站点 README](../tools/testing_site/README.md) 设置 PLAYWRIGHT_MODULE/BROWSER_EXECUTABLE；实际入口是 `node tools/testing_site/tests/browser_check.mjs <审计目录>`。部署只需 index.html、app.mjs、styles.css、config.json、catalog.json、favicon.svg，不包含测试脚本、私人数据和安装包。
+浏览器验收需独立 Playwright 开发依赖，按 [站点 README](../tools/testing_site/README.md) 设置 PLAYWRIGHT_MODULE/BROWSER_EXECUTABLE；实际入口是 `node tools/testing_site/tests/browser_check.mjs <审计目录>`。部署只需 index.html、app.mjs、styles.css、config.json、favicon.svg 和 media 中的原演示，不包含测试脚本、私人数据和安装包。
 
-当前 checkout 没有 `.github/workflows` 自动部署流水线。Pages 分支/设置需在维护者仓库核对，不能把 push 当作网页已更新。独立 Pages 分支应使用独立工作树准备这六个文件，核对差异再提交，勿在源码工作树覆盖根目录或 force-push。
+当前 checkout 没有 `.github/workflows` 自动部署流水线。Pages 分支/设置需在维护者仓库核对，不能把 push 当作网页已更新。独立 Pages 分支应使用独立工作树准备这些资源，核对差异再提交，勿在源码工作树覆盖根目录或 force-push。
 
-1. 完成源码/安装/解压/行为验证，更新设计、CHANGELOG、待测项，保留稳定编号和已有结果。
+1. 完成源码/安装/解压/行为验证，更新设计、CHANGELOG、回归记录与未覆盖范围。
 2. 提交并推送 `axismeld/phase-2a`，用 `git ls-remote origin refs/heads/axismeld/phase-2a` 核对远端 SHA。
 3. 按本次授权发布明确源码指向的 Release、ZIP 与校验信息，成功后才更新真实 buildId/releaseUrl。
-4. 发布 Pages 资源，核对公开 config/catalog/buildId、下载链接；源码、包、网页分别验证。
+4. 发布 Pages 资源，核对公开 config、buildId、下载链接与反馈入口；源码、包、网页分别验证。
 
 不要上传个人 portable、用户名路径、令牌、认证文件、私人测试站或 Autodesk/Maya 安装目录。仓库保留公开基线投影与兼容实现，参考菜单不构成分发专有安装资源的理由。
 

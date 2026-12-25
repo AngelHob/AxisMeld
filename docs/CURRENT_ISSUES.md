@@ -1,5 +1,9 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-25 · 0.1.10
+
+按 [GitHub 反馈流程](development/2026-12-25-github-feedback.md) 接续开发。当前下载页不再提供手动验收。参见 [UV 壳修复和命令](development/2026-12-25-api-uv-shell.md) 与 [Windows 验证](compatibility/2026-12-25-0.1.10-windows.md)。下方各条对应历史版本。
+
 ## 2026-12-22 · [0.1.2 Windows x64 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.2-preview)
 
 - [已验证范围与复跑](compatibility/2026-12-22-0.1.2-windows.md)。分屏 Common 显隐、原地切回普通集合、个人布局混合页已通过。Windows 消息进入改名对话框。不同鼠标双击速度、数位笔、双屏缩放和生产工程待人工确认。

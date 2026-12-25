@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-25 · 0.1.10
+
+按 [GitHub 反馈流程](development/2026-12-25-github-feedback.md) 接续开发。当前下载页不再提供手动验收。参见 [UV 壳修复和命令](development/2026-12-25-api-uv-shell.md) 与 [Windows 验证](compatibility/2026-12-25-0.1.10-windows.md)。下方各条对应历史版本。
+
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
 ## 2026-12-22 · R942 Windows 0.1.2 公开试用

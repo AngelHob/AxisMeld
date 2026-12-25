@@ -1,0 +1,570 @@
+{
+  "scope": "Windows x64 preview on an isolated installation and portable copy. Content hashes identify the verified artifacts.",
+  "tag": "axismeld-0.1.10-preview",
+  "binarySha256": "cd89908e94380fb0be9d003257e024d02749b90ba6a82ed543d68cd74c835a4e",
+  "projectVersion": "0.1.10",
+  "files": 7486,
+  "sourceCommit": "14c140e73f06fb164b8fd53b0da249ba0fc2d22c",
+  "manifestSha256": "f5b0102d5ae475689f37e1300b2a115d76eb5b44730f7c2a1fed911519866090",
+  "assets": {
+    "AxisMeld-0.1.10-preview-windows-x64.zip": {
+      "bytes": 390105596,
+      "sha256": "521586d49ce56c72b16ecddffbe2328b8bc4c8f2095281089c149f4f241f2a2a"
+    },
+    "AxisMeld-0.1.10-preview-windows-x64.zip.sha256": {
+      "bytes": 106,
+      "sha256": "745b1f066c67d8b79cdfa43af6d63d4997923f53b58c60bfbb739142489c0d2a"
+    },
+    "AxisMeld-0.1.10-Setup.exe": {
+      "bytes": 391131648,
+      "sha256": "ca6652ce00b87308cdf9587cbc2a8a8b92e8b87a1233dd408b7f6461feb761f3"
+    },
+    "AxisMeld-0.1.10-Setup.exe.sha256": {
+      "bytes": 92,
+      "sha256": "249058d35fcc9a8a66839e777aaa2dece8095483e3ddad5271d127672bac13a7"
+    },
+    "AxisMeld-0.1.10-CAD-Sources.zip": {
+      "bytes": 13564428,
+      "sha256": "9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc"
+    },
+    "AxisMeld-0.1.10-CAD-Sources.zip.sha256": {
+      "bytes": 98,
+      "sha256": "4ec443c94672ca58444929e687ae2056e0272b2cd5931ee60abd8ab31dfe76ea"
+    }
+  },
+  "packageSummarySha256": "90af967d11f7b0de0d3d3ecaa7fe60b83d3b19ca0631229de8ddc79e3a7c3a07",
+  "installerReceiptSha256": "7e20ca094b497470bfac152b6d03551b997d51b07561056f8c5be0926d30996e",
+  "installerSourceCommit": "14c140e73f06fb164b8fd53b0da249ba0fc2d22c",
+  "previousBuildId": "axismeld-0.1.9-preview",
+  "previousSourceCommit": "56eeddb6b5909f57d8f6eca0a6c39ad1b993ff6e",
+  "guiLogSha256": {
+    "tool-handoff": "ee427b52d03335c33ea7276dd54edb79683dccdde60e96162f4d864e4d51dc3e",
+    "knife-return": "18a4b301d231890c121a4aac0fbffd73cd02142f7e17606abead6920cec39978",
+    "tool-switch": "f3c38fa4d6ea76427c875333d03d26294fc22fab33a1317d24a7931a4d8fd1f7",
+    "tools-modifiers": "b4c053b12e86368a86570612be5a03e83ce1b78c6e36d4ac9ea3e0bb84f02f2a",
+    "gesture-handoff": "73a950c659af3503ec44c4c93cb9a428b32e6202f7523d2d26f3987656132c22",
+    "tool-entry": "ddc48cb404ddc22cde7cce740baa6e3032664487ceb9937043dd670ba85913fd",
+    "tool-chain": "a2747cc7964f3ea00acdaa0a65de0a572ec01a8263de362af9ff1a1a035f4d48",
+    "unified-input": "3d1d2d92e5dd5b4cc632b15750ba5823984199d5c0825ff70643b8984190a99a",
+    "unified-ui": "eded4ff319de9684596b3c5cbf954ea2cc7c2b903864202525d6acdedfe64ccc"
+  },
+  "cad": {
+    "runtimeSha256": "a046a4a3443d7518f45198f59fa641b1698e2f0204be6d1a87914d75feb21231",
+    "sourceFile": "AxisMeld-0.1.10-CAD-Sources.zip",
+    "sourceSha256": "9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc",
+    "extensionRequired": false,
+    "module": "axismeld_nurbs",
+    "workflowSha256": "82362c2f817f369d17af865f60e910c72a7ec59790abc79e3baae81d030c841f",
+    "step": true,
+    "iges": true,
+    "partialFailuresPreserved": true,
+    "coldReopen": true,
+    "menuEvidence": "Menu clicks verified on an isolated installation."
+  },
+  "cycles": {
+    "kernels": 38,
+    "hardware": {
+      "CUDA": {
+        "installed": {
+          "binary": "cd89908e94380fb0be9d003257e024d02749b90ba6a82ed543d68cd74c835a4e",
+          "script": "a54a2ebbd99a6dc97b8d151fdc482c1fb18183447cea1d4d2f123876ce514d9f",
+          "backend": "CUDA",
+          "passed": true,
+          "returncode": 0,
+          "samples": 888,
+          "foreground": 0,
+          "device": "NVIDIA GeForce RTX 4090",
+          "preview_pixels": 23353,
+          "final_pixels": 15172,
+          "batches": {
+            "preview": [
+              4,
+              4,
+              1,
+              1,
+              1,
+              1,
+              1,
+              3
+            ],
+            "final": [
+              1,
+              3
+            ]
+          },
+          "files": {
+            "preview.png": "e125f1c37a52c009582d644e81ee276868e819b74c2d7786e00a97fa4c3356c7",
+            "final.png": "b24397299f326acd4bc0e99b360faac230725fc08aa0142d63d0b541a05ebc4d",
+            "render.log": "c07501f7fa94075b172252d16ad48e795441a3e6067bc6724c53ea73baf246e4"
+          }
+        }
+      },
+      "OPTIX": {
+        "installed": {
+          "binary": "cd89908e94380fb0be9d003257e024d02749b90ba6a82ed543d68cd74c835a4e",
+          "script": "a54a2ebbd99a6dc97b8d151fdc482c1fb18183447cea1d4d2f123876ce514d9f",
+          "backend": "OPTIX",
+          "passed": true,
+          "returncode": 0,
+          "samples": 485,
+          "foreground": 0,
+          "device": "NVIDIA GeForce RTX 4090",
+          "preview_pixels": 23353,
+          "final_pixels": 15172,
+          "batches": {
+            "preview": [
+              4,
+              4,
+              1,
+              1,
+              1,
+              1,
+              1,
+              3
+            ],
+            "final": [
+              1,
+              3
+            ]
+          },
+          "files": {
+            "preview.png": "e125f1c37a52c009582d644e81ee276868e819b74c2d7786e00a97fa4c3356c7",
+            "final.png": "62a08d1c689d4bfbc374f2f232b3ddd0441c8ec617fc130c90a416bdee80f225",
+            "render.log": "3abc08570220932b780c13815fc339775920ce24c3b15916065b3e5312fab9ec"
+          }
+        }
+      }
+    }
+  },
+  "inventoryUnchanged": true,
+  "inventory": {
+    "commands": 1731,
+    "menu_actions": 122,
+    "panels": 24,
+    "tools": 95,
+    "shelf": 2327,
+    "hotbox_commands": 2071,
+    "menu_ids": 3804,
+    "menu_entries": 2007,
+    "shortcuts": 135
+  },
+  "installer": {
+    "passed": true,
+    "checks": {
+      "status": "passed",
+      "sourceCommit": "14c140e73f06fb164b8fd53b0da249ba0fc2d22c",
+      "installerSha256": "ca6652ce00b87308cdf9587cbc2a8a8b92e8b87a1233dd408b7f6461feb761f3",
+      "files": 7486,
+      "protected": true,
+      "corruptionRejected": true,
+      "shortcut": "AxisMeld.lnk",
+      "uninstallerSha256": "d804863cae7f59d2e3d9debb29e7776c7a96ceab194a31ad5eba6bb35b5b654e",
+      "legacyUpgrade": true,
+      "repeatedUpgrade": true,
+      "untrustedObsoleteRejected": true,
+      "legacyNotesPreserved": true,
+      "uninstall": true,
+      "lockedFileRejected": true,
+      "registryRemoved": true,
+      "customShortcutPreserved": true
+    }
+  },
+  "upgrade": {
+    "passed": true,
+    "scenarios": [
+      "portable",
+      "registered"
+    ],
+    "changed": [
+      "5.4/scripts/modules/axismeld/uv_editor/geometry.py",
+      "AxisMeld-README.txt",
+      "AxisMeld-build.json",
+      "AxisMeld.exe"
+    ],
+    "added": 0,
+    "removed": 0,
+    "sha256": "efe3b42d53b69b7feed2798042e0892299e09a244af06dc35781e3c4c646851f"
+  },
+  "layoutUpgrade": [
+    "clean",
+    "seed",
+    "upgrade",
+    "restart"
+  ],
+  "looptools": {
+    "returncode": 0,
+    "samples": 1170,
+    "foreground": 0,
+    "binary": "cd89908e94380fb0be9d003257e024d02749b90ba6a82ed543d68cd74c835a4e",
+    "script": "a05bac7d93d73a488efb6c2c18a3003747613f5d042b04ad2b4f597508ae359f",
+    "archive": "ff1ca3b3fff73094379da8b1fa2c1acbc9d88d26b7dfc73bb9de5941a6b50108",
+    "steps": [
+      "enabled",
+      "maya-ready",
+      "maya-hotbox",
+      "maya-header",
+      "maya-more",
+      "maya-view",
+      "maya-context",
+      "maya-submenu",
+      "maya-source",
+      "maya-applied",
+      "maya-undo",
+      "blender-ready",
+      "blender-context",
+      "blender-submenu",
+      "blender-applied",
+      "blender-undo",
+      "disabled"
+    ],
+    "only": "both",
+    "passed": true
+  },
+  "stageLogs": {
+    "package": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "342aa202316d863e6b8342c03acbd28cba0a6b42725765f7ddc6cf1bb96066e6"
+    },
+    "installer": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "ffc732898ff25217d6429b9f2c15abc6c3096a8cf273a5ef6dea41df335b8e3b"
+    },
+    "inventory": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "7f02012473e3c6687ca2619d15ece501cc4b6b9a383cd3ba6ad8c0335e499d86"
+    },
+    "install": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "57952efa8b1e74a1d5d8f46160851bf9fa0f9b9cf54e6f6c82e3428942b0cbff"
+    },
+    "upgrade": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "c311c8ee57067cc68c0d1ee32260d3876f864507fb8d8a3d551ad8d38ee4238f"
+    },
+    "installed-cad": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "175f658ad8dc591c32be17ee9fe6b3613c29c45a80bda8b03afa02b1f6c02907"
+    },
+    "profile-cache": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "c12467ea2f6e129db171504cb2be2ba3786fcd2f2de92ed5c17f69a5792b7686"
+    },
+    "layout": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "ff6f696fd4113d47170e2cd949bd73f5dfa0a17f667766afd7f00aa5fd32326f"
+    },
+    "plugin2": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "6c98108f8ccd5576a927d5a151d9ba306a918ac718e3392ff02c2bc4b5d4b88c"
+    }
+  },
+  "driverMonitor": {
+    "samples": 122,
+    "missing": 0,
+    "matchedEvents": 0,
+    "driver": [
+      "621.47"
+    ],
+    "peakC": 61.96,
+    "devicePeakMiB": 6067,
+    "maxGapSeconds": 11.8
+  },
+  "site": {
+    "mode": "github-issues",
+    "legacyRecords": 621,
+    "historicalResults": 47,
+    "manualChecklist": false,
+    "checks": [
+      "desktop",
+      "mobile",
+      "no-js"
+    ],
+    "files": {
+      "index.html": "10a999e3d17bc1c754088a003152410021a3bb75e8b64dfd2f6e8548064ff1f9",
+      "app.mjs": "ff9dfd2e8d25eda845432e0e56a56d89ff856717384a516f767991fe353b6b77",
+      "styles.css": "8e634644551f61ab25541e5cd7e3638165b0e0f3ee08d316e15db9b238f44d3e",
+      "config.json": "6ebd72c978e71115399d567de2c90f0f14979c689f6df527beca5b6bec2fdb21",
+      "favicon.svg": "2cca7741a0dede35653d222677e15559e566c8dbab6882229ec6ab7b8f410737"
+    }
+  },
+  "profileCache": {
+    "passed": true,
+    "oldPyc": 1147,
+    "updatedPyc": 1353,
+    "changedPyc": 1353,
+    "registryRemoved": true,
+    "uninstalled": true,
+    "firstRemoval": true,
+    "reinstall": true
+  },
+  "focused": {
+    "face": {
+      "passed": true,
+      "script": "axismeld_019_face_shell.py",
+      "scriptSha256": "857fc7cd692c5a9924fcc8e6765fd7a58a1eed827e67c1f6fbaa3a5ec084aecc",
+      "logSha256": "d25d59655edcb3680523ed76e979c76339f70a1ae0bb44bacc66f5e130533aad",
+      "selection": {
+        "single": [
+          1,
+          0,
+          6
+        ],
+        "closed": [
+          6,
+          0,
+          6
+        ],
+        "first_island": [
+          6,
+          0,
+          12
+        ],
+        "replace_island": [
+          0,
+          6,
+          12
+        ],
+        "undo": [
+          0,
+          1,
+          12
+        ],
+        "redo": [
+          0,
+          6,
+          12
+        ],
+        "explicitly_hidden": [
+          5,
+          0,
+          12
+        ]
+      }
+    },
+    "tools": {
+      "passed": true,
+      "script": "axismeld_019_tools_events.py",
+      "scriptSha256": "e4a4ff51cac4ff600c9edd7b79babb973be2d603e492c6d5260e9546af733b18",
+      "logSha256": "57f3e70b1c50e0c094a8955611e3331ffecc4b155d602eed0b0a96c097bd4ff9"
+    },
+    "mark": {
+      "passed": true,
+      "script": "axismeld_019_marking_events.py",
+      "scriptSha256": "1bf35ea641987c6d72391bd695e787974b4cc89d4e901b2f37e7f2270c033968",
+      "logSha256": "9d554e7a7d9e95096b27209eff201b4d7a31c22ee949d8a8f42104c781fe0e20"
+    },
+    "mark125": {
+      "passed": true,
+      "script": "axismeld_019_marking_events.py",
+      "scriptSha256": "1bf35ea641987c6d72391bd695e787974b4cc89d4e901b2f37e7f2270c033968",
+      "logSha256": "7afc29130f5ce31e4ff66288161c52a6eab3039cb6bd2b9a148a8f346859f422"
+    },
+    "viewvk": {
+      "passed": true,
+      "script": "axismeld_019_viewport.py",
+      "scriptSha256": "56e437db988412cd0ada34daa2f94f6fd5f7772a9413ed5b6301a44fc4df16a8",
+      "logSha256": "2f760c0a5f4a5c24be8c2a73461f4b0df6bcf35e767763222521cfa9a2b5fca6",
+      "pixelsSha256": "12417c44de5bc3e79e8a7d7ee30d3d38adfd9ac04a76adf43c96517ed977a3f1"
+    },
+    "viewgl": {
+      "passed": true,
+      "script": "axismeld_019_viewport.py",
+      "scriptSha256": "56e437db988412cd0ada34daa2f94f6fd5f7772a9413ed5b6301a44fc4df16a8",
+      "logSha256": "a4f03273599b5bda152c58911efa9059bdf74f2e67646acb6b0196f21a15b330",
+      "pixelsSha256": "12417c44de5bc3e79e8a7d7ee30d3d38adfd9ac04a76adf43c96517ed977a3f1"
+    },
+    "cameraui": {
+      "passed": true,
+      "script": "axismeld_019_camera_header.py",
+      "scriptSha256": "a9da59ca3235b099fe71f277b0e573e2621ab5fa21dd919c777a70b166729ca7",
+      "logSha256": "8494050aec4ef99108a7749c5cd383ad6e25ce8c83b8736b58181dcf6f6e1158"
+    },
+    "uvShell": {
+      "passed": true,
+      "scriptSha256": "541a9f7fc9ba28fffdf61da9686ffc35b55860bf4ad522192cc3715dbca8eed2",
+      "events": [
+        {
+          "mask": "vertex",
+          "queued": true,
+          "stroke": [
+            -82,
+            28
+          ]
+        },
+        {
+          "mask": "island",
+          "queued": false,
+          "stroke": [
+            -82,
+            28
+          ]
+        },
+        {
+          "actual": [
+            0.1994052231311798,
+            0.499468594789505
+          ],
+          "expected": [
+            4,
+            4,
+            0,
+            0
+          ],
+          "mask": "island",
+          "point": [
+            0.2,
+            0.5
+          ],
+          "selected": [
+            4,
+            4,
+            0,
+            0
+          ]
+        },
+        {
+          "actual": [
+            0.5999031066894531,
+            0.499468594789505
+          ],
+          "expected": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "mask": "island",
+          "point": [
+            0.6,
+            0.5
+          ],
+          "selected": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        {
+          "actual": [
+            0.5490658283233643,
+            0.499468594789505
+          ],
+          "expected": [
+            4,
+            4,
+            0,
+            0
+          ],
+          "mask": "island",
+          "point": [
+            0.55,
+            0.5
+          ],
+          "selected": [
+            4,
+            4,
+            0,
+            0
+          ]
+        },
+        {
+          "mask": "uv",
+          "queued": false,
+          "stroke": [
+            96,
+            0
+          ]
+        },
+        {
+          "actual": [
+            0.07913187146186829,
+            0.2998396158218384
+          ],
+          "expected": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "mask": "uv",
+          "point": [
+            0.08,
+            0.3
+          ],
+          "selected": [
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "mask": "island",
+          "queued": false,
+          "stroke": [
+            -82,
+            28
+          ]
+        },
+        {
+          "actual": [
+            0.6395809650421143,
+            0.499468594789505
+          ],
+          "expected": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "mask": "island",
+          "point": [
+            0.64,
+            0.5
+          ],
+          "selected": [
+            0,
+            0,
+            4,
+            4
+          ]
+        }
+      ]
+    }
+  },
+  "windowsAppId": "axismeld.5.4",
+  "identityTests": [
+    "auto",
+    "explicit",
+    "different",
+    "bad"
+  ],
+  "developmentTests": {
+    "recordedPython": {
+      "axismeld_019_viewport_test": 8,
+      "axismeld_uv_editor_test": 11,
+      "axismeld_019_marking_test": 4,
+      "axismeld_uv_recovery_test": 6,
+      "axismeld_preview_version_test": 5,
+      "test_gpt_dev": 7
+    },
+    "native": 6,
+    "ctestSha256": "d225cb1531799ff32aa47e50e30f0ba6b7119cf7b8fa2c3906a019a6ff345c23"
+  },
+  "pending": [
+    "Physical mouse, tablet and high-DPI display input",
+    "Full production projects, multiple GPUs and long shifts",
+    "Extended endurance and root cause of the previous 0.1.7 access violation"
+  ],
+  "state": "PASS"
+}

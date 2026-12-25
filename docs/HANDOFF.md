@@ -1,5 +1,9 @@
 # 新机器接续开发
 
+## 2026-12-25 · 0.1.10
+
+按 [GitHub 反馈流程](development/2026-12-25-github-feedback.md) 接续开发。当前下载页不再提供手动验收。参见 [UV 壳修复和命令](development/2026-12-25-api-uv-shell.md) 与 [Windows 验证](compatibility/2026-12-25-0.1.10-windows.md)。下方各条对应历史版本。
+
 ## 2026-12-22 · 0.1.2 公开试用
 
 先读[程序与安装包验收](compatibility/2026-12-22-0.1.2-windows.md)、[大纲与 Common 整合](development/2026-12-22-common-integration.md)和[原位升级](development/2026-12-22-portable-upgrade.md)。功能提交 `9d551f59286` 已接入，不再应用旧版测试补丁。原生界面使用重编后的事件与绘制模块。Common 的集合显隐和成员操作需回到来源视口，不能在 Properties 以过时的集合索引执行。

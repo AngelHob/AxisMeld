@@ -1,6 +1,6 @@
 # 在现有 AxisMeld 上继续开发
 
-当前主线先看[操作与实现索引](docs/development/2026-12-20-interaction-map.md)和[主界面与建模接手指南](docs/development/2026-12-20-workflow-guide.md)，按入口找代码、设计和[待验记录](docs/development/2026-12-19-interaction-worklist.md)。当前公开版本见 [0.1.2 交付记录](docs/compatibility/2026-12-22-0.1.2-windows.md)。[本次界面变更](docs/development/2026-12-20-interaction-index.md)按入口检索，后续试用版遵循[版本号约束](docs/development/2026-12-21-preview-version.md)。上一版见 [0.1.1 验收](docs/compatibility/2026-12-21-0.1.1-windows.md)。更早的 [RC6 整包结果](docs/compatibility/2026-12-20-windows-rc.md)和[逐项记录](docs/compatibility/2026-12-21-rc6-workflows.json)仍可查阅。旧版入口与界面差异见[升级说明](docs/compatibility/2026-12-21-selection-upgrade.md)。按实际改动增量检查，保留[历史预览](docs/compatibility/2026-12-20-interaction-preview.md)的原始边界。涉及菜单、热盒、旧工具架时，用 `python -B tools/axismeld/quickcheck.py --only axismeld_cloud_retirement_test` 核对五个退役入口与保留项。
+当前主线先看[操作与实现索引](docs/development/2026-12-20-interaction-map.md)和[主界面与建模接手指南](docs/development/2026-12-20-workflow-guide.md)，按入口找代码、设计和[待验记录](docs/development/2026-12-19-interaction-worklist.md)。当前试用版见 [GitHub Releases](https://github.com/AngelHob/AxisMeld/releases)。[本次界面变更](docs/development/2026-12-20-interaction-index.md)按入口检索，后续试用版遵循[版本号约束](docs/development/2026-12-21-preview-version.md)。上一版见 [0.1.1 验收](docs/compatibility/2026-12-21-0.1.1-windows.md)。更早的 [RC6 整包结果](docs/compatibility/2026-12-20-windows-rc.md)和[逐项记录](docs/compatibility/2026-12-21-rc6-workflows.json)仍可查阅。旧版入口与界面差异见[升级说明](docs/compatibility/2026-12-21-selection-upgrade.md)。按实际改动增量检查，保留[历史预览](docs/compatibility/2026-12-20-interaction-preview.md)的原始边界。涉及菜单、热盒、旧工具架时，用 `python -B tools/axismeld/quickcheck.py --only axismeld_cloud_retirement_test` 核对五个退役入口与保留项。
 
 ## 进入验收阶段后
 
@@ -10,7 +10,7 @@
 
 面板与动画参见[面板与动画验收](docs/compatibility/2026-12-17-panels-acceptance.md)。输入改动用上一版保存的首选项再启动新版实测。时间书签除了窗口回放，还要检查存盘数据、跨场景复制、转为姿态标记和退出释放。各组使用单独的输出目录，同机图形回放按顺序执行。
 
-从 [axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) 建自己的分支。仓库首页所在的 `axismeld/integration` 保留较早的代码，`gh-pages` 只部署测试页。你可以先用普通 Python 检查菜单、工具架和输入逻辑。修改原生窗口或输入分发时再准备 Windows 编译环境。
+从 [axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) 建自己的分支。仓库首页所在的 `axismeld/integration` 保留较早的代码，`gh-pages` 只部署下载页和演示。你可以先用普通 Python 检查菜单、工具架和输入逻辑。修改原生窗口或输入分发时再准备 Windows 编译环境。
 
 [当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [工作流验收](docs/compatibility/2026-12-17-workflow-acceptance.md) · [Studio 验收](docs/compatibility/2026-12-17-studio-acceptance.md) · [长测验收](docs/compatibility/2026-12-16-endurance-acceptance.md)
 
@@ -176,6 +176,6 @@ python -B tests/python/axismeld_shot_handoff.py --blender $exe --output "$out/sh
 ## 4. 提交给团队
 
 - 先更新相关设计，保留旧命令 ID、原生入口、个人配置和撤销语义。新功能优先写入对应专业模块。对共享入口的改动单独说明影响范围。
-- 同步 [CHANGELOG](docs/CHANGELOG.md)。验收内容变化时维护 [catalog.json](tools/testing_site/catalog.json)、[总表](docs/compatibility/2026-09-14-manual-test-ledger.md)及[索引](docs/compatibility/2026-10-12-tests-by-entry.md)。沿用编号与既有结果，自动化不能代替人工勾选。请勿用旧导出器覆盖目录。
+- 同步 [CHANGELOG](docs/CHANGELOG.md)。按 [GitHub 反馈流程](docs/development/2026-12-25-github-feedback.md) 关联工单和回归测试，不再维护手动清单。
 - 提交前运行快速检查和 `git diff --cached --check`。只暂存本次相关文件。不要上传个人路径、授权数据、商业场景、偏好、构建目录或 Autodesk 文件。
 - 有权限的贡献者可推送到自己的主题分支，无写权限时推送到自己的 fork。提交合并请求时把目标分支明确选为 `axismeld/phase-2a`，附基线 SHA、任务编号、复现步骤、修改前后结果、回退方式及未测范围。合并与发布由维护者处理。
