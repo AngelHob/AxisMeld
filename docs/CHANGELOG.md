@@ -1,5 +1,9 @@
 # AxisMeld 修改日志
 
+## 2026-12-25 · R973 发布 0.1.10
+
+- [Windows 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.10-preview)的六个附件已核对。更新下载和源码入口。版本反馈改用 GitHub Issues，保留原有演示与访问权限。
+
 ## 2026-12-25 · R972 Windows 0.1.10 成品验收
 
 - [复验记录与校验值](compatibility/2026-12-25-0.1.10-windows.md)覆盖右键切壳和两壳真实拾取、安装升级、CAD、插件及渲染。41 项 Python 和 6 组原生检查通过。
