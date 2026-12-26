@@ -18,33 +18,34 @@ AxisMeld 官方版本永久免费，不销售软件，不设置付费功能，�
 
 AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、赞助或官方背书关系。Blender、Autodesk 和 Maya 等名称仅用于事实性说明软件基础及兼容目标。
 
-## 0.1.11 · Windows x64 试用版 · 2026-12-25
+## 0.1.12 · Windows x64 试用版 · 2026-12-26
 
-**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.11-preview/AxisMeld-0.1.11-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.11-preview/AxisMeld-0.1.11-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.11-preview)**
+**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.12-preview/AxisMeld-0.1.12-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.12-preview/AxisMeld-0.1.12-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.12-preview)**
 
-[程序与安装器源码](https://github.com/AngelHob/AxisMeld/tree/fce17f97ef091be526d51e2e1fa9df1aedf8cb9c) · [验收与升级记录](https://github.com/AngelHob/AxisMeld/blob/bdee88772cbf83098e041148b6e947f510aa3b27/docs/compatibility/2026-12-25-0.1.11-windows.md) · [下载与反馈](https://angelhob.github.io/AxisMeld/) · [AI 查询最新版本与下载地址](#ai-查询最新版本与下载地址)
+[程序与安装器源码](https://github.com/AngelHob/AxisMeld/tree/4767ab01ede965e79ba9b8e01a06ce06def08311) · [验收与升级记录](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-26-0.1.12-windows.md) · [下载与反馈](https://angelhob.github.io/AxisMeld/) · [AI 查询最新版本与下载地址](#ai-查询最新版本与下载地址)
 
 > **反馈权限**　为防止有人在反馈中夹带指令，诱导我的 AI 执行恶意代码，目前只有获得授权的用户可以在 GitHub 提交反馈。想深入试用、提交详细反馈的同学，欢迎通过 **QQ 285638030** 私聊我，我会为你开通权限。
 
 **请用工程副本试用，先备份配置。** 在 Maya 布局下保存时，所有带 UV 的本地可写网格会清除接缝标记，包括隐藏、共享和其他场景的网格。UV 坐标保留。需要保留手工标记时，先在首选项切换到 Blender 兼容界面，用副本保存并重开确认。
 
+- **本次更新**　热盒一级划选可直接高亮，Windows 截图保留菜单和轨迹。补齐对象模式 UV 投射与常用快捷键，减少绘弧、圆角和 UV 统计的重复计算。
 - **UV 编辑器**　对象模式下也可按住右键，在热盒左上方选择 UV Shell。确认后进入编辑，Esc 取消。单击靠近相邻壳的面时优先拾取光标下的壳。
 - **视窗与热盒**　菜单按实际按钮和当前层中心判定外划方向。摄像机下拉菜单切换视角并保留对象选择，右侧按钮分别用于选择和创建相机。自由视图可调整焦距、裁剪范围。
 - **建模**　第二行提供镜像 XYZ 和自动合并。Maya 单组件选择只高亮当前类型，多切割支持按百分比沿边吸附。
 - **网格建模**　双击面选择同一网格壳。创建多边形时可以调整视图并右键确认。倒角可用中键逐个调参。关闭线框会同时隐藏软硬边线型。
-- **安装与升级**　关闭旧版后运行 `AxisMeld-0.1.11-Setup.exe`，可选择 0.1.10 安装或便携目录升级。单独使用便携版时，完整解压 ZIP 到新目录，再启动 `AxisMeld.exe`。
-- **内置 CAD**　从 3D 视图左上角的模式菜单选择 CAD Mode，打开 CAD Tools。曲线、曲面、STEP 和 IGES 均可离线使用，无需另装扩展。 [下载对应源码](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.11-preview/AxisMeld-0.1.11-CAD-Sources.zip)
-- **试用范围**　Windows x64 未签名试用版，基于 Blender 5.4.0 Alpha。大工程、实体手写板、持续整班工作和多显卡环境仍需实测。 [0.1.8 长测记录](https://github.com/AngelHob/AxisMeld/blob/bdee88772cbf83098e041148b6e947f510aa3b27/docs/compatibility/2026-12-23-018-endurance.md) · [快捷键基线](https://github.com/AngelHob/AxisMeld/blob/bdee88772cbf83098e041148b6e947f510aa3b27/docs/compatibility/2026-12-23-017-keyboard.md) · [本机 MCP 指南](https://github.com/AngelHob/AxisMeld/blob/bdee88772cbf83098e041148b6e947f510aa3b27/docs/compatibility/2026-12-23-017-mcp.md)。MCP 默认关闭，完整权限可以执行任意 Python。
+- **安装与升级**　关闭旧版后运行 `AxisMeld-0.1.12-Setup.exe`，可选择 0.1.11 安装或便携目录升级。单独使用便携版时，完整解压 ZIP 到新目录，再启动 `AxisMeld.exe`。
+- **内置 CAD**　从 3D 视图左上角的模式菜单选择 CAD Mode，打开 CAD Tools。曲线、曲面、STEP 和 IGES 均可离线使用，无需另装扩展。 [下载对应源码](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.12-preview/AxisMeld-0.1.12-CAD-Sources.zip)
+- **试用范围**　Windows x64 未签名试用版，基于 Blender 5.4.0 Alpha。Intel 与 AMD 渲染、实体手写板和大型工程整班使用仍需实测。 [0.1.8 长测记录](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-23-018-endurance.md) · [快捷键基线](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-23-017-keyboard.md) · [本机 MCP 指南](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-23-017-mcp.md)。MCP 默认关闭，完整权限可以执行任意 Python。
 
 <details>
-<summary>0.1.11 下载与解包后的 SHA-256</summary>
+<summary>0.1.12 下载与解包后的 SHA-256</summary>
 
 | 文件 | 大小（字节） | SHA-256 |
 | --- | ---: | --- |
-| `AxisMeld-0.1.11-Setup.exe` | 391,140,352 | `45e7242a2f05fb9246329d47e6d2b50f382f66777fa6aa65ad45aff200c79d16` |
-| `AxisMeld-0.1.11-preview-windows-x64.zip` | 390,114,480 | `d97b5acb4eca2caeaac62d52aff634fb53ec6e7064bb3c3333651a084ac4cb7b` |
-| `AxisMeld-0.1.11-CAD-Sources.zip` | 13,564,428 | `9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc` |
-| 解压后的 `AxisMeld.exe` | — | `eace5163d67c837fece43b2e34724f5d00dcdd5890ee4260dde1b887dbd9cbfd` |
+| `AxisMeld-0.1.12-Setup.exe` | 391,169,024 | `28f4f23ef73b01f3eedd440716d76cbc932ac4d1c0eadfe2ab986689aebd606c` |
+| `AxisMeld-0.1.12-preview-windows-x64.zip` | 390,142,071 | `033e1a1bb24d81835491a8a72ec9acd6b53e0ad8ee0a583ed28855ef25c6e63a` |
+| `AxisMeld-0.1.12-CAD-Sources.zip` | 13,564,428 | `9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc` |
+| 解压后的 `AxisMeld.exe` | — | `111c1d21ef06b52de8812728d72302412c1efce47fe5e5269be363b5c1fe061d` |
 
 </details>
 
@@ -53,7 +54,7 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 通过 GitHub 连接器查询时，可将下列链接直接传给 `github_fetch`。也可用 HTTP GET 读取公开 API。
 
 1. **列出发布记录。** 从 [Releases 第 1 页](https://api.github.com/repos/AngelHob/AxisMeld/releases?per_page=10&page=1) 开始，逐页递增 `page`，直到返回不足 10 条。保留 `tag_name` 以 `axismeld-` 开头、`draft=false` 且 `published_at` 非空的记录。
-2. **确定版本号。** 包含预览版（`prerelease=true`），在所有页中选 `published_at` 最晚的一条。报告完整标签和版本号，例如 `axismeld-0.1.11-preview` 对应 **0.1.11 预览版**。仅查正式版时才用 `/releases/latest`，它会跳过预览版。
+2. **确定版本号。** 包含预览版（`prerelease=true`），在所有页中选 `published_at` 最晚的一条。报告完整标签和版本号，例如 `axismeld-0.1.12-preview` 对应 **0.1.12 预览版**。仅查正式版时才用 `/releases/latest`，它会跳过预览版。
 3. **提取下载地址。** 在同一条记录的 `assets[]` 中按 `name` 找到安装包（`*-Setup.exe`）、便携包（`*-windows-x64.zip`）、可选的 CAD 源码包（`*-CAD-Sources.zip`）和各自的 `.sha256` 文件。返回每个附件的 `browser_download_url` 和发布页 `html_url`。缺少附件时注明缺项，不拼接地址或混用旧版文件。
 
 若连接器不支持 `/tags`，可用 [Git 引用查询](https://api.github.com/repos/AngelHob/AxisMeld/git/matching-refs/tags/axismeld-) 核对标签与源码。标签顺序不能确定发布时间。API 受限时，可在 [GitHub Releases](https://github.com/AngelHob/AxisMeld/releases) 核对发布时间和 **Assets**。
@@ -276,17 +277,19 @@ Official AxisMeld releases are free of charge, contain no paid features, and dis
 
 AxisMeld is not affiliated with, endorsed by, sponsored by, or an official release of the Blender Foundation or Autodesk.
 
-## Current Windows preview · AxisMeld 0.1.11
+## Current Windows preview · AxisMeld 0.1.12
 
-[Windows x64 installer](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.11-preview/AxisMeld-0.1.11-Setup.exe) · [Portable ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.11-preview/AxisMeld-0.1.11-preview-windows-x64.zip) · [Release notes and checksums](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.11-preview) · [Application and installer source](https://github.com/AngelHob/AxisMeld/tree/fce17f97ef091be526d51e2e1fa9df1aedf8cb9c) · [CAD source](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.11-preview/AxisMeld-0.1.11-CAD-Sources.zip) · [Latest release via API](#ai-查询最新版本与下载地址)
+[Windows x64 installer](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.12-preview/AxisMeld-0.1.12-Setup.exe) · [Portable ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.12-preview/AxisMeld-0.1.12-preview-windows-x64.zip) · [Release notes and checksums](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.12-preview) · [Application and installer source](https://github.com/AngelHob/AxisMeld/tree/4767ab01ede965e79ba9b8e01a06ce06def08311) · [CAD source](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.12-preview/AxisMeld-0.1.12-CAD-Sources.zip) · [Latest release via API](#ai-查询最新版本与下载地址)
 
 **Use a project copy and back up your settings.** Saving with the Maya layout clears seam flags on writable local meshes with UV maps, including hidden meshes, shared meshes and meshes in other scenes. UV coordinates are preserved. Switch to the Blender compatibility interface before saving to keep hand-marked seams, then reopen a copy to confirm.
 
-In the UV Editor, hold the right mouse button and choose UV Shell, including from Object Mode. Press Esc to cancel. Set the Multi-Cut percentage and hold Shift to snap along an edge. Click inside a face to select its shell even near a neighboring shell. Choose a camera without changing the current selection or create one from your framing. Double-click a face to select its shell. Navigate while creating a polygon and right-click to finish. Adjust bevel parameters by dragging with the middle mouse button. Wireframe visibility also controls the hard and soft edge styles. See the [0.1.11 checks](https://github.com/AngelHob/AxisMeld/blob/bdee88772cbf83098e041148b6e947f510aa3b27/docs/compatibility/2026-12-25-0.1.11-windows.md) and the separate [0.1.8 endurance report](https://github.com/AngelHob/AxisMeld/blob/bdee88772cbf83098e041148b6e947f510aa3b27/docs/compatibility/2026-12-23-018-endurance.md).
+This preview improves marking menu highlights, Windows capture, UV projection, CAD previews and keyboard shortcuts. It also bundles Cycles GPU kernels and the Intel oneAPI runtime.
 
-Close AxisMeld before using the installer to upgrade an installed or portable 0.1.10 copy in place. For a separate portable copy, extract the Windows x64 ZIP to a new folder and run `AxisMeld.exe`. Both packages include offline CAD. Open the mode menu at the top left of the 3D Viewport, choose **CAD Mode**, then open **CAD Tools** to work with curves, surfaces, STEP and IGES. Local MCP is disabled by default. Full access allows arbitrary Python execution.
+In the UV Editor, hold the right mouse button and choose UV Shell, including from Object Mode. Press Esc to cancel. Set the Multi-Cut percentage and hold Shift to snap along an edge. Click inside a face to select its shell even near a neighboring shell. Choose a camera without changing the current selection or create one from your framing. Double-click a face to select its shell. Navigate while creating a polygon and right-click to finish. Adjust bevel parameters by dragging with the middle mouse button. Wireframe visibility also controls the hard and soft edge styles. See the [0.1.12 checks](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-26-0.1.12-windows.md) and the separate [0.1.8 endurance report](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-23-018-endurance.md).
 
-This unsigned Blender 5.4.0 Alpha preview was checked with CUDA and OptiX on an RTX 4090. Other GPU vendors and full production shifts remain untested.
+Close AxisMeld before using the installer to upgrade an installed or portable 0.1.11 copy in place. For a separate portable copy, extract the Windows x64 ZIP to a new folder and run `AxisMeld.exe`. Both packages include offline CAD. Open the mode menu at the top left of the 3D Viewport, choose **CAD Mode**, then open **CAD Tools** to work with curves, surfaces, STEP and IGES. Local MCP is disabled by default. Full access allows arbitrary Python execution.
+
+This unsigned preview is based on Blender 5.4.0 Alpha. The RTX 4090 CUDA and OptiX render checks were run on 0.1.11. In 0.1.12 we verified the packaged kernels and libraries. Intel and AMD renders and full production shifts still need testing.
 
 <details>
 <summary>Earlier preview history and operating notes</summary>
