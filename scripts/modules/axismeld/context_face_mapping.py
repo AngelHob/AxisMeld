@@ -10,11 +10,31 @@ _ACTIONS = {
     'camera': 'camera_based',
     'normal': 'normal_based',
 }
-ROWS = {
-    'context.modeling_face_menu.mapping.' + suffix + tail: 'mapping.face.' + suffix + tail
-    for suffix in _ACTIONS for tail in ('', '.options')
+
+AXES = frozenset('planar_' + axis for axis in 'xyz')
+EDGE_BORDER = 'mapping.edge.texture_border'
+OBJECT_BORDER = 'mapping.object.texture_border'
+ALL_BORDER = 'mapping.all.texture_border'
+
+
+def _rows(domain):
+    return {
+        f'context.modeling_{domain}_menu.mapping.{suffix}{tail}': f'mapping.{domain}.{suffix}{tail}'
+        for suffix in (*_ACTIONS, *sorted(AXES))
+        for tail in (('', '.options') if suffix in _ACTIONS else ('',))
+    }
+
+
+ROWS = _rows('face')
+OBJECT_ROWS = _rows('object')
+ALL_ROWS = {
+    **ROWS, **OBJECT_ROWS,
+    'context.modeling_edge_menu.polygon_display.texture_border': EDGE_BORDER,
+    'context.modeling_object_menu.polygon_display.texture_border_edges': OBJECT_BORDER,
+    'context.create_menu.polygon_display_all.texture_border_edges': ALL_BORDER,
 }
-COMMANDS = frozenset(ROWS.values())
+COMMANDS = frozenset(ALL_ROWS.values())
+
 _CACHE = 'axismeld_face_mapping_scope'
 _SOURCE = 'Use the original 3D viewport in Edit Mesh face mode'
 _SELECTION = 'Select visible faces first. Pointer preselection is not supported'
@@ -23,7 +43,9 @@ _ERRORS = (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, Va
 
 def _key(command):
     from .workflows import uv
-    suffix = command.removeprefix('mapping.face.').removesuffix('.options')
+    suffix = command.split('.')[2]
+    if suffix in AXES:
+        return suffix
     return uv.VIEWPORT_ACTIONS[_ACTIONS[suffix]]
 
 
@@ -74,20 +96,74 @@ def _scope(context, *, inspect_selection):
     return _SELECTION
 
 
+def _object_reason(context):
+    from . import context_view
+    from .uv_editor.geometry import mesh_busy
+
+    obj = context.active_object
+    if (not obj or obj.type != 'MESH' or tuple(context.selected_objects) != (obj,) or
+            obj.mode != 'OBJECT' or not context.scene.is_editable or obj.hide_select or
+            not obj.visible_get(view_layer=context.view_layer, viewport=context.space_data) or
+            context_view.camera_hidden(context, obj) or
+            any(not data.is_editable or data.library or data.override_library for data in (obj, obj.data)) or
+            obj.data.users - int(obj.data.use_fake_user) != 1):
+        return 'Select one visible, local, single-user mesh'
+    if not obj.data.polygons:
+        return 'Select a mesh with faces'
+    if mesh_busy(context) or context.window_manager.is_interface_locked:
+        return 'Finish the active mesh operation first'
+    if getattr(context.space_data, 'local_view', None):
+        return 'Leave Local View before projecting the whole mesh'
+    return ''
+
+
+def _border(context, command):
+    from .uv_editor.geometry import mesh_busy
+
+    if mesh_busy(context) or not context.space_data.overlay.show_overlays:
+        return False, 'Finish editing and enable viewport overlays'
+    if command == EDGE_BORDER:
+        if (context.mode != 'EDIT_MESH' or tuple(context.tool_settings.mesh_select_mode) != (False, True, False)
+                or not context.edit_object.data.uv_layers.active):
+            return False, 'Edit edges on a mesh with an active UV map'
+    elif context.mode != 'OBJECT' or (command == ALL_BORDER and context.selected_objects):
+        return False, 'Use Object Mode with no selection'
+    elif command == OBJECT_BORDER and not any(
+            obj.type == 'MESH' and obj.data.uv_layers.active for obj in context.selected_objects):
+        return False, 'Select a mesh with an active UV map'
+    return True, ''
+
+
 def available(context, command, *, cache=None):
     if command not in COMMANDS:
         return False, 'Unknown face mapping command'
     try:
-        if (context.mode != 'EDIT_MESH' or getattr(context.area, 'type', '') != 'VIEW_3D' or
+        if not command.startswith('mapping.face.'):
+            from .hotbox_uv import _in_view
+            if cache is None:
+                cache = {}
+            if 'mapping_view' not in cache:
+                cache['mapping_view'] = _in_view(context)
+            if not cache['mapping_view']:
+                return False, 'Use the original Maya 3D viewport'
+            if command in {OBJECT_BORDER, ALL_BORDER, EDGE_BORDER}:
+                return _border(context, command)
+            if context.mode != 'OBJECT':
+                return False, 'Use Object Mode'
+            if 'mapping_object' not in cache:
+                cache['mapping_object'] = _object_reason(context)
+            if cache['mapping_object']:
+                return False, cache['mapping_object']
+        elif (context.mode != 'EDIT_MESH' or getattr(context.area, 'type', '') != 'VIEW_3D' or
                 getattr(context.region, 'type', '') != 'WINDOW' or
                 tuple(context.tool_settings.mesh_select_mode) != (False, False, True)):
             return False, _SOURCE
         inspect_selection = cache is None
         if cache is None:
             cache = {}
-        if _CACHE not in cache:
+        if command.startswith('mapping.face.') and _CACHE not in cache:
             cache[_CACHE] = _scope(context, inspect_selection=inspect_selection)
-        if cache[_CACHE]:
+        if command.startswith('mapping.face.') and cache[_CACHE]:
             return False, cache[_CACHE]
         key = _key(command)
         if key == 'camera':
@@ -110,6 +186,16 @@ def run(context, command):
     from . import menubar_runtime
     from .uv_editor import viewport
 
+    if command in {OBJECT_BORDER, ALL_BORDER, EDGE_BORDER}:
+        from .uv_editor import seam_field
+        fields = context.window_manager.axismeld_uv_fields
+        if command == EDGE_BORDER:
+            name = seam_field(context)
+            setattr(fields, name, not getattr(fields, name))
+        else:
+            scope = 'ALL' if command == ALL_BORDER else 'SELECTED'
+            fields.object_uv_borders = 'NONE' if fields.object_uv_borders == scope else scope
+        return {'FINISHED'}
     options = command.endswith('.options')
     return bpy.ops.uv.axismeld_uv_viewport(
         'INVOKE_DEFAULT' if options else 'EXEC_DEFAULT', True,

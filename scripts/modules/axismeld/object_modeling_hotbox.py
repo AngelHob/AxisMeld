@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed Object tool menu and read-only full view-layer selection eligibility."""
 from types import MappingProxyType
+from .context_face_mapping import OBJECT_BORDER, OBJECT_ROWS
 from .polygon_display_keys import POLYGON_ROWS, POLYGON_HINT, RESET_HINT, RESET
 
 from .modeling_tool_entries import (
@@ -39,6 +40,8 @@ OBJECT_BOUND_COMMANDS = frozenset((*OBJECT_TOOLS, *OBJECT_ACTION_COMMANDS))
 PROJECTION_COMMANDS = frozenset(('curve.project_mesh', 'curve.project_mesh.options',
                                  'mesh.split_projected_copy', 'mesh.split_projected_copy.options'))
 OBJECT_MENU_COMMANDS = MappingProxyType({
+    **{key: value for key, value in OBJECT_ROWS.items() if not key.endswith('.options')},
+    OBJECT_MENU + '.polygon_display.texture_border_edges': OBJECT_BORDER,
     OBJECT_MENU + '.connect': 'tool.mesh_connect',
     OBJECT_MENU + '.crease': 'tool.mesh_crease',
     OBJECT_MENU + '.project_curve': 'curve.project_mesh',
@@ -62,6 +65,7 @@ OBJECT_MENU_COMMANDS = MappingProxyType({
     **{OBJECT_MENU + '.polygon_display.' + name: key for name, key in POLYGON_ROWS.items()},
 })
 OBJECT_OPTION_COMMANDS = MappingProxyType({
+    **{key: value for key, value in OBJECT_ROWS.items() if key.endswith('.options')},
     OBJECT_MENU + '.crease.options': 'tool.mesh_crease.options',
     OBJECT_MENU + '.connect.options': 'tool.mesh_connect.options',
     OBJECT_MENU + '.subdiv_proxy.options': 'mesh.smooth_proxy.options',
@@ -230,7 +234,11 @@ def object_modeling_companion(node):
     def row(suffix, label, *, options=False, reason=''):
         identifier = OBJECT_MENU + '.' + suffix
         command = OBJECT_MENU_COMMANDS.get(identifier, '')
-        if command in POLYGON_ROWS.values():
+        if identifier in OBJECT_ROWS:
+            reason = 'Project the whole mesh onto the active UV map'
+        elif command == OBJECT_BORDER:
+            reason = 'Toggle UV borders of selected meshes'
+        elif command in POLYGON_ROWS.values():
             reason = RESET_HINT if command == RESET else POLYGON_HINT
         reason = reason or ('M2d-P02.' + suffix + ': Object adaptation not implemented')
         children = ()
@@ -239,7 +247,8 @@ def object_modeling_companion(node):
             option_command = OBJECT_OPTION_COMMANDS.get(option_id, '')
             children = (node(option_id, 'command' if option_command else 'disabled', 'Options',
                              command=option_command, enabled=bool(option_command),
-                             reason=('Activate the modeling tool and show its settings in the right sidebar'
+                             reason=('Change projection settings without applying' if option_id in OBJECT_ROWS else
+                                     'Activate the modeling tool and show its settings in the right sidebar'
                                      if option_command in BY_OBJECT.values() else
                                      'Configure the active Mesh operation; confirmation creates one undo step' if option_command else
                                      'M2d-P02.' + suffix + '.Options: Dedicated parameters not implemented')),)
@@ -253,7 +262,7 @@ def object_modeling_companion(node):
         return node(OBJECT_MENU + '.' + suffix, 'menu', label, children=children, presentation='list')
 
     mapping = directory('mapping', 'Mapping', (
-        *(row('mapping.planar_' + axis, 'Planar Map ' + axis.upper(), reason='M2d-UV.Planar' + axis.upper() + ': UV work is postponed') for axis in 'xyz'),
+        *(row('mapping.planar_' + axis, 'Planar Map ' + axis.upper()) for axis in 'xyz'),
         row('mapping.planar', 'Planar Map', options=True), sep('mapping_planar'),
         row('mapping.cylindrical', 'Cylindrical Map', options=True),
         row('mapping.spherical', 'Spherical Map', options=True), sep('mapping_spherical'),

@@ -484,8 +484,10 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
                                      entry.separator,
                                      icon_only ? ICON_NONE : entry.state_icon,
                                      !icon_only && entry.state_column});
-      blocks.back().items.back().marking_selection = r.direction_label && !r.companion &&
-                                                     corners.size() > 1 && !entry.disabled;
+      /* A direction is a selection from the very first stroke. The lower list
+       * and the unpressed hotbox keep the normal native menu hover. */
+      blocks.back().items.back().marking_selection = data.active_mouse && r.direction_label &&
+                                                     !r.companion && !entry.disabled;
       /* Attach hints only after layout, including the split between a command and its gear. */
       if (!standalone && !r.direction_label && !r.retained_only && !icon_only && node &&
           node->kind == MenuKind::Command && node->enabled && r.interactive &&

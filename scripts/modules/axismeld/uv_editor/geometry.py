@@ -171,12 +171,16 @@ def edit_source(context):
                   for ob in (context.objects_in_mode_unique_data or ())))
 
 
-def mesh_busy(context):
+def mesh_busy(context, *, surface_owner=None):
     # In this Blender build even bmesh.from_edit_mesh() acquires the mesh for
     # writing. Reading it mid-transform can detach the native cancellation
     # buffer. Observe modal ownership in every window sharing this data.
     # The passive marking menu remains modal during its nested command poll.
+    # A running surface stroke must not reject its own next input. Other strokes,
+    # even in the same area, still count as writers.
     return any(op.bl_idname != 'UV_OT_axismeld_uv_marking' and
+               not (surface_owner is not None and op.bl_idname == 'UV_OT_axismeld_uv_surface'
+                    and op.as_pointer() == surface_owner.as_pointer()) and
                op.bl_idname.startswith(('TRANSFORM_OT_', 'MESH_OT_', 'UV_OT_', 'SCULPT_OT_', 'GIZMOGROUP_OT_'))
                for window in context.window_manager.windows for op in window.modal_operators)
 

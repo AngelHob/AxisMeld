@@ -157,6 +157,10 @@ class TestStdio(unittest.TestCase):
             ('get', dict(path='bpy.data.objects', offset=0, limit=1)),
             ('set', dict(path='bpy.context.object.name', value='null')),
             ('set', dict(path='bpy.context.object.parent', value=None)),
+            ('set', dict(path='bpy.context.tool_settings.snap_elements', value=['VERTEX', 'EDGE'])),
+            ('set', dict(path='bpy.context.scene.camera', value={'$rna': 'bpy.context.active_object'})),
+            ('method', dict(path='bpy.data.objects.new',
+                            args=['New', {'$rna': 'bpy.context.active_object.data'}])),
             ('method', dict(path='bpy.context.object.select_set', args=[True], kwargs={})),
             ('python', dict(code='pass')),
         ]

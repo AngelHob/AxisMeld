@@ -210,6 +210,8 @@ def show_reference(context):
                 ('Q/W/E/R + LMB', 'Hold a tool key and click for its menu', '按住工具键再点左键打开工具热盒'),
                 ('F9 / F10 / F11', 'Vertices / Edges / Faces', '点 / 边 / 面'),
                 ('F12 / Alt + F12', 'UVs / UV shells', 'UV / UV 壳'),
+                ('Ctrl + F12', 'Convert selection to UVs', '将所选转换为 UV'),
+                ('Alt + D', 'Deselect all', '取消全选'),
                 ('RMB', 'Components', '切换点、边、面、UV、UV 壳'),
                 ('Ctrl + RMB', 'Convert selection', '转换选择，悬停进入下一级'),
                 ('Shift + RMB', 'Tools for the current component', '当前组件的常用操作'),

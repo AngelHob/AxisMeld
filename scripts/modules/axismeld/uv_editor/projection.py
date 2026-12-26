@@ -13,7 +13,10 @@ from .geometry import apply, bounds, maps
 def _plane(context, points, faces, key):
     fields = context.window_manager.axismeld_uv_fields
     chosen = fields.mapping_axis if context.area.ui_type == 'UV' else 'AUTO'
-    if key == 'normal':
+    fixed = key in {'planar_x', 'planar_y', 'planar_z'}
+    if fixed:
+        normal = Vector(tuple(axis == key[-1] for axis in 'xyz'))
+    elif key == 'normal':
         # The normal tool projects the whole selection onto one plane. An
         # enclosed selection has no preferred direction, so use its first face.
         normal = sum((face.normal for face in faces), Vector())
@@ -34,7 +37,7 @@ def _plane(context, points, faces, key):
         normal = sum((f.normal * f.calc_area() for f in faces), Vector())
         if not normal.length_squared:
             normal = faces[0].normal.copy()
-    if key != 'normal' and normal.dot(faces[0].normal) < 0:
+    if not fixed and key != 'normal' and normal.dot(faces[0].normal) < 0:
         normal.negate()
     normal.normalize()
     up = Vector((0, 1, 0)) if abs(normal.z) > .95 else Vector((0, 0, 1))

@@ -14,7 +14,7 @@ import traceback
 
 SCRIPT = Path(__file__).resolve()
 SOURCES = ('startup/uv_axismeld.py', 'modules/axismeld/workflows/uv.py', 'startup/bl_ui/space_axismeld_menubar.py')
-WINDOW_STAGES = ('tools', 'menu', 'keys', 'click', 'manage', 'shell')
+WINDOW_STAGES = ('tools', 'menu', 'keys', 'click', 'manage', 'shell', 'rings', 'branches')
 
 
 def digest(path):
@@ -81,7 +81,7 @@ def launch():
             if stage in WINDOW_STAGES:
                 flags = ['--enable-event-simulate', '--no-window-focus', '--window-border',
                          '--window-geometry', '25', '25', '1440', '960']
-                if stage == 'shell':
+                if stage in {'shell', 'rings', 'branches'}:
                     flags.append('--factory-startup')
                 if args.gpu_backend:
                     flags.extend(['--gpu-backend', args.gpu_backend])
@@ -89,7 +89,7 @@ def launch():
                        '--python-exit-code', '1', '--python', str(SCRIPT), '--', stage]
             log = work / 'events.log'
             env = isolated_environment(work)
-            if stage == 'shell' and sys.platform == 'win32':
+            if stage in {'shell', 'rings', 'branches'} and sys.platform == 'win32':
                 from axismeld_monitor_runner import run_private
                 (work / 'local').mkdir()
                 env['LOCALAPPDATA'] = str(work / 'local')
@@ -2838,6 +2838,227 @@ def menu_checks():
     REPORT.update(brushCommit=True, cancel=True, undo=True, checker=True, automatic=True)
 
 
+def branch_checks(win, area):
+    """Replay every Ctrl/Shift UV branch. Observe the real dispatch, including refusals."""
+    from time import perf_counter
+    from axismeld.uv_editor import marking, shortcuts
+    from axismeld.uv_editor.navigation import visible_bounds
+
+    names = ('convert', *uv.MASKS)
+    groups = os.environ.get('AM_UV_RINGS012_GROUPS', ','.join(names)).split(',')
+    assert set(groups) <= set(names)
+    requested = os.environ.get('AM_UV_RINGS012_BRANCH')
+    entry = dict(edges='to_edges', vertices='to_vertices', faces='direct_faces', uvs='to_uv',
+                 grow='grow', shrink='shrink', unfold='unfold_u', layout='layout_u', align='mean_v',
+                 snap='match_grid', rotate='rotate_right', straight='straight_uv', mapping='planar',
+                 pin='pin', display='stats')
+    samples = REPORT['branches'] = []
+    original = marking._bpy.axismeld_uv_marking_draw
+    run = shortcuts.run
+    draws, calls = [], []
+
+    def draw(*args):
+        result = original(*args)
+        draws.append((perf_counter(), args))
+        return result
+
+    def observe(context, key, **kwargs):
+        result = run(context, key, **kwargs)
+        calls.append([key, sorted(result)])
+        return result
+
+    def send(key, value, position, **mods):
+        start = perf_counter()
+        win.event_simulate(type=key, value=value, x=position[0], y=position[1], **mods)
+        return start
+
+    def target(start, depth, key, highlighted=False):
+        with editor(win, area):
+            name = marking._label(C, key)
+        for _ in range(25):
+            yield
+            for when, args in draws:
+                buttons_, rows, centers, cursor, _, scale, _ = args
+                if when < start or len(centers) != depth:
+                    continue
+                cells = (*buttons_, *rows)
+                found = next((b for b in cells if b[0] == name and b[5] == highlighted), None)
+                if found:
+                    if highlighted:
+                        assert sum(b[5] for b in cells) == 1
+                    sample['ms'].append(round((when - start) * 1000, 3))
+                    sample['centers'] = centers
+                    return (rx + round(found[1] * scale), ry + round(found[2] * scale))
+        raise AssertionError((key, sample, draws[-1:]))
+
+    with editor(win, area):
+        rx, ry = C.region.x, C.region.y
+        left, bottom, right, top = visible_bounds(C)
+        origins = [(round(rx + x), round(ry + y)) for x, y in (
+            ((left + right) / 2, (bottom + top) / 2), (left + 12, bottom + 12),
+            (right - 12, top - 12), (left + 12, top - 12), (right - 12, bottom + 12))]
+    marking._bpy.axismeld_uv_marking_draw = draw
+    shortcuts.run = observe
+    try:
+        for group in groups:
+            rows = () if group == 'convert' else uv.CONTEXT_TAIL
+            for branch in (*uv.RINGS[group].values(), *rows):
+                if not branch.startswith(':'):
+                    continue
+                name = branch[1:]
+                if requested and requested != name:
+                    continue
+                leaf = entry[name]
+                assert leaf in uv.RINGS[name].values() and leaf not in buttons.INVOKE
+                with editor(win, area):
+                    assert run(C, 'uv' if group == 'convert' else group, direct=True) == DONE
+                    assert bpy.ops.mesh.select_all(action='SELECT') == DONE
+                    if name == 'unfold':
+                        # A previous Pin command can otherwise leave this test without movable UVs.
+                        assert bpy.ops.uv.pin(clear=True) == DONE
+                yield from wait(2)
+                origin = origins[len(samples) % len(origins)]
+                sample = dict(group=group, branch=name, leaf=leaf, origin=origin, ms=[])
+                print('UV012_BRANCH', sample, flush=True)
+                draws.clear()
+                calls.clear()
+                send('MOUSEMOVE', 'NOTHING', origin)
+                yield from wait(2)
+                ctrl = group == 'convert'
+                mod = 'LEFT_CTRL' if ctrl else 'LEFT_SHIFT'
+                flags = {'ctrl': ctrl, 'shift': not ctrl}
+                send(mod, 'PRESS', origin, **flags)
+                start = send('RIGHTMOUSE', 'PRESS', origin, **flags)
+                turn = yield from target(start, 1, branch)
+                start = send('MOUSEMOVE', 'NOTHING', turn, **flags)
+                end = yield from target(start, 2, leaf)
+                send(mod, 'RELEASE', turn)
+                yield from wait(2)
+                assert marking._active and not calls
+                if math.dist(turn, end) <= 3:
+                    end = (end[0] + 8, end[1])
+                start = send('MOUSEMOVE', 'NOTHING', end)
+                yield from target(start, 2, leaf, True)
+                assert not calls
+                with editor(win, area):
+                    path = WORK / f'{group}-{name}.png'
+                    assert bpy.ops.screen.screenshot(filepath=str(path)) == DONE
+                    sample['png'] = digest(path)
+                start = send('RIGHTMOUSE', 'RELEASE', end)
+                yield from wait(3)
+                assert not marking._active and not win.modal_operators
+                assert len(calls) == 1 and calls[0][0] == leaf, (sample, calls)
+                sample.update(outcome=calls[0][1], turn=turn, end=end)
+                samples.append(sample)
+                write(WORK / 'branches.json', samples)
+        assert samples and all(row['outcome'] == ['FINISHED'] for row in samples), [
+            row for row in samples if row['outcome'] != ['FINISHED']]
+    finally:
+        marking._bpy.axismeld_uv_marking_draw = original
+        shortcuts.run = run
+
+
+
+def ring_checks(win, area):
+    """Probe only the UV key-first handoff and the newly timed branch transitions."""
+    from time import perf_counter
+    from axismeld.uv_editor import marking
+    from axismeld.uv_editor.navigation import visible_bounds
+
+    original = marking._bpy.axismeld_uv_marking_draw
+    draws = []
+    samples = REPORT['samples'] = []
+
+    def capture(*args):
+        result = original(*args)
+        draws.append((perf_counter(), args))
+        return result
+
+    def send(kind, value, pos):
+        start = perf_counter()
+        win.event_simulate(type=kind, value=value, x=pos[0], y=pos[1])
+        return start
+
+    def expect(start, stage, depth, highlighted=False):
+        for _ in range(30):
+            yield
+            for when, data in draws:
+                buttons_, rows, centers, cursor, _, factor, _ = data
+                hot = [b[0] for b in (*buttons_, *rows) if b[5]]
+                if when >= start and len(centers) == depth and bool(hot) == highlighted:
+                    assert len(hot) <= 1 and all(b[4] == 21 for b in buttons_)
+                    samples.append(dict(stage=stage, key=key, scale=factor, theme=palette,
+                                        elapsed_ms=1000 * (when - start), center=centers, cursor=cursor, hot=hot))
+                    return data
+        raise AssertionError((key, stage, depth, draws[-1:]))
+
+    def point(box):
+        return rx + round(box[1] * scale), ry + round(box[2] * scale)
+
+    marking._bpy.axismeld_uv_marking_draw = capture
+    try:
+        for palette, factor in (('dark', 1), ('light', 1.25)):
+            C.preferences.view.ui_scale = factor
+            if palette == 'light':
+                theme = C.preferences.themes[0].user_interface
+                for colors in (theme.wcol_menu, theme.wcol_menu_back, theme.wcol_menu_item):
+                    colors.inner = (.91, .91, .91, 1)
+                    colors.text = (.08, .08, .08)
+                    colors.inner_sel = (.12, .34, .77, 1)
+            yield from wait(10)
+            with editor(win, area):
+                scale = C.preferences.system.ui_scale
+                left, bottom, right, top = visible_bounds(C)
+                rx, ry = C.region.x, C.region.y
+                origin = (rx + round((left + right) / 2), ry + round((bottom + top) / 2))
+            for key in ('Q', 'W', 'E', 'R', 'SPACE'):
+                draws.clear()
+                send('MOUSEMOVE', 'NOTHING', origin)
+                yield from wait(2)
+                start = send(key, 'PRESS', origin)
+                yield from wait(2)
+                click = send('LEFTMOUSE', 'PRESS', origin)
+                first = yield from expect(start if key == 'SPACE' else click, 'open', 1)
+                depth = 1
+                current = first
+                pos = origin
+                if key in ('Q', 'W'):
+                    pos = point(next(b for b in first[0] if b[7]))
+                    start = send('MOUSEMOVE', 'NOTHING', pos)
+                    depth = 2
+                    current = yield from expect(start, 'branch', 2)
+                send(key, 'RELEASE', pos)
+                yield from wait(2)
+                assert marking._active, (palette, key)
+                target = next(b for b in current[0] if b[0] and (key != 'Q' or b[2] > current[2][-1][1] + 40))
+                pos = point(target)
+                start = send('MOUSEMOVE', 'NOTHING', pos)
+                final = yield from expect(start, 'highlight', depth, True)
+                assert final[2] == current[2] and next(b[0] for b in final[0] if b[5]) == target[0]
+                if depth == 2:
+                    with editor(win, area):
+                        path = WORK / f'{palette}-{key}.png'
+                        assert bpy.ops.screen.screenshot(filepath=str(path)) == DONE
+                        REPORT.setdefault('screenshots', {})[path.name] = digest(path)
+                        REPORT.setdefault('regions', {})[path.name] = [rx, ry]
+                if key != 'Q':
+                    send('MOUSEMOVE', 'NOTHING', point(('', *current[2][-1])))
+                    yield from wait(3)
+                    if depth == 2:
+                        assert len(draws[-1][1][2]) == 1
+                    pos = origin
+                    send('MOUSEMOVE', 'NOTHING', origin)
+                    yield from wait(2)
+                send('LEFTMOUSE', 'RELEASE', pos)
+                yield from wait(4)
+                assert not marking._active and not win.modal_operators, (key, win.modal_operators[:])
+                with editor(win, area):
+                    assert buttons.active_mask(C.tool_settings) == 'edge'
+    finally:
+        marking._bpy.axismeld_uv_marking_draw = original
+
+
+
 def shell_checks():
     """#99: check the marking menu, its release and the subsequent UV hits independently."""
     from axismeld.uv_editor import marking, shortcuts
@@ -2881,6 +3102,12 @@ def shell_checks():
         fields = C.window_manager.axismeld_uv_fields
         assert fields.limit == fields.symmetry == 'OFF'
         base = coords()
+    if STAGE == 'branches':
+        yield from branch_checks(win, area)
+        return
+    if STAGE == 'rings':
+        yield from ring_checks(win, area)
+        return
     yield from wait(6)
     with editor(win, area):
         left, bottom, right, top = visible_bounds(C)
@@ -3864,7 +4091,7 @@ preflight()
 if STAGE in WINDOW_STAGES:
     assert not bpy.app.background
     steps = {'menu': menu_checks, 'click': click, 'keys': key_checks, 'manage': manage,
-             'tools': tools_checks, 'shell': shell_checks}[STAGE]()
+             'tools': tools_checks, 'shell': shell_checks, 'rings': shell_checks, 'branches': shell_checks}[STAGE]()
     bpy.app.timers.register(tick, first_interval=.6)
 else:
     assert bpy.app.background

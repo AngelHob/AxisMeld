@@ -10,7 +10,7 @@ import logging
 import bpy
 from bpy.props import StringProperty
 from bpy.types import Menu, Operator
-from axismeld import application_menu, cad_commands, menubar_runtime as runtime
+from axismeld import application_menu, application_shortcuts, cad_commands, menubar_runtime as runtime
 from axismeld.translations import iface, tip
 
 _LOG = logging.getLogger(__name__)
@@ -338,14 +338,14 @@ class WM_OT_axismeld_application_tool(Operator):
             return bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', name=self.key, space_type='VIEW_3D')
 
 
-def _bindings(context):
+def _bindings(context, *, owners=None):
     from axismeld.hotkey_keyboard import binding_command
     from axismeld.keymap import command_targets
     from .space_axismeld_toolkit_keys import _key
     result = defaultdict(list)
     maps = {name for cmd in application_menu.GESTURES for name in command_targets(cmd)}
     for km in context.window_manager.keyconfigs.user.keymaps:
-        if km.name not in maps or km.is_modal:
+        if km.name not in maps or km.is_modal or (owners is not None and km.name not in owners):
             continue
         for item in km.keymap_items:
             if not item.active:
@@ -449,9 +449,105 @@ def _draw_normal(layout, context, node):
     op.hint = reason or caption
 
 
+def _bound_ready(context, entry):
+    if context.window_manager.is_interface_locked or not _poll(entry.operator):
+        return False
+    if entry.topic == 'graph':
+        from axismeld import key_mark_edit
+        action = dict(entry.properties)['action']
+        if action in {'FORWARD', 'BACKWARD'}:
+            return key_mark_edit.available(context, action)[0]
+        paths = {'ROTATE': ('rotation_euler', 'rotation_quaternion', 'rotation_axis_angle'),
+                 'TRANSLATE': ('location',), 'SCALE': ('scale',)}
+        frame = context.scene.frame_current + context.scene.frame_subframe
+        return any((action == 'INSERT' or fc.data_path.rsplit('.', 1)[-1] in paths[action])
+                   and len(fc.keyframe_points) >= 2 and fc.keyframe_points[0].co.x < frame < fc.keyframe_points[-1].co.x
+                   and all(abs(p.co.x - frame) > .01 for p in fc.keyframe_points)
+                   for fc in (context.selected_editable_fcurves or ()))
+    if entry.topic == 'viewport':
+        from axismeld.uv_editor import viewport
+        from axismeld.uv_editor.geometry import mesh_busy
+        obj = context.active_object
+        if (mesh_busy(context) or not obj or obj.type != 'MESH' or not obj.is_editable
+                or not obj.data.is_editable or not obj.data.uv_layers.active):
+            return False
+        if dict(entry.properties)['row'] == 'context.convert.uv.uv':
+            return viewport.ready(context, 'to_shell') and any(
+                ob.data.total_vert_sel for ob in context.objects_in_mode_unique_data)
+        return context.mode == 'EDIT_MESH' or (context.mode == 'OBJECT' and obj.select_get())
+    if entry.topic == 'sculpt':
+        return context.mode == 'SCULPT' and bool(context.sculpt_object)
+    return True
+
+
+class WM_OT_axismeld_application_shortcut(Operator):
+    bl_idname = 'wm.axismeld_application_shortcut'
+    bl_label = 'Editor Command'
+    bl_options = {'INTERNAL'}
+    key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    stamp: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    hint: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, _context, properties):
+        return properties.hint
+
+    def execute(self, context):
+        entry = application_shortcuts.ENTRIES.get(self.key)
+        if not entry or not self.stamp:
+            return {'CANCELLED'}
+        source = _source(context, application_menu.TOPICS[entry.topic])
+        if not source or self.stamp != _stamp(source):
+            return {'CANCELLED'}
+        try:
+            with runtime._override(source):
+                if not _bound_ready(bpy.context, entry):
+                    return {'CANCELLED'}
+                return _operator(entry.operator)('EXEC_REGION_WIN', True, **dict(entry.properties))
+        except _ERRORS as error:
+            self.report({'WARNING'}, str(error))
+            return {'CANCELLED'}
+
+
+def _draw_bound(layout, context, node):
+    key = node['command']
+    entry = application_shortcuts.ENTRIES[key]
+    source = _source(context, application_menu.TOPICS[entry.topic])
+    row = layout.row()
+    ready = False
+    if source:
+        with runtime._override(source):
+            ready = _bound_ready(bpy.context, entry)
+    row.enabled = ready
+    label = title(context, node)
+    op = row.operator('wm.axismeld_application_shortcut', text=label, translate=False)
+    op.key, op.stamp = key, _stamp(source)
+    if ready:
+        op.hint = label
+    elif source and entry.topic == 'graph':
+        op.hint = _text(context, 'Select editable keys or curves with room at the current frame',
+                        '请选中可编辑的键或曲线，并确保目标帧空闲')
+    elif source and entry.topic == 'viewport':
+        op.hint = _text(context, 'Select an editable mesh with UVs. Conversion requires selected components',
+                        '请选择含 UV 的可编辑网格，转换时需选中组件')
+    else:
+        op.hint = _hint(context, entry.topic, source is None)
+
+
 def draw(layout, context, node, cache):
     kind = node['kind']
-    if kind == 'application_tools':
+    if kind == 'pane_guide':
+        bindings = _bindings(context, owners={'AxisMeld Hotbox', 'Object Mode'})
+        for i, (key, en, zh, lines) in enumerate(application_shortcuts.PANE_GUIDE):
+            if i:
+                layout.separator()
+            chord = ' / '.join(bindings.get(key, ())) or _text(context, 'Unassigned', '未分配')
+            layout.label(text=chord + '   ' + _text(context, en, zh), icon='INFO', translate=False)
+            for _, label, chinese in lines:
+                layout.label(text=_text(context, label, chinese), translate=False)
+    elif kind == 'application_shortcut':
+        _draw_bound(layout, context, node)
+    elif kind == 'application_tools':
         layout.menu('AXISMELD_MT_application_tools', text=title(context, node), icon='TOOL_SETTINGS', translate=False)
     elif kind == 'gesture':
         if cache is None:
@@ -488,7 +584,7 @@ def draw(layout, context, node, cache):
         op.token, op.key, op.hint = token, key, reason or caption
 
 
-classes = (VIEW3D_OT_axismeld_application_gesture, WM_OT_axismeld_application_normals,
+classes = (WM_OT_axismeld_application_shortcut, VIEW3D_OT_axismeld_application_gesture, WM_OT_axismeld_application_normals,
            WM_OT_axismeld_application_tool, AXISMELD_MT_application_tools, AXISMELD_MT_application_mode_tools,
            WM_OT_axismeld_application_native, AXISMELD_MT_application_page,
            AXISMELD_MT_application_directory, WM_OT_axismeld_application_cad)

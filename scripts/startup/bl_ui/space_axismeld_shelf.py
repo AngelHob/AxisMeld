@@ -483,6 +483,9 @@ class WM_OT_axismeld_shelf_tab(_Shelf, Operator):
         if self.tab not in pages():
             return {'CANCELLED'}
         context.window_manager.axismeld_shelf = self.tab
+        if self.tab in {'Curves', 'Surfaces'}:
+            from axismeld import cad_runtime
+            cad_runtime.prepare_shelf()
         _redraw(context)
         return {'FINISHED'}
 

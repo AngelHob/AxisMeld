@@ -9,16 +9,18 @@ from bpy.props import BoolProperty, StringProperty
 from bpy.types import Operator
 from mathutils import Vector
 
-from axismeld import menubar_runtime
+from axismeld import context_face_mapping as mapping, menubar_runtime
 from axismeld.workflows import uv
 from . import checker, projection, seams, selection, solvers, surface, translate as t
 from .geometry import apply, maps, mesh_busy, viewport_scope
 
 _NATIVE = {'smart': 'smart_project',
            'cylinder': 'cylinder_project', 'sphere': 'sphere_project'}
+_PROJECTIONS = {*mapping.AXES, 'planar', 'normal', 'camera', *_NATIVE}
+_EXTRA_TITLES = {key: ('Planar Map ' + key[-1].upper(), '平面投影 ' + key[-1].upper()) for key in mapping.AXES}
 _UNWRAP = {'angle': 'ANGLE_BASED', 'conformal': 'CONFORMAL', 'stretch': 'MINIMUM_STRETCH'}
 _CONVERT = {'to_uv_shell': 'to_shell', 'to_uv_shell_border': 'to_border', 'to_uv_perimeter': 'to_perimeter'}
-_EXTRA = {'uv_seams', 'follow_quads', *_UNWRAP, *_CONVERT.values()}
+_EXTRA = {*mapping.AXES, 'uv_seams', 'follow_quads', *_UNWRAP, *_CONVERT.values()}
 _SETTINGS = {
     'checker_size': ('Checker Tiles', '棋盘格数量'),
     'edge_radius': ('Pick Radius (px)', '拾取半径 (px)'),
@@ -44,6 +46,7 @@ _OPTIONS = {
     **dict.fromkeys(('cylinder', 'sphere'), ('project_aspect', 'project_scale', 'project_clip')),
 }
 _TITLES = {
+    **_EXTRA_TITLES,
     'auto_seams': ('Cut UVs by Angle', '按角度切开 UV'),
     'to_shell': ('To UV Shell', '到 UV 壳'),
     'to_border': ('To UV Shell Border', '到 UV 壳边界'),
@@ -69,8 +72,8 @@ def _active(context):
             and hasattr(context.window_manager, 'axismeld_uv_fields'))
 
 
-def ready(context, key):
-    if mesh_busy(context):
+def ready(context, key, *, surface_owner=None):
+    if mesh_busy(context, surface_owner=surface_owner):
         return False
     obj = context.active_object
     if key == 'preview':
@@ -80,6 +83,11 @@ def ready(context, key):
         return False
     if key == 'map_list':
         return context.mode in {'OBJECT', 'EDIT_MESH'}
+    if context.mode == 'OBJECT' and key in _PROJECTIONS:
+        camera = context.scene.camera
+        return (not mapping._object_reason(context) and
+                (key != 'camera' or bool(camera and camera.type == 'CAMERA' and
+                                         camera.data.type in {'ORTHO', 'PERSP'})))
     if context.mode != 'EDIT_MESH':
         return False
     if key in surface.TOOLS:
@@ -146,7 +154,12 @@ def draw_item(layout, context, node, caption):
 
 def _draw_visibility(layout, context):
     from . import seam_field
-    layout.prop(context.window_manager.axismeld_uv_fields, seam_field(context),
+    fields = context.window_manager.axismeld_uv_fields
+    if context.mode == 'OBJECT':
+        layout.prop(fields, 'object_uv_borders', text=t(context, 'Texture Border Edges', 'UV 接缝显示'),
+                    translate=False)
+        return
+    layout.prop(fields, seam_field(context),
                 text=t(context, 'Texture Border Edges', 'UV 接缝显示'), translate=False)
 
 
@@ -213,6 +226,11 @@ def _merge(context, threshold):
 
 def _execute(context, key):
     fields = context.window_manager.axismeld_uv_fields
+    if context.mode == 'OBJECT' and key in _PROJECTIONS:
+        from .object_projection import project
+        return project(context, key, _execute)
+    if key in mapping.AXES:
+        return projection.project(context, key, 0)
     if key in _CONVERT.values() or key == 'uv_seams':
         return selection.select(context, 'shell' if key == 'to_shell' else key, 0)
     if key in _NATIVE or key in _UNWRAP or key == 'follow_quads':

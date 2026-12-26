@@ -51,7 +51,7 @@ def cursor():
     return (handle, info.x, info.y)
 
 
-def translate_cursor(window, context, point):
+def translate_cursor(window, context, point, observe=None):
     """Drive the actual modal operator. A private trigger bypasses only gizmo picking."""
     def mesh(name, vertices, faces=()):
         data = bpy.data.meshes.new(name)
@@ -91,6 +91,8 @@ def translate_cursor(window, context, point):
             for val in ((value,) if value else ('PRESS', 'RELEASE')):
                 window.event_simulate(type=key, value=val, **xy)
         yield from range(4)
+        if observe is not None:
+            observe(stage)
         print('CURSOR_RESULT', stage, tuple(position()), flush=True)
 
     try:
@@ -323,4 +325,5 @@ def tick():
     return None
 
 
-bpy.app.timers.register(tick, first_interval=1)
+if __name__ == '__main__':
+    bpy.app.timers.register(tick, first_interval=1)

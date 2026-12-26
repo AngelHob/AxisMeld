@@ -119,14 +119,16 @@ def changed(key, before, after):
                 assert max(d for i, d in enumerate(delta) if i not in interior) < 1e-7, 'boundary'
 
 
-def matrix(view, case, gaps, record, launch, send, wait):
+def matrix(view, case, gaps, record, launch, send, wait, *, route="menu"):
     failures = []
     region = view['region']
     x, y = region.x + region.width // 2, region.y + region.height // 2
     ctx.scene.nproto_settings.construction_history = True
-    for key in INPLACE:
+    assert route in {'menu', 'shelf'}
+    keys = INPLACE if route == 'menu' else tuple(key for key in INPLACE if key != 'cad_smooth_surface')
+    for key in keys:
         page = 'Curves' if key.endswith('_curve') else 'Surfaces'
-        case.update(key=key, route='menu', repeat=0)
+        case.update(key=key, route=route, repeat=0)
         with ctx.temp_override(**view):
             make_input(key, page)
         send('MOUSEMOVE', x, y)
@@ -138,7 +140,7 @@ def matrix(view, case, gaps, record, launch, send, wait):
             before = snapshot()
             record('dispatch', geometry=evidence(before), **state())
             t = perf_counter()
-            result = launch('menu', key, page)
+            result = launch(route, key, page)
             record('return', result=sorted(result), invoke_ms=(perf_counter() - t) * 1000, **state())
             assert result == ok, (key, result)
         yield from wait(6)
@@ -164,5 +166,5 @@ def matrix(view, case, gaps, record, launch, send, wait):
                 record(stage, geometry=evidence(actual), different=different, **state())
                 if actual != expected:
                     failures.append((key, stage, different))
-    record('matrix_complete', routes=len(INPLACE), failures=failures)
+    record('matrix_complete', routes=len(keys), failures=failures)
     assert not failures, failures

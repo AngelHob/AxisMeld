@@ -1391,6 +1391,8 @@ void transform_convert_mesh_mirrordata_calc(BMEditMesh *em,
     }
 
     index[a] = MEM_new_array_uninitialized<int>(totvert, __func__);
+    /* The cache skips hidden and optionally unselected vertices. Later passes read every slot. */
+    std::fill_n(index[a], totvert, -1);
     EDBM_verts_mirror_cache_begin_ex(em,
                                      bm,
                                      a,

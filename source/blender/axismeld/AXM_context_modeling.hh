@@ -268,6 +268,7 @@ inline bool creation_allows_command(const std::string_view id, const std::string
       {"context.create_menu.quad_draw", "tool.empty_poly_build"},
       { "context.create_menu.polygon_display_all.backface_culling_on", "display.backface_culling_on"},
       {"context.create_menu.polygon_display_all.backface_culling_off", "display.backface_culling_off"},
+      {"context.create_menu.polygon_display_all.texture_border_edges", "mapping.all.texture_border"},
       {"context.create_menu.polygon_display_all.border_edges", "display.border_edges"},
       {"context.create_menu.polygon_display_all.face_normals", "display.face_normals"},
       {"context.create_menu.polygon_display_all.vertex_normals", "display.vertex_normals"},
@@ -323,6 +324,16 @@ inline constexpr ObjectMenuCommand object_menu_commands[] = {
     {"context.modeling_object_menu.booleans.difference", "mesh.boolean_difference", "mesh.boolean_difference.options"},
     {"context.modeling_object_menu.booleans.difference_reverse", "mesh.boolean_difference_reverse", "mesh.boolean_difference_reverse.options"},
     {"context.modeling_object_menu.booleans.intersection", "mesh.boolean_intersection", "mesh.boolean_intersection.options"},
+    {"context.modeling_object_menu.mapping.planar_x", "mapping.object.planar_x", ""},
+    {"context.modeling_object_menu.mapping.planar_y", "mapping.object.planar_y", ""},
+    {"context.modeling_object_menu.mapping.planar_z", "mapping.object.planar_z", ""},
+    {"context.modeling_object_menu.mapping.planar", "mapping.object.planar", "mapping.object.planar.options"},
+    {"context.modeling_object_menu.mapping.cylindrical", "mapping.object.cylindrical", "mapping.object.cylindrical.options"},
+    {"context.modeling_object_menu.mapping.spherical", "mapping.object.spherical", "mapping.object.spherical.options"},
+    {"context.modeling_object_menu.mapping.automatic", "mapping.object.automatic", "mapping.object.automatic.options"},
+    {"context.modeling_object_menu.mapping.camera", "mapping.object.camera", "mapping.object.camera.options"},
+    {"context.modeling_object_menu.mapping.normal", "mapping.object.normal", "mapping.object.normal.options"},
+    {"context.modeling_object_menu.polygon_display.texture_border_edges", "mapping.object.texture_border", ""},
     {"context.modeling_object_menu.polygon_display.backface_culling", "display.backface_culling", ""},
     {"context.modeling_object_menu.polygon_display.border_edges", "display.border_edges", ""},
     {"context.modeling_object_menu.polygon_display.face_normals", "display.face_normals", ""},
@@ -668,6 +679,9 @@ inline bool face_mapping_allows_command(std::string_view id, std::string_view co
   if (id != command) {
     return false;
   }
+  if (id == "planar_x" || id == "planar_y" || id == "planar_z") {
+    return true;
+  }
   constexpr std::string_view option = ".options";
   if (id.ends_with(option)) {
     id.remove_suffix(option.size());
@@ -751,6 +765,7 @@ inline bool modeling_menu_allows_command(const std::string_view root,
       {"context.modeling_edge", "context.modeling_edge_menu.fill_hole", "mesh.fill_holes"},
       {"context.modeling_edge", "context.modeling_edge_menu.detach", "mesh.edge_split"},
       {"context.modeling_edge", "context.modeling_edge_menu.polygon_display.backface_culling", "display.backface_culling"},
+      {"context.modeling_edge", "context.modeling_edge_menu.polygon_display.texture_border", "mapping.edge.texture_border"},
       {"context.modeling_edge", "context.modeling_edge_menu.polygon_display.border", "display.border_edges"},
       {"context.modeling_edge", "context.modeling_edge_menu.polygon_display.hidden_triangles", "display.face_triangles"},
       {"context.modeling_edge", "context.modeling_edge_menu.polygon_display.soft_edges", "display.soft_hard_edges"},

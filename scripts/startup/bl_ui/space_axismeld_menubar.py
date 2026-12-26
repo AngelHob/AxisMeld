@@ -1363,7 +1363,11 @@ def _draw_item(layout, context, node, *, command_button=_command_button, cache=N
         provider = application_subjects if kind == 'subject' else application_fx
         provider.draw(layout, context, node['command'], node['label'], cache=cache)
         return
-    if kind in {'application_native', 'application_tools', 'gesture', 'open_cad', 'cad',
+    if kind == 'application_axis':
+        from axismeld.uv_editor import viewport
+        viewport._draw_action(layout, context, node['command'])
+        return
+    if kind in {'pane_guide', 'application_shortcut', 'application_native', 'application_tools', 'gesture', 'open_cad', 'cad',
                 'normal_toolkit', 'normal_transfer'}:
         application_ui.draw(layout, context, node, cache)
         return

@@ -468,6 +468,12 @@ class LayoutBuilder {
       bottom = std::min(bottom, personal_center->y);
       top = std::max(top, personal_center->y + personal_center->height / 2 + 12.0f);
     }
+    else if (!result.return_regions.empty()) {
+      // Sparse control menus (e.g. Lattice Point + Object Mode) have only
+      // northern targets. Keep the whole cancel area clear of list actions.
+      const MenuRect &center = result.return_regions.back();
+      bottom = std::min(bottom, center.y);
+    }
     /* Fit the complete list below the fixed ring before moving the ring.
      * When the pointer is near the bottom, find the least extra headroom
      * that can contain every row and still respect horizontal margins. */

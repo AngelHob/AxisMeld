@@ -13,6 +13,9 @@
 #include "GHOST_Types.hh"
 
 #include <cstdlib>
+#ifdef _WIN32
+#  include <memory>
+#endif
 #include <string>
 
 class GHOST_IContext;
@@ -402,6 +405,18 @@ class GHOST_IWindow {
    */
   virtual void endIME() = 0;
 #endif /* WITH_INPUT_IME */
+
+#ifdef _WIN32
+  /** Optional bottom-up RGBA8 client image for native print requests. The caller
+   * owns it only while a transient, frozen UI is active. No GPU work in WndProc. */
+  struct PrintFrame {
+    int width;
+    int height;
+    std::unique_ptr<unsigned char[]> rgba;
+  };
+
+  virtual void setPrintFrame(const std::shared_ptr<const PrintFrame> & /*frame*/) {}
+#endif
 
   MEM_CXX_CLASS_ALLOC_FUNCS("GHOST:GHOST_IWindow")
 };

@@ -116,6 +116,9 @@ docs/compatibility/2026-12-21-0.1.1-viewport.png -filter -diff -merge -text
 # Keep the small 0.1.6 review tables directly readable on GitHub and in source archives.
 docs/compatibility/*-016.csv !filter !diff !merge text eol=lf
 docs/compatibility/keyboard-*-017.csv !filter !diff !merge text eol=lf
+docs/compatibility/keyboard-*-012.csv !filter !diff !merge text eol=lf
+docs/compatibility/hotbox-response-012*.csv !filter !diff !merge text eol=lf
+docs/compatibility/2026-12-26-012-*.csv !filter !diff !merge text eol=lf
 docs/reference/2026-12-23-maya-key-facts.csv !filter !diff !merge text eol=lf
 # GitHub public forks cannot accept new LFS objects; keep our small default asset pullable.
 release/datafiles/startup.blend -filter -diff -merge -text

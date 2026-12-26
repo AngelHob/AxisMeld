@@ -293,6 +293,29 @@ NOTE = {
 
 def semantic(s, op, p, event):
     local, direct = LOCAL.get(s, ('', {}))
+    if s in ('Object Mode', 'Mesh') and op == 'uv.axismeld_uv_marking_selection':
+        return 'global', {'context.components.uv.uv': 'SelectUVMask',
+                          'context.components.uv.shell': 'SelectMeshUVShell',
+                          'context.convert.uv.uv': 'ConvertSelectionToUVs'}.get(p.get('row'))
+    if s == 'Graph Editor' and op == 'graph.axismeld_key_step':
+        return 'global', {'INSERT': 'InsertKey', 'TRANSLATE': 'InsertKeyTranslate',
+                          'ROTATE': 'InsertKeyRotate', 'SCALE': 'InsertKeyScale',
+                          'FORWARD': 'NudgeSelectedKeysForward',
+                          'BACKWARD': 'NudgeSelectedKeysBackward'}.get(p.get('action'))
+    if s == 'Sculpt' and op == 'paint.mask_flood_fill':
+        if p == {'mode': 'INVERT'}:
+            return local, 'SculptMeshInvertFreeze'
+        if p == {'mode': 'VALUE', 'value': 0.0}:
+            return local, 'SculptMeshUnfreezeAll'
+    if s == 'Sculpt' and op == 'brush.asset_activate':
+        prefix = 'brushes/essentials_brushes-mesh_sculpt.blend/Brush/'
+        if p.get('asset_library_type') == 'ESSENTIALS' and p.get('use_toggle') is False:
+            for asset, tool in zip(('Mask', 'Draw', 'Smooth', 'Relax Slide', 'Grab', 'Pinch/Magnify',
+                                    'Flatten/Contrast'),
+                                   ('Freeze', 'Sculpt', 'Smooth', 'Relax', 'Grab', 'Pinch', 'Flatten'),
+                                   strict=True):
+                if p.get('relative_asset_identifier') == prefix + asset:
+                    return local, 'SetMesh' + tool + 'Tool'
     if op in direct:
         return local, direct[op]
     if op == 'graph.handle_type' and s == 'Graph Editor' and p == {'type': 'AUTO'}:
@@ -613,7 +636,7 @@ assert set(s for s, _, _ in base).issubset({s for s, _, _ in preset})
 
 
 def save(name, rows):
-    output = args.output / ('keyboard-' + Path(name).stem + '-017.csv')
+    output = args.output / ('keyboard-' + Path(name).stem + '-012.csv')
     stream = io.StringIO(newline='')
     writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator='\n')
     writer.writeheader()
@@ -635,7 +658,11 @@ assert (
 )
 save('factory.csv', current)
 save('removed.csv', removed)
-save('maya-pending.csv', pending)
+# This is the non-modal-only comparison. The review accounts for separately
+# registered UV actions, gesture ownership, absent contexts and modal transitions.
+save('nonmodal-unmatched.csv', pending)
+review = runpy.run_path(str(root / 'tools/utils/axismeld_phase_review.py'))
+review['audit'](root, maya, active, base, preset, chord, dump, save)
 print('facts sha256', hashlib.sha256(args.facts.read_text(encoding='utf-8').encode()).hexdigest())
 for name, rows, field in [
     ('factory', current, 'kind'),

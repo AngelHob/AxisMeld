@@ -7,6 +7,7 @@ from typing import NamedTuple
 from . import channel_actions, channel_key_insert as timeline, context_view, keyframe_records as records
 
 _ACTIONS = ('CUT', 'COPY', 'PASTE', 'DELETE', 'REMOVE_INBETWEEN', 'ADD_INBETWEEN')
+_NUDGE = {'FORWARD': 1, 'BACKWARD': -1}
 _STEPS = {'REMOVE_INBETWEEN': -1, 'ADD_INBETWEEN': 1}
 _CONTEXT = 'Use Object Mode in a 3D View or Graph Editor at a whole frame with playback stopped'
 _UNSAFE = 'Use local, unshared actions without NLA tracks, blending or time remapping'
@@ -206,6 +207,8 @@ def _paste(scene, rows, graph, frame):
 
 def _changes(action, graph, frame, rows):
     delta = _STEPS.get(action)
+    if action in _NUDGE and not graph:
+        raise ValueError(_CONTEXT)
     found = False
     for row in rows:
         indices = row.selected
@@ -220,8 +223,9 @@ def _changes(action, graph, frame, rows):
             continue
         found = True
         _checked(row)
-        if delta:
-            yield row, tuple(_shift(item, delta) if i in indices else item
+        if delta or action in _NUDGE:
+            step = delta or _NUDGE[action]
+            yield row, tuple(_shift(item, step) if i in indices else item
                              for i, item in enumerate(row.before))
         elif action != 'COPY':
             if len(indices) == len(row.before):
@@ -232,7 +236,7 @@ def _changes(action, graph, frame, rows):
 
 
 def _plan(context, action, snapshot):
-    if action not in _ACTIONS:
+    if action not in _ACTIONS and action not in _NUDGE:
         raise ValueError(_CONTEXT)
     undo = context.preferences.edit
     if action != 'COPY' and (not undo.use_global_undo or not undo.undo_steps):

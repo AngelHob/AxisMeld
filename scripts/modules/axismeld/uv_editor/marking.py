@@ -17,7 +17,7 @@ from .marking_layout import Ring
 from .navigation import visible_bounds
 
 _active = {}
-_HOVER_SECONDS = .22
+_HOVER_SECONDS = .08
 
 
 def _token(context):
@@ -92,6 +92,7 @@ class UV_OT_axismeld_uv_marking(Operator):
 
     def invoke(self, context, event):
         self.system_capture = False
+        self.key_released = False
         self.token = _token(context)
         self.from_object = self.root == 'object_components'
         if self.from_object:
@@ -243,12 +244,11 @@ class UV_OT_axismeld_uv_marking(Operator):
                 (self.from_object and self.source != shortcuts.object_source(context)) or
                 (not self.from_object and (not shortcuts.enabled(context) or self.source != edit_source(context))) or
                 event.type == 'WINDOW_DEACTIVATE' or (event.type == 'ESC' and event.value == 'PRESS') or
-                (event.type == self.held and event.value == 'RELEASE') or
                 self.bounds != visible_bounds(context, self.scale)):
             self.cancel(context)
             return {'CANCELLED'}
         if self.token not in _active:
-            if self.held == 'NONE' or self.stack:
+            if self.held == 'NONE' or self.stack or (event.type == self.held and event.value == 'RELEASE'):
                 return {'CANCELLED'}
             if event.type == self.held and event.value == 'PRESS':
                 return {'RUNNING_MODAL'}
@@ -271,6 +271,13 @@ class UV_OT_axismeld_uv_marking(Operator):
                     self.cancel(context)
                     return {'CANCELLED'}
                 return {'PASS_THROUGH'}
+        # Once a click owns this ring, only that button can commit it. Keep
+        # the original tool key for drawing and suppress repeat-click rearming.
+        if self.trigger == 'SPACE' and event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+            self.trigger = 'LEFTMOUSE'
+        if self.held != 'NONE' and event.type == self.held and event.value == 'RELEASE':
+            self.key_released = True
+            return {'RUNNING_MODAL'}
         if event.type == 'TIMER':
             if self.hover and monotonic() - self.hover >= _HOVER_SECONDS:
                 try:
@@ -284,19 +291,18 @@ class UV_OT_axismeld_uv_marking(Operator):
         if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE', self.trigger, 'LEFTMOUSE'}:
             self._update(context, event)
             context.area.tag_redraw()
-        if event.type == self.trigger and event.value == 'RELEASE' or (
-                self.trigger == 'SPACE' and event.type == 'LEFTMOUSE' and event.value == 'RELEASE'):
+        if event.type == self.trigger and event.value == 'RELEASE':
             self.cancel(context)
             if self.hot:
                 result = self._dispatch(context, self.hot.key)
-                if self.held == 'NONE' or self.hot.key.startswith((':', '/')) or self.hot.key in buttons.INVOKE:
+                if self.held == 'NONE' or self.key_released or self.hot.key.startswith((':', '/')) or self.hot.key in buttons.INVOKE:
                     return result
-            if self.held != 'NONE':
+            if self.held != 'NONE' and not self.key_released:
                 self.stack.clear()
                 return {'RUNNING_MODAL'}
             return {'CANCELLED'}
         if (event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE', 'SPACE'} and event.value == 'PRESS'
-                and event.type != self.trigger and not (self.trigger == 'SPACE' and event.type == 'LEFTMOUSE')):
+                and event.type != self.trigger and not (self.root == 'space' and event.type == 'SPACE')):
             self.cancel(context)
             return {'CANCELLED'}
         return {'RUNNING_MODAL'}

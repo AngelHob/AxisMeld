@@ -23,7 +23,7 @@ _TRANSFORM_PIES = ('view.orientations_pie', 'view.pivot_pie')
 # hotbox release or a pointer target cannot be reconstructed from a TOPBAR click.
 _ADAPTER = frozenset({
     *_OBJECT_MESH, *_OBJECT_SHADING, *_OBJECT_TOOLS, *_TRANSFORM_PIES,
-    'mode.object', 'tool.select', 'tool.recent', 'tool.empty_poly_build', 'tool.empty_poly_build.options',
+    'view.walk', 'mode.object', 'tool.select', 'tool.recent', 'tool.empty_poly_build', 'tool.empty_poly_build.options',
     'view.tool_settings', 'view.search_commands', 'view.manipulator_larger', 'view.manipulator_smaller',
     'view.focus_selected', 'view.frame_all', 'view.perspective', 'view.side', 'view.front', 'view.top',
     'view.left', 'view.back', 'view.bottom', 'view.toggle_quad', 'view.material_preview',
@@ -227,7 +227,7 @@ def contributions():
     yield group(display, 'View and Framing', '视角与取景', 'view.perspective', 'view.front', 'view.back',
                 'view.left', 'view.side', 'view.top', 'view.bottom', 'view.default_view', 'view.frame_all',
                 'view.focus_selected', view.FRAME_CHILDREN, view.CENTER_SELECTED, 'view.look_at_selection',
-                'view.undoable_movement', 'view.undo_view_change', 'view.redo_view_change')
+                'view.undoable_movement', 'view.undo_view_change', 'view.redo_view_change', 'view.walk')
     yield group(display, 'View Along Axis', '沿轴查看', *view.AXIS_VIEWS)
     yield group(display, 'Navigation Options', '导航选项', *view.NAVIGATION_OPTIONS)
     yield group(display, 'Isolate and Presets', '独立显示与预设', 'display.isolate_selected',

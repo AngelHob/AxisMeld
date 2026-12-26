@@ -152,14 +152,15 @@ class UV_OT_axismeld_uv_surface(Operator):
     @classmethod
     def description(cls, context, properties):
         if properties.action == 'surface_cut':
-            return t(context, 'Drag to cut, Ctrl-drag to sew. Esc cancels',
-                     '拖动切割，按 Ctrl 拖动缝合。Esc 取消')
+            return t(context, 'Drag or X to cut, Ctrl-drag or S to sew. Esc cancels',
+                     '拖动或 X 切割，按 Ctrl 拖动或 S 缝合。Esc 取消')
         return t(context, 'Drag the texture on one UV shell. Pinned UVs stay put. Esc cancels',
                  '在单个壳内拖动纹理。固定点不动，Esc 取消')
 
     def _source(self, context):
         from .viewport import _active, _stamp, ready
-        if (self.action in TOOLS and _active(context) and ready(context, self.action) and
+        if (self.action in TOOLS and _active(context) and
+                ready(context, self.action, surface_owner=self) and
                 self.stamp == _stamp(context) and self.source == menubar_runtime.source_token(context)):
             return menubar_runtime.resolve_source(context)
         return None
@@ -217,10 +218,36 @@ class UV_OT_axismeld_uv_surface(Operator):
                 (event.type in {'RIGHTMOUSE', 'ESC'} and event.value == 'PRESS')):
             self.cancel(context)
             return {'CANCELLED'}
+        if (self.action == 'surface_cut' and self.last is None and event.type in {'X', 'S'} and
+                event.value == 'PRESS' and not event.is_repeat and not
+                (event.shift or event.alt or event.ctrl or event.oskey or event.hyper)):
+            from axismeld.commands import PRESET_NAME
+            wm = context.window_manager
+            if (wm.keyconfigs.active.name == PRESET_NAME and wm.axismeld_uv_fields.use_shortcuts):
+                with context.temp_override(window=source.window, area=source.area, region=source.region):
+                    return self._edge_key(context, event)
         if event.type not in {'MOUSEMOVE', 'LEFTMOUSE'}:
             return {'RUNNING_MODAL'}
         with context.temp_override(window=source.window, area=source.area, region=source.region):
             return self._stroke(context, event)
+
+    def _edge_key(self, context, event):
+        region = context.region
+        point = Vector((event.mouse_x - region.x, event.mouse_y - region.y))
+        if not (0 <= point.x < region.width and 0 <= point.y < region.height):
+            return {'RUNNING_MODAL'}
+        surface = self.surface
+        surface.trace(context, point, point, self.radius)
+        if not surface.edges and surface.m.mode == 'EDGE':
+            surface.edges.update(l.edge for l in surface.m.loops if l.edge.select and not l.edge.hide)
+        if not surface.edges:
+            return {'RUNNING_MODAL'}
+        self.cancel(context)
+        try:
+            return surface.finish(context, self.action, event.type == 'S')
+        except ValueError as error:
+            self.report({'WARNING'}, str(error))
+            return {'CANCELLED'}
 
     def _stroke(self, context, event):
         region = context.region

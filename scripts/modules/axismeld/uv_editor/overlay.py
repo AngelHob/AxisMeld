@@ -125,6 +125,22 @@ def _points(data, scope):
     return [point for _, segment in _cuts(bmesh.from_edit_mesh(data), scope) for point in segment]
 
 
+def _object_batch(obj):
+    from gpu_extras.batch import batch_for_shader
+
+    data = obj.data
+    key = 'object_cuts', data.session_uid, data.uv_layers.active_index
+    if key not in _cache:
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(data)
+            points = [point for _, segment in _cuts(bm, None) for point in segment]
+        finally:
+            bm.free()
+        _cache[key] = (batch_for_shader(_shader, 'LINES', {'pos': points}),) if points else None
+    return _cache[key]
+
+
 def _batch(obj, scope, edge_mode):
     from gpu_extras.batch import batch_for_shader
 
@@ -179,19 +195,25 @@ def _draw():
     from .viewport import _active
 
     ctx = bpy.context
-    if ctx.mode != 'EDIT_MESH' or not _active(ctx):
+    if ctx.mode not in {'OBJECT', 'EDIT_MESH'} or not _active(ctx):
+        return
+    objects = ctx.mode == 'OBJECT'
+    fields = ctx.window_manager.axismeld_uv_fields
+    if objects and fields.object_uv_borders == 'NONE':
         return
     space = ctx.space_data
     # Blender forbids RNA edits from a draw callback.
-    if not bpy.app.timers.is_registered(_sync):
+    if not objects and not bpy.app.timers.is_registered(_sync):
         resume()
     from .display import shaded_3d
     from .visual import draw_surface
-    fields = ctx.window_manager.axismeld_uv_fields
-    field = seam_field(ctx)
-    _view_fields[_key(space)] = field
-    seams = getattr(fields, field)
-    shade = shaded_3d(ctx)
+    if objects:
+        seams, shade = True, False
+    else:
+        field = seam_field(ctx)
+        _view_fields[_key(space)] = field
+        seams = getattr(fields, field)
+        shade = shaded_3d(ctx)
     if not space.overlay.show_overlays or not (seams or shade) or mesh_busy(ctx):
         return
     if _shader is None:
@@ -199,10 +221,17 @@ def _draw():
     scope = viewport_scope(ctx)
     edge_mode = tuple(ctx.tool_settings.mesh_select_mode) == (False, True, False)
     colors = ((*fields.border_color, .92), edge_color(ctx))
-    batches = [(obj, _batch(obj, scope, edge_mode) if seams else None,
-                _shade(obj, scope, ctx) if shade else None)
-               for obj in ctx.objects_in_mode if obj.type == 'MESH' and obj.data.uv_layers.active
-               and obj.visible_get(viewport=space)]
+    if objects:
+        from ..context_view import camera_hidden
+        targets = ctx.selected_objects if fields.object_uv_borders == 'SELECTED' else ctx.visible_objects
+        batches = [(obj, _object_batch(obj), None) for obj in targets
+                   if obj.type == 'MESH' and obj.mode == 'OBJECT' and not obj.data.is_editmode and
+                   obj.data.uv_layers.active and obj.visible_get(viewport=space) and not camera_hidden(ctx, obj)]
+    else:
+        batches = [(obj, _batch(obj, scope, edge_mode) if seams else None,
+                    _shade(obj, scope, ctx) if shade else None)
+                   for obj in ctx.objects_in_mode if obj.type == 'MESH' and obj.data.uv_layers.active
+                   and obj.visible_get(viewport=space)]
     if not any(batch or surface for _, batch, surface in batches):
         return
     depth, write, blend = gpu.state.depth_test_get(), gpu.state.depth_mask_get(), gpu.state.blend_get()

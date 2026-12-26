@@ -261,7 +261,10 @@ def _server(client):
     @tool
     def axismeld_operator(path: str, kwargs: dict[str, Any] | None = None, execution: str | None = None,
                           undo: bool | None = None, area: int | None = None) -> dict[str, Any]:
-        """Run an authorized bpy.ops operator. May modify the current file."""
+        """Run an authorized bpy.ops operator. May modify the current file.
+        Use arrays for enum flags. Only with full access, RNA pointer inputs accept
+        {"$rna": "bpy.context.active_object"} or another public data/context reference.
+        """
         return client.call('operator', path=path, kwargs=kwargs, execution=execution, undo=undo, area=area)
 
     @tool
@@ -272,13 +275,17 @@ def _server(client):
 
     @tool
     def axismeld_set(path: str, value: Any, area: int | None = None) -> dict[str, Any]:
-        """Write an authorized RNA property with a literal JSON value."""
+        """Write an authorized RNA property. With full access, pass arrays for enum flags
+        and {"$rna": "bpy.context.active_object"} for an RNA pointer. Use null to clear nullable pointers.
+        """
         return client.call('set', path=path, value=value, area=area)
 
     @tool
     def axismeld_method(path: str, args: list[Any] | None = None, kwargs: dict[str, Any] | None = None,
                         area: int | None = None) -> dict[str, Any]:
-        """Call an authorized RNA method. May modify the current file."""
+        """Call an authorized RNA method. May modify the current file.
+        Use arrays for enum flags and {"$rna": "bpy.context.active_object"} for RNA pointers.
+        """
         return client.call('method', path=path, args=args, kwargs=kwargs, area=area)
 
     @tool

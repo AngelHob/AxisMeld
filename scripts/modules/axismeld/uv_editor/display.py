@@ -190,7 +190,7 @@ def _borders_current(sources, probes, tools):
     return True
 
 
-def _geometry(context, settings):
+def _geometry(context, settings, *, checked=None):
     from . import visual
     f = context.window_manager.axismeld_uv_fields
     uv = context.space_data.uv_editor
@@ -205,7 +205,8 @@ def _geometry(context, settings):
         (obj.data.session_uid, obj.data.uv_layers.active_index, obj.data.total_face_sel,
          obj.data.total_vert_sel, obj.data.total_edge_sel) for obj in sources))
     cache = settings.get('cache')
-    if cache and cache[0] == signature and (not cache[1] or _borders_current(sources, cache[1], tools)):
+    if cache and cache[0] == signature and (
+            cache is checked or not cache[1] or _borders_current(sources, cache[1], tools)):
         return cache[2]
     probes = {}
     with visual.preview_maps(context, sources) as meshes:
@@ -298,7 +299,8 @@ def _range_mask(context, bounds):
     draw('TRIS', [p for r in regions for p in _rect(*r)], (.1, .1, .1, .9))
 
 
-def _overlay():
+def _overlay(pending):
+    pending.clear()
     context = bpy.context
     settings = state(context)
     if not settings or not in_editor(context):
@@ -320,6 +322,7 @@ def _overlay():
     if any(settings.get(k) for k in styles) and _previewable(context):
         from .visual import draw_surface
         (edges, selected_edges), colors, _, _, wire, surfaces = _geometry(context, settings)
+        cache = settings['cache']
         for surface in surfaces:
             draw_surface(surface)
         if wire:
@@ -334,6 +337,8 @@ def _overlay():
         if settings.get('border') and selected_edges:
             from .overlay import edge_color
             _lines(selected_edges, edge_color(context), f.border_width * scale)
+        if cache[1] and settings.get('stats'):
+            pending.append((context.region.as_pointer(), cache))
 
 
 def _intervals(context, f):
@@ -359,7 +364,8 @@ def _major_grid(context, f):
     return lines
 
 
-def _hud():
+def _hud(pending):
+    region, checked = pending.pop() if pending else (None, None)
     context = bpy.context
     settings = state(context)
     if not settings or not in_editor(context):
@@ -384,7 +390,8 @@ def _hud():
             u, v = context.space_data.cursor_location
             rows.append(t(context, 'Cursor ', '游标 ') + f'U {u:.4f}    V {v:.4f}')
     if settings.get('stats') and _previewable(context):
-        _, _, (_, faces, points), stats, _, _ = _geometry(context, settings)
+        _, _, (_, faces, points), stats, _, _ = _geometry(
+            context, settings, checked=checked if region == context.region.as_pointer() else None)
         chosen = stats['selected']
         rows.append(t(context, f'UVs {chosen}/{points}    Faces {faces}', f'UV {chosen}/{points}    面 {faces}'))
         for name, en, zh in (('shells', 'Shells', 'UV 壳'), ('overlap', 'Overlapping', '重叠 UV'),
@@ -545,8 +552,11 @@ def _sync(context, *, from_timer=False):
         bpy.app.timers.register(_prune, first_interval=1.)
     enabled = any(any(s.get(k) for k in _OVERLAYS) for s in _states.values())
     if enabled and not _handlers:
+        # POST_VIEW runs inside this region's draw, followed synchronously by
+        # POST_PIXEL. The two handles own the slot. Never reuse it on a new draw.
+        pending = []
         for callback, phase in ((_overlay, 'POST_VIEW'), (_hud, 'POST_PIXEL')):
-            _handlers.append(SpaceImageEditor.draw_handler_add(callback, (), 'WINDOW', phase))
+            _handlers.append(SpaceImageEditor.draw_handler_add(callback, (pending,), 'WINDOW', phase))
         bpy.app.handlers.depsgraph_update_post.append(_dirty)
     elif not enabled:
         _remove_handlers()

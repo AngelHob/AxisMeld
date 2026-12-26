@@ -1,0 +1,272 @@
+event,phase,scope,condition,hotkey,command,named,runtime,ref,decision,reason,factory_matches,same_phase
+ctrl+UP_ARROW,PRESS,global,,93,CutSliderExpandShots,2634,4357,M021,留空,Cut Slider 无镜头条展开/收缩层，切镜不会改变条高,,F:Text:3:text.move
+ctrl+DOWN_ARROW,PRESS,global,,94,CutSliderShrinkShots,2639,4363,M022,留空,Cut Slider 无镜头条展开/收缩层，切镜不会改变条高,,F:Text:4:text.move
+A,PRESS,motionMakerEditor,,108,MotionMakerEditorFrameAll,2221,12805,M025,留空,无 Motion Maker 编辑器；曲线框显不控制 Motion Maker,,F:3D View:64:wm.axismeld_command | F:Graph Editor:19:graph.view_all | F:Image:1:image.view_all | F:Node Editor:23:node.view_all | F:Dopesheet:19:action.view_all
+F,PRESS,motionMakerEditor,,109,MotionMakerEditorFrameSelection,2226,12814,M026,留空,无 Motion Maker 编辑器；曲线框显不控制 Motion Maker,,F:Outliner:22:outliner.show_active | F:3D View:63:wm.axismeld_command | F:Graph Editor:21:graph.view_selected | F:Image:2:image.view_selected | F:Node Editor:25:node.view_selected | F:Dopesheet:21:action.view_selected
+G,PRESS,motionMakerEditor,,110,MotionMakerEditorFramePlaybackRange,2231,12823,M027,留空,无 Motion Maker 编辑器；曲线框显不控制 Motion Maker,,F:Screen:1:screen.repeat_last | F:Graph Editor:34:anim.scene_range_frame | F:Dopesheet:43:anim.scene_range_frame
+T,PRESS,motionMakerEditor,,111,MotionMakerEditorCenterCurrentTime,2236,12832,M028,留空,无 Motion Maker 编辑器；曲线框显不控制 Motion Maker,,F:Graph Editor:35:graph.view_frame | F:Dopesheet:44:action.view_frame | F:Object Mode:19:wm.axismeld_command | F:Mesh:17:wm.axismeld_command
+Q,PRESS,timeEditorPanel,,115,TimeEditorSceneAuthoringToggle,2149,6181,M029,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:UV Editor:9:wm.tool_set_by_id | F:Graph Editor:9:graph.select_box | F:Node Editor:26:node.select_box | F:Dopesheet:8:action.select_box | F:Pose:19:wm.tool_set_by_id | F:Object Mode:83:wm.axismeld_command | F:Curve:6:wm.axismeld_command | F:Vertex Paint:11:view3d.axismeld_return_tool | F:Weight Paint:9:view3d.axismeld_return_tool | F:Sculpt:15:view3d.axismeld_return_tool | F:Mesh:67:wm.axismeld_command | F:Armature:9:wm.tool_set_by_id | F:Metaball:2:wm.tool_set_by_id | F:Lattice:6:wm.axismeld_command | F:Curves:1:wm.tool_set_by_id | F:Grease Pencil Draw Mode:4:view3d.axismeld_return_tool
+W,PRESS,timeEditorPanel,,116,TimeEditorClipRazor,1990,6246,M030,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:UV Editor:10:wm.tool_set_by_id | F:Graph Editor:23:transform.translate | F:Dopesheet:23:transform.transform | F:Pose:20:wm.tool_set_by_id | F:Object Mode:84:wm.axismeld_command | F:Curve:5:wm.axismeld_command | F:Vertex Paint:12:view3d.axismeld_return_tool | F:Weight Paint:6:view3d.axismeld_return_tool | F:Sculpt:16:view3d.axismeld_return_tool | F:Mesh:68:wm.axismeld_command | F:Armature:10:wm.tool_set_by_id | F:Metaball:3:wm.tool_set_by_id | F:Lattice:5:wm.axismeld_command | F:Curves:2:wm.tool_set_by_id | F:Grease Pencil Draw Mode:5:view3d.axismeld_return_tool
+E,PRESS,timeEditorPanel,,117,TimeEditorClipTrimToggle,2000,6445,M031,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:UV Editor:11:wm.tool_set_by_id | F:Graph Editor:26:transform.rotate | F:Pose:21:wm.tool_set_by_id | F:Object Mode:85:wm.axismeld_command | F:Curve:4:wm.axismeld_command | F:Vertex Paint:13:view3d.axismeld_return_tool | F:Weight Paint:7:view3d.axismeld_return_tool | F:Sculpt:17:view3d.axismeld_return_tool | F:Mesh:69:wm.axismeld_command | F:Armature:11:wm.tool_set_by_id | F:Metaball:4:wm.tool_set_by_id | F:Lattice:4:wm.axismeld_command | F:Curves:3:wm.tool_set_by_id | F:Grease Pencil Draw Mode:6:view3d.axismeld_return_tool
+R,PRESS,timeEditorPanel,,118,TimeEditorClipScaleToggle,2005,6454,M032,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:UV Editor:12:wm.tool_set_by_id | F:Graph Editor:27:transform.resize | F:Dopesheet:26:transform.transform | F:Pose:22:wm.tool_set_by_id | F:Object Mode:86:wm.axismeld_command | F:Curve:3:wm.axismeld_command | F:Vertex Paint:14:view3d.axismeld_return_tool | F:Weight Paint:8:view3d.axismeld_return_tool | F:Sculpt:18:view3d.axismeld_return_tool | F:Mesh:70:wm.axismeld_command | F:Armature:12:wm.tool_set_by_id | F:Metaball:5:wm.tool_set_by_id | F:Lattice:3:wm.axismeld_command | F:Curves:4:wm.tool_set_by_id | F:Grease Pencil Draw Mode:2:view3d.axismeld_return_tool
+T,PRESS,timeEditorPanel,,119,TimeEditorClipLoopToggle,1995,6463,M033,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Graph Editor:35:graph.view_frame | F:Dopesheet:44:action.view_frame | F:Object Mode:19:wm.axismeld_command | F:Mesh:17:wm.axismeld_command
+Y,PRESS,timeEditorPanel,,120,TimeEditorClipHoldToggle,2010,6472,M034,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Object Mode:6:wm.axismeld_command | F:Curve:8:wm.axismeld_command | F:Mesh:6:wm.axismeld_command | F:Lattice:8:wm.axismeld_command
+S,PRESS,timeEditorPanel,,121,TimeEditorSetKey,2209,6325,M035,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Outliner:23:anim.keyframe_insert | F:Graph Editor:16:graph.keyframe_insert | F:Dopesheet:16:action.keyframe_insert | F:Pose:14:anim.keyframe_insert_by_name | F:Object Mode:38:anim.keyframe_insert_by_name
+D,PRESS,timeEditorPanel,,122,TimeEditorSetZeroKey,2214,6332,M036,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Graph Editor:31:graph.handle_type | F:Object Mode:1:view3d.axismeld_pivot | F:Mesh:1:view3d.axismeld_component_pivot
+M,PRESS,timeEditorPanel,,124,TimeEditorToggleMuteSelectedTracks,2079,6616,M037,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Sculpt:8:wm.radial_control
+N,PRESS,timeEditorPanel,,125,TimeEditorToggleSoloSelectedTracks,2074,6623,M038,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+alt+N,PRESS,timeEditorPanel,,126,TimeEditorAddToSoloSelectedTracks,2069,6394,M039,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+B,PRESS,timeEditorPanel,,127,TimeEditorGhostTrackToggle,2025,6631,M040,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Object Mode:2:view3d.axismeld_soft_selection | F:Curve:1:view3d.axismeld_soft_selection | F:Sculpt:7:wm.radial_control | F:Mesh:2:view3d.axismeld_soft_selection | F:Lattice:1:view3d.axismeld_soft_selection
+K,PRESS,timeEditorPanel,,129,TimeEditorToggleTimeCursorPress,2199,6512,M041,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Graph Editor:30:anim.axismeld_editor_scrub | F:Dopesheet:12:anim.axismeld_editor_scrub | F:Pose:3:anim.axismeld_virtual_time | F:Object Mode:5:anim.axismeld_virtual_time | F:Curve:7:anim.axismeld_virtual_time | F:Mesh:5:anim.axismeld_virtual_time | F:Armature:1:anim.axismeld_virtual_time | F:Lattice:7:anim.axismeld_virtual_time
+K,RELEASE,timeEditorPanel,,129,TimeEditorToggleTimeCursorRelease,2204,6519,M042,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+ctrl+G,PRESS,timeEditorPanel,,131,TimeEditorCreateGroupFromSelection,2030,6666,M043,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Object Mode:51:wm.axismeld_command
+ctrl+shift+G,PRESS,timeEditorPanel,,132,TimeEditorExplodeGroup,2035,6673,M044,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+ctrl+E,PRESS,timeEditorPanel,,134,TimeEditorExportSelection,2040,6594,M045,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Text:21:text.move | F:Mesh:60:wm.axismeld_command
+shift+I,PRESS,timeEditorPanel,,135,TimeEditorCreateAudioClip,2090,6436,M046,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Object Mode:8:wm.axismeld_command | F:Mesh:7:wm.axismeld_command
+I,PRESS,timeEditorPanel,,137,TimeEditorImportAnimation,2084,6652,M047,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Graph Editor:28:graph.axismeld_graph_insert
+O,PRESS,timeEditorPanel,,138,TimeEditorCreateClip,2095,6408,M048,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+P,PRESS,timeEditorPanel,,139,TimeEditorCreatePoseClip,2179,6422,M049,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Object Mode:52:wm.axismeld_command | F:Armature:3:armature.parent_set
+U,PRESS,timeEditorPanel,,140,TimeEditorRippleEditTogglePress,2159,6532,M050,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+U,RELEASE,timeEditorPanel,,140,TimeEditorRippleEditToggleRelease,2164,6553,M051,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+G,PRESS,timeEditorPanel,,141,TimeEditorClipTrimStart,2045,6255,M052,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Screen:1:screen.repeat_last | F:Graph Editor:34:anim.scene_range_frame | F:Dopesheet:43:anim.scene_range_frame
+H,PRESS,timeEditorPanel,,142,TimeEditorClipTrimEnd,2051,6264,M053,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Graph Editor:36:anim.channels_setting_enable | F:Dopesheet:45:anim.channels_setting_enable | F:Object Mode:21:wm.axismeld_command | F:Mesh:19:wm.axismeld_command
+shift+G,PRESS,timeEditorPanel,,143,TimeEditorClipScaleStart,2057,6273,M054,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Object Mode:27:wm.axismeld_command
+shift+H,PRESS,timeEditorPanel,,144,TimeEditorClipScaleEnd,2063,6282,M055,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Object Mode:60:wm.axismeld_command
+L,PRESS,timeEditorPanel,,145,TimeEditorCreateAdditiveLayer,2105,6645,M056,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Curve:34:transform.axismeld_hold_hull_length
+shift+L,PRESS,timeEditorPanel,,146,TimeEditorCreateOverrideLayer,2100,6638,M057,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+ctrl+C,PRESS,timeEditorPanel,,149,TimeEditorCopyClips,2119,6318,M058,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Outliner:25:outliner.id_copy | F:UV Editor:6:uv.copy | F:Graph Editor:17:graph.copy | F:Node Editor:31:node.clipboard_copy | F:Dopesheet:17:action.copy | F:Text:10:text.copy | F:Console:26:console.copy | F:Pose:12:pose.copy | F:Object Mode:48:wm.axismeld_command | F:Font:31:font.text_copy
+ctrl+X,PRESS,timeEditorPanel,,150,TimeEditorCutClips,2020,6300,M059,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Node Editor:33:node.delete_copy_reconnect | F:Text:9:text.cut | F:Console:27:console.copy | F:Object Mode:50:wm.axismeld_command | F:Font:32:font.text_cut
+DEL,PRESS,timeEditorPanel,,151,TimeEditorDeleteClips,2114,6309,M060,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,"F:Outliner:24:outliner.delete | F:Graph Editor:13:graph.delete | F:Node Editor:27:node.delete | F:Dopesheet:14:action.delete | F:Text:45:text.delete | F:Console:17:console.delete | F:Object Mode:57:wm.axismeld_command | F:Curve:24:wm.axismeld_command | F:Mesh:46:wm.axismeld_command | F:Armature:6:wm.call_menu | F:Font:1:font.delete | F:3D View Tool: Edit Mesh, Knife:9:mesh.axismeld_knife_dissolve"
+ctrl+V,PRESS,timeEditorPanel,,152,TimeEditorPasteClips,2124,6237,M061,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Outliner:26:outliner.id_paste | F:UV Editor:7:uv.paste | F:Graph Editor:18:graph.paste | F:Node Editor:32:node.clipboard_paste | F:Dopesheet:18:action.paste | F:Text:11:text.paste | F:Console:28:console.paste | F:Pose:13:pose.paste | F:Object Mode:49:wm.axismeld_command | F:Font:33:font.text_paste
+A,PRESS,timeEditorPanel,,157,TimeEditorFrameAll,2129,6201,M062,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:3D View:64:wm.axismeld_command | F:Graph Editor:19:graph.view_all | F:Image:1:image.view_all | F:Node Editor:23:node.view_all | F:Dopesheet:19:action.view_all
+F,PRESS,timeEditorPanel,,158,TimeEditorFrameSelected,2134,6210,M063,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Outliner:22:outliner.show_active | F:3D View:63:wm.axismeld_command | F:Graph Editor:21:graph.view_selected | F:Image:2:image.view_selected | F:Node Editor:25:node.view_selected | F:Dopesheet:21:action.view_selected
+Y,PRESS,timeEditorPanel,,159,TimeEditorFrameCenterView,2144,6228,M064,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,F:Object Mode:6:wm.axismeld_command | F:Curve:8:wm.axismeld_command | F:Mesh:6:wm.axismeld_command | F:Lattice:8:wm.axismeld_command
+X,PRESS,timeEditorPanel,,160,TimeEditorToggleSnapToClipPress,2189,6492,M065,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+X,RELEASE,timeEditorPanel,,160,TimeEditorToggleSnapToClipRelease,2194,6505,M066,留空,无 Maya Time Editor 片段编辑上下文；NLA 条带、摄影表和镜头帧均不共享其片段与轨道状态,,
+TWO,PRESS,graphEditor,,180,GraphEditorStackedView,2323,13750,M078,留空,曲线图仅提供绝对/归一化显示，无分轨堆叠,,F:Node Editor:40:node.axismeld_node_connected | F:Object Mode:73:wm.axismeld_command | F:Mesh:58:wm.axismeld_command
+L,PRESS,graphEditor,,185,GraphEditorValueLinesToggle,2335,13771,M083,留空,无 Maya 逐键水平值线开关；显示游标和显示键值不是同一操作,,F:Curve:34:transform.axismeld_hold_hull_length
+B,PRESS,graphEditor,,186,SculptKeysActivateEditRadius,2347,1152,M084,留空,无曲线雕刻画笔；不可调用网格雕刻半径或强度,,F:Object Mode:2:view3d.axismeld_soft_selection | F:Curve:1:view3d.axismeld_soft_selection | F:Sculpt:7:wm.radial_control | F:Mesh:2:view3d.axismeld_soft_selection | F:Lattice:1:view3d.axismeld_soft_selection
+B,RELEASE,graphEditor,,187,SculptKeysDeactivateEditRadius,2351,1158,M085,留空,无曲线雕刻画笔；不可调用网格雕刻半径或强度,,
+M,PRESS,graphEditor,,188,SculptKeysActivateEditStrength,2355,1164,M086,留空,无曲线雕刻画笔；不可调用网格雕刻半径或强度,,F:Sculpt:8:wm.radial_control
+M,RELEASE,graphEditor,,189,SculptKeysDeactivateEditStrength,2359,1170,M087,留空,无曲线雕刻画笔；不可调用网格雕刻半径或强度,,
+ctrl+LEFT_ARROW,PRESS,graphEditor,,190,RetimeMoveFrameBackward,,14347,M088,留空,没有 Retime 标记工具，不能用切镜、选前后键或挪动关键帧代替,,F:3D View:84:anim.axismeld_previous_camera_cut | F:Image:19:render.axismeld_previous_render_slot | F:Dopesheet:41:anim.axismeld_previous_camera_cut | F:Text:1:text.move | F:Text:25:text.move | F:Console:1:console.move | F:Font:10:font.move
+ctrl+RIGHT_ARROW,PRESS,graphEditor,,191,RetimeMoveFrameForward,,14340,M089,留空,没有 Retime 标记工具，不能用切镜、选前后键或挪动关键帧代替,,F:3D View:85:anim.axismeld_next_camera_cut | F:Image:20:render.axismeld_next_render_slot | F:Dopesheet:42:anim.axismeld_next_camera_cut | F:Text:2:text.move | F:Text:26:text.move | F:Console:3:console.move | F:Font:11:font.move
+A,PRESS,global,,262,SelectAllMarkingMenu,379,20103,M092,已有路径,仅轻点适配：3D View 的 view.frame_all，未提供 Select All 专用标记菜单,,F:3D View:64:wm.axismeld_command | F:Graph Editor:19:graph.view_all | F:Image:1:image.view_all | F:Node Editor:23:node.view_all | F:Dopesheet:19:action.view_all
+A,RELEASE,global,,262,SelectAllMarkingMenuPopDown,383,20109,M093,留空,无 Select All 标记菜单实例可收起，A 已在按下时框显,,
+F12,PRESS,global,,290,SelectUVMask,540,20329,M116,补预设及核对独立注册,UV Editor uv.axismeld_uv_shortcut(action=uv)；仅 UV 编辑上下文。,F:Object Mode:97 | F:Mesh:85,F:Object Mode:97:uv.axismeld_uv_marking_selection | F:Mesh:85:uv.axismeld_uv_marking_selection
+alt+F12,PRESS,global,,292,SelectMeshUVShell,550,20353,M118,补预设及核对独立注册,Screen Editing uv.axismeld_uv_shortcut(action=island)；仅 UV 编辑上下文。,F:Object Mode:98 | F:Mesh:86,F:Object Mode:98:uv.axismeld_uv_marking_selection | F:Mesh:86:uv.axismeld_uv_marking_selection
+ctrl+F12,PRESS,global,,299,ConvertSelectionToUVs,1387,11189,M123,补预设及核对独立注册,UV Editor uv.axismeld_uv_shortcut(action=to_uv)；仅 UV 编辑上下文。,F:Mesh:87,F:Mesh:87:uv.axismeld_uv_marking_selection
+X,PRESS,global,,306,SnapToGridPress,482,20195,M129,已有路径,transform_axismeld_snap.cc：网格临时目标，释放弹出；保留 X 轻点轴约束,,
+X,RELEASE,global,,306,SnapToGridRelease,487,20201,M130,已有路径,transform_axismeld_snap.cc：网格临时目标，释放弹出；保留 X 轻点轴约束,,
+shift+X,PRESS,global,,307,SnapToGridPress,482,20195,M131,已有路径,transform_axismeld_snap.cc：网格临时目标，释放弹出；保留 X 轻点轴约束,,
+shift+X,RELEASE,global,,307,SnapToGridRelease,487,20201,M132,已有路径,transform_axismeld_snap.cc：网格临时目标，释放弹出；保留 X 轻点轴约束,,
+C,PRESS,global,,313,SnapToCurvePress,472,20175,M138,已有路径,transform_axismeld_snap.cc：曲线目标压栈/释放，排除数值输入及用户自定义,,F:Node Editor:47:node.axismeld_node_link
+C,RELEASE,global,,313,SnapToCurveRelease,477,20181,M139,已有路径,transform_axismeld_snap.cc：曲线目标压栈/释放，排除数值输入及用户自定义,,
+shift+C,PRESS,global,,314,SnapToCurvePress,472,20175,M140,已有路径,transform_axismeld_snap.cc：曲线目标压栈/释放，排除数值输入及用户自定义,,
+shift+C,RELEASE,global,,314,SnapToCurveRelease,477,20181,M141,已有路径,transform_axismeld_snap.cc：曲线目标压栈/释放，排除数值输入及用户自定义,,
+V,PRESS,global,,315,SnapToPointPress,501,20223,M142,已有路径,transform_axismeld_snap.cc：点目标压栈/释放，支持 Shift，排除数值输入及自定义,,
+V,RELEASE,global,,315,SnapToPointRelease,506,20229,M143,已有路径,transform_axismeld_snap.cc：点目标压栈/释放，支持 Shift，排除数值输入及自定义,,
+shift+V,PRESS,global,,316,SnapToPointPress,501,20223,M144,已有路径,transform_axismeld_snap.cc：点目标压栈/释放，支持 Shift，排除数值输入及自定义,,
+shift+V,RELEASE,global,,316,SnapToPointRelease,506,20229,M145,已有路径,transform_axismeld_snap.cc：点目标压栈/释放，支持 Shift，排除数值输入及自定义,,
+Q,PRESS,global,,319,SelectToolOptionsMarkingMenu,689,20644,M146,已有路径,tool.select 与工具菜单：按 Q 选择，组合左键打开，原手势负责松键退出,F:Graph Editor:9 | F:Node Editor:26 | F:Dopesheet:8 | F:Pose:19 | F:Object Mode:83 | F:Curve:6 | F:Vertex Paint:11 | F:Weight Paint:9 | F:Sculpt:15 | F:Mesh:67 | F:Armature:9 | F:Metaball:2 | F:Lattice:6 | F:Curves:1 | F:Grease Pencil Draw Mode:4,F:UV Editor:9:wm.tool_set_by_id | F:Graph Editor:9:graph.select_box | F:Node Editor:26:node.select_box | F:Dopesheet:8:action.select_box | F:Pose:19:wm.tool_set_by_id | F:Object Mode:83:wm.axismeld_command | F:Curve:6:wm.axismeld_command | F:Vertex Paint:11:view3d.axismeld_return_tool | F:Weight Paint:9:view3d.axismeld_return_tool | F:Sculpt:15:view3d.axismeld_return_tool | F:Mesh:67:wm.axismeld_command | F:Armature:9:wm.tool_set_by_id | F:Metaball:2:wm.tool_set_by_id | F:Lattice:6:wm.axismeld_command | F:Curves:1:wm.tool_set_by_id | F:Grease Pencil Draw Mode:4:view3d.axismeld_return_tool
+Q,RELEASE,global,,319,SelectToolOptionsMarkingMenuPopDown,694,20650,M147,已有路径,tool.select 与工具菜单：按 Q 选择，组合左键打开，原手势负责松键退出,,
+shift+Q,PRESS,global,,320,SelectComponentToolMarkingMenu,659,20604,M148,已有路径,tool.component_mask：组件遮罩菜单，由工具手势负责结束,F:Object Mode:10 | F:Curve:9 | F:Mesh:9,F:Object Mode:10:wm.axismeld_command | F:Curve:9:wm.axismeld_command | F:Mesh:9:wm.axismeld_command
+shift+Q,RELEASE,global,,320,SelectComponentToolMarkingMenuPopDown,664,20610,M149,已有路径,tool.component_mask：组件遮罩菜单，由工具手势负责结束,,
+alt+Q,PRESS,global,,321,SelectPolygonToolMarkingMenu,669,20618,M150,已有路径,tool.polygon_mask：多边形遮罩菜单，由工具手势负责结束,F:Object Mode:9 | F:Mesh:8,F:Object Mode:9:wm.axismeld_command | F:Mesh:8:wm.axismeld_command
+alt+Q,RELEASE,global,,321,SelectPolygonToolMarkingMenuPopDown,674,20624,M151,已有路径,tool.polygon_mask：多边形遮罩菜单，由工具手势负责结束,,
+shift+J,PRESS,global,,328,MoveRotateScaleToolToggleSnapRelativeMode,594,2474,M156,已有路径,transform_axismeld_snap.cc：仅显式配置独立步进时反转参考方式，释放恢复,,
+shift+J,RELEASE,global,,328,MoveRotateScaleToolToggleSnapRelativeMode,594,2474,M157,已有路径,transform_axismeld_snap.cc：仅显式配置独立步进时反转参考方式，释放恢复,,
+J,PRESS,global,,329,MoveRotateScaleToolToggleSnapMode,589,2528,M158,已有路径,transform_axismeld_snap.cc：步进状态临时反转；UV 独立 hold_step 与 precision,,F:Graph Editor:37:anim.channels_setting_disable | F:Dopesheet:46:anim.channels_setting_disable
+J,RELEASE,global,,329,MoveRotateScaleToolToggleSnapMode,589,2528,M159,已有路径,transform_axismeld_snap.cc：步进状态临时反转；UV 独立 hold_step 与 precision,,
+W,PRESS,global,,341,TranslateToolWithSnapMarkingMenu,700,20548,M160,已有路径,工具操作与左键组合菜单由同一手势处理，松键走已打开菜单的状态机,F:Graph Editor:23 | F:Dopesheet:23 | F:Pose:20 | F:Object Mode:84 | F:Curve:5 | F:Vertex Paint:12 | F:Weight Paint:6 | F:Sculpt:16 | F:Mesh:68 | F:Armature:10 | F:Metaball:3 | F:Lattice:5 | F:Curves:2 | F:Grease Pencil Draw Mode:5,F:UV Editor:10:wm.tool_set_by_id | F:Graph Editor:23:transform.translate | F:Dopesheet:23:transform.transform | F:Pose:20:wm.tool_set_by_id | F:Object Mode:84:wm.axismeld_command | F:Curve:5:wm.axismeld_command | F:Vertex Paint:12:view3d.axismeld_return_tool | F:Weight Paint:6:view3d.axismeld_return_tool | F:Sculpt:16:view3d.axismeld_return_tool | F:Mesh:68:wm.axismeld_command | F:Armature:10:wm.tool_set_by_id | F:Metaball:3:wm.tool_set_by_id | F:Lattice:5:wm.axismeld_command | F:Curves:2:wm.tool_set_by_id | F:Grease Pencil Draw Mode:5:view3d.axismeld_return_tool
+W,RELEASE,global,,341,TranslateToolWithSnapMarkingMenuPopDown,705,20554,M161,已有路径,工具操作与左键组合菜单由同一手势处理，松键走已打开菜单的状态机,,
+E,PRESS,global,,343,RotateToolWithSnapMarkingMenu,710,20562,M162,已有路径,工具操作与左键组合菜单由同一手势处理，松键走已打开菜单的状态机,F:Graph Editor:26 | F:Pose:21 | F:Object Mode:85 | F:Curve:4 | F:Vertex Paint:13 | F:Weight Paint:7 | F:Sculpt:17 | F:Mesh:69 | F:Armature:11 | F:Metaball:4 | F:Lattice:4 | F:Curves:3 | F:Grease Pencil Draw Mode:6,F:UV Editor:11:wm.tool_set_by_id | F:Graph Editor:26:transform.rotate | F:Pose:21:wm.tool_set_by_id | F:Object Mode:85:wm.axismeld_command | F:Curve:4:wm.axismeld_command | F:Vertex Paint:13:view3d.axismeld_return_tool | F:Weight Paint:7:view3d.axismeld_return_tool | F:Sculpt:17:view3d.axismeld_return_tool | F:Mesh:69:wm.axismeld_command | F:Armature:11:wm.tool_set_by_id | F:Metaball:4:wm.tool_set_by_id | F:Lattice:4:wm.axismeld_command | F:Curves:3:wm.tool_set_by_id | F:Grease Pencil Draw Mode:6:view3d.axismeld_return_tool
+E,RELEASE,global,,343,RotateToolWithSnapMarkingMenuPopDown,715,20568,M163,已有路径,工具操作与左键组合菜单由同一手势处理，松键走已打开菜单的状态机,,
+R,PRESS,global,,345,ScaleToolWithSnapMarkingMenu,720,20576,M164,已有路径,工具操作与左键组合菜单由同一手势处理，松键走已打开菜单的状态机,F:Graph Editor:27 | F:Dopesheet:26 | F:Pose:22 | F:Object Mode:86 | F:Curve:3 | F:Vertex Paint:14 | F:Weight Paint:8 | F:Sculpt:18 | F:Mesh:70 | F:Armature:12 | F:Metaball:5 | F:Lattice:3 | F:Curves:4 | F:Grease Pencil Draw Mode:2,F:UV Editor:12:wm.tool_set_by_id | F:Graph Editor:27:transform.resize | F:Dopesheet:26:transform.transform | F:Pose:22:wm.tool_set_by_id | F:Object Mode:86:wm.axismeld_command | F:Curve:3:wm.axismeld_command | F:Vertex Paint:14:view3d.axismeld_return_tool | F:Weight Paint:8:view3d.axismeld_return_tool | F:Sculpt:18:view3d.axismeld_return_tool | F:Mesh:70:wm.axismeld_command | F:Armature:12:wm.tool_set_by_id | F:Metaball:5:wm.tool_set_by_id | F:Lattice:3:wm.axismeld_command | F:Curves:4:wm.tool_set_by_id | F:Grease Pencil Draw Mode:2:view3d.axismeld_return_tool
+R,RELEASE,global,,345,ScaleToolWithSnapMarkingMenuPopDown,725,20582,M165,已有路径,工具操作与左键组合菜单由同一手势处理，松键走已打开菜单的状态机,,
+ctrl+shift+Q,PRESS,named-only,,353,dR_quadDrawTool,760,,M169,已有路径,已有对象入口及网格工具；仅按名称与本地工具对应，未推断缺失的 Maya 运行时正文,F:Object Mode:78 | F:Mesh:64,F:Object Mode:78:object.axismeld_object_mesh_entry | F:Mesh:64:wm.axismeld_command
+ctrl+shift+X,PRESS,named-only,,354,dR_multiCutTool,765,,M170,已有路径,已有对象入口及网格工具；仅按名称与本地工具对应，未推断缺失的 Maya 运行时正文,F:Object Mode:79 | F:Mesh:65,F:Object Mode:79:object.axismeld_object_mesh_entry | F:Mesh:65:wm.axismeld_command
+alt+E,PRESS,global,,363,HIKPinRotate,1921,15222,M177,留空,无 HumanIK 固定器与全身打键角色集，姿势或普通打键不等价,,
+alt+W,PRESS,global,,364,HIKPinTranslate,1926,15228,M178,留空,无 HumanIK 固定器与全身打键角色集，姿势或普通打键不等价,,
+alt+S,PRESS,global,,365,HIKSetFullBodyKey,1931,15258,M179,留空,无 HumanIK 固定器与全身打键角色集，姿势或普通打键不等价,,
+K,RELEASE,global,,368,TimeDraggerToolDeactivate,1207,20665,M183,已有路径,virtual_time.py / editor_scrub.py 结束 K 拖动，释放不补切刀,,
+I,RELEASE,global,,369,InsertKeyToolDeactivate,1317,20710,M185,已有路径,graph_insert.py 的 _step 结束 I 导引；只有中键确认才插入,,
+ZERO,PRESS,global,,370,DefaultQualityDisplay,1341,21601,M186,留空,缺少按几何类型重置默认显示细分的功能；现有 1/2/3 是指定级别,,
+SPACE,RELEASE,global,,386,HideHotbox,1136,21730,M200,已有路径,hotbox.open 原生模态结束，UV 区使用自身 space 标记菜单,,
+RET,PRESS,global,,387,CompleteCurrentTool,1108,20726,M201,已有路径,仅在运行中的操作支持 CONFIRM/APPLY 或 CANCEL 时处理，不给空闲回车或 Esc 指派工具,,F:Screen:4:file.execute | F:Outliner:2:outliner.item_rename | F:Text:60:text.line_break | F:Console:24:console.execute | F:Mesh:79:mesh.axismeld_connect_tool_commit | F:Font:34:font.line_break
+ESC,PRESS,global,,388,AbortCurrentTool,1112,20734,M202,已有路径,仅在运行中的操作支持 CONFIRM/APPLY 或 CANCEL 时处理，不给空闲回车或 Esc 指派工具,,F:Screen:6:file.cancel | F:Screen:9:render.view_cancel | F:Node Editor:30:node.group_edit | F:Frames:1:screen.animation_cancel | F:3D View Tool: Move:3:transform.axismeld_axis_clear | F:3D View Tool: Rotate:3:transform.axismeld_axis_clear | F:3D View Tool: Scale:3:transform.axismeld_axis_clear
+D,RELEASE,global,,389,EnterEditModeRelease,584,20460,M204,已有路径,对象和组件轴心操作内部结束 D 会话；空选不启动标注,,
+ctrl+PAGE_UP,PRESS,global,,402,PickWalkIn,1259,21422,M217,留空,没有 Maya 层级内外 Pick Walk 导航，父子及环形步进含义不同,,
+ctrl+PAGE_DOWN,PRESS,global,,403,PickWalkOut,1263,21428,M218,留空,没有 Maya 层级内外 Pick Walk 导航，父子及环形步进含义不同,,
+ctrl+I,PRESS,global,,429,SelectNextIntermediatObject,1369,21654,M235,留空,对象层无 IntermediateObject 同级中间形体序列,,
+shift+S,PRESS,global,,449,KeyframeTangentMarkingMenu,862,13214,M237,已有路径,对象与曲线图 anim.axismeld_key_mark_menu 交给原生 key_mark 处理松开,F:Graph Editor:29 | F:Object Mode:37,F:Graph Editor:29:anim.axismeld_key_mark_menu | F:Object Mode:37:anim.axismeld_key_mark_menu
+shift+S,RELEASE,global,,449,KeyframeTangentMarkingMenuPopDown,867,13220,M238,已有路径,对象与曲线图 anim.axismeld_key_mark_menu 交给原生 key_mark 处理松开,,
+N,PRESS,global,hasTraversalMM,455,TraversalMarkingMenu,874,13230,M239,留空,hasTraversalMM 条件不成立，没有对应遍历标记菜单,,
+N,RELEASE,global,hasTraversalMM,455,TraversalMarkingMenuPopDown,879,13237,M240,留空,hasTraversalMM 条件不成立，没有对应遍历标记菜单,,
+B,PRESS,bpDraw,,459,BluePencilActivateBrushSize,816,12945,M241,留空,没有 Blue Pencil 绘制层与专属帧；蜡笔图层不共享该时间线,,F:Object Mode:2:view3d.axismeld_soft_selection | F:Curve:1:view3d.axismeld_soft_selection | F:Sculpt:7:wm.radial_control | F:Mesh:2:view3d.axismeld_soft_selection | F:Lattice:1:view3d.axismeld_soft_selection
+B,RELEASE,bpDraw,,459,BluePencilDeactivateBrushSize,821,12953,M242,留空,没有 Blue Pencil 绘制层与专属帧；蜡笔图层不共享该时间线,,
+M,PRESS,bpDraw,,460,BluePencilActivateOpacity,826,12961,M243,留空,没有 Blue Pencil 绘制层与专属帧；蜡笔图层不共享该时间线,,F:Sculpt:8:wm.radial_control
+M,RELEASE,bpDraw,,460,BluePencilDeactivateOpacity,831,12969,M244,留空,没有 Blue Pencil 绘制层与专属帧；蜡笔图层不共享该时间线,,
+shift+alt+COMMA,PRESS,global,,461,PreviousBluePencilFrame,811,12915,M245,留空,没有 Blue Pencil 绘制层与专属帧；蜡笔图层不共享该时间线,,
+shift+alt+PERIOD,PRESS,global,,462,NextBluePencilFrame,806,12923,M246,留空,没有 Blue Pencil 绘制层与专属帧；蜡笔图层不共享该时间线,,
+U,PRESS,global,,465,PaintOperationMarkingMenuPress,721,21792,M247,留空,无 Artisan 笔刷操作标记菜单,,
+U,RELEASE,global,,465,PaintOperationMarkingMenuRelease,725,21798,M248,留空,无 Artisan 笔刷操作标记菜单,,
+B,PRESS,global,,468,ModifyUpperRadiusPress,762,21959,M249,留空,无 Artisan 双半径滑条，网格雕刻 B 只调整单半径,,F:Object Mode:2:view3d.axismeld_soft_selection | F:Curve:1:view3d.axismeld_soft_selection | F:Sculpt:7:wm.radial_control | F:Mesh:2:view3d.axismeld_soft_selection | F:Lattice:1:view3d.axismeld_soft_selection
+B,RELEASE,global,,468,ModifyUpperRadiusRelease,767,21965,M250,留空,无 Artisan 双半径滑条，网格雕刻 B 只调整单半径,,
+shift+B,PRESS,global,,471,ModifyLowerRadiusPress,752,21971,M251,留空,无 Artisan 双半径滑条，网格雕刻 B 只调整单半径,,
+shift+B,RELEASE,global,,471,ModifyLowerRadiusRelease,757,21977,M252,留空,无 Artisan 双半径滑条，网格雕刻 B 只调整单半径,,
+SLASH,PRESS,global,,474,PickColorActivate,741,21862,M253,留空,无按住临时切换的 Artisan 采色模式，单次吸管不等价,,F:Node Editor:44:node.axismeld_node_both
+SLASH,RELEASE,global,,474,PickColorDeactivate,745,21868,M254,留空,无按住临时切换的 Artisan 采色模式，单次吸管不等价,,
+N,PRESS,global,,477,ModifyPaintValuePress,782,21755,M255,留空,无 Artisan 屏幕滑条控制绘画值或 UV 向量,,
+N,RELEASE,global,,477,ModifyPaintValueRelease,786,21761,M256,留空,无 Artisan 屏幕滑条控制绘画值或 UV 向量,,
+shift+U,PRESS,global,,480,ModifyUVVectorPress,800,21779,M257,留空,无 Artisan 屏幕滑条控制绘画值或 UV 向量,,F:Sculpt:20:paint.mask_flood_fill
+shift+U,RELEASE,global,,480,ModifyUVVectorRelease,804,21785,M258,留空,无 Artisan 屏幕滑条控制绘画值或 UV 向量,,
+alt+F,PRESS,global,,483,FloodSurfaces,729,21805,M259,留空,无 Artisan 整面灌注或颜色反馈状态，不调用普通图像填充,,
+alt+C,PRESS,global,,484,ToggleColorFeedback,810,21819,M260,留空,无 Artisan 整面灌注或颜色反馈状态，不调用普通图像填充,,
+alt+J,PRESS,global,,485,ToggleMultiColorFeedback,815,21826,M261,留空,无 Artisan 整面灌注或颜色反馈状态，不调用普通图像填充,,
+ctrl+alt+C,PRESS,global,,486,CopyVertexSkinWeights,819,21833,M262,留空,无顶点蒙皮权重专用剪贴板，物体间传递权重没有等效粘贴语义,,
+ctrl+alt+V,PRESS,global,,487,PasteVertexSkinWeights,823,21840,M263,留空,无顶点蒙皮权重专用剪贴板，物体间传递权重没有等效粘贴语义,,
+ctrl+PERIOD,PRESS,global,,488,NextSkinPaintMode,827,21854,M264,留空,没有蒙皮绘制操作循环表，不循环任意画笔,,
+ctrl+COMMA,PRESS,global,,489,PrevSkinPaintMode,831,21847,M265,留空,没有蒙皮绘制操作循环表，不循环任意画笔,,
+O,PRESS,global,,490,PolyBrushMarkingMenu,837,21875,M266,留空,无 Poly Brush 专属标记菜单,,
+O,RELEASE,global,,490,PolyBrushMarkingMenuPopDown,842,21881,M267,留空,无 Poly Brush 专属标记菜单,,
+M,PRESS,global,,495,ModifyDisplacementPress,847,21983,M268,留空,无绘制位移通道滑条，雕刻强度不等价,,F:Sculpt:8:wm.radial_control
+M,RELEASE,global,,495,ModifyDisplacementRelease,851,21989,M269,留空,无绘制位移通道滑条，雕刻强度不等价,,
+FOUR,PRESS,nodeEditorPanel,,510,NodeEditorShowCustomAttrs,1537,23286,M277,留空,无节点自定义属性专显或节点标题模式,,F:3D View:68:wm.axismeld_command
+FIVE,PRESS,nodeEditorPanel,,511,NodeEditorToggleNodeTitleMode,1545,23293,M278,留空,无节点自定义属性专显或节点标题模式,,F:3D View:69:wm.axismeld_command
+P,PRESS,nodeEditorPanel,,512,NodeEditorToggleNodeSelectedPins,1549,23300,M279,留空,无逐节点布局固定，固定编辑器不会固定选中节点,,F:Object Mode:52:wm.axismeld_command | F:Armature:3:armature.parent_set
+V,PRESS,nodeEditorPanel,,513,NodeEditorToggleNodeSwatchSize,1553,23314,M280,留空,无节点色样缩放档位,,
+shift+C,PRESS,nodeEditorPanel,,516,NodeEditorToggleSyncedSelection,1581,23176,M283,留空,无场景节点同步选择或专属属性过滤开关,,
+S,PRESS,nodeEditorPanel,,517,NodeEditorToggleAttrFilter,1585,23307,M284,留空,无场景节点同步选择或专属属性过滤开关,,F:Outliner:23:anim.keyframe_insert | F:Graph Editor:16:graph.keyframe_insert | F:Dopesheet:16:action.keyframe_insert | F:Pose:14:anim.keyframe_insert_by_name | F:Object Mode:38:anim.keyframe_insert_by_name
+X,PRESS,nodeEditorPanel,,518,NodeEditorGridToggleSnap,1589,23636,M285,留空,原生 use_snap_node 控制所有节点吸附目标，无独立按住反转网格状态,,
+X,RELEASE,nodeEditorPanel,,518,NodeEditorGridToggleSnap,1589,23636,M286,留空,原生 use_snap_node 控制所有节点吸附目标，无独立按住反转网格状态,,
+L,PRESS,nodeEditorPanel,,519,NodeEditorLayout,1597,23341,M287,留空,无内建全图自动布局；对齐节点和整理框不等价,,F:Curve:34:transform.axismeld_hold_hull_length
+W,PRESS,nodeEditorPanel,,522,NodeEditorConnectNodeOnCreation,1573,23507,M290,留空,无创建节点时自动连接开关；已有 C 连接现有节点,,F:UV Editor:10:wm.tool_set_by_id | F:Graph Editor:23:transform.translate | F:Dopesheet:23:transform.transform | F:Pose:20:wm.tool_set_by_id | F:Object Mode:84:wm.axismeld_command | F:Curve:5:wm.axismeld_command | F:Vertex Paint:12:view3d.axismeld_return_tool | F:Weight Paint:6:view3d.axismeld_return_tool | F:Sculpt:16:view3d.axismeld_return_tool | F:Mesh:68:wm.axismeld_command | F:Armature:10:wm.tool_set_by_id | F:Metaball:3:wm.tool_set_by_id | F:Lattice:5:wm.axismeld_command | F:Curves:2:wm.tool_set_by_id | F:Grease Pencil Draw Mode:5:view3d.axismeld_return_tool
+shift+SLASH,PRESS,nodeEditorPanel,,525,NodeEditorGraphUpDownstream,1613,23191,M293,留空,节点树直接表示计算关系，没有可增删的显示子图，禁止用删除实际节点替代,,
+shift+COMMA,PRESS,nodeEditorPanel,,526,NodeEditorGraphUpstream,1617,23184,M294,留空,节点树直接表示计算关系，没有可增删的显示子图，禁止用删除实际节点替代,,F:Object Mode:94:wm.axismeld_command | F:Curve:40:view3d.axismeld_control_select | F:Mesh:78:wm.axismeld_command
+shift+PERIOD,PRESS,nodeEditorPanel,,527,NodeEditorGraphDownstream,1621,23198,M295,留空,节点树直接表示计算关系，没有可增删的显示子图，禁止用删除实际节点替代,,F:Object Mode:93:wm.axismeld_command | F:Curve:39:view3d.axismeld_control_select | F:Mesh:77:wm.axismeld_command
+ctrl+L,PRESS,nodeEditorPanel,,528,NodeEditorGraphRemoveSelected,1625,23152,M296,留空,节点树直接表示计算关系，没有可增删的显示子图，禁止用删除实际节点替代,,
+ctrl+SLASH,PRESS,nodeEditorPanel,,529,NodeEditorGraphRemoveUnselected,1629,23205,M297,留空,节点树直接表示计算关系，没有可增删的显示子图，禁止用删除实际节点替代,,
+ctrl+COMMA,PRESS,nodeEditorPanel,,530,NodeEditorGraphRemoveUpstream,1633,23212,M298,留空,节点树直接表示计算关系，没有可增删的显示子图，禁止用删除实际节点替代,,
+ctrl+PERIOD,PRESS,nodeEditorPanel,,531,NodeEditorGraphRemoveDownstream,1637,23219,M299,留空,节点树直接表示计算关系，没有可增删的显示子图，禁止用删除实际节点替代,,
+UP_ARROW,PRESS,nodeEditorPanel,,532,NodeEditorPickWalkUp,1641,23086,M300,留空,没有按方向逐节点游走；上游/下游批选不等价,,F:Text:27:text.move | F:Console:15:console.history_cycle | F:Object Mode:31:wm.axismeld_command | F:Curve:13:view3d.axismeld_walk_control_up | F:Mesh:30:mesh.axismeld_pick_walk_loop | F:Lattice:11:view3d.axismeld_walk_control_up | F:Font:12:font.move
+DOWN_ARROW,PRESS,nodeEditorPanel,,533,NodeEditorPickWalkDown,1645,23093,M301,留空,没有按方向逐节点游走；上游/下游批选不等价,,F:Text:28:text.move | F:Console:16:console.history_cycle | F:Object Mode:30:wm.axismeld_command | F:Curve:14:view3d.axismeld_walk_control_down | F:Mesh:31:mesh.axismeld_pick_walk_loop | F:Lattice:12:view3d.axismeld_walk_control_down | F:Font:13:font.move
+RIGHT_ARROW,PRESS,nodeEditorPanel,,534,NodeEditorPickWalkRight,1649,23107,M302,留空,没有按方向逐节点游走；上游/下游批选不等价,,F:Text:24:text.move | F:Console:13:console.move | F:Object Mode:28:wm.axismeld_command | F:Curve:36:view3d.axismeld_walk_control_right | F:Mesh:82:mesh.axismeld_pick_walk_loop | F:Lattice:28:view3d.axismeld_walk_control_right | F:Font:9:font.move
+LEFT_ARROW,PRESS,nodeEditorPanel,,535,NodeEditorPickWalkLeft,1653,23100,M303,留空,没有按方向逐节点游走；上游/下游批选不等价,,F:Text:23:text.move | F:Console:11:console.move | F:Object Mode:29:wm.axismeld_command | F:Curve:35:view3d.axismeld_walk_control_left | F:Mesh:81:mesh.axismeld_pick_walk_loop | F:Lattice:27:view3d.axismeld_walk_control_left | F:Font:8:font.move
+DEL,PRESS,polyTexturePlacementPanel,,547,DeleteUVs,1678,22454,M307,另行注册,UV Editor uv.axismeld_uv_shortcut(action=unmap)；仅 UV 编辑上下文。,,"F:Outliner:24:outliner.delete | F:Graph Editor:13:graph.delete | F:Node Editor:27:node.delete | F:Dopesheet:14:action.delete | F:Text:45:text.delete | F:Console:17:console.delete | F:Object Mode:57:wm.axismeld_command | F:Curve:24:wm.axismeld_command | F:Mesh:46:wm.axismeld_command | F:Armature:6:wm.call_menu | F:Font:1:font.delete | F:3D View Tool: Edit Mesh, Knife:9:mesh.axismeld_knife_dissolve"
+ctrl+L,PRESS,polyTexturePlacementPanel,,550,LayoutUV,1690,22353,M310,另行注册,UV Editor uv.axismeld_uv_shortcut(action=layout)；仅 UV 编辑上下文。,,
+ctrl+U,PRESS,polyTexturePlacementPanel,,551,UnfoldUV,1694,22658,M311,另行注册,UV Editor uv.axismeld_uv_shortcut(action=unfold)；仅 UV 编辑上下文。,,
+shift+X,PRESS,polyTexturePlacementPanel,,552,CutUVs,1698,22395,M312,另行注册,UV Editor uv.axismeld_uv_shortcut(action=split)；仅 UV 编辑上下文。,,
+shift+S,PRESS,polyTexturePlacementPanel,,553,SewUVs,1702,22432,M313,另行注册,UV Editor uv.axismeld_uv_shortcut(action=sew)；仅 UV 编辑上下文。,,F:Graph Editor:29:anim.axismeld_key_mark_menu | F:Object Mode:37:anim.axismeld_key_mark_menu
+ctrl+shift+X,PRESS,polyTexturePlacementPanel,,554,CreateUVShellAlongBorder,1706,22700,M314,另行注册,UV Editor uv.axismeld_uv_shortcut(action=create_shell)；仅 UV 编辑上下文。,,F:Object Mode:79:object.axismeld_object_mesh_entry | F:Mesh:65:wm.axismeld_command
+FOUR,PRESS,polyTexturePlacementPanel,,555,DisplayUVWireframe,1710,22788,M315,另行注册,UV Editor uv.axismeld_uv_shortcut(action=wire)；仅 UV 编辑上下文。,,F:3D View:68:wm.axismeld_command
+FIVE,PRESS,polyTexturePlacementPanel,,556,DisplayUVShaded,1714,22802,M316,另行注册,UV Editor uv.axismeld_uv_shortcut(action=shade)；仅 UV 编辑上下文。,,F:3D View:69:wm.axismeld_command
+SEVEN,PRESS,polyTexturePlacementPanel,,557,ToggleUVDistortion,1718,22816,M317,另行注册,UV Editor uv.axismeld_uv_shortcut(action=distortion)；仅 UV 编辑上下文。,,F:3D View:57:wm.axismeld_command
+EIGHT,PRESS,polyTexturePlacementPanel,,558,ToggleUVShellBorder,1722,22832,M318,另行注册,UV Editor uv.axismeld_uv_shortcut(action=shell_border)；仅 UV 编辑上下文。,,
+NINE,PRESS,polyTexturePlacementPanel,,559,UVEditorToggleTextureBorderDisplay,1726,22957,M319,另行注册,UV Editor uv.axismeld_uv_shortcut(action=border)；仅 UV 编辑上下文。,,
+SIX,PRESS,polyTexturePlacementPanel,,560,ToggleUVTextureImage,1730,22855,M320,另行注册,UV Editor uv.axismeld_uv_shortcut(action=show_image)；仅 UV 编辑上下文。,,F:3D View:70:wm.axismeld_command
+ctrl+ONE,PRESS,polyTexturePlacementPanel,,561,ToggleUVIsolateViewSelected,1734,22862,M321,另行注册,UV Editor uv.axismeld_uv_shortcut(action=isolate)；仅 UV 编辑上下文。,,F:Object Mode:65:wm.axismeld_command | F:Curve:29:wm.axismeld_command | F:Sculpt:23:brush.asset_activate | F:Mesh:51:wm.axismeld_command | F:Lattice:22:wm.axismeld_command
+F,PRESS,polyTexturePlacementPanel,,562,UVEditorFrameSelected,1742,22943,M322,已有路径,Image 的 image.view_selected，限编辑器内选中目标,,F:Outliner:22:outliner.show_active | F:3D View:63:wm.axismeld_command | F:Graph Editor:21:graph.view_selected | F:Image:2:image.view_selected | F:Node Editor:25:node.view_selected | F:Dopesheet:21:action.view_selected
+A,PRESS,polyTexturePlacementPanel,,563,UVEditorFrameAll,1738,22936,M323,另行注册,UV Editor uv.axismeld_uv_shortcut(action=view_all)；仅 UV 编辑上下文。UV view_all 为专用入口；Image 原生 image.view_all 独立保留,,F:3D View:64:wm.axismeld_command | F:Graph Editor:19:graph.view_all | F:Image:1:image.view_all | F:Node Editor:23:node.view_all | F:Dopesheet:19:action.view_all
+ctrl+UP_ARROW,PRESS,polyTexturePlacementPanel,,568,IncreaseCheckerDensity,2594,22474,M328,另行注册,UV Editor uv.axismeld_uv_shortcut(action=checker_more)；仅 UV 编辑上下文。,,F:Text:3:text.move
+ctrl+DOWN_ARROW,PRESS,polyTexturePlacementPanel,,569,DecreaseCheckerDensity,2599,22486,M329,另行注册,UV Editor uv.axismeld_uv_shortcut(action=checker_less)；仅 UV 编辑上下文。,,F:Text:4:text.move
+X,PRESS,polyCutUV,,572,CutUVs3D,1764,22753,M330,补工具内按键,uv_editor/surface.py _edge_key，3D 切缝笔画开始前取悬停边或所选边,,
+S,PRESS,polyCutUV,,573,SewUVs3D,1768,22760,M331,补工具内按键,uv_editor/surface.py _edge_key，3D 切缝笔画开始前取悬停边或所选边,,F:Outliner:23:anim.keyframe_insert | F:Graph Editor:16:graph.keyframe_insert | F:Dopesheet:16:action.keyframe_insert | F:Pose:14:anim.keyframe_insert_by_name | F:Object Mode:38:anim.keyframe_insert_by_name
+D,PRESS,polyCutUV,,574,UnfoldPackUVs3DInCurrentTile,1772,22767,M332,留空,切缝工具没有当前或相邻空瓦片内一键展开打包，不跨瓦片挪 UV,,F:Graph Editor:31:graph.handle_type | F:Object Mode:1:view3d.axismeld_pivot | F:Mesh:1:view3d.axismeld_component_pivot
+shift+D,PRESS,polyCutUV,,575,UnfoldPackUVs3DInEmptyTile,1776,22774,M333,留空,切缝工具没有当前或相邻空瓦片内一键展开打包，不跨瓦片挪 UV,,F:Object Mode:56:wm.axismeld_command
+ctrl+G,PRESS,shapePanel,,589,ShapeEditorNewGroup,1781,23679,M334,留空,无 Shape Editor 目标及分组选择上下文,,F:Object Mode:51:wm.axismeld_command
+ctrl+D,PRESS,shapePanel,,590,ShapeEditorDuplicateTarget,1785,23686,M335,留空,无 Shape Editor 目标及分组选择上下文,,F:Graph Editor:15:graph.duplicate_move | F:Node Editor:22:node.duplicate_move | F:Dopesheet:15:action.duplicate_move | F:Object Mode:54:wm.axismeld_command | F:Curve:23:wm.axismeld_command | F:Mesh:45:wm.axismeld_command | F:Armature:7:armature.duplicate_move
+alt+D,PRESS,shapePanel,,591,ShapeEditorSelectNone,1789,23693,M336,留空,无 Shape Editor 目标及分组选择上下文,,F:Outliner:30:outliner.select_all | F:Graph Editor:39:graph.select_all | F:Node Editor:49:node.select_all | F:Dopesheet:48:action.select_all | F:Object Mode:82:wm.axismeld_command | F:Curve:38:view3d.axismeld_control_clear | F:Mesh:66:wm.axismeld_command | F:Lattice:32:view3d.axismeld_control_clear
+ctrl+G,PRESS,posePanel,,594,PoseInterpolatorNewGroup,1794,23705,M337,留空,无 Pose Interpolator 分组上下文,,F:Object Mode:51:wm.axismeld_command
+ONE,PRESS,hyperShadePanel,,597,HypershadeHideAttributes,1799,23941,M338,已有路径,仅 ShaderNodeTree：与节点图共用折叠、显示已连接、显示全部插槽,,F:Graph Editor:32:wm.context_set_boolean | F:Node Editor:39:node.axismeld_node_collapse | F:Object Mode:72:wm.axismeld_command | F:Mesh:57:wm.axismeld_command
+TWO,PRESS,hyperShadePanel,,598,HypershadeShowConnectedAttrs,1803,23948,M339,已有路径,仅 ShaderNodeTree：与节点图共用折叠、显示已连接、显示全部插槽,,F:Node Editor:40:node.axismeld_node_connected | F:Object Mode:73:wm.axismeld_command | F:Mesh:58:wm.axismeld_command
+THREE,PRESS,hyperShadePanel,,599,HypershadeShowAllAttrs,1807,23955,M340,已有路径,仅 ShaderNodeTree：与节点图共用折叠、显示已连接、显示全部插槽,,F:Graph Editor:33:wm.context_set_boolean | F:Node Editor:41:node.axismeld_node_all | F:Object Mode:74:wm.axismeld_command | F:Mesh:59:wm.axismeld_command
+FOUR,PRESS,hyperShadePanel,,600,HypershadeShowCustomAttrs,1811,23962,M341,留空,着色树无自定义属性专显、标题模式或逐节点固定,,F:3D View:68:wm.axismeld_command
+FIVE,PRESS,hyperShadePanel,,601,HypershadeToggleNodeTitleMode,1815,23969,M342,留空,着色树无自定义属性专显、标题模式或逐节点固定,,F:3D View:69:wm.axismeld_command
+P,PRESS,hyperShadePanel,,602,HypershadePinSelected,1859,24060,M343,留空,着色树无自定义属性专显、标题模式或逐节点固定,,F:Object Mode:52:wm.axismeld_command | F:Armature:3:armature.parent_set
+EQUAL,PRESS,hyperShadePanel,,603,HypershadeToggleZoomIn,1855,24096,M344,已有路径,仅 ShaderNodeTree：与节点图共用缩放及连接关系选择，未提供独立 Hypershade,,F:3D View:3:wm.axismeld_command | F:Node Editor:45:node.axismeld_node_zoom_in
+MINUS,PRESS,hyperShadePanel,,604,HypershadeToggleZoomOut,1851,24103,M345,已有路径,仅 ShaderNodeTree：与节点图共用缩放及连接关系选择，未提供独立 Hypershade,,F:3D View:1:wm.axismeld_command | F:Node Editor:46:node.axismeld_node_zoom_out
+SLASH,PRESS,hyperShadePanel,,605,HypershadeSelectConnected,1863,24074,M346,已有路径,仅 ShaderNodeTree：与节点图共用缩放及连接关系选择，未提供独立 Hypershade,,F:Node Editor:44:node.axismeld_node_both
+COMMA,PRESS,hyperShadePanel,,606,HypershadeSelectUpStream,1867,24081,M347,已有路径,仅 ShaderNodeTree：与节点图共用缩放及连接关系选择，未提供独立 Hypershade,,F:3D View:16:wm.axismeld_command | F:Node Editor:42:node.axismeld_node_upstream | F:Dopesheet:28:action.axismeld_time_navigation | F:Pose:9:pose.axismeld_bone_command
+PERIOD,PRESS,hyperShadePanel,,607,HypershadeSelectDownStream,1871,24088,M348,已有路径,仅 ShaderNodeTree：与节点图共用缩放及连接关系选择，未提供独立 Hypershade,,F:3D View:15:wm.axismeld_command | F:Node Editor:43:node.axismeld_node_downstream | F:Dopesheet:29:action.axismeld_time_navigation | F:Pose:8:pose.axismeld_bone_command
+shift+SLASH,PRESS,hyperShadePanel,,608,HypershadeGraphUpDownstream,1879,23897,M349,留空,着色节点没有单独增删的显示子图；不改写真实着色连接,,
+shift+COMMA,PRESS,hyperShadePanel,,609,HypershadeGraphUpstream,1875,23890,M350,留空,着色节点没有单独增删的显示子图；不改写真实着色连接,,F:Object Mode:94:wm.axismeld_command | F:Curve:40:view3d.axismeld_control_select | F:Mesh:78:wm.axismeld_command
+shift+PERIOD,PRESS,hyperShadePanel,,610,HypershadeGraphDownstream,1883,23904,M351,留空,着色节点没有单独增删的显示子图；不改写真实着色连接,,F:Object Mode:93:wm.axismeld_command | F:Curve:39:view3d.axismeld_control_select | F:Mesh:77:wm.axismeld_command
+ctrl+L,PRESS,hyperShadePanel,,611,HypershadeGraphRemoveSelected,1887,23875,M352,留空,着色节点没有单独增删的显示子图；不改写真实着色连接,,
+ctrl+SLASH,PRESS,hyperShadePanel,,612,HypershadeGraphRemoveUnselected,1823,23983,M353,留空,着色节点没有单独增删的显示子图；不改写真实着色连接,,
+ctrl+COMMA,PRESS,hyperShadePanel,,613,HypershadeGraphRemoveUpstream,1827,23990,M354,留空,着色节点没有单独增删的显示子图；不改写真实着色连接,,
+ctrl+PERIOD,PRESS,hyperShadePanel,,614,HypershadeGraphRemoveDownstream,1831,23997,M355,留空,着色节点没有单独增删的显示子图；不改写真实着色连接,,
+UP_ARROW,PRESS,hyperShadePanel,,615,HypershadePickWalkUp,1835,24004,M356,留空,着色树没有按布局方向逐节点游走,,F:Text:27:text.move | F:Console:15:console.history_cycle | F:Object Mode:31:wm.axismeld_command | F:Curve:13:view3d.axismeld_walk_control_up | F:Mesh:30:mesh.axismeld_pick_walk_loop | F:Lattice:11:view3d.axismeld_walk_control_up | F:Font:12:font.move
+DOWN_ARROW,PRESS,hyperShadePanel,,616,HypershadePickWalkDown,1839,24011,M357,留空,着色树没有按布局方向逐节点游走,,F:Text:28:text.move | F:Console:16:console.history_cycle | F:Object Mode:30:wm.axismeld_command | F:Curve:14:view3d.axismeld_walk_control_down | F:Mesh:31:mesh.axismeld_pick_walk_loop | F:Lattice:12:view3d.axismeld_walk_control_down | F:Font:13:font.move
+RIGHT_ARROW,PRESS,hyperShadePanel,,617,HypershadePickWalkRight,1843,24025,M358,留空,着色树没有按布局方向逐节点游走,,F:Text:24:text.move | F:Console:13:console.move | F:Object Mode:28:wm.axismeld_command | F:Curve:36:view3d.axismeld_walk_control_right | F:Mesh:82:mesh.axismeld_pick_walk_loop | F:Lattice:28:view3d.axismeld_walk_control_right | F:Font:9:font.move
+LEFT_ARROW,PRESS,hyperShadePanel,,618,HypershadePickWalkLeft,1847,24018,M359,留空,着色树没有按布局方向逐节点游走,,F:Text:23:text.move | F:Console:11:console.move | F:Object Mode:29:wm.axismeld_command | F:Curve:35:view3d.axismeld_walk_control_left | F:Mesh:81:mesh.axismeld_pick_walk_loop | F:Lattice:27:view3d.axismeld_walk_control_left | F:Font:8:font.move
+shift+ONE,PRESS,hyperShadePanel,,619,SoloLastOutput,1891,23819,M360,留空,没有可恢复的材质输出独显栈，不临时重连材质,,
+shift+TWO,PRESS,hyperShadePanel,,620,SoloMaterial,1895,23805,M361,留空,没有可恢复的材质输出独显栈，不临时重连材质,,
+shift+THREE,PRESS,hyperShadePanel,,621,RemoveMaterialSoloing,1899,23812,M362,留空,没有可恢复的材质输出独显栈，不临时重连材质,,
+ctrl+ZERO,PRESS,xgmIGBrush,,624,XgmSetFreezeBrushTool,2395,10320,M363,留空,无 XGen Interactive Groom 笔刷上下文，不能覆盖网格雕刻工具,,F:Sculpt:22:brush.asset_activate
+ctrl+ONE,PRESS,xgmIGBrush,,625,XgmSetDensityBrushTool,2400,10339,M364,留空,无 XGen Interactive Groom 笔刷上下文，不能覆盖网格雕刻工具,,F:Object Mode:65:wm.axismeld_command | F:Curve:29:wm.axismeld_command | F:Sculpt:23:brush.asset_activate | F:Mesh:51:wm.axismeld_command | F:Lattice:22:wm.axismeld_command
+ctrl+TWO,PRESS,xgmIGBrush,,626,XgmSetCombBrushTool,2370,10226,M365,留空,无 XGen Interactive Groom 笔刷上下文，不能覆盖网格雕刻工具,,F:Sculpt:24:brush.asset_activate
+ctrl+THREE,PRESS,xgmIGBrush,,627,XgmSetGrabBrushTool,2365,10207,M366,留空,无 XGen Interactive Groom 笔刷上下文，不能覆盖网格雕刻工具,,F:Sculpt:25:brush.asset_activate
+ctrl+FIVE,PRESS,xgmIGBrush,,629,XgmSetDirectionBrushTool,2420,10415,M367,留空,无 XGen Interactive Groom 笔刷上下文，不能覆盖网格雕刻工具,,F:Sculpt:27:brush.asset_activate
+ctrl+SIX,PRESS,xgmIGBrush,,630,XgmSetSmoothBrushTool,2375,10244,M368,留空,无 XGen Interactive Groom 笔刷上下文，不能覆盖网格雕刻工具,,F:Sculpt:28:brush.asset_activate
+ctrl+SEVEN,PRESS,xgmIGBrush,,631,XgmSetNoiseBrushTool,2430,10454,M369,留空,无 XGen Interactive Groom 笔刷上下文，不能覆盖网格雕刻工具,,
+ctrl+EIGHT,PRESS,xgmIGBrush,,632,XgmSetClumpBrushTool,2380,10263,M370,留空,无 XGen Interactive Groom 笔刷上下文，不能覆盖网格雕刻工具,,
+ctrl+NINE,PRESS,xgmIGBrush,,633,XgmSetPartBrushTool,2385,10282,M371,留空,无 XGen Interactive Groom 笔刷上下文，不能覆盖网格雕刻工具,,
+alt+R,PRESS,global,,636,ToggleReflection,733,21888,M372,留空,无 Artisan 反射参数组，不强制改场景或某个指定对称轴,,
+shift+U,PRESS,sculptMeshCache,,638,SculptMeshUnfreezeAll,2436,10816,M373,补预设,雕刻模式遮罩或 Essentials 原生资产；不宣称刷头算法完全相同,F:Sculpt:20,F:Sculpt:20:paint.mask_flood_fill
+ctrl+shift+I,PRESS,sculptMeshCache,,639,SculptMeshInvertFreeze,2441,10823,M374,补预设,雕刻模式遮罩或 Essentials 原生资产；不宣称刷头算法完全相同,F:Sculpt:21,F:Outliner:31:outliner.select_all | F:Graph Editor:40:graph.select_all | F:Node Editor:50:node.select_all | F:Dopesheet:49:action.select_all | F:Pose:23:pose.axismeld_bone_invert | F:Object Mode:43:wm.axismeld_command | F:Curve:18:wm.axismeld_command | F:Sculpt:21:paint.mask_flood_fill | F:Mesh:35:wm.axismeld_command | F:Armature:16:pose.axismeld_bone_invert | F:Lattice:14:wm.axismeld_command
+ctrl+ZERO,PRESS,sculptMeshCache,,641,SetMeshFreezeTool,2491,10803,M375,补预设,雕刻模式遮罩或 Essentials 原生资产；不宣称刷头算法完全相同,F:Sculpt:22,F:Sculpt:22:brush.asset_activate
+ctrl+ONE,PRESS,sculptMeshCache,,642,SetMeshSculptTool,2446,10475,M376,补预设,雕刻模式遮罩或 Essentials 原生资产；不宣称刷头算法完全相同,F:Sculpt:23,F:Object Mode:65:wm.axismeld_command | F:Curve:29:wm.axismeld_command | F:Sculpt:23:brush.asset_activate | F:Mesh:51:wm.axismeld_command | F:Lattice:22:wm.axismeld_command
+ctrl+TWO,PRESS,sculptMeshCache,,643,SetMeshSmoothTool,2456,10491,M377,补预设,雕刻模式遮罩或 Essentials 原生资产；不宣称刷头算法完全相同,F:Sculpt:24,F:Sculpt:24:brush.asset_activate
+ctrl+THREE,PRESS,sculptMeshCache,,644,SetMeshRelaxTool,2451,10507,M378,补预设,雕刻模式遮罩或 Essentials 原生资产；不宣称刷头算法完全相同,F:Sculpt:25,F:Sculpt:25:brush.asset_activate
+ctrl+FOUR,PRESS,sculptMeshCache,,645,SetMeshGrabTool,2461,10523,M379,补预设,雕刻模式遮罩或 Essentials 原生资产；不宣称刷头算法完全相同,F:Sculpt:26,F:Sculpt:26:brush.asset_activate
+ctrl+FIVE,PRESS,sculptMeshCache,,646,SetMeshPinchTool,2466,10539,M380,补预设,雕刻模式遮罩或 Essentials 原生资产；不宣称刷头算法完全相同,F:Sculpt:27,F:Sculpt:27:brush.asset_activate
+ctrl+SIX,PRESS,sculptMeshCache,,647,SetMeshFlattenTool,2471,10555,M381,补预设,雕刻模式遮罩或 Essentials 原生资产；不宣称刷头算法完全相同,F:Sculpt:28,F:Sculpt:28:brush.asset_activate
+ctrl+SEVEN,PRESS,sculptMeshCache,,648,SetMeshFoamyTool,2476,10571,M382,留空,无同义 Foamy、Spray 或印章 Repeat 雕刻资产，颜色喷枪不能代替几何笔刷,,
+ctrl+EIGHT,PRESS,sculptMeshCache,,649,SetMeshSprayTool,2481,10587,M383,留空,无同义 Foamy、Spray 或印章 Repeat 雕刻资产，颜色喷枪不能代替几何笔刷,,
+ctrl+NINE,PRESS,sculptMeshCache,,650,SetMeshRepeatTool,2486,10603,M384,留空,无同义 Foamy、Spray 或印章 Repeat 雕刻资产，颜色喷枪不能代替几何笔刷,,
+F,PRESS,sculptMeshCache,,652,SculptMeshFrame,2496,10830,M385,已有路径,view.focus_selected → view3d.view_selected → stroke_get_average，居中最后笔画，不重置缩放,,F:Outliner:22:outliner.show_active | F:3D View:63:wm.axismeld_command | F:Graph Editor:21:graph.view_selected | F:Image:2:image.view_selected | F:Node Editor:25:node.view_selected | F:Dopesheet:21:action.view_selected
+B,RELEASE,sculptMeshCache,,654,SculptMeshDeactivateBrushSize,2516,10858,M387,已有路径,wm_operators.cc radial_control 的 axismeld_hold 和 release_confirm 接收原按键释放,,
+M,RELEASE,sculptMeshCache,,655,SculptMeshDeactivateBrushStrength,2506,10844,M389,已有路径,wm_operators.cc radial_control 的 axismeld_hold 和 release_confirm 接收原按键释放,,
+B,PRESS,texSculptCacheContext,,657,TexSculptActivateBrushSize,2531,20839,M390,留空,无 texSculptCacheContext 纹理雕刻双滑条；3D UV 抓取仅提供选项,,F:Object Mode:2:view3d.axismeld_soft_selection | F:Curve:1:view3d.axismeld_soft_selection | F:Sculpt:7:wm.radial_control | F:Mesh:2:view3d.axismeld_soft_selection | F:Lattice:1:view3d.axismeld_soft_selection
+B,RELEASE,texSculptCacheContext,,657,TexSculptDeactivateBrushSize,2536,20856,M391,留空,无 texSculptCacheContext 纹理雕刻双滑条；3D UV 抓取仅提供选项,,
+M,PRESS,texSculptCacheContext,,658,TexSculptActivateBrushStrength,2521,20870,M392,留空,无 texSculptCacheContext 纹理雕刻双滑条；3D UV 抓取仅提供选项,,F:Sculpt:8:wm.radial_control
+M,RELEASE,texSculptCacheContext,,658,TexSculptDeactivateBrushStrength,2526,20884,M393,留空,无 texSculptCacheContext 纹理雕刻双滑条；3D UV 抓取仅提供选项,,
+B,PRESS,Unfold3DBrush,,660,U3DBrushSizeOn,2562,20751,M394,留空,无 Unfold3D 画笔的压力与尺寸双滑条,,F:Object Mode:2:view3d.axismeld_soft_selection | F:Curve:1:view3d.axismeld_soft_selection | F:Sculpt:7:wm.radial_control | F:Mesh:2:view3d.axismeld_soft_selection | F:Lattice:1:view3d.axismeld_soft_selection
+B,RELEASE,Unfold3DBrush,,660,U3DBrushSizeOff,2567,20765,M395,留空,无 Unfold3D 画笔的压力与尺寸双滑条,,
+M,PRESS,Unfold3DBrush,,661,U3DBrushPressureOn,2552,20779,M396,留空,无 Unfold3D 画笔的压力与尺寸双滑条,,F:Sculpt:8:wm.radial_control
+M,RELEASE,Unfold3DBrush,,661,U3DBrushPressureOff,2557,20793,M397,留空,无 Unfold3D 画笔的压力与尺寸双滑条,,
+B,PRESS,SymmetrizeUVBrush,,663,SymmetrizeUVBrushSizeOn,2573,20808,M398,留空,无对称化 UV 画笔,,F:Object Mode:2:view3d.axismeld_soft_selection | F:Curve:1:view3d.axismeld_soft_selection | F:Sculpt:7:wm.radial_control | F:Mesh:2:view3d.axismeld_soft_selection | F:Lattice:1:view3d.axismeld_soft_selection
+B,RELEASE,SymmetrizeUVBrush,,663,SymmetrizeUVBrushSizeOff,2578,20822,M399,留空,无对称化 UV 画笔,,
+B,PRESS,texCutContext,,665,TexSewActivateBrushSize,2583,20898,M400,留空,无纹理缝合笔刷大小手势，3D 切缝使用边拾取容差,,F:Object Mode:2:view3d.axismeld_soft_selection | F:Curve:1:view3d.axismeld_soft_selection | F:Sculpt:7:wm.radial_control | F:Mesh:2:view3d.axismeld_soft_selection | F:Lattice:1:view3d.axismeld_soft_selection
+B,RELEASE,texCutContext,,665,TexSewDeactivateBrushSize,2588,20912,M401,留空,无纹理缝合笔刷大小手势，3D 切缝使用边拾取容差,,
+ctrl+UP_ARROW,PRESS,global,SubdivUIExists,689,CoarserSubdivLevel,1495,12236,M402,留空,SubdivUIExists 条件不成立，细分预览不是分区编辑器,,F:Text:3:text.move
+ctrl+DOWN_ARROW,PRESS,global,SubdivUIExists,690,CreateSubdivRegion,1499,12243,M403,留空,SubdivUIExists 条件不成立，细分预览不是分区编辑器,,F:Text:4:text.move
+shift+alt+A,PRESS,global,,694,DecrementFluidCenter,1504,16922,M404,留空,没有流体中心逐级调整器,,
+shift+alt+S,PRESS,global,,695,IncrementFluidCenter,1507,16928,M405,留空,没有流体中心逐级调整器,,
+ACCENT_GRAVE,RELEASE,global,,716,STRSTweakModeOff,750,2540,M417,已有路径,transform.axismeld_tweak_hold 的临时调整会话结束,,
+L,RELEASE,global,,720,UnlockCurveLength,740,8238,M419,已有路径,transform.axismeld_hold_hull_length 的临时曲线长度锁结束,,
+alt+G,PRESS,hyperGraphPanel,,723,HypergraphIncreaseDepth,1516,7006,M420,留空,无 Hypergraph 可调上游展开深度,,
+alt+T,PRESS,hyperGraphPanel,,724,HypergraphDecreaseDepth,1520,7013,M421,留空,无 Hypergraph 可调上游展开深度,,F:Dopesheet:34:action.axismeld_add_bookmark
+ctrl+shift+W,PRESS,global,steeringWheel,728,ToggleSteeringWheel,1479,21115,M422,留空,steeringWheel 条件不成立；Ctrl+Shift+W 在曲线图按插入平移键处理,,F:Graph Editor:42:graph.axismeld_key_step
+BACK_SLASH,RELEASE,global,,732,TogglePanZoomRelease,452,4308,M424,已有路径,anim.axismeld_camera_frame_drag 按反斜杠进入，释放退出临时相机平移缩放,,
+ctrl+EQUAL,PRESS,global,,742,IncreaseExposureFine,1942,19235,M427,留空,Maya 调 renderView 专用显示字段；本地 Render Result 无独立字段，不修改场景色彩管理或三维预览,,
+ctrl+MINUS,PRESS,global,,743,DecreaseExposureFine,1952,19247,M428,留空,Maya 调 renderView 专用显示字段；本地 Render Result 无独立字段，不修改场景色彩管理或三维预览,,
+ctrl+QUOTE,PRESS,global,,744,IncreaseGammaFine,1962,19259,M429,留空,Maya 调 renderView 专用显示字段；本地 Render Result 无独立字段，不修改场景色彩管理或三维预览,,
+ctrl+SEMI_COLON,PRESS,global,,745,DecreaseGammaFine,1972,19271,M430,留空,Maya 调 renderView 专用显示字段；本地 Render Result 无独立字段，不修改场景色彩管理或三维预览,,
+ctrl+alt+EQUAL,PRESS,global,,746,IncreaseExposureCoarse,1947,19241,M431,留空,Maya 调 renderView 专用显示字段；本地 Render Result 无独立字段，不修改场景色彩管理或三维预览,,
+ctrl+alt+MINUS,PRESS,global,,747,DecreaseExposureCoarse,1957,19253,M432,留空,Maya 调 renderView 专用显示字段；本地 Render Result 无独立字段，不修改场景色彩管理或三维预览,,
+ctrl+alt+QUOTE,PRESS,global,,748,IncreaseGammaCoarse,1967,19265,M433,留空,Maya 调 renderView 专用显示字段；本地 Render Result 无独立字段，不修改场景色彩管理或三维预览,,
+ctrl+alt+SEMI_COLON,PRESS,global,,749,DecreaseGammaCoarse,1977,19277,M434,留空,Maya 调 renderView 专用显示字段；本地 Render Result 无独立字段，不修改场景色彩管理或三维预览,,
+ctrl+P,PRESS,named-only,,750,colorEditor,1982,,M435,留空,仅有名称，无独立全局颜色编辑器；弹出当前属性取色器缺少目标,,
+ctrl+R,PRESS,profilerPanel,,753,ProfilerToolToggleRecording,2605,6027,M436,留空,无 Maya Profiler 面板与录制/分类视图,,F:Object Mode:24:wm.axismeld_command
+ONE,PRESS,profilerPanel,,754,ProfilerToolCategoryView,2610,6041,M437,留空,无 Maya Profiler 面板与录制/分类视图,,F:Graph Editor:32:wm.context_set_boolean | F:Node Editor:39:node.axismeld_node_collapse | F:Object Mode:72:wm.axismeld_command | F:Mesh:57:wm.axismeld_command
+TWO,PRESS,profilerPanel,,755,ProfilerToolCpuView,2615,6048,M438,留空,无 Maya Profiler 面板与录制/分类视图,,F:Node Editor:40:node.axismeld_node_connected | F:Object Mode:73:wm.axismeld_command | F:Mesh:58:wm.axismeld_command
+THREE,PRESS,profilerPanel,,756,ProfilerToolThreadView,2620,6055,M439,留空,无 Maya Profiler 面板与录制/分类视图,,F:Graph Editor:33:wm.context_set_boolean | F:Node Editor:41:node.axismeld_node_all | F:Object Mode:74:wm.axismeld_command | F:Mesh:59:wm.axismeld_command
+ctrl+shift+E,PRESS,global,,763,InsertKeyRotate,1048,12442,M441,补预设,曲线图选中通道，当前帧保形插入，W/E/R 按变换分量限制，视窗普通打键不代替,F:Graph Editor:43,F:Graph Editor:43:graph.axismeld_key_step | F:Text:22:text.move
+ctrl+shift+W,PRESS,global,,764,InsertKeyTranslate,1056,12435,M442,补预设,曲线图选中通道，当前帧保形插入，W/E/R 按变换分量限制，视窗普通打键不代替,F:Graph Editor:42,F:Graph Editor:42:graph.axismeld_key_step
+ctrl+shift+R,PRESS,global,,765,InsertKeyScale,1052,12449,M443,补预设,曲线图选中通道，当前帧保形插入，W/E/R 按变换分量限制，视窗普通打键不代替,F:Graph Editor:44,F:Graph Editor:44:graph.axismeld_key_step
+alt+I,PRESS,global,,766,InsertKey,1325,12427,M444,补预设,曲线图选中通道，当前帧保形插入，W/E/R 按变换分量限制，视窗普通打键不代替,F:Graph Editor:41,F:Graph Editor:41:graph.axismeld_key_step
+alt+SLASH,PRESS,graphEditor,,768,SnapTimeToSelection,1321,1226,M445,留空,无持续跟随曲线选择的时间开关，单次 graph.frame_jump 不等价,,
+shift+ZERO,PRESS,global,,773,NudgeSelectedKeysForward,2273,1068,M450,补预设,曲线图选中变换键及手柄整体移动一帧，碰撞、共享或受保护时拒绝,F:Graph Editor:45,F:Graph Editor:45:graph.axismeld_key_step
+shift+NINE,PRESS,global,,774,NudgeSelectedKeysBackward,2278,1075,M451,补预设,曲线图选中变换键及手柄整体移动一帧，碰撞、共享或受保护时拒绝,F:Graph Editor:46,F:Graph Editor:46:graph.axismeld_key_step

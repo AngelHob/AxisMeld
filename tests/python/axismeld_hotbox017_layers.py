@@ -111,6 +111,165 @@ def suite():
         assert bpy.ops.mesh.primitive_cube_add()=={'FINISHED'}
         obj=C.active_object
         C.scene.transform_orientation_slots[1].type='LOCAL'
+    if os.environ.get('AM_RINGS012_DYNAMIC'):
+        from axismeld_rings012_dynamic import replay
+        yield from replay(os.environ['AM_RINGS012_DYNAMIC'], ART, view, win, move, send, wait, offset,
+                          center, capture, coverage)
+        return
+    if os.environ.get('AM_RINGS012') in {'borders', 'extras'}:
+        # Start in the source view. The final position must be inside a
+        # different editor. Resolve its type from the active workspace.
+        from copy import deepcopy
+        from axismeld import marking_profile
+        extras = os.environ['AM_RINGS012'] == 'extras'
+        if extras:
+            adjacent = next(a for a in win.screen.areas if a.type == 'PROPERTIES')
+            adjacent.type = 'VIEW_3D'
+            yield from wait(10)
+            adjacent.spaces.active.shading.type = 'SOLID'
+        result.update(calls=[], sides={}, areas=[(a.type, a.x, a.y, a.width, a.height) for a in win.screen.areas])
+        original = hotbox_runtime.dispatch
+
+        def observe(ctx, command, **kwargs):
+            outcome = original(ctx, command, **kwargs)
+            result['calls'].append([command, sorted(outcome)])
+            return outcome
+
+        with view():
+            area.spaces.active.show_region_ui = False
+            area.spaces.active.show_region_toolbar = False
+            hotbox_runtime.apply_setting(C, 'style', 'center')
+        yield from wait(12)
+        hotbox_runtime.dispatch = observe
+        try:
+            print('RINGS012_AREAS', result['areas'], flush=True)
+            directions = (('E', 1, 0), ('N', 0, 1)) if extras else (('W', -1, 0), ('E', 1, 0), ('S', 0, -1))
+            for side, dx, dy in directions:
+                edge = (center[0] + dx * (region.width // 2), center[1] + dy * (region.height // 2))
+                origin = offset(edge, -dx * 96, -dy * 92)
+                turn = offset(origin, dx * 90, dy * 55)
+
+                def neighbor(pos):
+                    return next((a for a in win.screen.areas if a != area and
+                                 a.x + 3 <= pos[0] < a.x + a.width - 3 and
+                                 a.y + 3 <= pos[1] < a.y + a.height - 3), None)
+
+                candidates = [offset(edge, dx * d, dy * d) for d in range(1, 125)]
+                ends = [p for p in candidates if neighbor(p)]
+                if side == 'N':
+                    # The shelf is a global region absent from screen.areas.
+                    end = (edge[0], area.y + area.height + round(24 * scale))
+                    assert end[1] < win.height
+                    target = 'GLOBAL_TOP'
+                else:
+                    end = min(ends, key=lambda p: abs(max(abs(p[0] - edge[0]), abs(p[1] - edge[1])) - 60))
+                    target = neighbor(end).type
+                with view():
+                    area.spaces.active.shading.type = 'SOLID'
+                    base = hotbox_runtime.marking_settings()
+                    candidate = deepcopy(base)
+                    page, child = marking_profile.CUSTOM[:2]
+                    candidate['center_buttons']['RIGHTMOUSE'] = page
+                    candidate['marking_menus'][page]['actions'][side] = child
+                    candidate['marking_menus'][child]['actions'][side] = 'zone.action.wireframe'
+                    hotbox_runtime.apply_marking(C, base, candidate)
+                path = [origin, turn, end]
+                result['sides'][side] = dict(target=target, path=path)
+                print('RINGS012_SIDE', side, result['sides'][side], flush=True)
+                move(origin)
+                yield from wait()
+                send('SPACE', pt=origin)
+                yield from wait(14)
+                send('RIGHTMOUSE', pt=origin)
+                yield from wait(12)
+                move(turn)
+                yield from wait(12)
+                send('SPACE', 'RELEASE', turn)
+                move(end)
+                yield from wait(8)
+                frame = capture('cross-' + side)
+                assert len(result['calls']) == len(result['sides']) - 1
+                send('RIGHTMOUSE', 'RELEASE', end)
+                yield from wait(10)
+                assert result['calls'] == [['zone.action.wireframe', ['FINISHED']]] * len(result['sides']), result
+                assert area.spaces.active.shading.type == 'WIREFRAME', result
+                result['sides'][side]['coverage'] = coverage(frame, path)
+                save()
+            assert len(result['sides']) == len(directions), result
+            if extras:
+                assert adjacent.spaces.active.shading.type == 'SOLID', result
+            print('RINGS012_BORDERS_PASS', result, flush=True)
+        finally:
+            hotbox_runtime.dispatch = original
+        return
+
+
+    if os.environ.get('AM_RINGS012') == '1':
+        # Four levels cross the N panel, using the actual session configuration
+        # and a real terminal command. Keep the legacy 017 replay independent.
+        from copy import deepcopy
+        from axismeld import marking_profile
+        with view():
+            area.spaces.active.show_region_ui = True
+            area.spaces.active.shading.type = 'SOLID'
+            base = hotbox_runtime.marking_settings()
+            candidate = deepcopy(base)
+            pages = candidate['marking_menus']
+            candidate['center_buttons']['RIGHTMOUSE'] = marking_profile.CUSTOM[0]
+            for key, child, direction in zip(marking_profile.CUSTOM, marking_profile.CUSTOM[1:], 'ENE'):
+                pages[key]['actions'][direction] = child
+            pages[marking_profile.CUSTOM[-1]]['actions']['N'] = 'zone.action.wireframe'
+            hotbox_runtime.apply_marking(C, base, candidate)
+        yield from wait(18)
+        panel = next(r for r in area.regions if r.type == 'UI' and r.width > 1)
+        cx, cy = panel.x - round(50 * scale), center[1]
+        origin = (cx, cy)
+        result.update(panel=[panel.x, panel.y, panel.width, panel.height], origin=origin, calls=[])
+        original = hotbox_runtime.dispatch
+
+        def record(ctx, command, **kwargs):
+            outcome = original(ctx, command, **kwargs)
+            result['calls'].append([command, sorted(outcome)])
+            return outcome
+
+        hotbox_runtime.dispatch = record
+        try:
+            move(origin)
+            yield from wait()
+            send('SPACE', pt=origin)
+            yield from wait(18)
+            send('RIGHTMOUSE', pt=origin)
+            yield from wait(14)
+            capture('personal-1')
+            path = [origin]
+            for level, (dx, dy) in enumerate(((98, 0), (0, 55), (98, 0)), start=2):
+                path.append(offset(path[-1], dx, dy))
+                move(path[-1])
+                yield from wait(14)
+                capture('personal-' + str(level))
+                if level == 3:
+                    send('SPACE', 'RELEASE', path[-1])
+                    yield from wait()
+            path.append(offset(path[-1], 0, 82))
+            move(path[-1])
+            yield from wait()
+            frame = capture('personal-final')
+            result['path'] = path
+            result['coverage'] = coverage(frame, path)
+            assert panel.x <= path[1][0] < panel.x + panel.width
+            assert not result['calls'] and area.spaces.active.shading.type == 'SOLID'
+            send('RIGHTMOUSE', 'RELEASE', path[-1])
+            yield from wait(12)
+            assert area.spaces.active.shading.type == 'WIREFRAME', result
+            assert result['calls'] == [['zone.action.wireframe', ['FINISHED']]], result
+            assert area.spaces.active.show_region_ui
+            save()
+            print('RINGS012_PERSONAL_PASS', result, flush=True)
+        finally:
+            hotbox_runtime.dispatch = original
+        return
+
+
     move(center)
     yield from wait()
     send('W')

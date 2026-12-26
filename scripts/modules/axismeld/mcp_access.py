@@ -200,6 +200,29 @@ def _json(value, depth=0):
     raise ValueError('Unsupported result type')
 
 
+def rna_input(context, prop, value):
+    """Convert typed JSON arguments only after the host has granted full access."""
+    if prop is None:
+        return value
+    if prop.type == 'ENUM' and prop.is_enum_flag and type(value) is list:
+        return set(value)
+    if prop.type == 'POINTER' and type(value) is dict and set(value) == {'$rna'}:
+        parts = _parse(value['$rna'])
+        if parts[0] == 'context':
+            target = context
+        else:
+            import bpy
+            target = bpy.data
+        for part in parts[1:]:
+            target = _read(target, part)
+            if callable(target):
+                raise ValueError('RNA references cannot invoke methods')
+        if not hasattr(target, 'bl_rna'):
+            raise ValueError('Expected a reference to an RNA instance')
+        return target
+    return value
+
+
 def _full(context, action, parts, params):
     if parts[0] == 'context':
         owner = context
@@ -219,11 +242,23 @@ def _full(context, action, parts, params):
         method = _read(owner, final)
         if not callable(method):
             raise ValueError('Expected a callable method')
-        return dict(value=_json(method(*params.get('args', []), **params.get('kwargs', {}))))
+        args, kwargs = list(params.get('args', [])), dict(params.get('kwargs', {}))
+        rna = getattr(owner, 'bl_rna', None)
+        function = rna.functions.get(final) if rna else None
+        if function is not None:
+            inputs = (p for p in function.parameters if not p.is_output)
+            for index, prop in enumerate(inputs):
+                if index < len(args):
+                    args[index] = rna_input(context, prop, args[index])
+                if prop.identifier in kwargs:
+                    kwargs[prop.identifier] = rna_input(context, prop, kwargs[prop.identifier])
+        return dict(value=_json(method(*args, **kwargs)))
     if action == 'set':
         if type(final) is str:
             _read(owner, final)
-            setattr(owner, final, params['value'])
+            rna = getattr(owner, 'bl_rna', None)
+            prop = rna.properties.get(final) if rna else None
+            setattr(owner, final, rna_input(context, prop, params['value']))
         else:
             owner[final[0] if type(final) is tuple else final] = params['value']
     value = owner if len(parts) == 1 else _read(owner, final)

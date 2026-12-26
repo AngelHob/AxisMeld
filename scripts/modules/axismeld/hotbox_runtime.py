@@ -225,7 +225,10 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
         if command in hotbox_uv.COMMANDS:
             return {'CANCELLED'} if polygon_row else hotbox_uv.run(context, command)
         if command in context_face_mapping.COMMANDS:
-            return {'CANCELLED'} if polygon_row else context_face_mapping.run(context, command)
+            if polygon_row and (not command.startswith(('mapping.object.', 'mapping.all.')) or
+                                context_face_mapping.ALL_ROWS.get(polygon_row) != command):
+                return {'CANCELLED'}
+            return context_face_mapping.run(context, command)
         if command in TARGET_COMMANDS:
             if context.mode == 'EDIT_MESH':
                 from . import face_material_assign
@@ -959,13 +962,14 @@ def validate_snapshot(value):
                         (not option and (parent_id != 'modeling.uv' or parent_command or
                                          bool(children) != (identifier + '.options' in hotbox_uv.ROWS)))):
                     raise ValueError('Invalid UV hotbox row')
-            elif identifier in context_face_mapping.ROWS or node['command'] in context_face_mapping.COMMANDS:
+            elif identifier in context_face_mapping.ALL_ROWS or node['command'] in context_face_mapping.COMMANDS:
                 key = node['command']
-                if (context_face_mapping.ROWS.get(identifier) != key or
+                if (context_face_mapping.ALL_ROWS.get(identifier) != key or
                         parent_id != identifier.rpartition('.')[0] or
                         (key.endswith('.options') and parent_command != key.removesuffix('.options')) or
-                        (not key.endswith('.options') and (not children or children[0].get('command') != key + '.options'))):
-                    raise ValueError('Invalid face projection row')
+                        [child.get('command') for child in children] !=
+                        ([key + '.options'] if identifier + '.options' in context_face_mapping.ALL_ROWS else [])):
+                    raise ValueError('Invalid projection or texture border row')
             elif identifier in UV_ROWS or node['command'] in UV_ROWS:
                 if (identifier not in UV_ROWS or node['command'] != identifier or children or
                         parent_id != identifier.rpartition('.')[0]):

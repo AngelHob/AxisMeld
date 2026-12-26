@@ -132,8 +132,43 @@ def _additions(scope):
                 yield op + '.select_all', {'type': key, 'value': 'PRESS', **mods}, {'properties': [('action', action)]}
 
 
+def _additional_keys(scope):
+    if scope == 'Graph Editor':
+        for key, action in (('I', 'INSERT'), ('W', 'TRANSLATE'), ('E', 'ROTATE'), ('R', 'SCALE'),
+                            ('ZERO', 'FORWARD'), ('NINE', 'BACKWARD')):
+            mods = ({'alt': True} if key == 'I' else {'shift': True} if key in {'ZERO', 'NINE'}
+                    else {'ctrl': True, 'shift': True})
+            yield 'graph.axismeld_key_step', {'type': key, 'value': 'PRESS', **mods}, {
+                'properties': [('action', action)]}
+
+    # The Image Editor owns its own polled, configurable shortcuts. Never attach
+    # these to Window or Screen Editing, which would also catch text and images.
+    if scope in {'Object Mode', 'Mesh'}:
+        for row, mods in (('context.components.uv.uv', {}),
+                          ('context.components.uv.shell', {'alt': True}),
+                          ('context.convert.uv.uv', {'ctrl': True})):
+            if scope == 'Object Mode' and mods.get('ctrl'):
+                continue
+            yield 'uv.axismeld_uv_marking_selection', {'type': 'F12', 'value': 'PRESS', **mods}, {
+                'properties': [('row', row)]}
+    elif scope == 'Sculpt':
+        yield 'paint.mask_flood_fill', {'type': 'U', 'value': 'PRESS', 'shift': True}, {
+            'properties': [('mode', 'VALUE'), ('value', 0.0)]}
+        yield 'paint.mask_flood_fill', {'type': 'I', 'value': 'PRESS', 'ctrl': True, 'shift': True}, {
+            'properties': [('mode', 'INVERT')]}
+        for key, brush in (('ZERO', 'Mask'), ('ONE', 'Draw'), ('TWO', 'Smooth'),
+                           ('THREE', 'Relax Slide'), ('FOUR', 'Grab'), ('FIVE', 'Pinch/Magnify'),
+                           ('SIX', 'Flatten/Contrast')):
+            yield 'brush.asset_activate', {'type': key, 'value': 'PRESS', 'ctrl': True}, {
+                'properties': [('asset_library_type', 'ESSENTIALS'),
+                               ('relative_asset_identifier',
+                                'brushes/essentials_brushes-mesh_sculpt.blend/Brush/' + brush),
+                               ('use_toggle', False)]}
+
+
 def filter_factory_maps(maps):
     """Filter a private copy, retaining empty keymaps to stop WM default fallback."""
+    from .keymap import overlaps
     for scope, args, content in maps:
         # Modal items are state transitions for an already running tool (including
         # axis constraints, confirmation and cancellation), not operator shortcuts.
@@ -159,5 +194,9 @@ def filter_factory_maps(maps):
                     _native_binding(scope, operator, event, data)):
                 items.append((operator, event, data))
         items.extend(_additions(scope))
+        for entry in _additional_keys(scope):
+            if not any(overlaps(evt, entry[1]) and (data or {}).get('active', True)
+                       for _, evt, data in items):
+                items.append(entry)
         content['items'] = items
     return maps

@@ -222,6 +222,40 @@ def suite():
     area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
     region = next(r for r in area.regions if r.type == 'WINDOW')
     view = dict(window=win, area=area, region=region)
+    if os.environ.get('AM_CAD_MATRIX') == 'cache012':
+        # Requires an unused disposable program copy. Never clear an existing cache.
+        from importlib.util import cache_from_source
+        package = cad_runtime._ROOT
+        assert not list(package.rglob('*.pyc')) and 'axismeld_nurbs' not in sys.modules
+        task = cad_runtime._shelf_cache
+        assert not task.attempted and not cad_runtime.available()
+        with ctx.temp_override(**view):
+            t = perf_counter()
+            assert bpy.ops.wm.axismeld_shelf_tab(tab='Curves') == {'FINISHED'}
+            elapsed = (perf_counter()-t)*1000
+            assert task.process and task.attempted, (task.attempted, sys.dont_write_bytecode)
+            first = task.process
+            assert bpy.ops.wm.axismeld_shelf_tab(tab='Surfaces') == {'FINISHED'}
+            assert task.process is first and shelf.active(ctx) == 'Surfaces'
+        steps = 0
+        gaps.clear()
+        while task.process is not None:
+            assert perf_counter() - t < 65
+            steps += 1
+            yield
+        assert first.returncode == 0 and steps > 1 and not cad_runtime.available()
+        assert 'axismeld_nurbs' not in sys.modules and not bpy.app.timers.is_registered(task.timer)
+        py = list(package.rglob('*.py'))
+        assert py and all(Path(cache_from_source(str(f))).read_bytes()[4:8] == b'\x03\x00\x00\x00' for f in py)
+        assert shelf.active(ctx) == 'Surfaces'
+        record('cache_ready', tabs_ms=elapsed, yield_count=steps, max_gap_ms=max(gaps), files=len(py))
+        with ctx.temp_override(**view):
+            t = perf_counter()
+            assert cad_mode(source=cad._source(ctx), enable=True) == {'FINISHED'}
+            assert cad_runtime.available(), cad_runtime.error()
+            record('first_use', enable_ms=(perf_counter()-t)*1000)
+        print('SHELF_CACHE_PASS', flush=True)
+        return
     with ctx.temp_override(**view):
         bpy.ops.object.select_all(action='SELECT')
         bpy.ops.object.delete()
@@ -263,7 +297,19 @@ def suite():
         yield from exercise(follow, view, case, gaps, record, launch, send, wait)
     elif os.environ.get('AM_CAD_MATRIX'):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        if os.environ['AM_CAD_MATRIX'] == 'inplace':
+        if os.environ['AM_CAD_MATRIX'] == 'preview012':
+            from axismeld_012_cad_preview import matrix
+        elif os.environ['AM_CAD_MATRIX'] == 'fillet012':
+            from axismeld_012_cad_fillet import matrix
+        elif os.environ['AM_CAD_MATRIX'] == 'offset012':
+            from axismeld_012_cad_offset import matrix
+        elif os.environ['AM_CAD_MATRIX'] == 'native012':
+            from axismeld_012_cad_native import matrix
+        elif os.environ['AM_CAD_MATRIX'] == 'shelf012':
+            from functools import partial
+            from axismeld_cad_inplace_events import matrix as inplace
+            matrix = partial(inplace, route='shelf')
+        elif os.environ['AM_CAD_MATRIX'] == 'inplace':
             from axismeld_cad_inplace_events import matrix
         else:
             from axismeld_cad_matrix_events import matrix

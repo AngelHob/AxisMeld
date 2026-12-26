@@ -1199,6 +1199,13 @@ struct Parser {
         return false;
       }
     }
+    constexpr std::string_view object_mapping_menu = "context.modeling_object_menu.mapping";
+    if (out.id == object_mapping_menu &&
+        (depth != 2 || parent_id != object_modeling_menu || parent_presentation != "list" ||
+         kind != "menu" || out.presentation != "list"))
+    {
+      return false;
+    }
     if (out.id == face_mapping_menu &&
         (depth != 2 || parent_id != "context.modeling_face_menu" ||
          parent_presentation != "list" || kind != "menu" || out.presentation != "list"))
@@ -1206,20 +1213,38 @@ struct Parser {
       return false;
     }
     const bool face_mapping = out.command.starts_with("mapping.face.");
-    if (face_mapping || (kind == "command" && out.id.starts_with("context.modeling_face_menu.mapping."))) {
-      if (kind != "command" || !face_mapping_allows_command(out.id, out.command)) {
+    const bool edge_border = out.command == "mapping.edge.texture_border";
+    if (edge_border || out.command == "mapping.object.texture_border" ||
+        out.command == "mapping.all.texture_border")
+    {
+      if (kind != "command" || depth != 3 || !children->elements().is_empty() ||
+          parent_id != out.id.substr(0, out.id.rfind('.')) ||
+          !(modeling_menu_allows_command("context.modeling_edge", out.id, out.command) ||
+            object_menu_allows_command(out.id, out.command) ||
+            creation_allows_command(out.id, out.command)))
+      {
+        return false;
+      }
+    }
+    else if (face_mapping || out.command.starts_with("mapping.object.") ||
+             (kind == "command" && (out.id.starts_with("context.modeling_face_menu.mapping.") ||
+                                    out.id.starts_with("context.modeling_object_menu.mapping."))))
+    {
+      const auto allows = face_mapping ? face_mapping_allows_command : object_menu_allows_command;
+      if (kind != "command" || !allows(out.id, out.command)) {
         return false;
       }
       if (out.id.ends_with(".options")) {
         if (depth != 4 || !children->elements().is_empty() ||
-            !face_mapping_allows_command(parent_id, parent_command) ||
+            !allows(parent_id, parent_command) ||
             parent_id != out.id.substr(0, out.id.rfind('.')))
         {
           return false;
         }
       }
-      else if (depth != 3 || parent_id != face_mapping_menu || parent_presentation != "list" ||
-               children->elements().size() != 1)
+      else if (depth != 3 || parent_id != (face_mapping ? face_mapping_menu : object_mapping_menu) ||
+               parent_presentation != "list" ||
+               children->elements().size() != (out.command.find(".planar_") != std::string::npos ? 0 : 1))
       {
         return false;
       }
@@ -1985,7 +2010,7 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!uv_selection && !face_mapping && !mask && !playblast && !file_action && !edit_popup && !mode_item &&
+        if ((!uv_selection && !face_mapping && !edge_border && !mask && !playblast && !file_action && !edit_popup && !mode_item &&
              !zone && !workflow && !companion && !history_link &&
              !bars && !uv_menu && !angle_options && create_option.empty() && !drag_action &&
              !generate_action && out.command != "view.tool_settings" && !commands.contains(out.command) &&
@@ -2069,7 +2094,8 @@ struct Parser {
       }
       if (out.kind != MenuKind::Menu &&
           (next.id != out.id + ".options" ||
-           (face_mapping && (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
+           ((face_mapping || out.command.starts_with("mapping.object.")) &&
+            (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (out.command == "window.playblast" &&
             (next.kind != MenuKind::Command || next.command != "window.playblast.options")) ||
            (out.command == "view.camera_pan_zoom" &&

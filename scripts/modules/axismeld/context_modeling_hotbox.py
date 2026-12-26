@@ -16,7 +16,7 @@ _OPTION_BODIES = frozenset({
 
 
 def requires_explicit_selection(command):
-    return command.endswith('.options') or command in context_face_mapping.COMMANDS or command in {
+    return command.endswith('.options') or command.startswith('mapping.face.') or command in {
         'mesh.wedge_face', 'mesh.subdiv_hole_copy', 'mesh.reorder_vertices', 'mesh.remesh_faces',
         'mesh.transform_components'}
 
@@ -234,7 +234,7 @@ _DISPLAY_ROWS = {
         ('backface_culling', 'Toggle Backface Culling', False, 'display.backface_culling'),
         ('sep_culling', '|', False, ''),
         ('border', 'Toggle Border Edges', False, 'display.border_edges'),
-        ('texture_border', 'Toggle Texture Border Edges', False, ''),
+        ('texture_border', 'Toggle Texture Border Edges', False, context_face_mapping.EDGE_BORDER),
         ('sep_borders', '|', False, ''),
         ('hidden_triangles', 'Toggle Hidden Triangle Edges', False, 'display.face_triangles'),
         ('soft_edges', 'Toggle Soft Edge Display', False, 'display.soft_hard_edges'),
@@ -298,8 +298,6 @@ def modeling_companions(node):
                 hint = ('Change projection settings without applying' if command.endswith('.options') else
                         'Project selected faces onto the active UV map')
                 result.update(kind='command', command=command, enabled=True, reason=hint)
-            elif result['id'].startswith('context.modeling_face_menu.mapping.planar_'):
-                result['reason'] = 'This 3D projection uses the selection normal. Fixed axes are unavailable'
             return result
         return reidentify(source)
 

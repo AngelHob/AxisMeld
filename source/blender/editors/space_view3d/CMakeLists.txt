@@ -144,6 +144,12 @@ if(WITH_INPUT_IME)
   add_definitions(-DWITH_INPUT_IME)
 endif()
 
+# The Win32 capture bridge calls GHOST_IWindow, whose vtable depends on Vulkan.
+# Match GHOST and the window manager even when the active context is OpenGL.
+if(WIN32 AND WITH_VULKAN_BACKEND)
+  set_property(SOURCE view3d_axismeld_hotbox.cc APPEND PROPERTY COMPILE_DEFINITIONS WITH_VULKAN_BACKEND)
+endif()
+
 blender_add_lib(bf_editor_space_view3d "${SRC}" "${INC}" "${INC_SYS}" "${LIB}")
 
 # RNA_prototypes.hh

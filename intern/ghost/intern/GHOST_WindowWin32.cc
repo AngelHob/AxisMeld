@@ -716,6 +716,67 @@ void GHOST_WindowWin32::updateMouseCapture(GHOST_MouseCaptureEventWin32 event)
   }
 }
 
+void GHOST_WindowWin32::setPrintFrame(const std::shared_ptr<const PrintFrame> &frame)
+{
+  /* PrintWindow with PW_RENDERFULLCONTENT can copy the redirected GDI surface
+   * without sending WM_PRINTCLIENT. Mirror the frozen frame once, then retire
+   * that copy before the normal swap chain takes over on the next redraw. */
+  print_frame_ = frame;
+  if (!h_wnd_) {
+    return;
+  }
+  HDC dc = ::GetDC(h_wnd_);
+  if (!dc) {
+    return;
+  }
+  if (frame) {
+    printClient(dc);
+  }
+  else {
+    RECT bounds;
+    if (::GetClientRect(h_wnd_, &bounds)) {
+      ::FillRect(dc, &bounds, reinterpret_cast<HBRUSH>(::GetStockObject(DKGRAY_BRUSH)));
+    }
+  }
+  ::GdiFlush();
+  ::ReleaseDC(h_wnd_, dc);
+}
+
+bool GHOST_WindowWin32::printClient(HDC target) const
+{
+  const auto frame = print_frame_.lock();
+  RECT bounds;
+  if (!frame || !target || !frame->rgba || !::GetClientRect(h_wnd_, &bounds) ||
+      frame->width != bounds.right || frame->height != bounds.bottom)
+  {
+    return false;
+  }
+
+  /* Use channel masks to preserve the encoded RGBA bytes without a second pixel copy. */
+  BITMAPV4HEADER header = {};
+  header.bV4Size = sizeof(header);
+  header.bV4Width = frame->width;
+  header.bV4Height = frame->height;
+  header.bV4Planes = 1;
+  header.bV4BitCount = 32;
+  header.bV4V4Compression = BI_BITFIELDS;
+  header.bV4RedMask = 0x000000ff;
+  header.bV4GreenMask = 0x0000ff00;
+  header.bV4BlueMask = 0x00ff0000;
+  return ::SetDIBitsToDevice(target,
+                             0,
+                             0,
+                             frame->width,
+                             frame->height,
+                             0,
+                             0,
+                             0,
+                             frame->height,
+                             frame->rgba.get(),
+                             reinterpret_cast<const BITMAPINFO *>(&header),
+                             DIB_RGB_COLORS) == frame->height;
+}
+
 HCURSOR GHOST_WindowWin32::getStandardCursor(GHOST_TStandardCursor shape) const
 {
   /* Convert GHOST cursor to Windows OEM cursor. */

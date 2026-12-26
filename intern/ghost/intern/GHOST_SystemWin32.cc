@@ -2116,6 +2116,12 @@ LRESULT WINAPI GHOST_SystemWin32::s_wndProc(HWND hwnd, uint msg, WPARAM wParam, 
           eventHandled = true;
           break;
         }
+        case WM_PRINTCLIENT: {
+          if (window->printClient(reinterpret_cast<HDC>(wParam))) {
+            return 0;
+          }
+          break;
+        }
         case WM_SETCURSOR: {
           /* The WM_SETCURSOR message is sent to a window if the mouse causes the cursor
            * to move within a window and mouse input is not captured.

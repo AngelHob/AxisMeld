@@ -11,9 +11,12 @@ import traceback
 import bpy
 from bpy.app.handlers import persistent
 
+from .cad_shelf_cache import ShelfCache
+
 _PACKAGE = 'axismeld_nurbs'
 _ROOT = Path(sys.prefix).resolve() / 'lib' / 'site-packages' / _PACKAGE
 _owned = None
+_shelf_cache = ShelfCache()
 _loading = False
 _error = ''
 
@@ -176,8 +179,12 @@ def _register(pkg, stack):
         module.register()
     pkg.cvnudge.cvtweak.register()
     if not bpy.app.background:
-        from . import cad_snap_bounds, surface_isoparms
+        from . import cad_offset_preview, cad_sketch_preview, cad_snap_bounds, surface_isoparms
         cad_snap_bounds.register(pkg.snapping, stack)
+        cad_sketch_preview.register(pkg.drawshapes, stack)
+        cad_offset_preview.register(pkg.surfoffset, stack)
+        cad_sketch_preview.once_per_preview(
+            pkg.fillet.NPROTO_OT_fillet_curves, '_shape', lambda tool: len(tool._picks) == 2, stack)
         _edge_fillet_hint(pkg.jobs, stack)
         _live_measurements(pkg, stack)
         surface_isoparms.register(stack)
@@ -196,6 +203,17 @@ def _cancel_timer(fn):
         bpy.app.timers.unregister(fn)
 
 
+def _external_extension():
+    return any(a.module.rsplit('.', 1)[-1] == 'nurbs_modeling' for a in bpy.context.preferences.addons)
+
+
+def prepare_shelf():
+    if (_shelf_cache.attempted or bpy.app.background or _loading or _PACKAGE in sys.modules or
+            available() or _external_extension()):
+        return
+    _shelf_cache.prepare(bpy.app.binary_path, sys.prefix, _ROOT, bpy.app.timers)
+
+
 def ensure():
     """Load once, or share the existing registration without assuming its ownership."""
     global _owned, _loading, _error
@@ -209,7 +227,7 @@ def ensure():
         if (_owned or hasattr(bpy.types, 'VIEW3D_MT_nproto_tools') or
                 any(name.startswith('nproto_') for owner in (bpy.types.WindowManager, bpy.types.Scene, bpy.types.Object)
                     for name in dir(owner)) or
-                any(a.module.rsplit('.', 1)[-1] == 'nurbs_modeling' for a in bpy.context.preferences.addons)):
+                _external_extension()):
             raise _Unavailable('Incomplete NURBS registration. Check the existing extension and restart')
         with ExitStack() as stack:
             _register(_package(), stack)
@@ -246,6 +264,7 @@ def unregister():
     global _owned, _error
     if restore_file in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(restore_file)
+    _shelf_cache.close(bpy.app.timers)
     owned, _owned, _error = _owned, None, ''
     if owned:
         owned.close()

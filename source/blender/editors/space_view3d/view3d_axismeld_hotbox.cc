@@ -50,6 +50,9 @@
 #include "RNA_define.hh"
 #include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
+#ifdef _WIN32
+#  include "GHOST_IWindow.hh"
+#endif
 #include "GPU_framebuffer.hh"
 #include "GPU_texture.hh"
 #include "GPU_state.hh"
@@ -163,6 +166,7 @@ struct HotboxData : HotboxVisual {
   bool tool_shown = false;
 #ifdef _WIN32
   bool system_capture = false;
+  std::shared_ptr<GHOST_IWindow::PrintFrame> print_frame;
 #endif
   bool component_session = false;
   bool creation_session = false;
@@ -275,6 +279,11 @@ static void remove_draw_callback(bContext *C, HotboxData &data)
     wmWindowManager *wm = CTX_wm_manager(C);
     if (CTX_wm_window(C) == data.window ||
         (wm && BLI_findindex(&wm->windows, data.window) >= 0)) {
+#ifdef _WIN32
+      if (data.print_frame && data.print_frame->rgba && data.window->runtime->ghostwin) {
+        static_cast<GHOST_IWindow *>(data.window->runtime->ghostwin)->setPrintFrame(nullptr);
+      }
+#endif
       WM_draw_cb_exit(data.window, data.draw_handle);
     }
     data.draw_handle = nullptr;
@@ -417,6 +426,26 @@ static void hotbox_window_draw(const wmWindow *window, void *customdata)
   // Restore encoded pixels without another transfer-function conversion.
   GPU_framebuffer_bind(data.draw_encoded_fb);
   GPU_framebuffer_blit(data.draw_encoded_fb, 0, window_fb, 0, GPU_COLOR_BIT);
+#ifdef _WIN32
+  /* PrintWindow cannot see a GPU swap chain on all drivers. Only read a frame
+   * for an explicit system capture, never for normal gestures or redraws. */
+  if (data.system_capture && !data.print_frame && window->runtime->ghostwin) {
+    const size_t pixels = size_t(size.x) * size_t(size.y);
+    /* Bound readback to a single 8K frame. Larger displays keep compositor capture. */
+    if (pixels <= size_t(8192) * 4320) {
+      auto frame = std::make_shared<GHOST_IWindow::PrintFrame>();
+      frame->width = size.x;
+      frame->height = size.y;
+      frame->rgba.reset(new (std::nothrow) unsigned char[pixels * 4]);
+      if (frame->rgba) {
+        GPU_framebuffer_read_color(
+            data.draw_encoded_fb, 0, 0, size.x, size.y, 4, 0, GPU_DATA_UBYTE, frame->rgba.get());
+        static_cast<GHOST_IWindow *>(window->runtime->ghostwin)->setPrintFrame(frame);
+      }
+      data.print_frame = std::move(frame);
+    }
+  }
+#endif
   GPU_framebuffer_bind(window_fb);
   ui::theme::theme_restore(&previous_theme);
   CTX_free(draw_context);
@@ -3539,7 +3568,7 @@ static wmOperatorStatus submit(bContext *C,
           command == "display.vertex_dots" || command == "display.face_centers" ||
           command == "display.backface_culling" || command == "display.border_edges" ||
           command == "display.soft_hard_edges" || command == "display.face_triangles" ||
-          command == "display.reset_polygon_display")
+          command == "display.reset_polygon_display" || command == "mapping.edge.texture_border")
       {
         if (!edit_target_valid(C, target)) {
           return OPERATOR_CANCELLED;
@@ -5221,7 +5250,10 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     if (event->val == KM_PRESS && system &&
         (shift || event->type == EVT_OSKEY || event->type == EVT_SKEY))
     {
-      data.system_capture = true;
+      if (!data.system_capture) {
+        data.system_capture = true;
+        ED_region_tag_redraw(data.region);
+      }
       data.tap_eligible = false;
     }
     if (data.system_capture) {

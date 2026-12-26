@@ -79,6 +79,31 @@ class MenubarIsolationTests(unittest.TestCase):
         """Only restore the removed 0.1.6 transfer placeholders for the historical digest."""
         old = json.loads(Path(__file__).with_name('axismeld_hotbox_retired_transfers.json').read_text('utf8'))
         index = {node['id']: node for node in walk(tree)}
+        # #86 keeps the menu geometry. Verify all newly bound rows before replaying 0.1.11.
+        from axismeld.context_face_mapping import ALL_ROWS
+        previous = {}
+        for key, command in ALL_ROWS.items():
+            suffix = key.partition('_menu.')[2]
+            if command.startswith('mapping.face.'):
+                if not command.startswith('mapping.face.planar_'):
+                    continue
+                reason = 'This 3D projection uses the selection normal. Fixed axes are unavailable'
+            elif command == 'mapping.edge.texture_border':
+                reason = 'Maya component semantics not safely adapted; retained placeholder'
+            elif command == 'mapping.all.texture_border':
+                reason = 'M2c-P03.' + suffix + ': Maya creation workflow not implemented'
+            elif command.startswith('mapping.object.planar_'):
+                reason = 'M2d-UV.Planar' + command[-1].upper() + ': UV work is postponed'
+            elif command.endswith('.options'):
+                reason = 'M2d-P02.' + suffix[:-8] + '.Options: Dedicated parameters not implemented'
+            else:
+                reason = 'M2d-P02.' + suffix + ': Object adaptation not implemented'
+            item = index[key]
+            self.assertEqual((item['kind'], item['enabled'], item['command']), ('command', True, command))
+            previous[key] = reason
+        self.assertEqual(len(previous), 21)
+        for key, reason in previous.items():
+            index[key].update(kind='disabled', enabled=False, command='', reason=reason)
         # #96 changes only the drawing hint. Assert it before comparing older snapshots.
         polygon = index['context.create.polygon']
         self.assertEqual(polygon['reason'],

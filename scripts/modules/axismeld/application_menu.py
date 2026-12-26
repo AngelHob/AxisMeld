@@ -327,5 +327,7 @@ def install(catalog, providers):
         by_id[topic.owner]['children'].append(dict(id='application.native.' + key, kind='application_native',
                                                   topic=key, label=topic.en, label_zh=topic.zh))
     _attach_nurbs(by_id)
+    from . import application_shortcuts
+    application_shortcuts.attach(by_id)
     catalog['menus'] = tuple(by_id.values())
     return roots

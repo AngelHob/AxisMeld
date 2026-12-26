@@ -28,3 +28,6 @@ def register(snapping, stack):
         return bool(left <= mouse[0] <= right and bottom <= mouse[1] <= top)
 
     cls.near = near
+
+    from . import cad_snap_accel
+    cad_snap_accel.register(snapping, stack)

@@ -36,6 +36,7 @@ CREATE_WORKFLOW_ROWS = {
     CREATE_MENU + '.exit_on_completion': EXIT_AFTER,
 }
 CREATE_MENU_COMMANDS = {
+    CREATE_MENU + '.polygon_display_all.texture_border_edges': 'mapping.all.texture_border',
     **CREATE_WORKFLOW_ROWS,
     CREATE_MENU + '.platonic': 'mesh.create_platonic',
     CREATE_MENU + '.pyramid': 'mesh.create_pyramid',
@@ -148,7 +149,8 @@ def creation_companion(node):
             reason='Set current viewport backface culling off; not Maya global polygon display'),
         sep('display_culling'),
         row('polygon_display_all.border_edges', 'Toggle All Geometry Border Edges'),
-        row('polygon_display_all.texture_border_edges', 'Toggle All Texture Border Edges'),
+        row('polygon_display_all.texture_border_edges', 'Toggle All Texture Border Edges',
+            reason='Toggle UV borders of all visible meshes'),
         sep('display_borders'),
         row('polygon_display_all.face_normals', 'Toggle All Face Normals'),
         row('polygon_display_all.vertex_normals', 'Toggle All Vertex Normals'),

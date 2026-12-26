@@ -107,6 +107,10 @@ class GHOST_WindowWin32 : public GHOST_Window {
    */
   HWND getHWND() const;
 
+  /** Supply a frozen GPU client area when the system requests a GDI capture. */
+  void setPrintFrame(const std::shared_ptr<const PrintFrame> &frame) override;
+  bool printClient(HDC target) const;
+
   /**
    * Returns the handle of the window.
    * \return The handle of the window.
@@ -410,6 +414,8 @@ class GHOST_WindowWin32 : public GHOST_Window {
   HMODULE user32_;
 
   HWND parent_window_hwnd_;
+
+  std::weak_ptr<const PrintFrame> print_frame_;
 
   GHOST_DirectManipulationHelper *direct_manipulation_helper_;
 

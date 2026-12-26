@@ -181,4 +181,55 @@ class GRAPH_OT_axismeld_graph_insert(bpy.types.Operator):
         return bpy.ops.graph.axismeld_insert_preserve('EXEC_DEFAULT', True, frame=frame)
 
 
-classes = (GRAPH_OT_axismeld_graph_insert,)
+class GRAPH_OT_axismeld_key_step(bpy.types.Operator):
+    """Insert at the current frame or move selected keys one frame"""
+    bl_idname = 'graph.axismeld_key_step'
+    bl_label = 'Edit Selected Keyframes'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    action: bpy.props.EnumProperty(items=(
+        ('INSERT', 'Insert Key', ''), ('TRANSLATE', 'Insert Key on Translate', ''),
+        ('ROTATE', 'Insert Key on Rotate', ''), ('SCALE', 'Insert Key on Scale', ''),
+        ('FORWARD', 'Nudge Keys Forward', ''), ('BACKWARD', 'Nudge Keys Backward', ''),
+    ), options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return bool(_ready(context))
+
+    def invoke(self, context, event):
+        if not owns_event(context, 'graph.axismeld_key_step', event):
+            return {'PASS_THROUGH'}
+        return self.execute(context)
+
+    def execute(self, context):
+        if self.action in {'FORWARD', 'BACKWARD'}:
+            from . import key_mark_edit
+            done, message = key_mark_edit.run(context, self.action)
+            if message:
+                self.report({'WARNING'}, message)
+            if done:
+                context.area.tag_redraw()
+            return {'FINISHED'} if done else {'CANCELLED'}
+        selected = tuple(context.selected_editable_fcurves or ())
+        if not selected or not bpy.ops.graph.axismeld_insert_preserve.poll():
+            return {'CANCELLED'}
+        paths = {'TRANSLATE': {'location'}, 'SCALE': {'scale'},
+                 'ROTATE': {'rotation_euler', 'rotation_quaternion', 'rotation_axis_angle'}}
+        # Native subdivision consumes selected channels, never key centers. Restore
+        # the excluded channels before this enclosing operator pushes its undo step.
+        excluded = [fc for fc in selected if self.action in paths and
+                    fc.data_path.rsplit('.', 1)[-1] not in paths[self.action]]
+        if len(excluded) == len(selected):
+            return {'CANCELLED'}
+        try:
+            for fc in excluded:
+                fc.select = False
+            return bpy.ops.graph.axismeld_insert_preserve(
+                'EXEC_DEFAULT', False, frame=context.scene.frame_current + context.scene.frame_subframe)
+        finally:
+            for fc in excluded:
+                fc.select = True
+
+
+classes = (GRAPH_OT_axismeld_graph_insert, GRAPH_OT_axismeld_key_step)

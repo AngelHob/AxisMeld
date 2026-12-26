@@ -110,6 +110,9 @@ class AXISMELD_PG_uv_fields(PropertyGroup):
     project_keep_ratio: BoolProperty(default=True)
     project_turn: BoolProperty(default=False)
     merge_threshold: FloatProperty(default=.0001, min=.000001, max=1, precision=6)
+    object_uv_borders: EnumProperty(items=(
+        ('NONE', 'Off', ''), ('SELECTED', 'Selected', ''), ('ALL', 'All', ''),
+    ), default='NONE', update=redraw)
     show_uv_seams: BoolProperty(default=True, update=redraw)
     show_uv_seams_without_editor: BoolProperty(default=False, update=redraw)
     seam_angle: FloatProperty(default=60, min=0, max=180, precision=1)

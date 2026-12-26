@@ -364,6 +364,7 @@ MENUS = {
 # Keep the preset's native tools, Alt navigation, frame selection, copy and paste.
 SHORTCUTS = (
     ('F9', '', 'vertex'), ('F10', '', 'edge'), ('F11', '', 'face'), ('F12', '', 'uv'), ('F12', 'A', 'island'),
+    ('F12', 'C', 'to_uv'), ('D', 'A', 'none'),
     ('APP', '', 'context_menu'), ('TAB', '', 'drag'), ('LEFTMOUSE', 'CS', 'slide_vertex'),
     ('A', '', 'view_all'), ('LEFT_BRACKET', '', 'view_back'), ('RIGHT_BRACKET', '', 'view_forward'),
     ('FOUR', '', 'wire'), ('FIVE', '', 'shade'), ('SIX', '', 'show_image'), ('SEVEN', '', 'distortion'),

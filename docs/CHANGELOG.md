@@ -1,5 +1,13 @@
 # AxisMeld 修改日志
 
+## 2026-12-26 · R978 0.1.12 反馈补修
+
+- 按[补修范围](development/2026-12-26-012-feedback.md)复查 4 条未解与 16 条证据不足的反馈。复用未改动项目的既有记录。
+- #86 补上对象、面等模式的 [UV 投射和纹理边界](development/2026-12-26-012-projection.md)。#40、#93 补充[菜单入口](development/2026-12-26-012-menus.md)与[快捷键映射](development/2026-12-26-012-keys.md)，无等价操作的组合保持留空。
+- #49、#50、#69、#73、#76、#79、#90、#91、#102 修正 UV 松键、晶格中心、一级高亮和 [Windows 截图](development/2026-12-26-012-windows-capture.md)，补测[方向、层级和贴边](development/2026-12-26-012-rings.md)。#75 对照 [40 组 Maya 实窗计时](development/2026-12-26-012-pixels.md)。#22 核对编辑状态下的系统光标位图。
+- #19、#70、#83 改进 [CAD 拾取](development/2026-12-26-012-cad-snap.md)、[绘弧与预览](development/2026-12-26-012-cad-preview.md)、[面角标记](development/2026-12-26-012-operators.md)和 [UV 同帧重复核验](development/2026-12-26-012-python-callbacks.md)。#87 补齐 [MCP 参数及引用传递](development/2026-12-26-012-mcp.md)。
+- #107 对照[重叠、隐藏及切分](development/2026-12-26-012-cut-visible.md)，另修[镜像变换中跳过顶点的索引初始化](development/2026-12-26-012-mirror-index.md)。缺线截图有两种可复现场景，尚不能确定原工程诱因。#80 增加 [Intel 和 AMD 检查程序](development/2026-12-26-012-cycles.md)，本机缺少两种实体显卡。
+
 ## 2026-12-25 · R977 发布 0.1.11
 
 - [Windows 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.11-preview)的六个公开附件已下载核对，更新两个分支的首页、安装升级说明和下载页。

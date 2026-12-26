@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Temporary face-vertex domain. Store only corner keys and copied geometry across events."""
 import logging
-from math import cos, floor, hypot, isfinite, sin, tau
+from math import floor, isfinite
 
 import bmesh
 import bpy
@@ -220,31 +220,13 @@ def _combine(session, picks):
     session.batches = None
 
 
-_RING = tuple((cos(i * tau / 12), sin(i * tau / 12)) for i in range(12))
-
-
 def _glyphs(session, keys, radius, outline):
-    """Short pointer towards the owning vertex, with a circular pick center."""
-    points, faces = [], []
-    scale = session.view[-1]
-    size = radius * scale
-    for key in keys:
-        x, y, _ = session.visible[key]
-        dx, dy = session.tails[key]
-        length = hypot(dx, dy)
-        if length > 6 * scale:
-            # Keep the pointer strictly between marker and vertex, even on small faces.
-            width = (2.9 if outline else 1.7) * scale / length
-            extent = 1.0 if outline else .78
-            i = len(points)
-            points.extend(((x + dx * extent, y + dy * extent, 0.0),
-                           (x - dy * width, y + dx * width, 0.0),
-                           (x + dy * width, y - dx * width, 0.0)))
-            faces.append((i, i + 1, i + 2))
-        i = len(points)
-        points.extend((x + cx * size, y + cy * size, 0.0) for cx, cy in _RING)
-        faces.extend((i, i + j, i + j + 1) for j in range(1, len(_RING) - 1))
-    return points, faces
+    """Use Blender's packed vertex and index input paths for every marker layer."""
+    import numpy as np
+    markers = tuple((session.visible[key], session.tails[key]) for key in keys)
+    vertices, indices = bmesh.axismeld_corner_glyphs(markers, radius, session.view[-1], outline)
+    return (np.frombuffer(vertices, dtype=np.float32).reshape((-1, 3)),
+            np.frombuffer(indices, dtype=np.uint32).reshape((-1, 3)))
 
 
 def _batches(session, hover=None):

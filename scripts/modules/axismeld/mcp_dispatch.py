@@ -58,7 +58,9 @@ def _operator(context, params, access):
     arguments = dict(kwargs)
     for name, value in kwargs.items():
         prop = rna.properties.get(name)
-        if prop is not None and prop.type == 'ENUM' and prop.is_enum_flag and type(value) is list:
+        if access == 'FULL':
+            arguments[name] = mcp_access.rna_input(context, prop, value)
+        elif prop is not None and prop.type == 'ENUM' and prop.is_enum_flag and type(value) is list:
             arguments[name] = set(value)
     # Omitted undo and operator defaults must follow bpy, not an invented default.
     positional = (execution, params['undo']) if 'undo' in params else (execution,)
