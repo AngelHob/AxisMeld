@@ -472,6 +472,8 @@ struct AxisMeldRowDrag {
   bool moved = false;
 };
 
+enum class AxisMeldSwapGroup : uint8_t { None, Direction, ListRow };
+
 struct HandleButtonData {
 #ifdef USE_ALLSELECT
   std::optional<AxisMeldValueEdit> axismeld_values;
@@ -510,6 +512,8 @@ struct HandleButtonData {
   int axismeld_point_start = -1;
   int axismeld_point_modifiers = 0;
   bool axismeld_point_crossed = false;
+  AxisMeldSwapGroup axismeld_swap_group = AxisMeldSwapGroup::None;
+  bool axismeld_swap_moved = false;
   std::string axismeld_channel_stamp;
   std::shared_ptr<AxisMeldRowDrag> axismeld_order;
   std::shared_ptr<MenuRepeatPress> axismeld_repeat;
@@ -2095,6 +2099,23 @@ static void multibut_states_apply(bContext *C, HandleButtonData *data, Block *bl
 /** \name Button Drag Toggle
  * \{ */
 
+/* Only the marking editor's momentary swap handles participate. A native toggle
+ * stroke would set every Boolean crossed, including unrelated copy controls. */
+static AxisMeldSwapGroup axismeld_marking_swap_group(const Button *but)
+{
+  if (!but || !but->rnaprop || !but->rnapoin.type || !but->rnapoin.data ||
+      (but->flag & (BUT_DISABLED | UI_HIDDEN)) || RNA_property_type(but->rnaprop) != PROP_BOOLEAN ||
+      !STREQ(RNA_struct_identifier(but->rnapoin.type), "WM_OT_axismeld_marking_editor"))
+  {
+    return AxisMeldSwapGroup::None;
+  }
+  const StringRef name = RNA_property_identifier(but->rnaprop);
+  if (name.startswith("swap_direction_")) {
+    return AxisMeldSwapGroup::Direction;
+  }
+  return name.startswith("swap_row_") ? AxisMeldSwapGroup::ListRow : AxisMeldSwapGroup::None;
+}
+
 #ifdef USE_DRAG_TOGGLE
 
 /* Helpers that wrap boolean functions, to support different kinds of buttons. */
@@ -2102,7 +2123,9 @@ static void multibut_states_apply(bContext *C, HandleButtonData *data, Block *bl
 static bool drag_toggle_but_is_supported(const Button *but)
 {
   /* Shared by the press and by every button intersected during a toggle stroke. */
-  if ((but->flag & BUT_DISABLED) || axismeld_pinned_attribute(but)) {
+  if ((but->flag & BUT_DISABLED) || axismeld_pinned_attribute(but) ||
+      axismeld_marking_swap_group(but) != AxisMeldSwapGroup::None)
+  {
     return false;
   }
   if (button_is_bool(but)) {
@@ -7433,8 +7456,59 @@ static bool axismeld_outliner_show_click(bContext *C,
   return space && space == but->rnapoin.data && space->outlinevis == SO_VIEW_LAYER;
 }
 
+static void axismeld_marking_swap_event(bContext *C, Button *but, const wmEvent *event)
+{
+  HandleButtonData &data = *but->active;
+  const bool release = event->type == LEFTMOUSE && event->val == KM_RELEASE;
+  const bool cancel = data.window != CTX_wm_window(C) ||
+                      ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL, EVT_ESCKEY) ||
+                      (event->val == KM_PRESS &&
+                       (ISKEYBOARD(event->type) || ELEM(event->type, RIGHTMOUSE, MIDDLEMOUSE)));
+  const int start[2] = {data.dragstartx, data.dragstarty};
+  if (event->type == MOUSEMOVE || release) {
+    data.axismeld_swap_moved |= len_manhattan_v2v2_int(event->xy, start) >
+                                WM_event_drag_threshold(event);
+  }
+  if (!release && !cancel) {
+    return;
+  }
+
+  data.cancel = true;
+  if (!cancel && data.region && axismeld_marking_swap_group(but) == data.axismeld_swap_group &&
+      button_find_mouse_over_ex(data.region, start, false, false, nullptr, nullptr) == but)
+  {
+    Button *target = button_find_mouse_over_ex(
+        data.region, event->xy, false, false, nullptr, nullptr);
+    if (target == but) {
+      data.cancel = data.axismeld_swap_moved;
+    }
+    else if (target && data.axismeld_swap_moved && target->block == but->block &&
+             target->rnapoin.data == but->rnapoin.data &&
+             axismeld_marking_swap_group(target) == data.axismeld_swap_group)
+    {
+      /* Stage only the second flag. The normal source toggle on exit runs the
+       * dialog's check once, with both endpoints and no intermediate updates. */
+      button_value_set(target, 1.0);
+      data.cancel = !button_value_get(target);
+    }
+  }
+  button_activate_state(C, but, BUTTON_STATE_EXIT);
+}
+
 static int do_but_TOG(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
 {
+  if (data->state == BUTTON_STATE_HIGHLIGHT && event->type == LEFTMOUSE &&
+      ELEM(event->val, KM_PRESS, KM_DBL_CLICK))
+  {
+    const AxisMeldSwapGroup group = axismeld_marking_swap_group(but);
+    if (group != AxisMeldSwapGroup::None) {
+      data->axismeld_swap_group = group;
+      data->dragstartx = event->xy[0];
+      data->dragstarty = event->xy[1];
+      button_activate_state(C, but, BUTTON_STATE_WAIT_RELEASE);
+      return WM_UI_HANDLER_BREAK;
+    }
+  }
 #ifdef USE_DRAG_TOGGLE
   {
     int retval;
@@ -13420,6 +13494,12 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 
     /* handle button type specific events */
     retval = do_button(C, block, but, event);
+  }
+  else if (data->state == BUTTON_STATE_WAIT_RELEASE &&
+           data->axismeld_swap_group != AxisMeldSwapGroup::None)
+  {
+    axismeld_marking_swap_event(C, but, event);
+    retval = WM_UI_HANDLER_BREAK;
   }
   else if (data->state == BUTTON_STATE_WAIT_RELEASE && data->axismeld_order) {
     axismeld_order_event(C, but, event);

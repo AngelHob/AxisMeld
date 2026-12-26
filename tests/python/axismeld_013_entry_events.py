@@ -62,6 +62,12 @@ def suite():
         (ART / 'entries.json').write_text(json.dumps(report, indent=2), 'utf8')
         print('ENTRY', key, flush=True)
 
+    def temporary_keys():
+        # Blender rebuilds the user keymap before dispatch. Its old item handles become stale.
+        km = C.window_manager.keyconfigs.user.keymaps['Mesh']
+        return km, [k for k in km.keymap_items
+                    if k.type == 'F13' and k.idname == 'view3d.axismeld_hotbox']
+
     old = 'maya.modeling.edit_mesh.smart_extrude'
     assert bar._NODES[old]['command'] == shelf._COMMANDS['#' + old]['command'] == 'mesh.extrude_manifold'
     for key in ('smart_extrude', 'smart_bevel', 'smart_bevel_sharp', 'smart_bevel_angle'):
@@ -105,7 +111,8 @@ def suite():
         hotbox_runtime.reload_settings(C, session={'schema_version': 1,
                                                    'settings': {'marking_menus': settings['marking_menus']}})
         # Use a disposable key in this test process only.
-        keymap = C.window_manager.keyconfigs.user.keymaps['Mesh']
+        keymap, previous = temporary_keys()
+        assert not previous
         item = keymap.keymap_items.new('view3d.axismeld_hotbox', 'F13', 'PRESS', head=True)
         item.properties.tool_menu = slot
         item.properties.use_trigger_event = True
@@ -126,7 +133,12 @@ def suite():
         assert not active() and state() == before, active()
         mark('personal_release')
     finally:
-        keymap.keymap_items.remove(item)
+        live, added = temporary_keys()
+        assert len(added) == 1 and added[0].properties.tool_menu == slot
+        live.keymap_items.remove(added[0])
+    yield from wait()
+    assert not temporary_keys()[1]
+    mark('temporary_binding_removed')
     print('AXISMELD_013_ENTRY_EVENTS_PASS', flush=True)
 
 

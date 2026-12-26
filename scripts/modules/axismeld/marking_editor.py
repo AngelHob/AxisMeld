@@ -546,13 +546,22 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
                     self._edit_assignments(prop)
         for i in self._history:
             self._search_changes(i)
-        for prop, (lower, index) in _SWAPS.items():
-            if getattr(self, prop):
-                setattr(self, prop, False)
-                if self.page != 'ASSIGN':
-                    self._swap(int(self.page), lower, index)
-                return True
-        self._swap_source = None
+        # Native drag stages two buttons in one check. A click stages only one.
+        swaps = [prop for prop in _SWAPS if getattr(self, prop)]
+        for prop in swaps:
+            setattr(self, prop, False)
+        if len(swaps) != 1:
+            self._swap_source = None
+        if swaps:
+            if self.page != 'ASSIGN' and len(swaps) <= 2:
+                i = int(self.page)
+                rows = self._separators[i]
+                slots = [_SWAPS[prop] for prop in swaps]
+                if all(lower == self.lower_list and
+                       (not lower or (index < len(rows) and not rows[index])) for lower, index in slots):
+                    for lower, index in slots:
+                        self._swap(i, lower, index)
+            return True
         if self.page != 'ASSIGN' and self.lower_list:
             i = int(self.page)
             rows = self._history[i][-1][2]
@@ -878,7 +887,7 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
 _props = WM_OT_axismeld_marking_editor.__annotations__
 for _action in _SWAPS:
     _props[_action] = BoolProperty(name='Swap / 换位', options={'SKIP_SAVE'},
-                                   description='Select two positions to swap / 依次选择同层两个位置换位')
+                                   description='Drag between positions or click two to swap / 拖到另一位置或依次点击两处换位')
 for _n in range(ROW_LIMIT):
     for _verb, (_, _name) in _ROW_TOOLS.items():
         _props[f'row_{_verb}_{_n}'] = BoolProperty(name=_name, options={'SKIP_SAVE'})
