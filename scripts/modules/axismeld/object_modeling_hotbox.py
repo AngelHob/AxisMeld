@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed Object tool menu and read-only full view-layer selection eligibility."""
 from types import MappingProxyType
+from . import quad_references
 from .context_face_mapping import OBJECT_BORDER, OBJECT_ROWS
 from .polygon_display_keys import POLYGON_ROWS, POLYGON_HINT, RESET_HINT, RESET
 
@@ -133,48 +134,48 @@ def object_modeling_targets(context, target_uid=''):
     return targets
 
 
+_MISSING_REFERENCE = 'Restore or clear the unavailable Quad Draw reference first'
+_TARGET_IS_REFERENCE = 'The Live surface cannot be the Quad Draw target'
+
+
 def quad_reference(context, *, validate=False):
-    view = context.space_data
-    read = getattr(view, 'axismeld_quad_reference', None)
-    if read is not None:
-        if not view.axismeld_quad_reference_active():
-            return None
-        if validate:
-            context.evaluated_depsgraph_get()
-        return read(validate=validate)
-    read = getattr(view, 'axismeld_live_reference', None)
-    return read() if read is not None else None
+    """Legacy single-object reader. A group has no implicit primary member."""
+    refs, _ = quad_references.resolve(context, validate=validate)
+    return refs[0] if refs and len(refs) == 1 else None
+
+
+def _overlap(targets, refs):
+    return any(ob == ref or ob.data == ref.data for ob in targets for ref in refs)
 
 
 def quad_edit_reason(context, editing, *, validate=False):
     if not maya_tools_visible(context):
         return LAYOUT_HINT
-    reference = quad_reference(context, validate=validate)
-    if reference is None:
-        active = getattr(context.space_data, 'axismeld_quad_reference_active', None)
-        if active is not None and active():
-            return 'Restore or clear the unavailable Quad Draw reference first'
-    elif any(ob == reference or ob.data == reference.data for ob in editing):
-        return 'The Live surface cannot be the Quad Draw target'
-    return ''
+    refs, _ = quad_references.resolve(context, validate=validate)
+    if refs is None:
+        return _MISSING_REFERENCE
+    return _TARGET_IS_REFERENCE if _overlap(editing, refs) else ''
 
 
 def quad_entry(context, targets, target_uid='', *, validate=False):
-    """Return (source for a fresh mesh or None, refusal reason or empty string)."""
+    """A reference-only selection starts a fresh mesh. A mixed selection stays untouched."""
     if not maya_tools_visible(context):
         return None, LAYOUT_HINT
-    reference = quad_reference(context, validate=validate)
-    if reference is None:
-        active = getattr(context.space_data, 'axismeld_quad_reference_active', None)
-        if active is not None and active():
-            return None, 'Restore or clear the unavailable Quad Draw reference first'
-    elif reference in targets or reference in context.selected_objects:
-        from . import empty_poly_build
-        if target_uid or tuple(context.selected_objects) != (reference,):
-            return None, 'Select only the Live surface for a new mesh, or one separate target mesh'
-        if not empty_poly_build.allowed(context, reference=reference):
-            return None, 'Quad Draw on a Live surface requires a visible writable collection and no other selection'
-        return reference, ''
+    refs, _ = quad_references.resolve(context, validate=validate)
+    if refs is None:
+        return None, _MISSING_REFERENCE
+    if refs:
+        selected = tuple(context.selected_objects)
+        if any(ob in refs for ob in (*selected, *targets)):
+            from . import empty_poly_build
+            if target_uid or not selected or not all(ob in refs for ob in selected):
+                return None, 'Select only Live surfaces for a new mesh, or one separate target mesh'
+            reference = selected[0] if len(selected) == 1 else selected
+            if not empty_poly_build.allowed(context, reference=reference):
+                return None, 'Quad Draw on a Live surface requires a visible writable collection and no other selection'
+            return reference, ''
+        if _overlap(targets, refs):
+            return None, _TARGET_IS_REFERENCE
     return None, '' if quad_target(targets) else QUAD_HINT
 
 

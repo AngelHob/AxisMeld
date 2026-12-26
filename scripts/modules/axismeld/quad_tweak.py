@@ -7,10 +7,10 @@ from math import isfinite
 
 from mathutils import Vector
 
-from . import quad_geometry as geometry
+from . import quad_geometry as geometry, quad_soft
 
 
-_Plan = namedtuple('_Plan', 'source moves face weld_index')
+_Plan = namedtuple('_Plan', 'source moves face weld_index face_size', defaults=(None,))
 
 
 def _exposed(v):
@@ -117,21 +117,40 @@ def _screen(picker, co):
     return xy if picker.surface.is_visible(region, picker.rv3d, world, xy) else None
 
 
-def plan(picker, start, end, pick_radius, weld, loop=False):
-    """Re-pick at the press position for every event, including release."""
+def _eligible(picker, v):
+    return (v.index >= 0 and _exposed(v) and picker.visible(v) and
+            (not v.link_faces or v.is_manifold))
+
+
+def freeze(context, picker, start, radius, loop=False):
+    if not context.tool_settings.use_proportional_edit:
+        return None
+    return quad_soft.freeze(context, picker, _pick(picker, start, radius, loop),
+                            lambda v: _eligible(picker, v))
+
+
+def plan(picker, start, end, pick_radius, weld, loop=False, *, soft=None):
+    """Hard tweaks re-pick. A soft drag resolves only the frozen press."""
     if (not all(map(isfinite, (*start, *end, pick_radius, weld))) or pick_radius < 0 or weld < 0 or
             any(not (0 <= p.x < picker.region.width and 0 <= p.y < picker.region.height)
                 for p in (start, end)) or start == end):
         return None
-    hit = _pick(picker, start, pick_radius, loop)
-    if not hit:
-        return None
-    kind, group, anchor = hit
-    if any(v.index < 0 or not _exposed(v) or not picker.visible(v) or
-           (v.link_faces and not v.is_manifold) for v in group):
-        return None
-
-    coords = _translate(picker, group, anchor, end - start)
+    face_size = None
+    if soft is not None:
+        if not soft:
+            return None
+        kind = soft.kind
+        weld = 0
+        face_size = len(soft.group)
+        coords = quad_soft.coordinates(picker, soft, _translate, end - start, lambda v: _eligible(picker, v))
+    else:
+        hit = _pick(picker, start, pick_radius, loop)
+        if not hit:
+            return None
+        kind, group, anchor = hit
+        if not all(_eligible(picker, v) for v in group):
+            return None
+        coords = _translate(picker, group, anchor, end - start)
     if not coords:
         return None
     screen = {v: _screen(picker, co) for v, co in coords.items()}
@@ -149,7 +168,7 @@ def plan(picker, start, end, pick_radius, weld, loop=False):
     if not _valid_shape(coords):
         return None
     moves = tuple((v.index, tuple(v.co), tuple(co)) for v, co in coords.items())
-    return _Plan(picker.surface.identity, moves, kind == 'FACE', target)
+    return _Plan(picker.surface.identity, moves, kind == 'FACE', target, face_size)
 
 
 def _resolve(picker, plan):
@@ -187,7 +206,7 @@ def preview(picker, plan):
             elif picker.visible(other):
                 lines.append((point, picker.mw @ other.co))
     points = list(world.values())
-    return dict(active=points, lines=lines, faces=[points] if plan.face else [])
+    return dict(active=points, lines=lines, faces=[points[:plan.face_size]] if plan.face else [])
 
 
 def commit(picker, plan):

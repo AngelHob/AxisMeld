@@ -8,12 +8,25 @@ from math import isfinite
 import bpy
 from bpy.props import BoolProperty
 
-from . import modeling_tool_entries, property_navigation
+from . import modeling_tool_entries, property_navigation, quad_references
 from .commands import PRESET_NAME
 from .translations import iface
 
 
 _ENTRY = modeling_tool_entries.ENTRIES['tool.mesh_poly_build']
+
+
+def _references(reference):
+    if reference is None:
+        return ()
+    return reference if isinstance(reference, tuple) else (reference,)
+
+
+def _registration(context):
+    refs, _ = quad_references.resolve(context, validate=True)
+    if refs is None:
+        return None
+    return tuple((ob.session_uid, ob.data.session_uid) for ob in refs)
 
 
 def allowed(context, *, show_options=False, reference=None):
@@ -32,15 +45,15 @@ def allowed(context, *, show_options=False, reference=None):
         return False
     if show_options and not property_navigation.menu_panel(context, 'TOOL', hotbox=True)[0]:
         return False
-    expected = () if reference is None else (reference,)
-    if tuple(context.selected_objects) != expected:
+    expected = set(_references(reference))
+    if set(context.selected_objects) != expected:
         return False
-    if reference is not None and (
-            reference.mode != 'OBJECT' or reference not in context.selectable_objects or
-            not reference.visible_get(view_layer=context.view_layer, viewport=view)):
-        return False
-    return tuple(ob for ob in context.view_layer.objects
-                 if ob.select_get(view_layer=context.view_layer)) == expected
+    if expected:
+        selectable = set(context.selectable_objects)
+        if any(ref.mode != 'OBJECT' or ref not in selectable or
+               not ref.visible_get(view_layer=context.view_layer, viewport=view) for ref in expected):
+            return False
+    return {ob for ob in context.view_layer.objects if ob.select_get(view_layer=context.view_layer)} == expected
 
 
 def _restore(context, layer, workspace, active, tools, obj, mesh, collection):
@@ -93,12 +106,14 @@ class MESH_OT_axismeld_empty_poly_build(bpy.types.Operator):
     @staticmethod
     def start(context, operator, *, show_options=False, reference=None):
         """Share the caller's undo boundary without widening the empty-selection operator."""
-        from .object_modeling_hotbox import quad_reference
         from .object_modeling_ops import _tool
 
         if not allowed(context, show_options=show_options, reference=reference):
             return {'CANCELLED'}
-        if reference is not None and quad_reference(context, validate=True) != reference:
+        selected_refs = _references(reference)
+        registration = _registration(context)
+        if registration is None or any((ob.session_uid, ob.data.session_uid) not in registration
+                                       for ob in selected_refs):
             return {'CANCELLED'}
         layer, workspace, collection = context.view_layer, context.workspace, context.collection
         active = layer.objects.active
@@ -117,17 +132,18 @@ class MESH_OT_axismeld_empty_poly_build(bpy.types.Operator):
                 raise RuntimeError('Use a visible, selectable collection exclusive to this scene')
             if reference is not None:
                 if (context.view_layer != layer or context.workspace != workspace or
-                        layer.objects.active != active or quad_reference(context, validate=True) != reference or
+                        layer.objects.active != active or _registration(context) != registration or
                         not allowed(context, reference=reference)):
                     raise RuntimeError('The Quad Draw reference or selection changed')
                 deselected = True
-                reference.select_set(False, view_layer=layer)
+                for ref in selected_refs:
+                    ref.select_set(False, view_layer=layer)
             obj.select_set(True, view_layer=layer)
             layer.objects.active = obj
             if (layer.objects.active != obj or tuple(context.selected_objects) != (obj,) or
                     any(other != obj and other.select_get(view_layer=layer) for other in layer.objects)):
                 raise RuntimeError('Cannot isolate the new mesh selection')
-            if reference is not None and quad_reference(context, validate=True) != reference:
+            if _registration(context) != registration:
                 raise RuntimeError('The Quad Draw reference or selection changed')
 
             # The existing object tool transaction owns mode entry and both persistent tool slots.
@@ -143,9 +159,11 @@ class MESH_OT_axismeld_empty_poly_build(bpy.types.Operator):
                     _restore(context, layer, workspace, active, tools, obj, mesh, collection)
                 finally:
                     if deselected and context.mode == 'OBJECT' and context.view_layer == layer:
-                        reference.select_set(True, view_layer=layer)
+                        for ref in selected_refs:
+                            ref.select_set(True, view_layer=layer)
                         layer.objects.active = active
-                        if not reference.select_get(view_layer=layer) or layer.objects.active != active:
+                        if (any(not ref.select_get(view_layer=layer) for ref in selected_refs) or
+                                layer.objects.active != active):
                             raise RuntimeError('Cannot restore the Quad Draw reference selection')
             except Exception as rollback:
                 # Preserve an undo step if a callback has adopted the ID or changed the context.

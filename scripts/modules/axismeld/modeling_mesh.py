@@ -448,6 +448,22 @@ for name, label, operator, transform, requires, identity in (
           kwargs={transform: {'release_confirm': False}}, invoke=True, maya=(identity,) if identity else (),
           difference=_modal_difference, **({'key': 'E', 'ctrl': True} if name == 'extrude_region' else {}))
 
+# Construction history is explicit. Existing macros, shelf keys and Repeat remain unchanged.
+for _action, _label, _selection in (
+        ('enable', 'Enable Construction History', ''),
+        ('extrude', 'Extrude with History', 'faces'),
+        ('bevel', 'Bevel with History', 'edges'),
+        ('edit', 'Edit Construction History', ''),
+        ('store', 'Save History in File', ''),
+        ('session', 'Keep in Session Only', ''),
+        ('clear', 'Clear Construction History', '')):
+    _storage = _action in {'store', 'session'}
+    _edit('mesh.history_' + _action, _label, 'mesh.axismeld_history_' + ('store' if _storage else _action),
+          section=('Construction History',), requires=_selection, invoke=True, replayable=False,
+          kwargs={'save_in_file': _action == 'store'} if _storage else {},
+          source='scripts/modules/axismeld/construction_history.py',
+          difference='Edit a face extrusion and the following bevel on one static, unshared mesh')
+
 # Keep native macros independently addressable, including in pre-0.1.13 shelf layouts.
 _edit('mesh.smart_extrude', 'Smart Extrude', 'mesh.axismeld_smart_extrude', section=('Extrude',),
       requires='faces', invoke=True, maya=('SmartExtrude',),

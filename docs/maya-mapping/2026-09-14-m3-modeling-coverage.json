@@ -9,16 +9,16 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1442,
+  "command_count": 1450,
   "category_commands": {
     "Select": 137,
     "Display": 244,
-    "Modify": 207,
+    "Modify": 208,
     "Edit": 38,
     "Create": 115,
     "Deform": 195,
     "Mesh": 97,
-    "Edit Mesh": 101,
+    "Edit Mesh": 108,
     "Mesh Tools": 49,
     "Mesh Display": 92,
     "Curves": 82,
@@ -9338,6 +9338,38 @@
       "maya": [
         "MakeLive"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "snap.quad_references",
+      "label": "Quad Draw References",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "view3d.axismeld_quad_references",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose target surfaces for Quad Draw in this view without changing move snapping",
+      "source": "scripts/modules/axismeld/quad_reference_ui.py",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -37056,6 +37088,247 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.history_enable",
+      "label": "Enable Construction History",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_history_enable",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construction History"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Edit a face extrusion and the following bevel on one static, unshared mesh",
+      "source": "scripts/modules/axismeld/construction_history.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.history_extrude",
+      "label": "Extrude with History",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_history_extrude",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construction History"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Edit a face extrusion and the following bevel on one static, unshared mesh",
+      "source": "scripts/modules/axismeld/construction_history.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.history_bevel",
+      "label": "Bevel with History",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_history_bevel",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construction History"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Edit a face extrusion and the following bevel on one static, unshared mesh",
+      "source": "scripts/modules/axismeld/construction_history.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.history_edit",
+      "label": "Edit Construction History",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_history_edit",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construction History"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Edit a face extrusion and the following bevel on one static, unshared mesh",
+      "source": "scripts/modules/axismeld/construction_history.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.history_store",
+      "label": "Save History in File",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_history_store",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "save_in_file",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construction History"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Edit a face extrusion and the following bevel on one static, unshared mesh",
+      "source": "scripts/modules/axismeld/construction_history.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.history_session",
+      "label": "Keep in Session Only",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_history_store",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "save_in_file",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construction History"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Edit a face extrusion and the following bevel on one static, unshared mesh",
+      "source": "scripts/modules/axismeld/construction_history.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.history_clear",
+      "label": "Clear Construction History",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_history_clear",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construction History"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Edit a face extrusion and the following bevel on one static, unshared mesh",
+      "source": "scripts/modules/axismeld/construction_history.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.smart_extrude",
       "label": "Smart Extrude",
       "category": "Edit Mesh",
@@ -59711,7 +59984,7 @@
         "selection.similar_vert_normal",
         "selection.similar"
       ],
-      "reason": "Choose a Blender similarity criterion for selected mesh components; no object matching.",
+      "reason": "Add objects of the active type or choose a mesh component criterion.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Select > Select Similar > Vertex Normal",
@@ -60316,12 +60589,13 @@
         "acceptance": "SelectVertexFaceMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "selection.vertex_face_pick",
-      "reason": "Temporary corner selection on one visible edit mesh. Return vertices, edges or faces with 1/2/3 or copy colors on an existing corner layer.",
+      "reason": "Pick corners per face. Shift toggles, Ctrl removes",
       "commands": [
         "selection.vertex_face_pick"
       ],
       "actual_menu_paths": [
-        "Select > Components > Pick Face Corners…"
+        "Select > Components > Pick Face Corners…",
+        "Select > Components > Vertex Face"
       ]
     },
     {
@@ -60670,7 +60944,7 @@
         "acceptance": "ConvertSelectionToVertexFaces: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "selection.vertex_face_convert",
-      "reason": "Temporary corner selection on one visible edit mesh. Return vertices, edges or faces with 1/2/3 or copy colors on an existing corner layer.",
+      "reason": "Pick corners per face. Shift toggles, Ctrl removes",
       "commands": [
         "selection.vertex_face_convert"
       ],
@@ -61777,7 +62051,7 @@
         "acceptance": "SelectCurvePointsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "selection.curve_point",
-      "reason": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "reason": "Transient parameters on one open static NURBS object. Preview points and distances while editing. Create independent results in Object Mode.",
       "commands": [
         "selection.curve_point"
       ],
@@ -61840,7 +62114,7 @@
         "acceptance": "SelectPointsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "selection.edit_point",
-      "reason": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "reason": "Transient parameters on one open static NURBS object. Preview points and distances while editing. Create independent results in Object Mode.",
       "commands": [
         "selection.edit_point"
       ],
@@ -62195,7 +62469,7 @@
         "acceptance": "SelectLinesMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "selection.isoparm",
-      "reason": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "reason": "Transient parameters on one open static NURBS object. Preview points and distances while editing. Create independent results in Object Mode.",
       "commands": [
         "selection.isoparm"
       ],
@@ -62258,7 +62532,7 @@
         "acceptance": "SelectSurfacePointsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "selection.surface_point",
-      "reason": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "reason": "Transient parameters on one open static NURBS object. Preview points and distances while editing. Create independent results in Object Mode.",
       "commands": [
         "selection.surface_point"
       ],
@@ -62850,7 +63124,7 @@
         "acceptance": "ShowManipulatorTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "transform.show_manipulator",
-      "reason": "Activate the tool shared by selected objects for this session only",
+      "reason": "Activate the shared session default tool or, if unset, expand the last mesh primitive in this viewport",
       "commands": [
         "transform.show_manipulator"
       ],
@@ -65552,12 +65826,13 @@
         "acceptance": "MakeLive: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "snap.live_target",
-      "reason": "Use one static mesh in this view when moving another selection. Click again to clear",
+      "reason": "Use this mesh for Quad Draw. Static meshes also support move snapping. Click again to clear.",
       "commands": [
         "snap.live_target"
       ],
       "actual_menu_paths": [
-        "Modify > Set Snap Target (Move)"
+        "Modify > Set Snap Target (Move)",
+        "Modify > Make Live"
       ]
     },
     {
@@ -65746,7 +66021,8 @@
         "surface.subdiv_copy"
       ],
       "actual_menu_paths": [
-        "Modify > Convert > NURBS to Subdivision Cage Copy..."
+        "Modify > Convert > NURBS to Subdivision Cage Copy...",
+        "Modify > Convert > NURBS to Subdivision Cage Copy"
       ]
     },
     {
@@ -71519,7 +71795,7 @@
         "acceptance": "ToggleCreateNurbsPrimitivesAsTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "surface.primitive_interactive",
-      "reason": "Interactively place a NURBS cube, cylinder, cone or sphere. Options still use the 3D Cursor.",
+      "reason": "Drag to place NURBS primitives. Options still use the 3D Cursor.",
       "commands": [
         "surface.primitive_interactive"
       ],
@@ -72700,7 +72976,7 @@
         "acceptance": "ToggleCreatePolyPrimitivesAsTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "mesh.primitive_interactive",
-      "reason": "Place a cube, cylinder, cone or sphere interactively. Other shapes and Options use the 3D Cursor.",
+      "reason": "Drag to place supported polygon primitives. Options and unsupported shapes still use the 3D Cursor.",
       "commands": [
         "mesh.primitive_interactive"
       ],
@@ -72763,7 +73039,7 @@
         "acceptance": "TogglePolyPrimitivesAsToolExitOnComplete: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "mesh.primitive_exit",
-      "reason": "End placement after one primitive. Otherwise keep the Add tool active until you switch tools.",
+      "reason": "End placement after one primitive. Otherwise continue placing primitives until you exit or switch tools.",
       "commands": [
         "mesh.primitive_exit"
       ],
@@ -83382,7 +83658,7 @@
         "acceptance": "SubdivSmoothnessHull: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "display.subdiv_hull",
-      "reason": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "reason": "Adjust existing previews on the selected meshes across all views. No new modifier, render change or legacy subdivision surface.",
       "commands": [
         "display.subdiv_hull"
       ],
@@ -83447,7 +83723,7 @@
         "acceptance": "SubdivSmoothnessRough: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "display.subdiv_rough",
-      "reason": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "reason": "Adjust existing previews on the selected meshes across all views. No new modifier, render change or legacy subdivision surface.",
       "commands": [
         "display.subdiv_rough"
       ],
@@ -83512,7 +83788,7 @@
         "acceptance": "SubdivSmoothnessMedium: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "display.subdiv_medium",
-      "reason": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "reason": "Adjust existing previews on the selected meshes across all views. No new modifier, render change or legacy subdivision surface.",
       "commands": [
         "display.subdiv_medium"
       ],
@@ -83577,7 +83853,7 @@
         "acceptance": "SubdivSmoothnessFine: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
       },
       "primary_command": "display.subdiv_fine",
-      "reason": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "reason": "Adjust existing previews on the selected meshes across all views. No new modifier, render change or legacy subdivision surface.",
       "commands": [
         "display.subdiv_fine"
       ],
@@ -87194,7 +87470,7 @@
         "mesh.delete_edge_loop",
         "mesh.delete_edge_vertex"
       ],
-      "reason": "Dissolve one interior edge or vertex, keeping the surface and boundary.",
+      "reason": "Dissolve interior edges or separate interior vertices. Each face may participate only once.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Edit Mesh > Topology > Dissolve Edges",
@@ -88047,7 +88323,7 @@
         "acceptance": "Pick multiple valid components without leaving the tool; reject unrelated meshes; preview, Escape/focus cancellation and one undo per confirmed connection."
       },
       "primary_command": "tool.mesh_connect",
-      "reason": "Select two vertices or a quad strip, then use Connect in Tool Settings",
+      "reason": "Select vertices, an edge or a quad strip. Middle-drag to adjust, Enter to connect.",
       "commands": [
         "mesh.connect_edges",
         "tool.mesh_connect"
@@ -89858,7 +90134,7 @@
         "acceptance": "Drag a source onto a highlighted valid target; preserve target position and attributes; no merge on empty release/Esc/focus loss; one undo."
       },
       "primary_command": "tool.mesh_target_weld",
-      "reason": "Drag a vertex or boundary edge to another in the same mesh, keeping the target",
+      "reason": "Drag within one mesh to weld vertices or boundary edges at the target or midpoint",
       "commands": [
         "tool.mesh_target_weld"
       ],
@@ -93886,13 +94162,13 @@
         "dependency": "Explicit knot multiplicity or equal handle-length constraint as named.",
         "acceptance": "BezierSetAnchorEven: verify the named constraint with edited adjacent control points and one undo."
       },
-      "primary_command": "curve.even_anchor_tangents",
-      "reason": "Select one handle of a free or aligned pair on an interior Bézier anchor. Match the opposite handle length once in local space, keeping both directions.",
+      "primary_command": "curve.lock_anchor_tangents",
+      "reason": "Match the selected handle to its opposite or average both at a selected anchor. Keep lengths equal during subsequent transforms.",
       "commands": [
-        "curve.even_anchor_tangents"
+        "curve.lock_anchor_tangents"
       ],
       "actual_menu_paths": [
-        "Curves > Bezier Curves > Tangent Options > Even Anchor Tangents"
+        "Curves > Bezier Curves > Tangent Options > Lock Equal Lengths"
       ]
     },
     {
@@ -93944,13 +94220,15 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "curve.handle_free"
+        "curve.unlock_anchor_tangents"
       ],
       "classification": "adapted",
-      "reason": "Bezier handle constraint; Blender aligned/free handles do not reproduce all Maya anchor-length and NURBS CV-hardness rules.",
+      "reason": "Remove the equal-length lock without moving handles or changing their type.",
       "actual_menu_paths": [
-        "Curves > Bezier Handles > Free Handles"
-      ]
+        "Curves > Bezier Curves > Tangent Options > Unlock Lengths"
+      ],
+      "previous_reason": "Bezier handle constraint; Blender aligned/free handles do not reproduce all Maya anchor-length and NURBS CV-hardness rules.",
+      "primary_command": "curve.unlock_anchor_tangents"
     },
     {
       "menu": "Curves",

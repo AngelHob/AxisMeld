@@ -35,7 +35,20 @@ def _reference_settings(context, layout, props):
     view = source.area.spaces.active
     registered = False
     active = getattr(view, 'axismeld_quad_reference_active', None)
-    if active is not None:
+    from . import quad_reference_ui
+    with menubar_runtime._override(source):
+        count = getattr(view, 'axismeld_quad_reference_count', None)
+        registered = bool(count and count())
+        token = menubar_runtime.source_token(context)
+    # The Modeling Toolkit already has a management button outside its settings.
+    if context.region.type != 'UI':
+        quad_reference_ui.draw_button(layout, context, token)
+    if registered:
+        with menubar_runtime._override(source):
+            records = view.axismeld_quad_references(validate=False)
+        if any(entry.status != 'OK' for entry in quad_reference_ui.entries(records)):
+            layout.label(text=iface('Live surface unavailable'), translate=False, icon='ERROR')
+    elif active is not None:
         with menubar_runtime._override(source):
             registered = active()
             obj = view.axismeld_quad_reference(validate=False) if registered else None

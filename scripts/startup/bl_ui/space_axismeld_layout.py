@@ -1300,6 +1300,8 @@ class VIEW3D_OT_axismeld_status_live(Operator):
 
 
 def _status_live_menu(layout, context):
+    from axismeld import quad_reference_ui
+    quad_reference_ui.draw_button(layout, context, menubar_runtime.source_token(context))
     heading = True
     for identity, key, name in _status_live_rows(context, _source(context)):
         if key[0] > 0:

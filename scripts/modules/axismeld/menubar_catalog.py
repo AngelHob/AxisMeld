@@ -101,7 +101,8 @@ CHAPTER_EXTENSIONS = {
     'common.display': {'Viewport': ('Viewport Settings', 'Viewport')},
     'modeling.mesh': {'Combine': ('Combine Tools',), 'Remesh': ('Remesh',),
                       'Transfer': ('Transfer', 'Element Order'), 'Optimize': ('Cleanup Tools',)},
-    'modeling.edit_mesh': {'Components': ('Extrusion Tools', 'Components', 'Merge Tools', 'Topology', 'Interactive Topology', 'Creases'),
+    'modeling.edit_mesh': {'Components': ('Extrusion Tools', 'Construction History', 'Components', 'Merge Tools',
+                                               'Topology', 'Interactive Topology', 'Creases'),
                            'Face': ('Face Boolean',), 'Curve': ('Projected Cutting',)},
     'modeling.mesh_tools': {'Tools': ('Tools', 'Immediate Tools')},
     'modeling.mesh_display': {'Normals': ('Normals', 'Average Normal Tools', 'Edit Normals', 'Face Strength', 'Shading', 'Normal Modifiers'),
@@ -370,6 +371,11 @@ KEY_ICONS = {
     'edit.undo': 'LOOP_BACK', 'edit.redo': 'LOOP_FORWARDS', 'edit.undo_history': 'LOOP_BACK',
     'edit.repeat_last': 'FILE_REFRESH', 'edit.search': 'VIEWZOOM',
     'mesh.smart_extrude': 'MOD_SOLIDIFY', 'mesh.smart_bevel': 'MOD_BEVEL',
+    'snap.quad_references': 'MOD_SHRINKWRAP',
+    'mesh.history_enable': 'ADD', 'mesh.history_extrude': 'MOD_SOLIDIFY',
+    'mesh.history_bevel': 'MOD_BEVEL', 'mesh.history_edit': 'PREFERENCES',
+    'mesh.history_store': 'FILE_TICK', 'mesh.history_session': 'TEMP',
+    'mesh.history_clear': 'TRASH',
     'mesh.smart_bevel_sharp': 'EDGESEL', 'mesh.smart_bevel_angle': 'DRIVER_ROTATIONAL_DIFFERENCE',
     'mesh.duplicate_whole': 'DUPLICATE', 'mesh.duplicate_components': 'MESH_DATA', 'mesh.duplicate_faces': 'FACESEL',
     'windows.preferences': 'PREFERENCES', 'windows.console': 'CONSOLE',
@@ -642,9 +648,16 @@ def build_menubar():
         if option:
             values['options'] = _node('menubar.command.' + option.id, 'Options', 'command',
                                       command=option.id, reason=option.difference, origin='blender_extension')
-        parent['children'].append(_node('menubar.command.' + spec.id, spec.label,
-                                        'native' if native_key else 'command', command=spec.id,
-                                        reason=spec.difference, origin='blender_extension', **values))
+        row = _node('menubar.command.' + spec.id, spec.label,
+                    'native' if native_key else 'command', command=spec.id,
+                    reason=spec.difference, origin='blender_extension', **values)
+        items = parent['children']
+        if spec.id == 'snap.quad_references':
+            # A drawing list never changes the single move target directly above it.
+            index = next(i for i, item in enumerate(items) if item['id'] == 'maya.common.modify.make_live')
+            items.insert(index + 1, row)
+        else:
+            items.append(row)
 
     for root_id, path, entries in NATIVE_GROUPS:
         root = roots[root_id]

@@ -4693,4 +4693,36 @@ ZH_HANS.update({
     'The selected geometry has no unique normal direction': '所选几何无法确定唯一的法线方向',
 })
 
+ZH_HANS.update({
+    'Construction History': '建模历史',
+    'Enable Construction History': '开启建模历史',
+    'Extrude with History': '带历史的挤出',
+    'Bevel with History': '带历史的倒角',
+    'Edit Construction History': '编辑建模历史',
+    'Save History in File': '随工程保存历史',
+    'Keep in Session Only': '仅保留在本次会话',
+    'Clear Construction History': '清除建模历史',
+    'Quad Draw References': '四边形绘制参考',
+    'Reference Mesh': '参考网格',
+    'Recent Quad Draw References': '最近的绘制参考',
+    'Missing reference': '参考已丢失',
+    'Hidden or not pickable': '隐藏或不可拾取',
+    'In use by the edit mesh': '与当前编辑网格共用数据',
+    'Add Selected': '添加选定项',
+    'Find Mesh…': '查找网格…',
+    'Add selected meshes to Quad Draw without changing move snapping': '将选中网格添加到四边形绘制参考，保持移动吸附目标不变',
+    'Find another mesh in this view layer to draw on': '在当前视图层查找其他网格作为绘制参考',
+    'Remove this reference from Quad Draw in this viewport': '从当前视窗的绘制参考中移除此项',
+    'Clear this list and use the original Live surface or world grid': '清空列表，恢复使用单个活动参考曲面或世界网格',
+    'Append this recent reference to the current view': '把此最近使用的参考添加到当前视窗',
+    'The view or reference changed. Open Quad Draw References again.': '视窗或参考已变化，请重新打开四边形绘制参考。',
+    'No other visible meshes to add': '没有其他可添加的可见网格',
+    'Select mesh objects that are not yet in the list': '请选择尚未加入列表的网格物体',
+    'Cannot add references. Check visibility, mesh surfaces and the 32-object limit.': '无法添加参考。请检查目标是否可见且包含有效表面，列表最多可加 32 个物体。',
+    'Choose target surfaces for Quad Draw in this view without changing move snapping': '指定当前视窗内的四边形绘制参考曲面，不影响移动吸附',
+    'Edit a face extrusion and the following bevel on one static, unshared mesh': '在单个独占静态网格上修改面挤出和后续倒角',
+    'Check the current history step and select the required components on one static mesh': '请检查建模历史的当前步骤，在单个静态网格上选择所需组件',
+    'Select only Live surfaces for a new mesh, or one separate target mesh': '仅选择参考曲面以新建网格，或选择一个独立的目标网格',
+})
+
 UNCHANGED = frozenset(['Maya %s', 'Rigify'])

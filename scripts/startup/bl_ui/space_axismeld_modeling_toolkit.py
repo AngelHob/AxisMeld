@@ -479,5 +479,12 @@ def draw(layout, context):
     _group(layout, context, status, token, ('Mesh', '网格'), _MESH)
     _group(layout, context, status, token, ('Components', '组件'), components)
     _group(layout, context, status, token, ('Tools', '工具'), _TOOLS)
+    from axismeld import quad_reference_ui
+    quad_reference_ui.draw_button(layout, context, token)
     if edit:
         _current_settings(layout, context, status, token)
+        header, body = layout.panel('AXISMELD_PT_toolkit_history', default_closed=True)
+        header.label(text=_t(context, 'Construction History', '建模历史'), icon='RECOVER_LAST', translate=False)
+        if body:
+            from axismeld import construction_history
+            construction_history.draw_history(body, context)

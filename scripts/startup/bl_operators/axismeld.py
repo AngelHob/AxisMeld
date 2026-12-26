@@ -23,7 +23,7 @@ from axismeld.media_preview import VIEW3D_OT_axismeld_view_media
 from axismeld.hotbox_profiles import DEFAULT_APPEARANCE
 from axismeld.tool_hotbox import TOOL_ROOTS
 from axismeld import empty_tool_select, look_through, modeling_common_ops, modeling_mesh_ops, modeling_shapes_ops
-from axismeld import append_polygon, quad_draw, tab_stroke
+from axismeld import append_polygon, construction_history, quad_draw, quad_reference_ui, tab_stroke
 from axismeld import editor_scrub, graph_insert, key_mark, node_editor_ops, pick_walk_control, render_view_keys
 from axismeld import lock_camera, panel_camera_create, skin_weight_ops, stereo_camera
 from axismeld import edit_preselection, virtual_time
@@ -751,7 +751,8 @@ class AXISMELD_Preferences(KeyConfigPreferences):
             row.label(text=message, icon='ERROR')
 
 
-classes = (*append_polygon.classes, *quad_draw.classes, *tab_stroke.classes, *editor_scrub.classes, *graph_insert.classes, *key_mark.classes, *node_editor_ops.classes,
+classes = (*append_polygon.classes, *quad_draw.classes, *quad_reference_ui.classes,
+           *construction_history.classes, *tab_stroke.classes, *editor_scrub.classes, *graph_insert.classes, *key_mark.classes, *node_editor_ops.classes,
            *pick_walk_control.classes, *render_view_keys.classes,
            *interaction_keys.displacement_preview.classes,
            *interaction_keys.step_selected_key.classes, *control_target.classes, *pick_angle.classes, VIEW3D_OT_axismeld_view_media, VIEW3D_OT_axismeld_panel_display, UI_OT_axismeld_swap_attribute_channel,
@@ -780,6 +781,7 @@ def register():
     crash_ui.register()
     mcp_ui.register()
     quad_draw.register()
+    construction_history.register_runtime()
     append_polygon.register()
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(key_mark.key_mark_edit.reset))
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(property_navigation.clear_navigation))
@@ -799,6 +801,7 @@ def unregister():
     from bpy.utils import unregister_class
     from axismeld import translations
     append_polygon.unregister()
+    construction_history.unregister_runtime()
     quad_draw.unregister()
     mcp_ui.unregister()
     crash_ui.unregister()

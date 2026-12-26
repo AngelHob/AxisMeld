@@ -4,10 +4,9 @@
 
 from math import isfinite
 
-import bpy
 from mathutils import Vector
 
-from . import context_view
+from . import context_view, quad_references
 
 
 _ERRORS = (ArithmeticError, AttributeError, ReferenceError, RuntimeError, TypeError, ValueError)
@@ -23,27 +22,90 @@ def _matrix_key(matrix):
     return tuple(map(tuple, matrix))
 
 
-def _live(context, obj, *, validate):
-    view, layer = context.space_data, context.view_layer
-    read = getattr(view, 'axismeld_quad_reference', None)
-    if read is not None:
-        if not view.axismeld_quad_reference_active():
-            return None, None
-        graph = context.evaluated_depsgraph_get()
-        live = read(validate=validate)
-    else:
-        if not bpy.ops.view3d.axismeld_live_clear.poll():
-            return None, None
-        graph = context.evaluated_depsgraph_get()
-        live = view.axismeld_live_reference()
-        if live and view.axismeld_live_object() != live:
-            live = None
-    if (not live or live == obj or live.type != 'MESH' or not live.data or live.data == obj.data or
-            live.mode != 'OBJECT' or live.select_get(view_layer=layer) or live.hide_surface_pick or
-            live.display_type == 'BOUNDS' or context_view.camera_hidden(context, live) or
-            not live.visible_get(view_layer=layer, viewport=view)):
-        raise ValueError('Restore or clear the live mesh before drawing')
-    return live, graph
+def _uniform(linear):
+    """A local nearest point minimizes world distance only for a similarity."""
+    axes = linear.col
+    scale = axes[0].length_squared
+    tolerance = scale * 1e-6
+    return (abs(axes[1].length_squared - scale) <= tolerance and
+            abs(axes[2].length_squared - scale) <= tolerance and
+            abs(axes[0].dot(axes[1])) <= tolerance and abs(axes[0].dot(axes[2])) <= tolerance and
+            abs(axes[1].dot(axes[2])) <= tolerance)
+
+
+class _Target:
+    """An evaluated mesh borrowed for just one event, including any offset re-projections."""
+
+    def __init__(self, context, obj, live, graph):
+        view, layer = context.space_data, context.view_layer
+        if (live == obj or live.type != 'MESH' or not live.data or live.data == obj.data or
+                live.mode != 'OBJECT' or live.select_get(view_layer=layer) or live.hide_surface_pick or
+                live.display_type == 'BOUNDS' or context_view.camera_hidden(context, live) or
+                not live.visible_get(view_layer=layer, viewport=view)):
+            raise ValueError('Restore or clear the live mesh before drawing')
+        target = live.evaluated_get(graph)
+        if (not target or not target.is_evaluated or target.original != live or
+                not target.data or not target.data.polygons or
+                (getattr(view, 'axismeld_mesh_bounds', False) and view.axismeld_bounds_candidate(target))):
+            raise ValueError('The live mesh has no available surface')
+        self.obj = target
+        self.world = target.matrix_world.copy()
+        self.local = self.world.inverted()
+        _matrix_key(self.local)
+        self.linear = self.local.to_3x3()
+        self.normal_matrix = self.linear.transposed()
+        self.uniform = _uniform(self.world.to_3x3())
+        self._bounds = None
+        self.identity = (live.session_uid, live.data.session_uid, target.data.as_pointer(),
+                         _matrix_key(self.world), len(target.data.vertices), len(target.data.edges),
+                         len(target.data.polygons))
+
+    def _normal(self, normal):
+        world = (self.normal_matrix @ normal).normalized()
+        if not _finite(world) or not world.length_squared:
+            raise ValueError('Invalid surface transform')
+        return world
+
+    def cast(self, start, direction):
+        local_direction = self.linear @ direction
+        if not _finite(local_direction) or not local_direction.length_squared:
+            raise ValueError('Invalid surface transform')
+        found, pos, normal, index = self.obj.ray_cast(self.local @ start, local_direction.normalized())
+        if not found:
+            return None
+        # Polygon indices are local to the evaluated object, including shared meshes.
+        return self.world @ pos, self._normal(normal), (self.identity[0], index)
+
+    def _closest(self, world):
+        if self.uniform:
+            found, point, normal, _ = self.obj.closest_point_on_mesh(self.local @ world)
+            if found:
+                point, normal = self.world @ point, self._normal(normal)
+        else:
+            found, point, normal = self.obj.axismeld_quad_closest_point(world)
+        if not found or not _finite(point) or not _finite(normal) or not normal.length_squared:
+            raise ValueError('No point on the live surface')
+        return point, normal
+
+    def lower_bound(self, world, offset):
+        # Limit expensive far-away queries on stretched meshes. A surface offset
+        # can shrink the distance to the box by at most its magnitude.
+        if self._bounds is None:
+            corners = tuple(self.world @ Vector(co) for co in self.obj.bound_box)
+            self._bounds = tuple((min(axis), max(axis)) for axis in zip(*corners))
+        distance_sq = sum(max(lo - value, value - hi, 0.0) ** 2
+                          for value, (lo, hi) in zip(world, self._bounds))
+        return max(0.0, distance_sq ** 0.5 - offset) ** 2
+
+    def nearest(self, world, offset):
+        point, normal = self._closest(world)
+        if not offset:
+            return (point - world).length_squared, point, normal
+        # Compare displaced candidates in the same metric, even when scale is non-uniform.
+        base, axis = self._closest(world - normal * offset)
+        old = (point - world + normal * offset).length_squared
+        new = (base - world + axis * offset).length_squared
+        return (new, base, axis) if new <= old else (old, point, normal)
 
 
 class QuadSurface:
@@ -62,23 +124,12 @@ class QuadSurface:
                 len(context.objects_in_mode) != 1):
             raise ValueError('Quad Draw requires a single edit mesh in an unclipped 3D view')
 
-        live, graph = _live(context, obj, validate=validate)
-        self.has_live = live is not None
-        self._target = None
-        live_key = None
-        if self.has_live:
-            target = live.evaluated_get(graph)
-            if (not target or not target.is_evaluated or target.original != live or
-                    not target.data or not target.data.polygons or
-                    (getattr(view, 'axismeld_mesh_bounds', False) and view.axismeld_bounds_candidate(target))):
-                raise ValueError('The live mesh has no available surface')
-            self._target = target
-            self._world = target.matrix_world.copy()
-            self._local = self._world.inverted()
-            _matrix_key(self._local)
-            live_key = (live.session_uid, live.data.session_uid, target.data.as_pointer(),
-                        _matrix_key(self._world),
-                        len(target.data.vertices), len(target.data.edges), len(target.data.polygons))
+        refs, graph = quad_references.resolve(context, validate=validate, evaluate=True)
+        if refs is None:
+            raise ValueError('Restore or clear the unavailable Quad Draw reference first')
+        self._targets = tuple(_Target(context, obj, live, graph) for live in refs)
+        self.has_live = bool(self._targets)
+        live_key = tuple(ref.identity for ref in self._targets)
 
         self.mw = obj.matrix_world.copy()
         self._edit = self.mw.inverted()
@@ -104,10 +155,6 @@ class QuadSurface:
         self._up = Vector((0.0, 0.0, 0.0))
         self._up[axis] = -1.0 if toward_eye[axis] < 0 else 1.0
         self._normal = self.mw.to_3x3().transposed()
-        if self.has_live:
-            self._world_normal = self._local.to_3x3().transposed()
-            self._to_target = self._local @ self.mw
-            self._to_edit = self._edit @ self._world
 
     def _inside(self, point):
         clip = self._projection @ point.to_4d()
@@ -129,18 +176,16 @@ class QuadSurface:
         return start, direction.normalized()
 
     def _cast(self, start, direction):
-        local_direction = self._local.to_3x3() @ direction
-        if not _finite(local_direction) or not local_direction.length_squared:
-            raise ValueError('Invalid surface transform')
-        found, pos, normal, index = self._target.ray_cast(self._local @ start, local_direction.normalized())
-        # Preserve the first occluder even when its normal disqualifies it for snapping.
-        return (self._world @ pos, self._unit_normal(normal), index) if found else None
-
-    def _unit_normal(self, local):
-        world = (self._world_normal @ local).normalized()
-        if not _finite(world) or not world.length_squared:
-            raise ValueError('Invalid surface transform')
-        return world
+        # Rank before filtering normals. A rejected front face must still hide all rear targets.
+        first = None
+        depth = float('inf')
+        for ref in self._targets:
+            hit = ref.cast(start, direction)
+            if hit is not None:
+                distance = (hit[0] - start).dot(direction)
+                if distance < depth:  # The earlier registration wins exact ties.
+                    first, depth = hit, distance
+        return first
 
     def _through(self, world):
         clip = self._projection @ world.to_4d()
@@ -219,31 +264,26 @@ class QuadSurface:
         except _ERRORS:
             return False
 
-    def _closest(self, point):
-        if not _finite(point):
+    def _nearest(self, co, *, visible=False):
+        world = self.mw @ co
+        if not _finite(world):
             raise ValueError('Invalid surface position')
-        found, pos, normal, _ = self._target.closest_point_on_mesh(point)
-        if not found or not _finite(pos):
-            raise ValueError('No point on the live surface')
-        return pos, self._unit_normal(normal)
-
-    def _nearest(self, co):
-        point = self._to_target @ co
-        pos, normal = self._closest(point)
-        if self._offset:
-            # Remove the world-space standoff before reprojecting. On a scaled
-            # plane a local nearest-point query alone can slide an offset point.
-            delta = self._local.to_3x3() @ (normal * self._offset)
-            base, axis = self._closest(point - delta)
-            linear = self._world.to_3x3()
-            old = linear @ (pos - point) + normal * self._offset
-            new = linear @ (base - point) + axis * self._offset
-            if new.length_squared <= old.length_squared:
-                pos, normal = base, axis
-        if not self._backfaces:
-            world = self._world @ pos
-            start, direction = self._through(world)
-            if normal.dot(direction) >= 0.0 or not self._visible(world, start, direction, displaced=False):
+        if len(self._targets) == 1:
+            _, pos, normal = self._targets[0].nearest(world, self._offset)
+        else:
+            ranked = sorted((ref.lower_bound(world, self._offset), i)
+                            for i, ref in enumerate(self._targets))
+            best = (float('inf'), len(self._targets))
+            for bound, i in ranked:
+                if bound > best[0] * (1.0 + 1e-5) + 1e-12:
+                    break
+                distance, point, axis = self._targets[i].nearest(world, self._offset)
+                if (distance, i) < best:
+                    best, pos, normal = (distance, i), point, axis
+        if visible or not self._backfaces or len(self._targets) > 1:
+            start, direction = self._through(pos)
+            if ((not self._backfaces and normal.dot(direction) >= 0.0) or
+                    not self._visible(pos, start, direction, displaced=False)):
                 raise ValueError('No point on the live surface')
         return pos, normal
 
@@ -256,18 +296,19 @@ class QuadSurface:
             pass
         return fallback
 
-    def project_local(self, co):
+    def project_visible(self, co):
+        """Soft selection must not pull a neighbor onto a hidden support or a back shell."""
+        return self.project_local(co, visible=True)
+
+    def project_local(self, co, *, visible=False):
         try:
             if self.has_live:
-                pos, normal = self._nearest(co)
-                if self._offset:
-                    point = self._edit @ self._displaced(self._world @ pos, normal)
-                else:
-                    point = self._to_edit @ pos
+                pos, normal = self._nearest(co, visible=visible)
+                world = self._displaced(pos, normal)
             else:
                 world = self.mw @ co
                 world[self._axis] = 0.0
-                point = self._edit @ world
+            point = self._edit @ world
             if _finite(point):
                 return point
         except _ERRORS:

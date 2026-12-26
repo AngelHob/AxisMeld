@@ -87,6 +87,10 @@ class Stroke:
                     raise ValueError('Resize quad strips away from the mesh')
                 self.kind = 'WIDTH'
                 self.scale = context.preferences.system.ui_scale
+        self.soft = None
+        if self.kind in {'DOT', 'TWEAK', 'LOOP_TWEAK'}:
+            self.soft = quad_tweak.freeze(context, picker, Vector(self.start), self.settings.pick,
+                                          loop=self.kind == 'LOOP_TWEAK')
         self.samples = [self.start]
         self.positions = {}
         self.lock = None
@@ -145,7 +149,8 @@ class Stroke:
             visual = quad_relax.preview(picker, self.positions)
             return 'RELAX', self.positions, dict(visual, brush=(*end, settings.radius))
         if self.dragging and kind in {'DOT', 'TWEAK', 'LOOP_TWEAK'}:
-            plan = quad_tweak.plan(picker, start, end, settings.pick, settings.weld, loop=kind == 'LOOP_TWEAK')
+            plan = quad_tweak.plan(picker, start, end, settings.pick, settings.weld,
+                                   loop=kind == 'LOOP_TWEAK', soft=self.soft)
             return 'TWEAK', plan, quad_tweak.preview(picker, plan) if plan else {}
         if self.dragging and kind == 'ERASE':
             return None

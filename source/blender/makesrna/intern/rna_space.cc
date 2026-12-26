@@ -1374,6 +1374,77 @@ static bool rna_SpaceView3D_axismeld_can_edit_origin(View3D *view, bContext *C)
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_pivot_target(C) != 0;
 }
 
+static int rna_SpaceView3D_axismeld_quad_reference_count(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_quad_reference_count(C) : 0;
+}
+
+static Object *rna_SpaceView3D_axismeld_quad_reference_at(View3D *view,
+                                                          bContext *C,
+                                                          int slot,
+                                                          bool validate)
+{
+  return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_quad_reference_at(C, slot, validate) :
+                                         nullptr;
+}
+
+static void rna_SpaceView3D_axismeld_quad_rows(
+    View3D *view, bContext *C, bool validate, bool history, const char **result, int *r_length)
+{
+  const std::string rows = C && CTX_wm_view3d(C) == view ?
+                               ED_view3d_axismeld_quad_references(C, validate, history) :
+                               std::string();
+  *result = BLI_strdup(rows.c_str());
+  *r_length = int(rows.size());
+}
+
+static void rna_SpaceView3D_axismeld_quad_references(
+    View3D *view, bContext *C, bool validate, const char **result, int *r_length)
+{
+  rna_SpaceView3D_axismeld_quad_rows(view, C, validate, false, result, r_length);
+}
+
+static void rna_SpaceView3D_axismeld_quad_history(View3D *view,
+                                                  bContext *C,
+                                                  const char **result,
+                                                  int *r_length)
+{
+  rna_SpaceView3D_axismeld_quad_rows(view, C, false, true, result, r_length);
+}
+
+static int rna_SpaceView3D_axismeld_quad_references_add_selected(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_quad_references_add_selected(C) : -1;
+}
+
+static bool rna_SpaceView3D_axismeld_quad_reference_add(View3D *view,
+                                                        bContext *C,
+                                                        int object_uid,
+                                                        int mesh_uid)
+{
+  return C && CTX_wm_view3d(C) == view &&
+         ED_view3d_axismeld_quad_reference_add(C, object_uid, mesh_uid);
+}
+
+static bool rna_SpaceView3D_axismeld_quad_reference_remove(
+    View3D *view, bContext *C, int slot, int object_uid, int mesh_uid)
+{
+  return C && CTX_wm_view3d(C) == view &&
+         ED_view3d_axismeld_quad_reference_remove(C, slot, object_uid, mesh_uid);
+}
+
+static bool rna_SpaceView3D_axismeld_quad_references_clear(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_quad_references_clear(C);
+}
+
+static bool rna_SpaceView3D_axismeld_quad_restore(
+    View3D *view, bContext *C, int slot, int object_uid, int mesh_uid)
+{
+  return C && CTX_wm_view3d(C) == view &&
+         ED_view3d_axismeld_quad_restore(C, slot, object_uid, mesh_uid);
+}
+
 static void rna_SpaceView3D_axismeld_live_history(View3D *view,
                                                  bContext *C,
                                                  const char **result,
@@ -7384,6 +7455,94 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Check the cached menu state without retrieving a collection");
   prop = RNA_def_boolean(func, "available", false, "", "A current collection asset is set");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_quad_reference_count", "rna_SpaceView3D_axismeld_quad_reference_count");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func,
+                                  "Count explicit Quad Draw references including stale entries");
+  prop = RNA_def_int(func, "count", 0, 0, 32, "", "Number of registered references", 0, 32);
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_quad_reference_at", "rna_SpaceView3D_axismeld_quad_reference_at");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Read one explicit Quad Draw reference in this viewport");
+  prop = RNA_def_int(func, "slot", 0, INT_MIN, INT_MAX, "", "Zero-based entry", 0, 31);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  RNA_def_boolean(
+      func, "validate", true, "", "Check upstream dependencies. Disable for hover only");
+  prop = RNA_def_pointer(func, "object", "Object", "", "Original mesh object or None");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_quad_references", "rna_SpaceView3D_axismeld_quad_references");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func,
+                                  "List explicit Quad Draw references in registration order");
+  RNA_def_boolean(func, "validate", true, "", "Check upstream dependencies");
+  prop = RNA_def_string(func, "rows", nullptr, 0, "", "Slot, object UID, mesh UID, status, label");
+  RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(srna, "axismeld_quad_history", "rna_SpaceView3D_axismeld_quad_history");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Read the last eight explicit Quad Draw references");
+  prop = RNA_def_string(
+      func, "rows", nullptr, 0, "", "Recent slot, object UID, mesh UID, status, label");
+  RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
+
+  const auto quad_identity = [](FunctionRNA *fn) {
+    PropertyRNA *uid = RNA_def_int(
+        fn, "object_uid", 0, INT_MIN, INT_MAX, "", "Object identity", INT_MIN, INT_MAX);
+    RNA_def_parameter_flags(uid, PropertyFlag(0), PARM_REQUIRED);
+    uid = RNA_def_int(fn, "mesh_uid", 0, INT_MIN, INT_MAX, "", "Mesh identity", INT_MIN, INT_MAX);
+    RNA_def_parameter_flags(uid, PropertyFlag(0), PARM_REQUIRED);
+  };
+
+  func = RNA_def_function(srna,
+                          "axismeld_quad_references_add_selected",
+                          "rna_SpaceView3D_axismeld_quad_references_add_selected");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func,
+                                  "Append all selected meshes for Quad Draw in view layer order");
+  prop = RNA_def_int(func, "added", 0, -1, 32, "", "Added count or -1 if rejected", -1, 32);
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_quad_reference_add", "rna_SpaceView3D_axismeld_quad_reference_add");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Append a visible mesh for Quad Draw only");
+  quad_identity(func);
+  prop = RNA_def_boolean(func, "success", false, "", "Reference appended");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_quad_reference_remove", "rna_SpaceView3D_axismeld_quad_reference_remove");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func,
+                                  "Remove a matching Quad Draw reference, even if unavailable");
+  prop = RNA_def_int(func, "slot", 0, INT_MIN, INT_MAX, "", "Zero-based entry", 0, 31);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  quad_identity(func);
+  prop = RNA_def_boolean(func, "success", false, "", "Reference removed");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_quad_references_clear", "rna_SpaceView3D_axismeld_quad_references_clear");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func,
+                                  "Clear the explicit list without changing the live surface");
+  prop = RNA_def_boolean(func, "success", false, "", "References cleared");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(srna, "axismeld_quad_restore", "rna_SpaceView3D_axismeld_quad_restore");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Append a matching recent Quad Draw reference");
+  prop = RNA_def_int(func, "slot", 1, INT_MIN, INT_MAX, "", "One-based recent entry", 1, 8);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  quad_identity(func);
+  prop = RNA_def_boolean(func, "success", false, "", "Reference restored");
   RNA_def_function_return(func, prop);
 
   func = RNA_def_function(srna, "axismeld_live_history", "rna_SpaceView3D_axismeld_live_history");

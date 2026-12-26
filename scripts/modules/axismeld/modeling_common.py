@@ -582,6 +582,10 @@ _specs.extend((
 _specs.append(_entry('snap.live_target', 'Make Live', 'Modify', 'view3d.axismeld_live',
                      modes=O + M, maya=('MakeLive',), replayable=False, undo=False,
                      difference='Use this mesh for Quad Draw. Static meshes also support move snapping. Click again to clear.'))
+_specs.append(op('snap.quad_references', 'Quad Draw References', 'Modify', 'view3d.axismeld_quad_references',
+                 modes=O + M, invoke=True, replayable=False, undo=False,
+                 source='scripts/modules/axismeld/quad_reference_ui.py',
+                 difference='Choose target surfaces for Quad Draw in this view without changing move snapping'))
 _specs.append(_entry('snap.together', 'Snap Together Tool', 'Modify', 'view3d.axismeld_snap_together',
                      modes=O, invoke=True, maya=('SetSnapTogetherTool',),
                      difference='Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.'))

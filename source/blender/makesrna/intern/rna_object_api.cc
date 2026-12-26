@@ -47,7 +47,9 @@ static const EnumPropertyItem space_items[] = {
 #ifdef RNA_RUNTIME
 
 #  include "BLI_listbase.hh"
+#  include "BLI_math_matrix.hh"
 #  include "BLI_math_matrix_c.hh"
+#  include "BLI_math_vector_c.hh"
 #  include "BLI_string.hh"
 
 #  include "BKE_bvhutils.hh"
@@ -768,6 +770,101 @@ static void rna_Object_closest_point_on_mesh(Object *ob,
   *r_index = -1;
 }
 
+/* Keep the tree in evaluated mesh space. Building a second, transformed tree for every
+ * stroke event can dominate drag time on dense reference meshes. */
+static void rna_Object_axismeld_quad_closest_point(Object *ob,
+                                                   bContext *C,
+                                                   ReportList *reports,
+                                                   const float origin[3],
+                                                   bool *r_success,
+                                                   float r_location[3],
+                                                   float r_normal[3])
+{
+  *r_success = false;
+  zero_v3(r_location);
+  zero_v3(r_normal);
+  if (ob->type != OB_MESH || !is_finite_v3(origin)) {
+    return;
+  }
+  ob = eval_object_ensure(ob, C, reports, nullptr);
+  const Mesh *mesh = ob ? BKE_object_get_evaluated_mesh(ob) : nullptr;
+  if (!mesh || mesh->faces_num == 0) {
+    return;
+  }
+
+  const float3x3 linear(ob->object_to_world());
+  bool invertible;
+  const float3x3 inverse = math::invert(linear, invertible);
+  const float3 offset = ob->object_to_world().location();
+  const float3 query = float3(origin) - offset;
+  const float3 local = inverse * query;
+  if (!invertible || !is_finite_v3(local)) {
+    return;
+  }
+
+  const bke::bvh::Tree &tree = mesh->bvh_tris();
+  const auto seed = tree.closest_point(local);
+  if (!seed) {
+    return;
+  }
+  const Span<float3> positions = mesh->vert_positions();
+  const Span<int> vertices = mesh->corner_verts();
+  const Span<int3> tris = mesh->corner_tris();
+  double best_sq = DBL_MAX;
+  int best = -1;
+  float3 point(0.0f);
+  const auto consider = [&](const int index) {
+    const int3 &tri = tris[index];
+    float3 candidate;
+    closest_on_tri_to_point_v3(candidate,
+                               query,
+                               linear * positions[vertices[tri[0]]],
+                               linear * positions[vertices[tri[1]]],
+                               linear * positions[vertices[tri[2]]]);
+    const double distance_sq = math::distance_squared(double3(query), double3(candidate));
+    if (distance_sq < best_sq || (distance_sq == best_sq && index < best)) {
+      best_sq = distance_sq;
+      best = index;
+      point = candidate;
+    }
+    return true;
+  };
+  consider(seed->index);
+  if (best < 0) {
+    return;
+  }
+
+  /* Bound the preimage of the best world-space sphere using
+   * ||inverse||_2 <= sqrt(||inverse||_1 * ||inverse||_inf). Include rounding at its boundary. */
+  float column_max = 0.0f, row_max = 0.0f;
+  for (const int i : IndexRange(3)) {
+    const float3 column = math::abs(inverse[i]);
+    const float3 row = math::abs(float3(inverse[0][i], inverse[1][i], inverse[2][i]));
+    column_max = std::max(column_max, column.x + column.y + column.z);
+    row_max = std::max(row_max, row.x + row.y + row.z);
+  }
+  const float bound = float(std::sqrt(best_sq * column_max * row_max));
+  const float radius = bound + 8.0f * FLT_EPSILON * (bound + math::length(local));
+  if (!std::isfinite(radius)) {
+    return;
+  }
+  if (radius > 0.0f) {
+    tree.range_query(local, radius, consider);
+  }
+  const int3 &tri = tris[best];
+  const float3 normal = math::normal_tri(
+      positions[vertices[tri[0]]], positions[vertices[tri[1]]], positions[vertices[tri[2]]]);
+  /* As in the ray path, mirror transforms preserve the mesh's normal orientation. */
+  const float3 world_normal = math::normalize(math::transpose(inverse) * normal);
+  const float3 world_point = point + offset;
+  if (!is_finite_v3(world_point) || !is_finite_v3(world_normal) || math::is_zero(world_normal)) {
+    return;
+  }
+  copy_v3_v3(r_location, world_point);
+  copy_v3_v3(r_normal, world_normal);
+  *r_success = true;
+}
+
 static bool rna_Object_is_modified(Object *ob, Scene *scene, int settings)
 {
   return BKE_object_is_modified(scene, ob) & settings;
@@ -1275,6 +1372,24 @@ void RNA_api_object(StructRNA *srna)
   RNA_def_function_output(func, parm);
   parm = RNA_def_int(
       func, "index", 0, 0, 0, "", "The face index, -1 when original data isn't available", 0, 0);
+  RNA_def_function_output(func, parm);
+
+  func = RNA_def_function(srna, "axismeld_quad_closest_point", "rna_Object_axismeld_quad_closest_point");
+  RNA_def_function_ui_description(
+      func, "Find the closest point on the evaluated Quad Draw reference in world space");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT | FUNC_USE_REPORTS);
+  parm = RNA_def_float_vector(
+      func, "origin", 3, nullptr, -FLT_MAX, FLT_MAX, "", "World-space position", -1e4, 1e4);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_boolean(func, "result", false, "", "Whether a reference point was found");
+  RNA_def_function_output(func, parm);
+  parm = RNA_def_float_vector(
+      func, "location", 3, nullptr, -FLT_MAX, FLT_MAX, "", "World-space closest point", -1e4, 1e4);
+  RNA_def_parameter_flags(parm, PROP_THICK_WRAP, ParameterFlag(0));
+  RNA_def_function_output(func, parm);
+  parm = RNA_def_float_vector(
+      func, "normal", 3, nullptr, -1.0f, 1.0f, "", "World-space surface normal", -1.0f, 1.0f);
+  RNA_def_parameter_flags(parm, PROP_THICK_WRAP, ParameterFlag(0));
   RNA_def_function_output(func, parm);
 
   /* Nearest Point */

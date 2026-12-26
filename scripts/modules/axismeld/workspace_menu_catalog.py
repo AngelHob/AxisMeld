@@ -62,6 +62,8 @@ _EDIT_EXTENSION_GROUPS = {
         'Connect': ('connect_components',),
         'Creases': ('create_crease_set',),
         'Smart Bevel': ('smart_bevel', 'smart_bevel_sharp', 'smart_bevel_angle'),
+        'Construction History': ('history_enable', 'history_extrude', 'history_bevel', 'history_edit',
+                                 'history_store', 'history_session', 'history_clear'),
     },
 }
 EDIT_MESH_EXTENSION_ROUTES = {

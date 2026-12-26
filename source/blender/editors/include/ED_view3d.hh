@@ -86,6 +86,16 @@ bool ED_view3d_axismeld_quad_reference_active(bContext *C);
 bool ED_view3d_axismeld_quad_reference_only(bContext *C);
 /** Only transient hover previews may omit dependency validation. */
 Object *ED_view3d_axismeld_quad_reference(bContext *C, bool validate);
+/** Explicit Quad Draw list. Zero-based entries, one-based recent slots, both include stale IDs. */
+int ED_view3d_axismeld_quad_reference_count(bContext *C);
+Object *ED_view3d_axismeld_quad_reference_at(bContext *C, int slot, bool validate);
+std::string ED_view3d_axismeld_quad_references(bContext *C, bool validate, bool history);
+/** Return number appended atomically, or -1 on invalid context, invalid surface or overflow. */
+int ED_view3d_axismeld_quad_references_add_selected(bContext *C);
+bool ED_view3d_axismeld_quad_reference_add(bContext *C, int object_uid, int mesh_uid);
+bool ED_view3d_axismeld_quad_reference_remove(bContext *C, int slot, int object_uid, int mesh_uid);
+bool ED_view3d_axismeld_quad_references_clear(bContext *C);
+bool ED_view3d_axismeld_quad_restore(bContext *C, int slot, int object_uid, int mesh_uid);
 /** Read current registration and eligible history for the move snap popup. */
 std::string ED_view3d_axismeld_live_history(bContext *C);
 bool ED_view3d_axismeld_live_restore(bContext *C, int slot, int object_uid, int mesh_uid);

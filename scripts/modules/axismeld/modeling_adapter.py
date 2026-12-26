@@ -441,6 +441,13 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         return False, _SELECTION_HINTS.get(command, reason)
     if command not in WINDOW_UI_COMMANDS and (not context.scene or not context.scene.is_editable):
         return False, 'Requires an editable scene'
+    if command.startswith('mesh.history_'):
+        from . import construction_history
+        if not invoke or not construction_history.action_state(context, command.removeprefix('mesh.history_')):
+            return False, 'Check the current history step and select the required components on one static mesh'
+    if command == 'snap.quad_references' and (
+            not invoke or not hasattr(context.space_data, 'axismeld_quad_reference_count')):
+        return False, 'Requires an available Maya viewport'
     if command.startswith('mesh.create_'):
         from . import primitive_workflow
         if primitive_workflow.uses_placement(command, context, invoke=invoke):
@@ -750,6 +757,8 @@ def run(context, command, *, invoke=True):
             'deform.pose_correction', 'deform.pose_interpolator', 'deform.pose_interpolator.options',
             'deform.jiggle_cache', 'deform.jiggle_cache.options', 'deform.jiggle_cache_attributes',
             'deform.jiggle', 'deform.jiggle.options'}):
+        return {'CANCELLED'}
+    if not invoke and (command == 'snap.quad_references' or command.startswith('mesh.history_')):
         return {'CANCELLED'}
     if not invoke and command in {'mesh.smart_extrude', 'mesh.smart_bevel',
                                   'mesh.smart_bevel_sharp', 'mesh.smart_bevel_angle',

@@ -400,6 +400,18 @@ struct ComponentPivot {
 
 using LiveIdentity = std::array<unsigned int, 2>;
 static constexpr int live_history_limit = 8;
+static constexpr int quad_reference_limit = 32;
+
+struct QuadReferenceEntry {
+  LiveIdentity key;
+  int64_t base_index = -1;
+};
+
+/* An explicit drawing list is never a candidate for transform or creation snapping. */
+struct QuadReferences {
+  std::vector<QuadReferenceEntry> entries;
+  std::vector<QuadReferenceEntry> recent;
+};
 
 struct ViewSlots {
   std::array<ViewSlot, 4> slots;
@@ -486,6 +498,7 @@ struct ViewCache {
   bool live_quad_only = false;
   int64_t live_base_index = -1;
   std::array<LiveIdentity, live_history_limit> live_history{};
+  QuadReferences quad_references;
   std::shared_ptr<DetachedPanel> detached;
   eV3DShadingColorType last_color = V3D_SHADING_MATERIAL_COLOR;
   eV3DShadingColorType before_single = V3D_SHADING_MATERIAL_COLOR;
@@ -562,8 +575,10 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   const bool same_scene = cache && cache->scene_uid == scene_uid;
   const auto object_colors = same_scene ? cache->object_colors : nullptr;
   const uint64_t color_generation = same_scene ? cache->object_color_generation : 0;
-  if (cache && cache->scene_uid == scene_uid && cache->topology != signature) {
+  QuadReferences quad_references;
+  if (same_scene && cache->topology != signature) {
     targets = std::move(cache->targets);
+    quad_references = std::move(cache->quad_references);
   }
   std::vector<ViewCache::EdgeStyle> edge_styles;
   if (cache && (cache->scene_uid != scene_uid || cache->topology != signature)) {
@@ -586,6 +601,7 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
     cache->object_colors = object_colors;
     cache->object_color_generation = color_generation;
     cache->targets = std::move(targets);
+    cache->quad_references = std::move(quad_references);
     cache->scene_uid = scene_uid;
     cache->topology = signature;
     v3d->runtime.axismeld_view_cache = cache;
@@ -1682,6 +1698,7 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
     cache->live_base_index = -1;
     cache->pivot = {};
     cache->live_history = {};
+    cache->quad_references = {};
   }
 }
 
@@ -2870,6 +2887,251 @@ Object *ED_view3d_axismeld_quad_reference(bContext *C, const bool validate)
     return nullptr;
   }
   return base->object;
+}
+
+/* The toolbar and sidebar may query this from non-window regions. Do not require
+ * a RegionView3D, nor accept another SpaceView3D from the same window. */
+static bool quad_list_context(bContext *C)
+{
+  const ScrArea *area = CTX_wm_area(C);
+  const wmWindow *win = CTX_wm_window(C);
+  return area && area->spacetype == SPACE_VIEW3D && CTX_wm_view3d(C) && win && CTX_data_scene(C) &&
+         CTX_data_view_layer(C) && CTX_data_main(C) &&
+         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && screen_maya_layout(win) &&
+         ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH);
+}
+
+static QuadReferences *quad_list(bContext *C)
+{
+  if (!quad_list_context(C)) {
+    return nullptr;
+  }
+  auto *cache = static_cast<ViewCache *>(CTX_wm_view3d(C)->runtime.axismeld_view_cache);
+  return cache && cache->scene_uid == CTX_data_scene(C)->id.session_uid ? &cache->quad_references :
+                                                                          nullptr;
+}
+
+static Span<Base *> quad_bases(bContext *C)
+{
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  return layer->object_bases_array();
+}
+
+static const Base *quad_base(const Span<Base *> bases,
+                             QuadReferenceEntry &entry,
+                             const bool relocate)
+{
+  const int64_t index = entry.base_index;
+  if (index >= 0 && index < bases.size() && live_matches(entry.key, *bases[index]->object)) {
+    return bases[index];
+  }
+  /* The hover path must not scan the entire view layer after a reorder. */
+  if (relocate) {
+    for (const int64_t i : bases.index_range()) {
+      if (live_matches(entry.key, *bases[i]->object)) {
+        entry.base_index = i;
+        return bases[i];
+      }
+    }
+  }
+  return nullptr;
+}
+
+static const char *quad_unavailable(bContext *C, const Base *base, const bool validate)
+{
+  if (!base) {
+    return "MISSING";
+  }
+  if (CTX_wm_view3d(C)->localvd) {
+    return "UNAVAILABLE";
+  }
+  const Object *edit = CTX_data_edit_object(C);
+  if (base->object->mode != OB_MODE_OBJECT || (edit && edit->data == base->object->data)) {
+    return "EDIT";
+  }
+  if (!quad_reference_candidate(C, base)) {
+    return "HIDDEN";
+  }
+  return quad_reference_surface(C, base->object, validate) ? nullptr : "UNAVAILABLE";
+}
+
+int ED_view3d_axismeld_quad_reference_count(bContext *C)
+{
+  const QuadReferences *list = quad_list(C);
+  return list ? int(list->entries.size()) : 0;
+}
+
+Object *ED_view3d_axismeld_quad_reference_at(bContext *C, const int slot, const bool validate)
+{
+  QuadReferences *list = quad_list(C);
+  if (!list || slot < 0 || slot >= int(list->entries.size())) {
+    return nullptr;
+  }
+  const Base *base = quad_base(quad_bases(C), list->entries[slot], validate);
+  return quad_unavailable(C, base, validate) ? nullptr : base->object;
+}
+
+static void quad_append_label(std::string &rows, const char *name)
+{
+  /* Keep arbitrary UTF-8 labels intact, including spaces. Exclude all splitlines separators. */
+  const size_t len = strlen(name);
+  for (size_t i = 0; i < len;) {
+    const size_t start = i;
+    const unsigned int ch = BLI_str_utf8_as_unicode_step_safe(name, len, &i);
+    if (ch < 32 || (ch >= 127 && ch < 160) || ELEM(ch, 0x2028, 0x2029)) {
+      rows += ' ';
+    }
+    else {
+      rows.append(name + start, i - start);
+    }
+  }
+}
+
+std::string ED_view3d_axismeld_quad_references(bContext *C,
+                                               const bool validate,
+                                               const bool history)
+{
+  QuadReferences *list = quad_list(C);
+  if (!list) {
+    return {};
+  }
+  auto &items = history ? list->recent : list->entries;
+  const Span<Base *> bases = quad_bases(C);
+  std::string rows;
+  int slot = history ? 1 : 0;
+  for (QuadReferenceEntry &entry : items) {
+    const Base *base = quad_base(bases, entry, true);
+    const char *reason = quad_unavailable(C, base, validate);
+    rows += std::to_string(slot++) + " " + std::to_string(int(entry.key[0])) + " " +
+            std::to_string(int(entry.key[1])) + " " + (reason ? reason : "OK") + " ";
+    if (base) {
+      quad_append_label(rows, base->object->id.name + 2);
+    }
+    rows += '\n';
+  }
+  return rows;
+}
+
+/* Stage updates, including the recent order. Invalid batches leave both lists untouched. */
+static int quad_stage(bContext *C,
+                      QuadReferences &list,
+                      const QuadReferenceEntry &entry,
+                      const Base *base)
+{
+  const auto matches = [&](const QuadReferenceEntry &item) { return item.key == entry.key; };
+  if (std::any_of(list.entries.begin(), list.entries.end(), matches)) {
+    return 0;
+  }
+  if (int(list.entries.size()) >= quad_reference_limit || quad_unavailable(C, base, true)) {
+    return -1;
+  }
+  list.entries.push_back(entry);
+  auto &recent = list.recent;
+  std::erase_if(recent, matches);
+  recent.insert(recent.begin(), entry);
+  if (int(recent.size()) > live_history_limit) {
+    recent.pop_back();
+  }
+  return 1;
+}
+
+static void quad_commit(bContext *C, QuadReferences &&next)
+{
+  /* cache_ensure may rebuild the cache after a layout change. No prior pointer survives it. */
+  auto &cache = cache_ensure(C, CTX_wm_view3d(C), CTX_wm_area(C));
+  cache.quad_references = std::move(next);
+  ED_area_tag_redraw(CTX_wm_area(C));
+}
+
+bool ED_view3d_axismeld_quad_reference_add(bContext *C, const int object_uid, const int mesh_uid)
+{
+  if (!object_uid || !mesh_uid || !quad_list_context(C)) {
+    return false;
+  }
+  const QuadReferences *list = quad_list(C);
+  QuadReferences next = list ? *list : QuadReferences{};
+  QuadReferenceEntry entry{{uint32_t(object_uid), uint32_t(mesh_uid)}};
+  const Base *base = quad_base(quad_bases(C), entry, true);
+  if (quad_stage(C, next, entry, base) != 1) {
+    return false;
+  }
+  quad_commit(C, std::move(next));
+  return true;
+}
+
+int ED_view3d_axismeld_quad_references_add_selected(bContext *C)
+{
+  if (!quad_list_context(C) || CTX_wm_view3d(C)->localvd ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT)
+  {
+    return -1;
+  }
+  const QuadReferences *list = quad_list(C);
+  QuadReferences next = list ? *list : QuadReferences{};
+  const Span<Base *> bases = quad_bases(C);
+  int added = 0;
+  for (const int64_t i : bases.index_range()) {
+    const Base *base = bases[i];
+    const Object *ob = base->object;
+    if (!(base->flag & BASE_SELECTED) || ob->type != OB_MESH) {
+      continue;
+    }
+    if (!ob->data) {
+      return -1;
+    }
+    const QuadReferenceEntry entry{{ob->id.session_uid, ob->data->session_uid}, i};
+    const int result = quad_stage(C, next, entry, base);
+    if (result < 0) {
+      return -1;
+    }
+    added += result;
+  }
+  if (added) {
+    quad_commit(C, std::move(next));
+  }
+  return added;
+}
+
+bool ED_view3d_axismeld_quad_reference_remove(bContext *C,
+                                              const int slot,
+                                              const int object_uid,
+                                              const int mesh_uid)
+{
+  QuadReferences *list = quad_list(C);
+  if (!list || slot < 0 || slot >= int(list->entries.size()) ||
+      list->entries[slot].key != LiveIdentity{uint32_t(object_uid), uint32_t(mesh_uid)})
+  {
+    return false;
+  }
+  list->entries.erase(list->entries.begin() + slot);
+  ED_area_tag_redraw(CTX_wm_area(C));
+  return true;
+}
+
+bool ED_view3d_axismeld_quad_references_clear(bContext *C)
+{
+  QuadReferences *list = quad_list(C);
+  if (!list || list->entries.empty()) {
+    return false;
+  }
+  list->entries.clear();
+  ED_area_tag_redraw(CTX_wm_area(C));
+  return true;
+}
+
+bool ED_view3d_axismeld_quad_restore(bContext *C,
+                                     const int slot,
+                                     const int object_uid,
+                                     const int mesh_uid)
+{
+  const QuadReferences *list = quad_list(C);
+  if (!list || slot < 1 || slot > int(list->recent.size()) ||
+      list->recent[slot - 1].key != LiveIdentity{uint32_t(object_uid), uint32_t(mesh_uid)})
+  {
+    return false;
+  }
+  return ED_view3d_axismeld_quad_reference_add(C, object_uid, mesh_uid);
 }
 
 std::string ED_view3d_axismeld_live_history(bContext *C)
