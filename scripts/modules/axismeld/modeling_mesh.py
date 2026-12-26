@@ -443,10 +443,26 @@ for name, label, operator, transform, requires, identity in (
         ('extrude_along_normals', 'Extrude Along Normals', 'mesh.extrude_region_shrink_fatten', 'TRANSFORM_OT_shrink_fatten', 'faces', 'PolyExtrude'),
         ('extrude_edges', 'Extrude Edges', 'mesh.extrude_edges_move', 'TRANSFORM_OT_translate', 'edges', 'PolyExtrude'),
         ('extrude_vertices', 'Extrude Vertices', 'mesh.extrude_vertices_move', 'TRANSFORM_OT_translate', 'vertices', 'PolyExtrude'),
-        ('extrude_manifold', 'Extrude Manifold', 'mesh.extrude_manifold', 'TRANSFORM_OT_translate', 'faces', 'SmartExtrude')):
+        ('extrude_manifold', 'Extrude Manifold', 'mesh.extrude_manifold', 'TRANSFORM_OT_translate', 'faces', '')):
     _edit('mesh.' + name, label, operator, section=('Extrude',), requires=requires,
-          kwargs={transform: {'release_confirm': False}}, invoke=True, maya=(identity,),
+          kwargs={transform: {'release_confirm': False}}, invoke=True, maya=(identity,) if identity else (),
           difference=_modal_difference, **({'key': 'E', 'ctrl': True} if name == 'extrude_region' else {}))
+
+# Keep native macros independently addressable, including in pre-0.1.13 shelf layouts.
+_edit('mesh.smart_extrude', 'Smart Extrude', 'mesh.axismeld_smart_extrude', section=('Extrude',),
+      requires='faces', invoke=True, maya=('SmartExtrude',),
+      source='scripts/modules/axismeld/smart_extrude.py',
+      difference='Push or pull coplanar faces on a closed solid with Exact Boolean')
+for suffix, label, candidate in (
+        ('', 'Smart Bevel', 'SELECTED'),
+        ('_sharp', 'Smart Bevel by Sharp Edges', 'SHARP'),
+        ('_angle', 'Smart Bevel by Angle', 'ANGLE')):
+    _edit('mesh.smart_bevel' + suffix, label, 'mesh.axismeld_smart_bevel',
+          section=('Components',), requires='' if suffix else 'edges',
+          kwargs={'source': candidate}, invoke=True,
+          source='scripts/modules/axismeld/smart_bevel.py',
+          difference='Bevel visible two-sided edges with a world-space offset limited by nearby geometry')
+
 for _option in (False, True):
     _edit('mesh.bevel_region_boundary' + ('.options' if _option else ''),
           'Bevel Face Boundary' + (' Options' if _option else ''), 'mesh.axismeld_bevel_region_boundary',

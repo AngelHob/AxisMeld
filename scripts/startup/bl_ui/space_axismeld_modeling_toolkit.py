@@ -178,7 +178,8 @@ _MESH = (
 _COMPONENTS = (
     ('mesh.extrude_region', 'Extrude', '挤出', 'ops.mesh.extrude_region_move'),
     ('mesh.bevel_edges', 'Bevel', '倒角', 'ops.mesh.bevel'),
-    ('mesh.extrude_manifold', 'Smart Extrude', '智能挤出', 'ops.mesh.extrude_manifold'),
+    ('mesh.smart_extrude', 'Smart Extrude', '智能挤出', 'ops.mesh.extrude_manifold'),
+    ('mesh.smart_bevel', 'Smart Bevel', '智能倒角', 'MOD_BEVEL'),
     ('mesh.subdivide', 'Add Divisions', '添加分段', 'MESH_GRID'),
     ('mesh.bridge', 'Bridge', '桥接', 'MOD_WIREFRAME'),
 )

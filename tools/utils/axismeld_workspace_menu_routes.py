@@ -50,9 +50,10 @@ SOURCE_FILES = (
     'scripts/startup/bl_ui/space_view3d.py',
 )
 
-# These two Maya rows now lock or unlock handle lengths. Old shelf slots retain
-# their single-use commands, so matching by the previous menu ID is incorrect.
-TANGENT_COMMANDS = {
+# The old menu IDs remain valid on existing shelves, with their original
+# behaviour. Look up the new entries by their explicit command bindings.
+REBOUND_COMMANDS = {
+    'maya.modeling.edit_mesh.smart_extrude': 'mesh.smart_extrude',
     'maya.modeling.curves.bezier_curves.tangent_options.even_anchor_tangents': 'curve.lock_anchor_tangents',
     'maya.modeling.curves.bezier_curves.tangent_options.uneven_anchor_tangents': 'curve.unlock_anchor_tangents',
 }
@@ -231,14 +232,14 @@ def build_inventory():
                         identifier in actual_nodes or identifier in source_nodes):
                     raise ValueError('Unexpected retired sculpting route: ' + identifier)
                 continue
-            command = TANGENT_COMMANDS.get(identifier)
+            command = REBOUND_COMMANDS.get(identifier)
             target = 'menubar.command.' + command if command else identifier
             if target not in node_routes or target not in fallback_paths:
                 raise ValueError('Maya function has no actual navigation route: ' + identifier)
             actual = actual_nodes[target]
             if command and (actual.get('command') != command or actual.get('path') != reference['path'] or
                             actual.get('maya_command') != reference.get('maya_command')):
-                raise ValueError('Changed tangent command identity: ' + identifier)
+                raise ValueError('Changed shelf command identity: ' + identifier)
             if actual != source_nodes[target]:
                 raise ValueError('Projection changed a function payload: ' + identifier)
             if actual['kind'] == 'command' and actual.get('command') not in COMMANDS:
@@ -305,8 +306,8 @@ def build_inventory():
     all_maya_ids = {node['id'] for node, _ in walk(REFERENCE_MENUS) if node.get('kind') == 'item'}
     modeling_routes = routes(catalog, catalog['modeling_roots'])
     modeling_entry_ids = modeling_routes.keys() & all_maya_ids
-    if modeling_entry_ids != seen - RETIRED_SCULPT_IDS - TANGENT_COMMANDS.keys() or not all(
-            'menubar.command.' + cmd in modeling_routes for cmd in TANGENT_COMMANDS.values()):
+    if modeling_entry_ids != seen - RETIRED_SCULPT_IDS - REBOUND_COMMANDS.keys() or not all(
+            'menubar.command.' + cmd in modeling_routes for cmd in REBOUND_COMMANDS.values()):
         raise ValueError('Actual Modeling entrypoints differ from the independently scoped Maya function IDs')
     if Counter(r['entry_type'] for r in entries if 'maya_panel' in r) != {'body': 18, 'options': 11}:
         raise ValueError('Review the Maya panel UV overrides')

@@ -114,10 +114,10 @@ class MenubarCatalogTest(unittest.TestCase):
             'maya.common.select.all_by_type.rigid_constraints': 'selection.rigid_constraints',
             'maya.modeling.mesh_display.prelight_maya': 'color.prelight',
         })
-        # The original shelf slots still perform one-shot matching/freeing. The two menu
-        # positions now have separate identities for persistent lock and unlock.
+        # Pre-existing shelf slots keep one-shot tangent edits and native manifold extrusion.
         tangent = 'maya.modeling.curves.bezier_curves.tangent_options.'
-        replaced = {tangent + 'even_anchor_tangents': 'menubar.command.curve.lock_anchor_tangents',
+        replaced = {'maya.modeling.edit_mesh.smart_extrude': 'menubar.command.mesh.smart_extrude',
+                    tangent + 'even_anchor_tangents': 'menubar.command.curve.lock_anchor_tangents',
                     tangent + 'uneven_anchor_tangents': 'menubar.command.curve.unlock_anchor_tangents'}
         commands.update({row: new.removeprefix('menubar.command.') for row, new in replaced.items()})
         # Three aliases have one Blender destination each. Cloud-only services were retired.

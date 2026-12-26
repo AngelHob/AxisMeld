@@ -46,6 +46,10 @@ SHELF_COMMAND_ICONS = {
     SOFTEN: 'NORMALS_VERTEX',
     HARDEN: 'NORMALS_FACE',
     BY_ANGLE: 'NORMALS_VERTEX_FACE',
+    '#menubar.command.mesh.smart_extrude': 'MOD_SOLIDIFY',
+    '#menubar.command.mesh.smart_bevel': 'MOD_BEVEL',
+    '#menubar.command.mesh.smart_bevel_sharp': 'EDGESEL',
+    '#menubar.command.mesh.smart_bevel_angle': 'DRIVER_ROTATIONAL_DIFFERENCE',
 }
 
 SHELVES = {

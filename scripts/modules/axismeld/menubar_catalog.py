@@ -369,6 +369,8 @@ KEY_ICONS = {
     'snap.point_to_point': 'SNAP_VERTEX', 'snap.two_points': 'SNAP_EDGE', 'snap.three_points': 'SNAP_FACE',
     'edit.undo': 'LOOP_BACK', 'edit.redo': 'LOOP_FORWARDS', 'edit.undo_history': 'LOOP_BACK',
     'edit.repeat_last': 'FILE_REFRESH', 'edit.search': 'VIEWZOOM',
+    'mesh.smart_extrude': 'MOD_SOLIDIFY', 'mesh.smart_bevel': 'MOD_BEVEL',
+    'mesh.smart_bevel_sharp': 'EDGESEL', 'mesh.smart_bevel_angle': 'DRIVER_ROTATIONAL_DIFFERENCE',
     'mesh.duplicate_whole': 'DUPLICATE', 'mesh.duplicate_components': 'MESH_DATA', 'mesh.duplicate_faces': 'FACESEL',
     'windows.preferences': 'PREFERENCES', 'windows.console': 'CONSOLE',
     'render.image': 'RENDER_STILL', 'render.animation': 'RENDER_ANIMATION',
@@ -509,6 +511,9 @@ def build_menubar():
             if identity in bezier_hotbox.MENU_LABELS:
                 result['label'] = bezier_hotbox.MENU_LABELS[identity]
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
+            if command == 'mesh.smart_extrude':
+                # Saved shelf keys for the captured row still invoke Extrude Manifold.
+                result['id'] = 'menubar.command.' + command
             if command in {'curve.lock_anchor_tangents', 'curve.unlock_anchor_tangents'}:
                 # Original shelf slots keep matching once or freeing handles, respectively.
                 result['id'] = 'menubar.command.' + command

@@ -44,6 +44,14 @@ TEST(axismeld_hotbox_menu, MayaCompanionCommandsCannotCrossTargetsOrDomains)
   EXPECT_FALSE(component_menu_allows_command("context.component_menu.select_all.options", "selection.select_all"));
   EXPECT_TRUE(component_menu_selection_wide("selection.invert"));
   EXPECT_FALSE(component_menu_selection_wide("edit.unparent"));
+  EXPECT_TRUE(modeling_menu_allows_command(
+      "context.modeling_edge", "context.modeling_edge_menu.smart_bevel", "mesh.smart_bevel"));
+  EXPECT_FALSE(modeling_menu_allows_command(
+      "context.modeling_edge", "context.modeling_edge_menu.smart_bevel", "mesh.smart_bevel_sharp"));
+  EXPECT_TRUE(modeling_menu_allows_command(
+      "context.modeling_face", "context.modeling_face_menu.smart_extrude", "mesh.smart_extrude"));
+  EXPECT_FALSE(modeling_menu_allows_command(
+      "context.modeling_face", "context.modeling_face_menu.smart_extrude", "mesh.extrude_manifold"));
   EXPECT_TRUE(modeling_menu_allows_command("context.modeling_face", "context.modeling_face_menu.triangulate", "mesh.triangulate"));
   EXPECT_FALSE(modeling_menu_allows_command("context.modeling_edge", "context.modeling_face_menu.triangulate", "mesh.triangulate"));
   EXPECT_FALSE(modeling_menu_allows_command("context.modeling_face", "context.modeling_face_menu.triangulate.options", "mesh.triangulate"));

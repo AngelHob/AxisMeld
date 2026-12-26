@@ -26,7 +26,7 @@ from .modeling_mesh import MESH_TOOL_IDS
 from .pick_walk import MESH_OT_axismeld_pick_walk_loop
 from .make_hole_copy import MESH_OT_axismeld_m3_make_hole_copy
 from . import crease_sets, crease_tool, reorder_vertices, subdiv_hole, transfer_vertex_order
-from . import mesh_conform, mesh_flip, paint_reduce_weights, paint_return
+from . import mesh_conform, mesh_flip, paint_reduce_weights, paint_return, smart_bevel, smart_extrude
 from . import transfer_weight_paint
 from . import cleanup_selection, connect_edges, explicit_normals, polygon_filter, transfer_attributes, vertex_normal
 
@@ -1365,7 +1365,8 @@ COMMAND_POLLS = {
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
 }
 
-classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.classes,
+classes = (*smart_bevel.classes, *smart_extrude.classes,
+           *mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.classes,
            *paint_return.classes, *transfer_weight_paint.classes,
            *create_polygon_options.classes, *crease_tool.classes, *empty_poly_build.classes, *split_projected_copy.classes,
            *transform_components.classes, *object_retopology.classes, *object_unsmooth.classes,

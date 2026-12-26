@@ -9,7 +9,7 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1438,
+  "command_count": 1442,
   "category_commands": {
     "Select": 137,
     "Display": 244,
@@ -18,7 +18,7 @@
     "Create": 115,
     "Deform": 195,
     "Mesh": 97,
-    "Edit Mesh": 97,
+    "Edit Mesh": 101,
     "Mesh Tools": 49,
     "Mesh Display": 92,
     "Curves": 82,
@@ -12633,12 +12633,21 @@
       "maya": [
         "DuplicateSpecial"
       ],
-      "key": null,
-      "ctrl": false,
-      "shift": false,
+      "key": "D",
+      "ctrl": true,
+      "shift": true,
       "alt": false,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "D",
+          "value": "PRESS",
+          "alt": false,
+          "ctrl": true,
+          "shift": true,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -12711,21 +12720,12 @@
       "difference": "Blender linked object data instance; arbitrary Maya Duplicate Special arrays/history are not implied.",
       "source": "scripts/startup/bl_ui/space_view3d.py; native object.duplicate; Blender extension",
       "maya": [],
-      "key": "D",
-      "ctrl": true,
-      "shift": true,
+      "key": null,
+      "ctrl": false,
+      "shift": false,
       "alt": false,
       "manual_status": "待人工测试",
-      "default_bindings": [
-        {
-          "type": "D",
-          "value": "PRESS",
-          "alt": false,
-          "ctrl": true,
-          "shift": true,
-          "oskey": false
-        }
-      ],
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -37043,12 +37043,159 @@
       ],
       "requires": "faces",
       "replayable": false,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Native Blender macro: Esc may cancel only movement while retaining new geometry; one Undo removes the operation. Modal launch is not recorded in Recent.",
       "source": "scripts/startup/bl_ui/space_view3d.py:4851-5280; source/blender/editors/mesh/mesh_ops.cc:263-310; Maya2026/scripts/startup/PolygonsBuildMenu.mel",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.smart_extrude",
+      "label": "Smart Extrude",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_smart_extrude",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Extrude"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Push or pull coplanar faces on a closed solid with Exact Boolean",
+      "source": "scripts/modules/axismeld/smart_extrude.py",
       "maya": [
         "SmartExtrude"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.smart_bevel",
+      "label": "Smart Bevel",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_smart_bevel",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "source",
+              "SELECTED"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Bevel visible two-sided edges with a world-space offset limited by nearby geometry",
+      "source": "scripts/modules/axismeld/smart_bevel.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.smart_bevel_sharp",
+      "label": "Smart Bevel by Sharp Edges",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_smart_bevel",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "source",
+              "SHARP"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Bevel visible two-sided edges with a world-space offset limited by nearby geometry",
+      "source": "scripts/modules/axismeld/smart_bevel.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.smart_bevel_angle",
+      "label": "Smart Bevel by Angle",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_smart_bevel",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "source",
+              "ANGLE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Bevel visible two-sided edges with a world-space offset limited by nearby geometry",
+      "source": "scripts/modules/axismeld/smart_bevel.py",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -47300,7 +47447,7 @@
     },
     {
       "id": "surface.subdiv_copy",
-      "label": "NURBS to Subdivision Cage Copy...",
+      "label": "NURBS to Subdivision Cage Copy",
       "category": "Modify",
       "calls": [
         {
@@ -47308,7 +47455,12 @@
           "modes": [
             "OBJECT"
           ],
-          "kwargs": [],
+          "kwargs": [
+            [
+              "use_last",
+              true
+            ]
+          ],
           "invoke": true,
           "undo": true,
           "finish_edit": false
@@ -47325,12 +47477,21 @@
       "maya": [
         "CreateSubdivSurface"
       ],
-      "key": null,
+      "key": "ACCENT_GRAVE",
       "ctrl": false,
       "shift": false,
-      "alt": false,
+      "alt": true,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "ACCENT_GRAVE",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -47343,7 +47504,12 @@
           "modes": [
             "OBJECT"
           ],
-          "kwargs": [],
+          "kwargs": [
+            [
+              "use_last",
+              false
+            ]
+          ],
           "invoke": true,
           "undo": true,
           "finish_edit": false
@@ -47360,12 +47526,21 @@
       "maya": [
         "CreateSubdivSurfaceOptions"
       ],
-      "key": null,
+      "key": "ACCENT_GRAVE",
       "ctrl": false,
-      "shift": false,
-      "alt": false,
+      "shift": true,
+      "alt": true,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "ACCENT_GRAVE",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": true,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -86478,12 +86653,12 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "mesh.extrude_manifold"
+        "mesh.smart_extrude"
       ],
       "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Edit Mesh > Extrude > Extrude Manifold"
+        "Edit Mesh > Extrude > Smart Extrude"
       ]
     },
     {

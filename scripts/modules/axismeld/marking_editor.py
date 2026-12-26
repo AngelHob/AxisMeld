@@ -33,6 +33,8 @@ _ASSIGN_TOOLS = (
 )
 _ITEM_TOOLS = tuple((f'{verb}_item_{direction}', verb, direction)
                     for direction in DIRECTIONS for verb in ('copy', 'paste'))
+_SWAPS = {**{f'swap_direction_{d}': (False, n) for n, d in enumerate(DIRECTIONS)},
+          **{f'swap_row_{n}': (True, n) for n in range(ROW_LIMIT)}}
 _ROW_TOOLS = {
     'copy': ('COPYDOWN', 'Copy Action / 复制操作'),
     'paste': ('PASTEDOWN', 'Paste Action / 粘贴操作'),
@@ -223,7 +225,7 @@ def _fields(settings):
             yield f'item_{i}_{direction}', 'action', actions, direction
 
 
-def _direct_key(context, i, zh):
+def _direct_key(context, i, zh, warnings=None):
     from .commands import PRESET_NAME
     from .hotkey_keyboard import binding_command
     from .profiles import KEY_TYPES
@@ -249,6 +251,12 @@ def _direct_key(context, i, zh):
                 if chord not in keys:
                     keys.append(chord)
     if keys:
+        if warnings is not None:
+            from .keymap import live_conflicts
+            for chord, owner, source, peer, _, _ in live_conflicts(configs):
+                if key in (owner, peer):
+                    other = peer if key == owner else owner
+                    warnings.append(f'{chord} · {other}')
         suffix = f'  +{len(keys) - 2}' if len(keys) > 2 else ''
         return ('直接快捷键  ' if zh else 'Direct shortcut  ') + '  /  '.join(keys[:2]) + suffix
 
@@ -334,12 +342,13 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
         self._history = {i: [self._snapshot(i)] for i in range(1, len(CUSTOM) + 1)}
         self._opened = {i: entries[0] for i, entries in self._history.items()}
         self._redo = {i: [] for i in self._history}
+        self._swap_source = None
         self._copied_ring = None
         self._page_warning = ''
         self._copied_item = None
         for prop, _, _ in _ITEM_TOOLS:
             setattr(self, prop, False)
-        for action in _ORGANIZE:
+        for action in (*_ORGANIZE, *_SWAPS):
             setattr(self, action, False)
         return context.window_manager.invoke_props_dialog(
             self, width=600, title='标记菜单编辑器' if zh else 'Marking Menu Editor',
@@ -496,6 +505,30 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
                 setattr(self, f'caption_{i}_{direction}', caption)
                 self._remember(i)
 
+    def _swap(self, i, lower, index):
+        source, self._swap_source = self._swap_source, None
+        if lower != self.lower_list:
+            return
+        snapshot = self._snapshot(i)
+        items = list(snapshot[2 if lower else 1])
+        if index >= len(items) or items[index] is None:
+            return
+        if not source or source[:2] != (i, lower) or source[3] != snapshot:
+            self._swap_source = (i, lower, index, snapshot)
+            return
+        other = source[2]
+        if index == other:
+            return
+        items[index], items[other] = items[other], items[index]
+        if lower:
+            self._set_rows(i, items)
+        else:
+            for n in (index, other):
+                direction = DIRECTIONS[n]
+                setattr(self, f'item_{i}_{direction}', items[n][0])
+                setattr(self, f'caption_{i}_{direction}', items[n][1])
+        self._remember(i)
+
     def check(self, context):
         if not hasattr(self, '_history'):
             return True
@@ -513,6 +546,13 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
                     self._edit_assignments(prop)
         for i in self._history:
             self._search_changes(i)
+        for prop, (lower, index) in _SWAPS.items():
+            if getattr(self, prop):
+                setattr(self, prop, False)
+                if self.page != 'ASSIGN':
+                    self._swap(int(self.page), lower, index)
+                return True
+        self._swap_source = None
         if self.page != 'ASSIGN' and self.lower_list:
             i = int(self.page)
             rows = self._history[i][-1][2]
@@ -567,6 +607,11 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
         hint = (('请先应用修改，再从文件菜单导入或导出。' if zh else
                  'Apply changes before importing or exporting from the file menu.')
                 if dirty else _storage(context, zh))
+        if self._swap_source:
+            _, lower, n, _ = self._swap_source
+            name = str(n + 1) if lower else (_DIRECTION_NAMES[DIRECTIONS[n]] if zh else DIRECTIONS[n])
+            hint = (f'已选 {name}，点另一项的双箭头换位，再点当前项取消。' if zh else
+                    f'Selected {name}. Click another swap icon to exchange, or the same one to cancel.')
         layout.label(text=warning or hint, icon='ERROR' if warning else 'INFO', translate=False)
 
     def _assignments(self, layout, zh):
@@ -593,6 +638,13 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
             cell = tools.row(align=True)
             cell.enabled = enabled
             cell.prop(self, prop, text=cn if zh else en, translate=False, toggle=True)
+        replaced = sum(old != new and old not in ('', _choices(kind, zh)[0][None])
+                       for old, new, (_, kind, _, _) in zip(
+                           self._initial, self._assignment_snapshot(), _assignment_fields(self._draft)))
+        if replaced:
+            layout.label(text=(f'应用后将替换 {replaced} 个已有鼠标分配。' if zh else
+                               f'Apply will replace {replaced} existing mouse assignments.'),
+                         icon='INFO', translate=False)
         legend = layout.grid_flow(columns=2, even_columns=True)
         for i in range(1, len(CUSTOM) + 1):
             legend.label(text=f'{i}    ' + getattr(self, f'label_{i}'), translate=False)
@@ -631,6 +683,9 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
                     line.prop(self, f'row_label_{i}_{n}', text='', placeholder=action, translate=False)
                 elif label.strip():
                     line.label(text=label.strip(), translate=False)
+                selected = self._swap_source and self._swap_source[2] == n
+                line.prop(self, f'swap_row_{n}', text='', icon='CHECKMARK' if selected else 'ARROW_LEFTRIGHT',
+                          toggle=True)
             for verb, (icon, _) in _ROW_TOOLS.items():
                 cell = line.row(align=True)
                 if verb == 'copy':
@@ -661,7 +716,11 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
         options.prop(self, 'edit_labels', text='自定义标题' if zh else 'Custom Labels', translate=False, toggle=True)
         from .commands import PRESET_NAME
         keys = layout.row(align=True)
-        keys.label(text=_direct_key(context, i, zh), translate=False)
+        conflicts = []
+        keys.label(text=_direct_key(context, i, zh, conflicts), translate=False)
+        if conflicts:
+            layout.label(text=('快捷键可能冲突 · ' if zh else 'Potential shortcut conflict · ') + conflicts[0],
+                         icon='ERROR', translate=False)
         if getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME:
             keys.prop(self, 'edit_shortcut', text='应用后编辑快捷键' if zh else 'Edit Shortcut on Apply',
                       translate=False, toggle=True, icon='KEYINGSET')
@@ -732,6 +791,9 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
                     else:
                         text = f'{compass} · {caption.strip()}' if caption.strip() and current else compass
                         header.label(text=text, translate=False)
+                    selected = self._swap_source and self._swap_source[2] == DIRECTIONS.index(direction)
+                    header.prop(self, f'swap_direction_{direction}', text='',
+                                icon='CHECKMARK' if selected else 'ARROW_LEFTRIGHT', toggle=True)
                     copy_button = header.row(align=True)
                     copy_button.enabled = _copyable(current)
                     copy_button.prop(self, f'copy_item_{direction}', text='', icon='COPYDOWN', toggle=True)
@@ -814,6 +876,9 @@ class WM_OT_axismeld_marking_editor(bpy.types.Operator):
 
 # Distinct RNA fields keep all five pages intact while the dialog is open.
 _props = WM_OT_axismeld_marking_editor.__annotations__
+for _action in _SWAPS:
+    _props[_action] = BoolProperty(name='Swap / 换位', options={'SKIP_SAVE'},
+                                   description='Select two positions to swap / 依次选择同层两个位置换位')
 for _n in range(ROW_LIMIT):
     for _verb, (_, _name) in _ROW_TOOLS.items():
         _props[f'row_{_verb}_{_n}'] = BoolProperty(name=_name, options={'SKIP_SAVE'})

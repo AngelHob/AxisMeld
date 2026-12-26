@@ -46,7 +46,7 @@ _EDIT_EXTENSION_GROUPS = {
         'Delete': ('dissolve_edges', 'delete_edge_loop'),
     },
     'viewport.modeling.face': {
-        'Extrude': ('extrude_faces_individual', 'extrude_along_normals'),
+        'Extrude': ('extrude_faces_individual', 'extrude_along_normals', 'extrude_manifold'),
         'Fill': ('fill', 'grid_fill', 'beautify_fill'),
         'Topology': ('intersect_faces', 'split_by_edges', 'bevel_region_boundary', 'bridge_faces', 'mirror_faces'),
         'Delete': ('dissolve_faces',),
@@ -61,6 +61,7 @@ _EDIT_EXTENSION_GROUPS = {
         'Transform': ('flatten', 'spin'),
         'Connect': ('connect_components',),
         'Creases': ('create_crease_set',),
+        'Smart Bevel': ('smart_bevel', 'smart_bevel_sharp', 'smart_bevel_angle'),
     },
 }
 EDIT_MESH_EXTENSION_ROUTES = {

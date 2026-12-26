@@ -122,6 +122,10 @@ _ROWS = (
     ('crease', 'Crease Tool', 'tool.mesh_crease'),
     ('extrude', 'Extrude Region Tool', 'tool.mesh_extrude'),
     ('bevel', 'Bevel Tool', 'tool.mesh_bevel'),
+    ('smart_extrude', 'Smart Extrude', 'mesh.smart_extrude'),
+    ('smart_bevel', 'Smart Bevel', 'mesh.smart_bevel'),
+    ('smart_bevel_sharp', 'Smart Bevel by Sharp Edges', 'mesh.smart_bevel_sharp'),
+    ('smart_bevel_angle', 'Smart Bevel by Angle', 'mesh.smart_bevel_angle'),
     *_viewport_entries(),
 )
 
@@ -226,4 +230,7 @@ def run(context, key):
         from . import tool_snap
         return tool_snap.run(context, target)
     from . import adapter
-    return adapter.run(context, target, invoke=False)
+    # Only these registered targets start an edit preview on release. Never execute
+    # a topology operation with its defaults from an imported personal menu.
+    return adapter.run(context, target, invoke=target in {
+        'mesh.smart_extrude', 'mesh.smart_bevel', 'mesh.smart_bevel_sharp', 'mesh.smart_bevel_angle'})

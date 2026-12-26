@@ -81,10 +81,11 @@ class TrimTest(unittest.TestCase):
         from functools import cache
         ui = load_ui('modeling_toolkit', {'_group', '_components', '_component_option', '_toolkit_option'},
                      modeling_adapter=modeling_registry, OPTION_COMMANDS=maya_options.OPTION_COMMANDS,
-                     cache=cache, ToolSelectPanelHelper=Mock(), _SETTINGS={}, _shelf_keys=lambda: {}, **groups)
+                     cache=cache, ToolSelectPanelHelper=Mock(), space_axismeld_toolkit_modeling=Mock(),
+                     _SETTINGS={}, _shelf_keys=lambda: {}, **groups)
         ctx = NS(mode='EDIT_MESH', tool_settings=NS(mesh_select_mode=(False, False, True)))
         for title, labels in (('Mesh', ['Combine', 'Separate', 'Smooth', 'Boolean']),
-                              ('Components', ['Extrude', 'Bevel', 'Smart Extrude', 'Add Divisions', 'Bridge']),
+                              ('Components', ['Extrude', 'Bevel', 'Smart Extrude', 'Smart Bevel', 'Add Divisions', 'Bridge']),
                               ('Tools', ['Multi-Cut', 'Target Weld', 'Connect', 'Quad Draw'])):
             commands = groups['_' + title.upper()]
             self.assertEqual([row[1] for row in commands], labels)
@@ -112,7 +113,7 @@ class TrimTest(unittest.TestCase):
             ctx.tool_settings.mesh_select_mode = (vertex, False, not vertex)
             self.assertEqual([ui['_component_option'](key) for key, *_ in ui['_components'](ctx)],
                              ['mesh.extrude_region.options', 'mesh.bevel_vertices.options' if vertex else
-                              'mesh.bevel_edges.options', None, 'mesh.subdivide.options', 'mesh.bridge.options'])
+                              'mesh.bevel_edges.options', None, None, 'mesh.subdivide.options', 'mesh.bridge.options'])
 
     def test_native_header_axes_before_auto_merge(self):
         path = Path(__file__).resolve().parents[2] / 'scripts/startup/bl_ui/space_view3d.py'

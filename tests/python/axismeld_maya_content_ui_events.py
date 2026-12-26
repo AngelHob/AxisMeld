@@ -326,7 +326,7 @@ def suite():
     MODEL = {
         'vertex': ('Crease Tool +O','Connect Components +O','Detach Components','Transform Component +O','Connect Tool +O',
                    '|','Circularize Vertices +O','Reorder Vertices','|','Apply Color +O','|','Polygon Display'),
-        'edge': ('Crease Tool +O','Offset Edge Loop Tool +O','Insert Edge Loop Tool +O','Slide Edge Tool +O',
+        'edge': ('Smart Bevel','Crease Tool +O','Offset Edge Loop Tool +O','Insert Edge Loop Tool +O','Slide Edge Tool +O',
                  'Circularize Components +O','Edit Edge Flow +O','|','Add Divisions To Edge +O','Bridge +O','Fill Hole',
                  '|','Connect Components +O','Detach Components','Transform Component +O','Connect Tool +O','|','Polygon Display'),
         'face': ('|','Smart Extrude','Smooth Faces +O','Assign Invisible Faces +O','Add Divisions To Faces +O',

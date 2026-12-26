@@ -7122,21 +7122,21 @@
   },
   "source_hash_encoding": "UTF-8 with LF line endings",
   "source_files": {
-    "scripts/modules/axismeld/maya_menu_catalog.py": "3c15a6abd532d2f2d09af17e9a71cf8d17661de2842e5c1dcd550c817197a372",
+    "scripts/modules/axismeld/maya_menu_catalog.py": "c871c33099c04bf7777b3c07052c0c4c75fe939aa09043552aaa045a5445066c",
     "scripts/modules/axismeld/maya_options.py": "8cf2b3831536afde430f25e8ce8eef3c8e9b44aa9b89dc1f0dccf97c91051a06",
-    "scripts/modules/axismeld/workflows/uv.py": "fbef90c0fc87ef5fdd3b183a7f02eec2530d8554fce1c791b4b98e6c8aca2366",
-    "scripts/modules/axismeld/uv_editor/viewport.py": "b3c87daa27d036754a8c3bd4aaf98a8d901d36f2762f2422332d988cfa6d774e",
-    "scripts/modules/axismeld/uv_editor/surface.py": "dd32eba8fd65cb28eeedeec8c508e36c1e4e15f47a9b42d013b0fdf876bef4f3",
-    "scripts/startup/bl_ui/space_axismeld_layout.py": "7d4b81e9a1efb09179fe5ca53731b66e937b94aab72751b437cafca30cee3f1a",
+    "scripts/modules/axismeld/workflows/uv.py": "9e7b889f0bdd115f80ab21b3c6271e597834752d7c46fedde7b44d923b494065",
+    "scripts/modules/axismeld/uv_editor/viewport.py": "93e95fb08164aaf5b3a1bab66fe8c52c0362a05bf2a76592589b3b36c290f9f5",
+    "scripts/modules/axismeld/uv_editor/surface.py": "b2fe6221c30f97e1d47260da868658cfa72c799328f16512794460c9cd0488a7",
+    "scripts/startup/bl_ui/space_axismeld_layout.py": "840871a9fed6451821d497d6e9061dea23ea01bfb9391a62fa9778750d2edc3b",
     "scripts/modules/axismeld/menubar_reference.py": "7bc6e96cbbdb931bf8ee416356d00823368c503abfba7ed5ca6594e020646ded",
-    "scripts/modules/axismeld/menubar_catalog.py": "cf9a0cc5d630f9d1f7f92828b3eb1f67da445d33d54d8580bbf137f1046f6eae",
-    "scripts/modules/axismeld/workspace_menu_catalog.py": "9f1e0ad12ef15eeee4f7e28dc2dfed7a89be1fdb9aa7a4bad842b8f5178944e9",
+    "scripts/modules/axismeld/menubar_catalog.py": "8aae422c4344cc2690fef4799e5c0f04695ed7b78524c1ff247314b61c4f8398",
+    "scripts/modules/axismeld/workspace_menu_catalog.py": "8b234d72a6a1356d0936ffee13b000d9247e7d3a08b90f815917d2bb01e3007c",
     "scripts/modules/axismeld/workspace_native_catalog.py": "4ebf7c6f5d093d41943ce572b903a0581ec8d67f77bd012fa694b3263c1e7ff5",
     "scripts/modules/axismeld/workspace_native_groups.py": "f565595812692c5fbf0f7554e66d53b7cc69d78e3db6862e913fdd607a7a4d05",
-    "scripts/startup/bl_ui/space_axismeld_native_modeling.py": "ea07540e94c8a6f072640dea0901641fb234bf84693fef1842e89314a9b8023c",
-    "scripts/startup/bl_ui/space_axismeld_menubar.py": "cac13ae66111f787b884ee025b9a9742151ee4d7cc00aba30c5c5ea8dbce824e",
+    "scripts/startup/bl_ui/space_axismeld_native_modeling.py": "9199e9e36df88b33389d2e064ebd8116744563322cf89bc43c7e491bd681f6d5",
+    "scripts/startup/bl_ui/space_axismeld_menubar.py": "72f756eab825c1eaabf539e0c6c03b9f5e5ec044e64119b5ba12b3a0025d03ef",
     "scripts/startup/bl_ui/space_topbar.py": "e1db7e9f5021b798eb3322dcb0416a11ed7a575a991bd14b9a4425d671dca565",
-    "scripts/startup/bl_ui/space_view3d.py": "27e6fe81dc6bf4f4333cd7cdee54efa9ab528cdacac6e3a0e4a7265fd9982e59"
+    "scripts/startup/bl_ui/space_view3d.py": "43f03ad09d868bdde4706dc0a9120e0ccf579acea86b62b323bf06e68cb0c68b"
   },
   "entries": [
     {
@@ -9991,6 +9991,7 @@
     },
     {
       "id": "maya.modeling.edit_mesh.smart_extrude",
+      "projected_id": "menubar.command.mesh.smart_extrude",
       "entry_type": "body",
       "label": "Smart Extrude",
       "maya_root_id": "modeling.edit_mesh",
@@ -10023,8 +10024,8 @@
       "presentation": "button",
       "availability": "runtime_context",
       "binding_kind": "command",
-      "binding_key": "mesh.extrude_manifold",
-      "reason": "Native Blender macro: Esc may cancel only movement while retaining new geometry; one Undo removes the operation. Modal launch is not recorded in Recent."
+      "binding_key": "mesh.smart_extrude",
+      "reason": "Push or pull coplanar faces on a closed solid with Exact Boolean"
     },
     {
       "id": "maya.modeling.edit_mesh.merge",
@@ -19679,7 +19680,7 @@
           "UV",
           "UV Set Editor"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "map_list",
         "options_only": false
       },
@@ -19727,7 +19728,7 @@
           "UV",
           "Checker Preview in 3D"
         ],
-        "operator": "axismeld.uv_preview",
+        "operator": "uv.axismeld_uv_preview",
         "action": "preview",
         "options_only": false
       },
@@ -19775,7 +19776,7 @@
           "UV",
           "Automatic"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "smart",
         "options_only": false
       },
@@ -19824,7 +19825,7 @@
           "Automatic",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "smart",
         "options_only": true
       },
@@ -19875,7 +19876,7 @@
           "UV",
           "Best Plane"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "best_plane",
         "options_only": false
       },
@@ -19923,7 +19924,7 @@
           "UV",
           "Camera-based"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "camera",
         "options_only": false
       },
@@ -19972,7 +19973,7 @@
           "Camera-based",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "camera",
         "options_only": true
       },
@@ -20023,7 +20024,7 @@
           "UV",
           "Contour Stretch"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "contour",
         "options_only": false
       },
@@ -20072,7 +20073,7 @@
           "Contour Stretch",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "contour",
         "options_only": true
       },
@@ -20123,7 +20124,7 @@
           "UV",
           "Normal-Based"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "normal",
         "options_only": false
       },
@@ -20172,7 +20173,7 @@
           "Normal-Based",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "normal",
         "options_only": true
       },
@@ -20223,7 +20224,7 @@
           "UV",
           "Cylindrical"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "cylinder",
         "options_only": false
       },
@@ -20272,7 +20273,7 @@
           "Cylindrical",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "cylinder",
         "options_only": true
       },
@@ -20323,7 +20324,7 @@
           "UV",
           "Planar"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "planar",
         "options_only": false
       },
@@ -20372,7 +20373,7 @@
           "Planar",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "planar",
         "options_only": true
       },
@@ -20423,7 +20424,7 @@
           "UV",
           "Spherical"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "sphere",
         "options_only": false
       },
@@ -20472,7 +20473,7 @@
           "Spherical",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "sphere",
         "options_only": true
       },
@@ -20523,7 +20524,7 @@
           "UV",
           "Cut UVs by Angle"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "auto_seams",
         "options_only": false
       },
@@ -20572,7 +20573,7 @@
           "Cut UVs by Angle",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "auto_seams",
         "options_only": true
       },
@@ -20623,7 +20624,7 @@
           "UV",
           "Cut UV Edges"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "split",
         "options_only": false
       },
@@ -20671,7 +20672,7 @@
           "UV",
           "Sew UV Edges"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "sew",
         "options_only": false
       },
@@ -20719,7 +20720,7 @@
           "UV",
           "Split UVs"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "separate",
         "options_only": false
       },
@@ -20767,7 +20768,7 @@
           "UV",
           "Reset Face UVs to Zero…"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "unmap",
         "options_only": false
       },
@@ -20815,7 +20816,7 @@
           "UV",
           "Merge UVs at Shared Vertices"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "merge",
         "options_only": false
       },
@@ -20864,7 +20865,7 @@
           "Merge UVs at Shared Vertices",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "merge",
         "options_only": true
       },
@@ -20915,7 +20916,7 @@
           "UV",
           "3D Cut and Sew UV Tool"
         ],
-        "operator": "axismeld.uv_surface",
+        "operator": "uv.axismeld_uv_surface",
         "action": "surface_cut",
         "options_only": false
       },
@@ -20964,7 +20965,7 @@
           "3D Cut and Sew UV Tool",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "surface_cut",
         "options_only": true
       },
@@ -21015,7 +21016,7 @@
           "UV",
           "3D Grab UV Tool"
         ],
-        "operator": "axismeld.uv_surface",
+        "operator": "uv.axismeld_uv_surface",
         "action": "surface_grab",
         "options_only": false
       },
@@ -21064,7 +21065,7 @@
           "3D Grab UV Tool",
           "Options"
         ],
-        "operator": "axismeld.uv_viewport",
+        "operator": "uv.axismeld_uv_viewport",
         "action": "surface_grab",
         "options_only": true
       },

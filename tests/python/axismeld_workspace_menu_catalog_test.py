@@ -39,6 +39,7 @@ TANGENTS = {
     'maya.modeling.curves.bezier_curves.tangent_options.even_anchor_tangents': 'curve.lock_anchor_tangents',
     'maya.modeling.curves.bezier_curves.tangent_options.uneven_anchor_tangents': 'curve.unlock_anchor_tangents',
 }
+PRESERVED_SHELF_IDS = {**TANGENTS, 'maya.modeling.edit_mesh.smart_extrude': 'mesh.smart_extrude'}
 
 
 def walk(nodes, *, options=False):
@@ -96,7 +97,8 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
             rows = [node for node in root['children']
                     if node.get('origin') == 'maya' and node['kind'] != 'separator']
             self.assertEqual(tuple(node['id'] for node in rows),
-                             tuple('maya.modeling.edit_mesh.' + suffix for suffix in suffixes), label)
+                             tuple('menubar.command.mesh.smart_extrude' if suffix == 'smart_extrude' else
+                                   'maya.modeling.edit_mesh.' + suffix for suffix in suffixes), label)
             self.assertEqual(sum(bool(node.get('options')) for node in rows), GROUP_OPTIONS[label])
         components = self.roots['modeling.edit_mesh']['children']
         flip = next(i for i, n in enumerate(components) if n['id'] == 'maya.modeling.edit_mesh.flip')
@@ -138,7 +140,14 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
                 self.assertIn(original[alias]['maya_command'], SPECS[expected[target]['command']].maya)
         workspaces = {'maya.common.windows.workspaces.' + name + suffix
                       for name in ('sculpting', 'pose_sculpting') for suffix in ('', '.options')}
-        omitted = retired | merged.keys() | TANGENTS.keys() | SCULPT_BODIES | SCULPT_OPTIONS | workspaces
+        # #88 removed eight unsupported transfer groups, including their option boxes.
+        transfer_groups = ('send_to_3ds_max', 'send_to_unity', 'send_to_unreal', 'game_exporter',
+                           'adobe_r_after_effects_r_live_link', 'export_to_offline_file', 'assign_offline_file', 'atom')
+        transfers = {key for key in body_ids | option_ids
+                     if key.startswith('maya.common.file.') and key.split('.')[3] in transfer_groups}
+        self.assertEqual(len(transfers), 19)
+        omitted = (retired | merged.keys() | PRESERVED_SHELF_IDS.keys() | SCULPT_BODIES | SCULPT_OPTIONS |
+                   workspaces | transfers)
         for inventory in (expected, self.api.routes(self.actual)):
             self.assertEqual((body_ids | option_ids) - inventory.keys(), omitted)
         exposed_roots = set().union(*self.actual['sets'].values())
@@ -162,8 +171,8 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         routes = self.api.routes(self.actual, self.actual['modeling_roots'])
         all_maya_ids = {node['id'] for node in walk(REFERENCE_MENUS, options=True)
                         if node.get('kind') == 'item'}
-        self.assertEqual(set(routes) & all_maya_ids, (body_ids | option_ids) - TANGENTS.keys())
-        for identifier, command in TANGENTS.items():
+        self.assertEqual(set(routes) & all_maya_ids, (body_ids | option_ids) - PRESERVED_SHELF_IDS.keys())
+        for identifier, command in PRESERVED_SHELF_IDS.items():
             destination = 'menubar.command.' + command
             self.assertIn(destination, routes)
             self.assertEqual(self.nodes[destination]['command'], command)
@@ -182,7 +191,7 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
             ('Edge', 'Split'): ('edge_split',),
             ('Edge', 'Loops'): ('space_loops',),
             ('Edge', 'Delete'): ('dissolve_edges', 'delete_edge_loop'),
-            ('Face', 'Extrude'): ('extrude_faces_individual', 'extrude_along_normals'),
+            ('Face', 'Extrude'): ('extrude_faces_individual', 'extrude_along_normals', 'extrude_manifold'),
             ('Face', 'Fill'): ('fill', 'grid_fill', 'beautify_fill'),
             ('Face', 'Topology'): ('intersect_faces', 'split_by_edges', 'bevel_region_boundary',
                                    'bridge_faces', 'mirror_faces'),
@@ -190,6 +199,7 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
             ('Face', 'Inset and Shell'): ('inset', 'solidify_faces', 'wireframe_faces'),
             ('Face', 'Face Boolean'): ('boolean_faces_union', 'boolean_faces_difference', 'boolean_faces_intersection'),
             ('Edit Mesh',): ('duplicate_whole', 'duplicate_components'),
+            ('Edit Mesh', 'Smart Bevel'): ('smart_bevel', 'smart_bevel_sharp', 'smart_bevel_angle'),
             ('Edit Mesh', 'Split'): ('detach_selection',),
             ('Edit Mesh', 'Merge'): ('merge_cursor', 'merge_first', 'merge_last', 'merge_collapse', 'merge_border_edges'),
             ('Edit Mesh', 'Transform'): ('flatten', 'spin'),
@@ -199,7 +209,7 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         }
         original = next(root for root in self.source['menus'] if root['id'] == 'modeling.edit_mesh')
         extensions = {n['id']: n for n in walk((original,)) if n.get('origin') == 'blender_extension'}
-        self.assertEqual(len(extensions), 45)
+        self.assertEqual(len(extensions), 49)
         expected_ids = {'menubar.command.mesh.' + suffix for items in targets.values() for suffix in items}
         self.assertEqual(expected_ids, set(extensions))
         actual = {n['id']: n for label in GROUP_ITEMS
@@ -212,7 +222,7 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
                 identifier = 'menubar.command.mesh.' + suffix
                 prefix = () if purpose[0] in {'Edit Mesh', 'Mesh Tools'} else ('Edit Mesh',)
                 self.assertEqual(actual_routes[identifier], prefix + purpose + (extensions[identifier]['label'],), identifier)
-        expected_counts = {'Vertex': 9, 'Edge': 6, 'Face': 17, 'Edit Mesh': 12, 'Curve Projection': 1}
+        expected_counts = {'Vertex': 9, 'Edge': 6, 'Face': 18, 'Edit Mesh': 15, 'Curve Projection': 1}
         actual_counts = dict.fromkeys(expected_counts, 0)
         for identifier in extensions:
             child = actual_routes[identifier][1]
@@ -343,7 +353,7 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         self.assertEqual(inventory['counts']['total'], 348)
         self.assertEqual(inventory['coverage']['retired_source_ids'], sorted(SCULPT_BODIES | SCULPT_OPTIONS))
         rows = {row['id']: row for row in inventory['entries']}
-        for source, command in TANGENTS.items():
+        for source, command in PRESERVED_SHELF_IDS.items():
             self.assertEqual(rows[source]['projected_id'], 'menubar.command.' + command)
             self.assertEqual(rows[source]['binding_key'], command)
         uv = {

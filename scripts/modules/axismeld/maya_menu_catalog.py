@@ -707,7 +707,8 @@ def rebuild_maya_menus(roots, node):
                     MAYA_ROW_INDICATORS[row] = 'checkbox'
                     MAYA_ADAPTATION_REASONS[row] = hint
             extra = {'maya.modeling.mesh.smooth_proxy': (*SMOOTH_DISPLAY, 'mesh.mirror_smooth_proxy'),
-                     'modeling.edit_mesh': ('mesh.create_crease_set',)}.get(identifier)
+                     'modeling.edit_mesh': ('mesh.create_crease_set', 'mesh.smart_bevel',
+                                            'mesh.smart_bevel_sharp', 'mesh.smart_bevel_angle')}.get(identifier)
             if extra:
                 # Retain the captured Maya entries; append explicit Blender extensions.
                 for command in extra:

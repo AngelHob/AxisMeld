@@ -19,7 +19,7 @@ _ASSIGNMENTS = ('zone_buttons', 'center_buttons', 'center_rmb_popups')
 _FIELDS = ('marking_menus', *_ASSIGNMENTS)
 
 
-def _path(path, *, exporting=False):
+def _path(path, *, exporting=False, suffix=SUFFIX):
     try:
         raw = os.fspath(path)
     except TypeError as exc:
@@ -30,10 +30,10 @@ def _path(path, *, exporting=False):
     if (not path.is_absolute() or path.anchor.startswith(('\\\\', '//')) or
             not path.name or '..' in path.parts):
         raise ValueError('Choose a local absolute marking menu path')
-    if exporting and path.suffix.lower() != SUFFIX:
-        path = path.with_name(path.name + SUFFIX)
-    if path.suffix.lower() != SUFFIX:
-        raise ValueError('Expected an .axmmenu file')
+    if exporting and path.suffix.lower() != suffix:
+        path = path.with_name(path.name + suffix)
+    if path.suffix.lower() != suffix:
+        raise ValueError(f'Expected a {suffix} file')
     if os.name == 'nt':
         import ctypes
         reserved = getattr(os.path, 'isreserved', lambda part: PureWindowsPath(part).is_reserved())
@@ -60,7 +60,17 @@ def _complete(settings):
 
 def read(path):
     """Return the complete payload and a revision of the original bytes for confirmation."""
-    source = _path(path)
+    document, revision = _read_document(path, SUFFIX)
+    if (not isinstance(document, dict) or document.keys() != {'schema_version', 'payload'} or
+            type(document['schema_version']) is not int or document['schema_version'] != 1):
+        raise ValueError('Unsupported marking menu document')
+    payload = document['payload']
+    _validate(payload)
+    return payload, revision
+
+
+def _read_document(path, suffix):
+    source = _path(path, suffix=suffix)
     info = shelf_config._plain_stat(source)
     if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_BYTES:
         raise ValueError('Expected a regular marking menu file of at most 64 KiB')
@@ -74,12 +84,7 @@ def read(path):
         document = json.loads(data.decode('utf-8-sig'), object_pairs_hook=hotbox_profiles._unique_object)
     except RecursionError as exc:
         raise ValueError('Excessively nested marking menu file') from exc
-    if (not isinstance(document, dict) or document.keys() != {'schema_version', 'payload'} or
-            type(document['schema_version']) is not int or document['schema_version'] != 1):
-        raise ValueError('Unsupported marking menu document')
-    payload = document['payload']
-    _validate(payload)
-    return payload, hashlib.sha256(data).hexdigest()
+    return document, hashlib.sha256(data).hexdigest()
 
 
 def write(path, settings):
@@ -88,6 +93,10 @@ def write(path, settings):
     complete = _complete(settings)
     payload = {key: complete[key] for key in _FIELDS}
     document = {'schema_version': 1, 'payload': payload}
+    return _write_document(destination, document)
+
+
+def _write_document(destination, document):
     data = (json.dumps(document, ensure_ascii=False, allow_nan=False, indent=2) + '\n').encode('utf-8')
     if len(data) > _MAX_BYTES:
         raise ValueError('Marking menu file exceeds 64 KiB')

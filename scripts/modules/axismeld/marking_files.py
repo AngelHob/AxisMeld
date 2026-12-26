@@ -5,10 +5,10 @@
 from pathlib import Path
 
 import bpy
-from bpy.props import BoolProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 
-from . import hotbox_runtime, marking_exchange
-from .marking_profile import BUTTONS, CUSTOM, ZONES
+from . import hotbox_runtime, marking_exchange, marking_templates
+from .marking_profile import BUTTONS, CUSTOM, DIRECTIONS, ZONES
 
 
 _HIDDEN = {'HIDDEN', 'SKIP_SAVE'}
@@ -192,6 +192,132 @@ class WM_OT_axismeld_marking_export(bpy.types.Operator):
         return {'FINISHED'}
 
 
+_SLOTS = tuple((key, str(i), '') for i, key in enumerate(CUSTOM, 1))
+
+
+class WM_OT_axismeld_marking_template_export(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_marking_template_export'
+    bl_label = 'Save Personal Menu Template'
+    bl_options = {'INTERNAL'}
+
+    filepath: StringProperty(subtype='FILE_PATH', maxlen=1024, options=_HIDDEN)
+    filter_glob: StringProperty(default='*' + marking_templates.SUFFIX, options=_HIDDEN)
+    slot: EnumProperty(items=_SLOTS, options={'SKIP_SAVE'})
+    template_name: StringProperty(options={'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        if not self.filepath:
+            self.filepath = 'Personal' + marking_templates.SUFFIX
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def draw(self, context):
+        zh = _zh(context)
+        self.layout.label(text='已应用的个人页' if zh else 'Applied personal page', translate=False)
+        self.layout.row().prop(self, 'slot', expand=True)
+        label = hotbox_runtime.marking_name(self.slot)
+        self.layout.label(text=label, translate=False)
+        self.layout.prop(self, 'template_name', text='另命名' if zh else 'Rename', placeholder=label, translate=False)
+
+    def execute(self, context):
+        try:
+            path = marking_templates.write(self.filepath, hotbox_runtime.marking_settings(),
+                                           self.slot, name=self.template_name)
+        except FileExistsError:
+            return _cancel(self, context, '文件已存在，请另选新文件名。', 'Choose a new file name.')
+        except (OSError, ValueError, RuntimeError):
+            return _cancel(self, context, '保存失败，请检查名称（1–32 字符）、路径和权限。',
+                           'Cannot save. Check the name (1–32 characters), path and permissions.')
+        self.report({'INFO'}, ('模板已保存 · ' if _zh(context) else 'Template saved · ') + path.name)
+        return {'FINISHED'}
+
+
+class WM_OT_axismeld_marking_template_preview(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_marking_template_preview'
+    bl_label = 'Apply Personal Menu Template'
+    bl_options = {'INTERNAL'}
+
+    filepath: StringProperty(subtype='FILE_PATH', maxlen=1024, options=_HIDDEN)
+    slot: EnumProperty(items=_SLOTS, options={'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        self._path = self.filepath
+        try:
+            self._menu, self._revision = marking_templates.read(self._path)
+        except (OSError, ValueError, RuntimeError):
+            return _cancel(self, context, '无法读取 .axmtemplate 模板。', 'Cannot read this .axmtemplate file.')
+        self._base = hotbox_runtime.marking_settings()
+        zh = _zh(context)
+        return context.window_manager.invoke_props_dialog(
+            self, width=550, title='套用个人菜单模板' if zh else 'Apply Personal Menu Template',
+            confirm_text='替换此页' if zh else 'Replace Page', translate=False)
+
+    def draw(self, context):
+        from .marking_editor import _choices, _DIRECTION_NAMES, _link_message
+        zh = _zh(context)
+        layout, menu = self.layout, self._menu
+        layout.label(text=Path(self._path).name, translate=False, icon='FILE')
+        layout.row().prop(self, 'slot', text='目标页' if zh else 'Target', expand=True, translate=False)
+        pages = self._base['marking_menus']
+        layout.label(text=pages[self.slot]['label'], translate=False)
+        layout.label(text=menu['label'], translate=False, icon='TRIA_RIGHT')
+        names = _choices('action', zh)[0]
+        grid = layout.grid_flow(columns=2, row_major=True, even_columns=True)
+        for direction in DIRECTIONS:
+            action = menu['actions'][direction]
+            label = menu.get('labels', {}).get(direction)
+            title = _DIRECTION_NAMES[direction] if zh else direction
+            grid.label(text=title + ' · ' + ((label + ' / ') if label else '') + names[action], translate=False)
+        if 'rows' in menu:
+            rows = layout.grid_flow(columns=2, row_major=True, even_columns=True)
+            for i, row in enumerate(menu['rows'], 1):
+                label = '────'
+                if row:
+                    label = names[row['action']]
+                    if 'label' in row:
+                        label = row['label'] + ' / ' + label
+                rows.label(text=f'{i} · {label}', translate=False)
+        layout.label(text='保留快捷键和区域分配，子菜单按本机页号引用。' if zh else
+                     'Shortcuts and zones stay unchanged. Submenus refer to local pages by number.',
+                     icon='INFO', translate=False)
+        warning = _link_message({**pages, self.slot: menu}, zh)
+        if warning:
+            layout.label(text=warning, icon='ERROR', translate=False)
+
+    def execute(self, context):
+        if not hasattr(self, '_base') or self.filepath != self._path:
+            return {'CANCELLED'}
+        try:
+            menu, revision = marking_templates.read(self._path)
+            if (revision != self._revision or menu != self._menu or
+                    self._base != hotbox_runtime.marking_settings()):
+                return _cancel(self, context, '模板或配置已更改，请重新导入。',
+                               'Template or settings changed. Import again.')
+            candidate = marking_templates.place(self._base, menu, self.slot)
+            hotbox_runtime.apply_marking(context, self._base, candidate)
+        except (OSError, ValueError, RuntimeError):
+            return _cancel(self, context, '套用失败，请检查模板、子菜单链接及写入权限。',
+                           'Cannot apply. Check the template, submenu links and permissions.')
+        return {'FINISHED'}
+
+
+class WM_OT_axismeld_marking_template_import(bpy.types.Operator):
+    bl_idname = 'wm.axismeld_marking_template_import'
+    bl_label = 'Load Personal Menu Template'
+    bl_options = {'INTERNAL'}
+
+    filepath: StringProperty(subtype='FILE_PATH', maxlen=1024, options=_HIDDEN)
+    filter_glob: StringProperty(default='*' + marking_templates.SUFFIX, options=_HIDDEN)
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        result = bpy.ops.wm.axismeld_marking_template_preview('INVOKE_DEFAULT', filepath=self.filepath)
+        return {'CANCELLED'} if 'CANCELLED' in result else {'FINISHED'}
+
+
 class AXISMELD_MT_marking_files(bpy.types.Menu):
     bl_label = 'Marking Menu Files'
 
@@ -199,6 +325,11 @@ class AXISMELD_MT_marking_files(bpy.types.Menu):
         layout = self.layout
         zh = _zh(context)
         layout.operator_context = 'INVOKE_DEFAULT'
+        layout.operator('wm.axismeld_marking_template_export', icon='FILE_TICK', translate=False,
+                        text='另存个人页为模板…' if zh else 'Save Personal Page as Template…')
+        layout.operator('wm.axismeld_marking_template_import', icon='FILE_FOLDER', translate=False,
+                        text='套用个人菜单模板…' if zh else 'Load Personal Menu Template…')
+        layout.separator()
         layout.operator('wm.axismeld_marking_import', icon='IMPORT', translate=False,
                         text='导入标记菜单…' if zh else 'Import Marking Menus…')
         layout.operator('wm.axismeld_marking_export', icon='EXPORT', translate=False,
@@ -206,4 +337,6 @@ class AXISMELD_MT_marking_files(bpy.types.Menu):
 
 
 classes = (WM_OT_axismeld_marking_import_preview, WM_OT_axismeld_marking_import,
-           WM_OT_axismeld_marking_export, AXISMELD_MT_marking_files)
+           WM_OT_axismeld_marking_export, WM_OT_axismeld_marking_template_export,
+           WM_OT_axismeld_marking_template_preview, WM_OT_axismeld_marking_template_import,
+           AXISMELD_MT_marking_files)

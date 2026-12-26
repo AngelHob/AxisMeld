@@ -751,7 +751,9 @@ def run(context, command, *, invoke=True):
             'deform.jiggle_cache', 'deform.jiggle_cache.options', 'deform.jiggle_cache_attributes',
             'deform.jiggle', 'deform.jiggle.options'}):
         return {'CANCELLED'}
-    if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight', 'mesh.paint_reduce_weights',
+    if not invoke and command in {'mesh.smart_extrude', 'mesh.smart_bevel',
+                                  'mesh.smart_bevel_sharp', 'mesh.smart_bevel_angle',
+                                  'mesh.create_crease_set', 'mesh.crease_set_weight', 'mesh.paint_reduce_weights',
                                   'mesh.paint_transfer_attributes',
                                   'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy',
                                   'mesh.unmirror_smooth_proxy.options'}:

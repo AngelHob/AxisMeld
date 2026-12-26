@@ -4674,6 +4674,22 @@ ZH_HANS.update({
     'Invalid corner-normal lock attribute': '面角法线锁定属性无效',
     'Corner normals are unavailable': '面角法线不可用',
     'Normals must have finite non-zero directions': '法线方向必须有效且长度不为零',
+    'Save Personal Menu Template': '保存个人菜单模板',
+    'Load Personal Menu Template': '载入个人菜单模板',
+    'Apply Personal Menu Template': '套用个人菜单模板',
+    'Smart Bevel': '智能倒角',
+    'Smart Bevel by Sharp Edges': '按硬边智能倒角',
+    'Smart Bevel by Angle': '按夹角智能倒角',
+    'Minimum Angle': '最小夹角',
+    'Visible selected edges': '选中的可见边',
+    'All visible edges marked sharp': '所有标为硬边的可见边',
+    'All visible edges at or above the angle threshold': '所有夹角达到阈值的可见边',
+    'Bevel visible two-sided edges with a world-space offset limited by nearby geometry':
+        '按世界空间宽度为可见的双面邻接边倒角，邻近几何限制最大宽度',
+    'Push or pull coplanar faces on a closed solid with Exact Boolean':
+        '用精确布尔沿封闭实体的共面选区拉出、开槽或穿孔',
+    'Tilt X': '倾斜 X',
+    'Tilt Y': '倾斜 Y',
     'The selected geometry has no unique normal direction': '所选几何无法确定唯一的法线方向',
 })
 

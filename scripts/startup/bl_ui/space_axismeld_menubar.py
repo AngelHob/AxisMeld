@@ -110,6 +110,8 @@ def _option_shelf_source(context, node, op):
 
 # Earlier shelves and the renderer use these extension IDs. Keep their fixed
 # action payload available without drawing a second menu row.
+_NODES['maya.modeling.edit_mesh.smart_extrude'] = dict(
+    _NODES['menubar.command.mesh.extrude_manifold'], id='maya.modeling.edit_mesh.smart_extrude')
 _NODES['menubar.action.editor.geometry_nodes'] = dict(
     _NODES[menubar_actions.GEOMETRY_EDITOR_ROW], id='menubar.action.editor.geometry_nodes')
 for _key in menubar_actions.LEGACY_EDITORS:

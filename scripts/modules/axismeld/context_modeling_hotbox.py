@@ -175,6 +175,7 @@ _COMPANION_ROWS = {
         ('polygon_display', 'Polygon Display', False, ''),
     ),
     'edge': (
+        ('smart_bevel', 'Smart Bevel', False, 'mesh.smart_bevel'),
         ('crease', 'Crease Tool', True, 'mesh.interactive_crease_edges'),
         ('offset_loop', 'Offset Edge Loop Tool', True, 'tool.mesh_offset_loop'),
         ('insert_loop', 'Insert Edge Loop Tool', True, 'tool.mesh_loopcut'),
@@ -195,7 +196,7 @@ _COMPANION_ROWS = {
     ),
     'face': (
         ('sep_radial', '|', False, ''),
-        ('smart_extrude', 'Smart Extrude', False, 'mesh.extrude_manifold'),
+        ('smart_extrude', 'Smart Extrude', False, 'mesh.smart_extrude'),
         ('smooth', 'Smooth Faces', True, 'mesh.smooth_subdivide'),
         ('invisible', 'Subdivision Hole Copy', True, 'mesh.subdiv_hole_copy'),
         ('subdivide', 'Add Divisions To Faces', True, 'mesh.subdivide'),
