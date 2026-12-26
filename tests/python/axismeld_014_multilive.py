@@ -89,6 +89,16 @@ def suite():
     yield from wait(12)
     left, right = sorted((a for a in win.screen.areas if a.type == 'VIEW_3D' and a.as_pointer() not in other_ids),
                          key=lambda a: a.x)
+    if os.environ.get('AXISMELD_014_UNDO_ONLY') == '1':
+        with view(left):
+            first = make('First')
+            shared = make('Second', first.data)
+            spare = make('Spare')
+            evaluate()
+        with view(right):
+            assert C.space_data.axismeld_quad_reference_add(*key(spare))
+        yield from check_undo(view, left, right, shared, spare)
+        return
     with view(left):
         v = C.space_data
         assert rows(v) == rows(v, True) == []
@@ -208,6 +218,12 @@ def suite():
         assert len(rows(v, True)) == 8
         assert v.axismeld_quad_references_clear()
         note('capacity-and-recent', maximum=len(group)-1, history=rows(v, True))
+    yield from check_undo(view, left, right, shared, spare)
+
+
+def check_undo(view, left, right, shared, spare):
+    with view(left):
+        v = C.space_data
         shared_key = key(shared)
         peer_key = key(spare)
         assert v.axismeld_quad_reference_add(*shared_key)
@@ -223,16 +239,28 @@ def suite():
         current = C.space_data
         assert rows(current) == [(shared_key, 'OK', 'Second')]
         assert key(current.axismeld_quad_reference_at(0)) == shared_key
+        assert rows(current, True)[0] == (shared_key, 'OK', 'Second')
         assert bpy.ops.ed.redo() == OK
     yield from wait()
     with view(left):
         evaluate()
         assert rows(C.space_data) == [(shared_key, 'MISSING', '')]
+        assert rows(C.space_data, True)[0] == (shared_key, 'MISSING', '')
         assert C.space_data.axismeld_quad_reference_remove(0, *shared_key)
     with view(right):
         evaluate()
         assert rows(C.space_data) == [(peer_key, 'OK', 'Spare')]
     note('undo-redo-other-view-preserved')
+    with view(left):
+        assert bpy.ops.ed.undo() == OK
+    yield from wait()
+    with view(left):
+        evaluate()
+        assert rows(C.space_data) == []
+        assert rows(C.space_data, True)[0] == (shared_key, 'OK', 'Second')
+        assert C.space_data.axismeld_quad_restore(1, *shared_key)
+        assert rows(C.space_data) == [(shared_key, 'OK', 'Second')]
+    note('recent-only-undo-restore')
     print('AXISMELD_014_MULTILIVE_PASS', flush=True)
 
 

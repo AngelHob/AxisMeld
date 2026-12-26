@@ -9,6 +9,8 @@ from mathutils import Vector
 from . import context_view, quad_references
 
 
+# Allow for a few single-precision roundoff steps in transformed box boundaries.
+_BOX_MARGIN = 8 * 2 ** -23
 _ERRORS = (ArithmeticError, AttributeError, ReferenceError, RuntimeError, TypeError, ValueError)
 
 
@@ -56,6 +58,8 @@ class _Target:
         self.normal_matrix = self.linear.transposed()
         self.uniform = _uniform(self.world.to_3x3())
         self._bounds = None
+        self._slabs = None
+        self._flat_axes = []
         self.identity = (live.session_uid, live.data.session_uid, target.data.as_pointer(),
                          _matrix_key(self.world), len(target.data.vertices), len(target.data.edges),
                          len(target.data.polygons))
@@ -66,13 +70,47 @@ class _Target:
             raise ValueError('Invalid surface transform')
         return world
 
-    def cast(self, start, direction):
+    def _ray_origin(self, start, direction, minimum):
+        # Starting at the near plane of a deep orthographic view can round a hit
+        # past another shell. Intersect padded local slabs in double precision
+        # before narrowing the new origin to Blender's single-precision Vector.
+        if self._slabs is None:
+            self._slabs = []
+            for index, axis in enumerate(zip(*self.obj.bound_box)):
+                lo, hi = min(axis), max(axis)
+                if lo == hi:
+                    self._flat_axes.append((index, lo))
+                margin = _BOX_MARGIN * max(1.0, abs(lo), abs(hi))
+                self._slabs.append((lo - margin, hi + margin))
+        maximum = float('inf')
+        for value, step, (lo, hi) in zip(start, direction, self._slabs):
+            if not step:
+                if not lo <= value <= hi:
+                    return None
+                continue
+            if step < 0.0:
+                lo, hi = hi, lo
+            minimum = max(minimum, (lo - value) / step)
+            maximum = min(maximum, (hi - value) / step)
+            if minimum > maximum:
+                return None
+        return Vector(tuple(value + minimum * step for value, step in zip(start, direction)))
+
+    def cast(self, start, direction, minimum):
         local_direction = self.linear @ direction
         if not _finite(local_direction) or not local_direction.length_squared:
             raise ValueError('Invalid surface transform')
-        found, pos, normal, index = self.obj.ray_cast(self.local @ start, local_direction.normalized())
+        # Preserve the world ray parameter through nonuniform transforms.
+        origin = self._ray_origin(self.local @ start, local_direction, minimum)
+        if origin is None:
+            return None
+        found, pos, normal, index = self.obj.ray_cast(origin, local_direction.normalized())
         if not found:
             return None
+        # Degenerate slabs have a known exact coordinate. Otherwise even a tiny
+        # ray-cast residual can reverse the order of differently scaled copies.
+        for axis, value in self._flat_axes:
+            pos[axis] = value
         # Polygon indices are local to the evaluated object, including shared meshes.
         return self.world @ pos, self._normal(normal), (self.identity[0], index)
 
@@ -148,6 +186,7 @@ class QuadSurface:
 
         # World XY through zero except for a side-on orthographic grid.
         toward_eye = rv.view_matrix[2].xyz
+        self._ortho_ray = -toward_eye.normalized() if self.has_live and not rv.is_perspective else None
         axis = 2
         if not rv.is_perspective and abs(toward_eye.z) < 1e-5:
             axis = 0 if abs(toward_eye.x) >= abs(toward_eye.y) else 1
@@ -170,21 +209,27 @@ class QuadSurface:
         if not (near.w > 0 and mid.w > 0):
             raise ValueError('Invalid view projection')
         start = near.xyz / near.w
-        direction = mid.xyz / mid.w - start
-        if not _finite(start) or not _finite(direction) or not direction.length_squared:
+        middle = mid.xyz / mid.w
+        minimum = 0.0
+        if self._ortho_ray is None:
+            direction = (middle - start).normalized()
+        else:
+            # Anchor near the view center, without losing the original near clip.
+            direction = self._ortho_ray
+            minimum = (start - middle).dot(direction)
+            start = middle
+        if not _finite(start) or not _finite(direction) or not direction.length_squared or not isfinite(minimum):
             raise ValueError('Invalid view ray')
-        return start, direction.normalized()
+        return start, direction, minimum
 
-    def _cast(self, start, direction):
+    def _cast(self, start, direction, minimum):
         # Rank before filtering normals. A rejected front face must still hide all rear targets.
         first = None
-        depth = float('inf')
         for ref in self._targets:
-            hit = ref.cast(start, direction)
-            if hit is not None:
-                distance = (hit[0] - start).dot(direction)
-                if distance < depth:  # The earlier registration wins exact ties.
-                    first, depth = hit, distance
+            hit = ref.cast(start, direction, minimum)
+            # Compare nearby hits directly. The earlier registration wins exact ties.
+            if hit is not None and (first is None or (hit[0] - first[0]).dot(direction) < 0.0):
+                first = hit
         return first
 
     def _through(self, world):
@@ -194,8 +239,8 @@ class QuadSurface:
         return self._ray(((1 + clip.x / clip.w) * self._width * 0.5,
                           (1 + clip.y / clip.w) * self._height * 0.5))
 
-    def _visible(self, world, start, direction, *, displaced):
-        first = self._cast(start, direction)
+    def _visible(self, world, start, direction, minimum, *, displaced):
+        first = self._cast(start, direction, minimum)
         if first is None:
             return True
         pos, normal, index = first
@@ -228,9 +273,9 @@ class QuadSurface:
 
     def hit(self, mouse):
         try:
-            start, direction = self._ray(mouse)
+            start, direction, minimum = self._ray(mouse)
             if self.has_live:
-                first = self._cast(start, direction)
+                first = self._cast(start, direction, minimum)
                 if first is None or not self._inside(first[0]):
                     return None
                 if not self._backfaces and first[1].dot(direction) >= 0.0:
@@ -259,8 +304,7 @@ class QuadSurface:
                 return False
             if not self.has_live:
                 return True
-            start, direction = self._ray(co2d)
-            return self._visible(world_co, start, direction, displaced=True)
+            return self._visible(world_co, *self._ray(co2d), displaced=True)
         except _ERRORS:
             return False
 
@@ -281,9 +325,9 @@ class QuadSurface:
                 if (distance, i) < best:
                     best, pos, normal = (distance, i), point, axis
         if visible or not self._backfaces or len(self._targets) > 1:
-            start, direction = self._through(pos)
+            start, direction, minimum = self._through(pos)
             if ((not self._backfaces and normal.dot(direction) >= 0.0) or
-                    not self._visible(pos, start, direction, displaced=False)):
+                    not self._visible(pos, start, direction, minimum, displaced=False)):
                 raise ValueError('No point on the live surface')
         return pos, normal
 

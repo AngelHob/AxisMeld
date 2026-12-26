@@ -823,6 +823,25 @@ void axismeld_view_cache_free(void *cache)
   delete static_cast<ViewCache *>(cache);
 }
 
+void axismeld_view_cache_undo(View3D &view, ScrArea &area, const unsigned int scene_uid)
+{
+  auto *cache = static_cast<ViewCache *>(view.runtime.axismeld_view_cache);
+  if (!cache) {
+    return;
+  }
+  /* Keep only this view's explicit Quad Draw identities. Base indices are hints checked
+   * against both UIDs on every read. Legacy Live and all other caches expire as before. */
+  QuadReferences saved;
+  if (scene_uid != 0 && cache->scene_uid == scene_uid) {
+    saved = std::move(cache->quad_references);
+  }
+  axismeld_view_cache_free(cache);
+  view.runtime.axismeld_view_cache = nullptr;
+  if (!saved.entries.empty() || !saved.recent.empty()) {
+    cache_ensure_for_scene(&view, &area, scene_uid).quad_references = std::move(saved);
+  }
+}
+
 void axismeld_view_local_exit(View3D &view, ScrArea &area, const bool restore)
 {
   auto *cache = static_cast<ViewCache *>(view.runtime.axismeld_view_cache);

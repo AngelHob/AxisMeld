@@ -113,15 +113,33 @@ def suite():
         def surface(**kw):
             return QuadSurface(C, low, **kw)
 
-        close(surface().hit(center), (0, 0, 0))
-        use(rear, front)
-        top = surface(snap_to_backfaces=False)
-        close(top.hit(center), (0, 0, 0))
-        # The back sheet is geometrically closer to this trial point. Never move into it.
-        assert top.project_visible(Vector((.25, 0, -.029))) is None
-        close(top.project_visible(Vector((.25, 0, -.003))), (.25, 0, 0))
-        close(surface(surface_offset=.012).project_visible(Vector((.1, 0, .012))), (.1, 0, .012))
-        record('front_over_rear', True)
+        if os.environ.get('AXISMELD_014_SURFACE_REMAINING') != '1':
+            close(surface().hit(center), (0, 0, 0))
+            use(rear, front)
+            top = surface(snap_to_backfaces=False)
+            close(top.hit(center), (0, 0, 0))
+            # The back sheet is geometrically closer to this trial point. Never move into it.
+            assert top.project_visible(Vector((.25, 0, -.029))) is None
+            close(top.project_visible(Vector((.25, 0, -.003))), (.25, 0, 0))
+            close(surface(surface_offset=.012).project_visible(Vector((.1, 0, .012))), (.1, 0, .012))
+            record('front_over_rear', True)
+
+            # A longer clip range must not hide a point on the front sheet or show
+            # the adjacent one. Check both projection types with the original epsilon.
+            default_end = space.clip_end
+            for projection in ('ORTHO', 'PERSP'):
+                rv.view_perspective = projection
+                space.clip_end = 100000
+                rv.update()
+                deep = surface()
+                hit = deep.hit(center)
+                assert hit is not None and abs(hit.z) <= 1e-6, (projection, hit)
+                assert deep.is_visible(region, rv, Vector((0, 0, 0)), center), projection
+                assert not deep.is_visible(region, rv, Vector((0, 0, -4e-6)), center), projection
+            rv.view_perspective = 'ORTHO'
+            space.clip_end = default_end
+            rv.update()
+            record('deep_clip_and_thin_gap', True)
 
         use(reverse, front)
         assert surface(snap_to_backfaces=False).hit(center) is None

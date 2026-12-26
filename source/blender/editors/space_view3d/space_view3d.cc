@@ -720,10 +720,7 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
   switch (wmn->category) {
     case NC_WM:
       if (ELEM(wmn->data, ND_UNDO)) {
-        if (v3d->runtime.axismeld_view_cache_free) {
-          v3d->runtime.axismeld_view_cache_free(v3d->runtime.axismeld_view_cache);
-          v3d->runtime.axismeld_view_cache = nullptr;
-        }
+        axismeld_view_cache_undo(*v3d, *area, scene ? scene->id.session_uid : 0);
         WM_gizmomap_tag_refresh(gzmap);
       }
       else if (ELEM(wmn->data, ND_XR_DATA_CHANGED)) {

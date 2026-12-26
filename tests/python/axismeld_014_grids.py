@@ -32,7 +32,9 @@ def activate(mesh):
 
 def edit(obj):
     assert C.object == obj and bpy.ops.object.mode_set(mode='EDIT') == OK
-    assert bpy.ops.mesh.select_mode(type='FACE') == OK
+    if tuple(C.tool_settings.mesh_select_mode) != (False, False, True):
+        assert bpy.ops.mesh.select_mode(type='FACE') == OK
+    assert tuple(C.tool_settings.mesh_select_mode) == (False, False, True)
     return bmesh.from_edit_mesh(obj.data)
 
 
@@ -89,39 +91,46 @@ assert bpy.ops.object.multires_subdivide(modifier=mod.name) == OK
 C.view_layer.update()
 assert mod.total_levels >= 1 and source.data.axismeld_has_sculpt_grids
 
-# Copy only the mesh, without the object modifier. This is the original data-loss case.
-copied = activate(source.data.copy())
-assert copied.data.axismeld_has_sculpt_grids and not copied.modifiers
-bm = edit(copied)
-select_top(copied.data, bm)
-protected(copied, bm)
-assert bpy.ops.object.mode_set(mode='OBJECT') == OK
-assert copied.data.axismeld_has_sculpt_grids
-print('AXISMELD_014_GRIDS_COPY_PASS', flush=True)
+cases = set(os.environ.get('AXISMELD_014_GRID_CASES', 'copy,edit,plain').split(','))
+assert cases and cases <= {'copy', 'edit', 'plain'}
 
-# Unflushed edit data is the only owner here. The original mesh started empty.
-isolated = activate(bpy.data.meshes.new('Edit only'))
-bm = edit(isolated)
-assert not isolated.data.axismeld_has_sculpt_grids
-bm.from_mesh(source.data)
-assert isolated.data.axismeld_has_sculpt_grids
-select_top(isolated.data, bm)
-protected(isolated, bm)
-assert bpy.ops.object.mode_set(mode='OBJECT') == OK
-assert isolated.data.axismeld_has_sculpt_grids
-print('AXISMELD_014_GRIDS_EDIT_PASS', flush=True)
+if 'copy' in cases:
+    # Copy only the mesh, without the object modifier. This is the original data-loss case.
+    copied = activate(source.data.copy())
+    assert copied.data.axismeld_has_sculpt_grids and not copied.modifiers
+    bm = edit(copied)
+    select_top(copied.data, bm)
+    protected(copied, bm)
+    assert bpy.ops.object.mode_set(mode='OBJECT') == OK
+    assert copied.data.axismeld_has_sculpt_grids
+    print('AXISMELD_014_GRIDS_COPY_PASS', flush=True)
 
-# The same cube without grids must still accept both shared guards.
-ordinary = activate(plain)
-bm = edit(ordinary)
-select_top(plain, bm)
-assert not plain.axismeld_has_sculpt_grids
-assert geometry._target(C)
-history._supported(ordinary, bm)
-assert bpy.ops.mesh.axismeld_history_enable() == OK
-assert data.header(bm) and not plain.axismeld_has_sculpt_grids
-assert bpy.ops.mesh.axismeld_history_clear() == OK
-assert not data.header(bm) and not plain.axismeld_has_sculpt_grids
-assert bpy.ops.object.mode_set(mode='OBJECT') == OK
-assert source.data.axismeld_has_sculpt_grids and copied.data.axismeld_has_sculpt_grids
-print('AXISMELD_014_GRIDS_PASS', flush=True)
+if 'edit' in cases:
+    # Unflushed edit data is the only owner here. The original mesh started empty.
+    isolated = activate(bpy.data.meshes.new('Edit only'))
+    bm = edit(isolated)
+    assert not isolated.data.axismeld_has_sculpt_grids
+    bm.from_mesh(source.data)
+    assert isolated.data.axismeld_has_sculpt_grids
+    select_top(isolated.data, bm)
+    protected(isolated, bm)
+    assert bpy.ops.object.mode_set(mode='OBJECT') == OK
+    assert isolated.data.axismeld_has_sculpt_grids
+    print('AXISMELD_014_GRIDS_EDIT_PASS', flush=True)
+
+if 'plain' in cases:
+    # The same cube without grids must still accept both shared guards.
+    ordinary = activate(plain)
+    bm = edit(ordinary)
+    select_top(plain, bm)
+    assert not plain.axismeld_has_sculpt_grids
+    assert geometry._target(C)
+    history._supported(ordinary, bm)
+    assert bpy.ops.mesh.axismeld_history_enable() == OK
+    assert data.header(bm) and not plain.axismeld_has_sculpt_grids
+    assert bpy.ops.mesh.axismeld_history_clear() == OK
+    assert not data.header(bm) and not plain.axismeld_has_sculpt_grids
+    assert bpy.ops.object.mode_set(mode='OBJECT') == OK
+    assert source.data.axismeld_has_sculpt_grids
+    print('AXISMELD_014_GRIDS_PLAIN_PASS', flush=True)
+print('AXISMELD_014_GRIDS_PASS', sorted(cases), flush=True)

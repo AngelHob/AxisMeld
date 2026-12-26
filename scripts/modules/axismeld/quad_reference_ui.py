@@ -206,6 +206,10 @@ class VIEW3D_OT_axismeld_quad_references(bpy.types.Operator):
             return {'CANCELLED'}
         return context.window_manager.invoke_popup(self, width=330)
 
+    def execute(self, context):
+        # invoke_popup requires an exec callback to draw. Only the child actions edit the list.
+        return {'FINISHED'} if _source(context, self.token) else {'CANCELLED'}
+
     def draw(self, context):
         self.layout.label(text=iface('Quad Draw References'), icon='MOD_SHRINKWRAP', translate=False)
         draw_list(self.layout, context, self.token)

@@ -91,6 +91,9 @@ def suite():
         C.space_data.axismeld_soft_curve_enabled = False
     yield from wait(15)
     with view():
+        # A test-created mesh and a scripted mode switch have no input undo step.
+        # Match the real editor's state immediately before the first drag.
+        assert bpy.ops.ed.undo_push(message='Before Quad Draw soft tweak') == OK
         initial = coords()
         picker = quad_guard.picker_for(C, C.edit_object)
         assert picker.surface.has_live
@@ -143,6 +146,7 @@ def suite():
             assert bpy.ops.ed.undo() == OK
         yield from wait()
         with view():
+            assert C.mode == 'EDIT_MESH' and C.edit_object and C.edit_object.name == 'Low', C.mode
             restored = coords()
             assert restored == initial
     finally:
