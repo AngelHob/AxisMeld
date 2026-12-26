@@ -7,7 +7,7 @@ from typing import NamedTuple
 import bpy
 from bpy.props import IntProperty, StringProperty
 
-from . import menubar_runtime
+from . import menubar_runtime, quad_references
 from .translations import iface, tip
 
 
@@ -87,12 +87,12 @@ class VIEW3D_OT_axismeld_quad_reference_action(bpy.types.Operator):
             view = source.area.spaces.active
             current = {r.object_uid for r in entries(view.axismeld_quad_references(validate=False))}
             edit = bpy.context.edit_object
-            # Snapshot names only for the chooser. Execution rechecks both session IDs.
-            self._choices = {ob.name: (ob.session_uid, ob.data.session_uid)
-                             for ob in source.view_layer.objects
-                             if ob.type == 'MESH' and ob.data and ob.mode == 'OBJECT' and
-                             ob.session_uid not in current and (not edit or ob.data != edit.data) and
-                             ob.visible_get(view_layer=source.view_layer, viewport=view)}
+            self._choices = quad_references.search_choices(
+                ob for ob in source.view_layer.objects
+                if ob.type == 'MESH' and ob.data and ob.mode == 'OBJECT' and
+                ob.session_uid not in current and (not edit or ob.data != edit.data) and
+                ob.visible_get(view_layer=source.view_layer, viewport=view)
+            )
         if not self._choices:
             self.report({'WARNING'}, iface('No other visible meshes to add'))
             return {'CANCELLED'}
@@ -112,8 +112,9 @@ class VIEW3D_OT_axismeld_quad_reference_action(bpy.types.Operator):
                 bpy.context.evaluated_depsgraph_get()
             if self.action == 'PICK':
                 key = getattr(self, '_choices', {}).get(self.target)
-                obj = source.view_layer.objects.get(self.target)
-                if not key or not obj or obj.type != 'MESH' or (obj.session_uid, obj.data.session_uid) != key:
+                # The native lookup checks both session IDs and visibility in this
+                # view. Looking up a display label by object name can select a namesake.
+                if not key:
                     self.report({'WARNING'}, iface(_STALE))
                     return {'CANCELLED'}
                 ok = view.axismeld_quad_reference_add(*key)

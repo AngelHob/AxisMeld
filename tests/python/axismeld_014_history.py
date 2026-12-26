@@ -18,7 +18,7 @@ from axismeld import construction_history_data as data, construction_history_mes
 C = bpy.context
 ART = Path(os.environ['AXISMELD_TEST_ARTIFACTS']).resolve()
 assert __debug__ and bpy.app.background and not bpy.app.online_access and not bpy.data.filepath
-assert data.clear_cache in bpy.app.handlers.load_pre
+assert data.clear_cache in bpy.app.handlers.load_post and data.clear_cache not in bpy.app.handlers.load_pre
 C.preferences.use_preferences_save = False
 
 

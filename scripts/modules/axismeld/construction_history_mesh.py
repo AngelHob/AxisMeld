@@ -9,7 +9,7 @@ from mathutils.bvhtree import BVHTree
 
 from . import construction_history_data as data
 from .construction_history_data import require
-from .smart_extrude_geometry import _check_layers, _mesh, _wall_uv
+from .smart_extrude_geometry import _check_layers, _check_sculpt_grids, _mesh, _wall_uv
 
 
 def _number(value):
@@ -41,6 +41,7 @@ def _target(context):
 
 
 def _supported(obj, bm):
+    _check_sculpt_grids(obj.data)
     require(not (obj.animation_data or obj.data.animation_data or obj.data.shape_keys or
                  obj.vertex_groups or bm.verts.layers.deform or obj.modifiers or obj.constraints or
                  obj.data.has_custom_normals or
@@ -111,7 +112,10 @@ def _validate(bm):
             'Degenerate or non-manifold mesh', '发现退化或非流形网格')
     bm.faces.index_update()
     tree = BVHTree.FromBMesh(bm)
-    require(not any(a != b for a, b in tree.overlap(tree)),
+    intersects = getattr(tree, 'axismeld_intersects_self', None)
+    require(callable(intersects), 'Bounded self-intersection check unavailable. Update AxisMeld',
+            '当前程序缺少有界自交检查，请更新 AxisMeld')
+    require(not intersects(),
             'Intersecting faces. Check height or width', '存在相交面，请检查高度或宽度')
 
 

@@ -22,11 +22,18 @@ def _require(ok, en, zh):
         raise ValueError(text(bpy.context, en, zh))
 
 
+def _check_sculpt_grids(mesh):
+    _require(getattr(mesh, 'axismeld_has_sculpt_grids', None) is False,
+             'Cannot safely replace mesh with unchecked or existing sculpt grid data',
+             '检测到多级雕刻网格数据或无法核实，不能安全替换网格')
+
+
 def _target(context):
     ob = context.edit_object
     _require(ob and context.mode == 'EDIT_MESH' and len(context.objects_in_mode) == 1,
              'Edit a single mesh', '请单独编辑一个网格')
     mesh = ob.data
+    _check_sculpt_grids(mesh)
     _require(getattr(bpy.app, 'axismeld_exact_boolean', False),
              'Exact Boolean unavailable', '当前版本没有精确布尔求解器')
     _require(mesh.users == 1 and len(ob.users_scene) == 1 and ob.visible_get() and
@@ -203,6 +210,7 @@ def _check_layers(bm):
                'sharp_face', 'sharp_edge', 'uv_seam', '.select_vert', '.select_edge', '.select_poly',
                '.uv_select_vert', '.uv_select_edge', '.uv_select_face'}
     with _mesh(bm) as mesh:
+        _check_sculpt_grids(mesh)
         unknown = set(mesh.attributes.keys()) - allowed
         _require(not unknown, f'Unsupported attributes: {sorted(unknown)}',
                  f'暂不支持的属性：{sorted(unknown)}')

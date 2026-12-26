@@ -146,6 +146,19 @@ static Mesh *rna_mesh(const PointerRNA *ptr)
 /** \name Generic CustomData Layer Functions
  * \{ */
 
+static bool rna_Mesh_axismeld_has_sculpt_grids_get(PointerRNA *ptr)
+{
+  const Mesh *mesh = static_cast<const Mesh *>(ptr->data);
+  const auto has_grids = [](const CustomData &data) {
+    return CustomData_has_layer(&data, CD_MDISPS) ||
+           CustomData_has_layer(&data, CD_GRID_PAINT_MASK);
+  };
+  /* The original mesh and its edit BMesh can differ before the next flush.
+   * Neither displacement nor grid mask data is exposed via mesh.attributes. */
+  const BMesh *edit = BKE_editmesh_bmesh_get(mesh);
+  return has_grids(mesh->corner_data) || (edit && has_grids(edit->ldata));
+}
+
 static bool rna_Mesh_has_custom_normals_get(PointerRNA *ptr)
 {
   Mesh *mesh = static_cast<Mesh *>(ptr->data);
@@ -3319,6 +3332,15 @@ static void rna_def_mesh(BlenderRNA *brna)
   RNA_def_property_ui_text(prop,
                            "Resume Dynamic Topology",
                            "Entering Sculpt Mode would attempt to restore dynamic topology");
+
+  prop = RNA_def_property(srna, "axismeld_has_sculpt_grids", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "", 0);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  RNA_def_property_ui_text(prop,
+                           "Has Sculpt Grids",
+                           "The original or edit mesh carries displacement or grid mask data");
+  RNA_def_property_boolean_funcs(prop, "rna_Mesh_axismeld_has_sculpt_grids_get", nullptr);
 
   prop = RNA_def_property(srna, "has_custom_normals", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "", 0);

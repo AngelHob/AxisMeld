@@ -53,6 +53,41 @@ class ReferenceTests(unittest.TestCase):
         self.context.evaluated_depsgraph_get = lambda: self.group.clear()
         self.assertEqual(quad_references.resolve(self.context, validate=True), (None, None))
 
+    def test_poll_relocates_after_reorder_without_evaluation_or_hover_scans(self):
+        self.group = [None, self.b]
+        calls = []
+
+        def refresh(*, validate):
+            calls.append(validate)
+            self.group[0] = self.a
+
+        self.mesh.axismeld_quad_references = refresh
+        self.assertEqual(quad_references.resolve(self.context, evaluate=True), (None, 'graph'))
+        self.assertEqual(calls, [])
+        self.assertEqual(quad_references.resolve(self.context), ((self.a, self.b), None))
+        self.assertEqual(quad_references.resolve(self.context), ((self.a, self.b), None))
+        self.assertEqual(self.evaluations, 1)
+        self.assertEqual(calls, [False])
+
+    def test_poll_never_falls_back_after_refresh(self):
+        self.group = [None, self.b]
+        self.mesh.axismeld_quad_references = lambda validate: None
+        self.assertEqual(quad_references.resolve(self.context), (None, None))
+        self.mesh.axismeld_quad_references = lambda validate: self.group.clear()
+        self.assertEqual(quad_references.resolve(self.context), (None, None))
+
+    def test_linked_namesakes_and_conflicting_local_names_remain_selectable(self):
+        def mesh(uid, name, library=None):
+            return SimpleNamespace(session_uid=uid, data=SimpleNamespace(session_uid=uid + 10),
+                                   name=name, name_full=name + (library or ''), library=library)
+
+        objects = [mesh(1, 'Hull', ' [ref]'), mesh(2, 'Hull', ' [ref]'),
+                   mesh(3, 'Hull'), mesh(4, 'Hull [ref]')]
+        items = quad_references.search_choices(iter(objects))
+        self.assertEqual(items['Hull'], (3, 13))
+        self.assertEqual(items['Hull [ref]'], (4, 14))
+        self.assertEqual(set(items.values()), {(i, i + 10) for i in range(1, 5)})
+
     def test_legacy_single_reader(self):
         del self.mesh.axismeld_quad_reference_count
         self.assertEqual(quad_references.resolve(self.context, evaluate=True), ((self.a,), 'graph'))

@@ -237,11 +237,11 @@ def draw_history(layout, context):
 
 
 def register_runtime():
-    if data.clear_cache not in bpy.app.handlers.load_pre:
-        bpy.app.handlers.load_pre.append(data.clear_cache)
+    if data.clear_cache not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(data.clear_cache)
 
 
 def unregister_runtime():
-    if data.clear_cache in bpy.app.handlers.load_pre:
-        bpy.app.handlers.load_pre.remove(data.clear_cache)
+    if data.clear_cache in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(data.clear_cache)
     data.clear_cache()

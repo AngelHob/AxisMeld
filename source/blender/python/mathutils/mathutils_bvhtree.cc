@@ -573,6 +573,45 @@ static bool py_bvhtree_overlap_cb(void *userdata, int index_a, int index_b, int 
 
 PyDoc_STRVAR(
     /* Wrap. */
+    py_bvhtree_axismeld_intersects_self_doc,
+    ".. method:: axismeld_intersects_self()\n"
+    "\n"
+    "   Test for an intersection between distinct source faces without collecting pairs.\n"
+    "\n"
+    "   :return: True if self-overlap would report a pair with different face indices.\n"
+    "   :rtype: bool\n");
+static PyObject *py_bvhtree_axismeld_intersects_self(PyBVHTree *self, PyObject * /*args*/)
+{
+  if (!self->tree || self->tris_len < 2) {
+    Py_RETURN_FALSE;
+  }
+
+  struct SelfTest {
+    PyBVHTree_OverlapData pair;
+    bool found;
+  } result{{{self, self}, self->epsilon}, false};
+
+  const auto test = [](void *userdata, const int a, const int b, const int thread) -> bool {
+    auto &state = *static_cast<SelfTest *>(userdata);
+    if (state.found) {
+      return true;
+    }
+    const int *original = state.pair.tree_pair[0]->orig_index;
+    if (original && original[a] == original[b]) {
+      return false;
+    }
+    state.found = py_bvhtree_overlap_cb(&state.pair, a, b, thread);
+    return state.found;
+  };
+
+  /* Single-threaded with no pair buffer. The limit applies per leaf, so use the
+   * flag above to skip all further triangle tests after the first intersection. */
+  BLI_bvhtree_overlap_ex(self->tree, self->tree, nullptr, test, &result, 1, 0);
+  return PyBool_FromLong(result.found);
+}
+
+PyDoc_STRVAR(
+    /* Wrap. */
     py_bvhtree_overlap_doc,
     ".. method:: overlap(other_tree, /)\n"
     "\n"
@@ -1324,6 +1363,10 @@ static PyMethodDef py_bvhtree_methods[] = {
      METH_VARARGS,
      py_bvhtree_find_nearest_range_doc},
     {"overlap", reinterpret_cast<PyCFunction>(py_bvhtree_overlap), METH_O, py_bvhtree_overlap_doc},
+    {"axismeld_intersects_self",
+     reinterpret_cast<PyCFunction>(py_bvhtree_axismeld_intersects_self),
+     METH_NOARGS,
+     py_bvhtree_axismeld_intersects_self_doc},
 
     /* class methods */
     {"FromPolygons",
