@@ -3,10 +3,14 @@
 基于 Blender 的 Maya 风格建模工作流，免费、非盈利、自由开源。
 
 <p align="center">
-  <a href="https://angelhob.github.io/AxisMeld/media/AxisMeld-0.1.9.mp4">
-    <img src="https://raw.githubusercontent.com/AngelHob/AxisMeld/gh-pages/media/AxisMeld-0.1.9.jpg" alt="AxisMeld 0.1.9 实机录屏，点击播放" width="480"><br>
-    <strong>▶ 观看 26 秒演示 · Maya 式选边与 Blender 插件 LoopTools</strong>
-  </a>
+  <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-short"><img src="https://raw.githubusercontent.com/AngelHob/AxisMeld/gh-pages/media/intro/poster.jpg" alt="AxisMeld · 把 Maya 的操作习惯带进 Blender · Maya controls in Blender" width="600"></a><br>
+  <strong>中文</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-short">▶ 1 分钟概览</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-long">▶ 10 分钟完整演示</a><br>
+  <strong>English</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-short">▶ 1 min overview</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-long">▶ 10 min tour</a>
+</p>
+
+<p align="center">
+  0.1.12 实录 · 视图导航、建模、UV 与开发路线<br>
+  <a href="https://angelhob.github.io/AxisMeld/media/AxisMeld-0.1.9.mp4">0.1.9 · 26 秒演示 · Maya 式选边与 LoopTools</a>
   · <a href="https://www.bilibili.com/video/BV16yS8ztEuN/">在 B 站观看</a>
 </p>
 
