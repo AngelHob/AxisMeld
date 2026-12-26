@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "menu": {
+    "label": "Hard Surface",
+    "actions": {
+      "N": "zone.action.knife",
+      "NE": "zone.action.smart_bevel_sharp",
+      "E": "zone.action.smart_bevel_angle",
+      "SE": "zone.action.smart_bevel",
+      "S": "zone.action.bevel",
+      "SW": "zone.action.extrude",
+      "W": "zone.action.smart_extrude",
+      "NW": "zone.action.loopcut"
+    }
+  }
+}

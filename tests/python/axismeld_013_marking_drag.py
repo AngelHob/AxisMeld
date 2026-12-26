@@ -54,6 +54,78 @@ def boxes(mask, minimum=8):
     return result
 
 
+def toolbar(image, background, tab):
+    # Text-only toggles use wcol_toggle. Icon buttons (including the swap
+    # handles and Lower List) are drawn in the tool style, not this color.
+    red, green, blue = image.transpose(2, 0, 1)
+    changed = np.max(np.abs(image-background), axis=2) > .12
+    pink = changed & (red > .48) & (green < .24) & (blue > .34)
+    left, _, right, _ = tab
+    tab_width = right-left+1
+    pink[:, :left] = False
+    pink[:, left+6*tab_width:] = False
+    bands = runs(pink.sum(axis=1) > .7*tab_width)
+    # The copy / rotate / undo toolbar is below the Custom Labels toggle.
+    bands = [(lo, hi) for lo, hi in bands if hi-lo > tab_width*.07]
+    lo, hi = bands[0]
+    return pink, (lo+hi)//2
+
+
+def ring_handles(image, background, tab):
+    pink, tools_y = toolbar(image, background, tab)
+    left = tab[0]
+    # The right edge of Custom Labels and the left edge of Assignments bound
+    # the content. Lower List is its grey sibling in the 48% right split.
+    groups = [b for b in boxes(pink) if b[1] > tools_y]
+    ax, by, right, ty = max(groups, key=lambda box: box[2])
+    pitch = ty-by+3
+    lower = (ax-(right-ax)//2, (by+ty)//2)
+    # Sample the actual icon-button fill instead of assuming linear vs sRGB.
+    fill = np.median(image[by+2:ty-1, lower[0]-2*pitch:lower[0]-pitch], axis=(0, 1))
+    grey = np.max(np.abs(image-fill), axis=2) < .025
+    grey[:, :left] = False
+    grey[:, right+1:] = False
+    grey[tools_y-pitch//2:] = False
+    grey[:max(0, tools_y-7*pitch)] = False
+    groups = boxes(grey, minimum=max(5, pitch//2))
+    for y in sorted({g[1] for g in groups}):
+        row = [g for g in groups if g[1] == y and g[2]-g[0] >= 1.4*pitch]
+        # The middle compass line contains just W and E, vertically aligned
+        # with SW and SE. Reject any three unrelated grey button groups.
+        aligned = all(any(g[1] > y and abs(g[0]-outer[0]) < .25*pitch and
+                          1.4*pitch <= g[2]-g[0] <= 3*pitch for g in groups)
+                      for outer in row[::2])
+        if len(row) == 3 and aligned:
+            points = [(a+(d-b+1)//2, (b+d)//2) for a, b, c, d in row]
+            log('swap handles', points=points, lower=lower, toolbar=tools_y, pitch=pitch)
+            return points, lower, tools_y, pitch, right
+    raise AssertionError(('grey swap controls', groups, fill, tools_y))
+
+
+def list_handles(image, background, tab, right, pitch, arrow):
+    # The number and widths of adjoining disabled icons can change. Match
+    # the same arrow glyph observed on the compass in each action row.
+    _, tools_y = toolbar(image, background, tab)
+    edge = arrow.shape[0]
+    x0 = max(tab[0], right-10*pitch)
+    x1 = right+1
+    points = []
+    for i in range(3):
+        expected_y = tools_y-round((i+1.25)*pitch)
+        y0 = expected_y - pitch//2 - edge//2
+        y1 = expected_y + pitch//2 + edge//2
+        region = image[y0:y1, x0:x1, 0]
+        windows = np.lib.stride_tricks.sliding_window_view(region, arrow.shape)
+        errors = np.mean((windows-arrow)**2, axis=(-1, -2))
+        y, x = np.unravel_index(np.argmin(errors), errors.shape)
+        point = (int(x+x0+edge//2), int(y+y0+edge//2))
+        log('row handle', row=i+1, point=point, error=float(errors[y, x]))
+        assert errors[y, x] < .018 and point[0] < right-4*pitch
+        points.append(point)
+    assert max(x for x, _ in points)-min(x for x, _ in points) < pitch//2
+    return points
+
+
 def suite():
     win, = C.window_manager.windows
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
@@ -148,11 +220,6 @@ def suite():
         send('LEFTMOUSE', 'RELEASE', last)
         yield from wait()
 
-    def pink(image):
-        red, green, blue = image.transpose(2, 0, 1)
-        changed = np.max(np.abs(image - background), axis=2) > .12
-        return changed & (red > .48) & (green < .24) & (blue > .34)
-
     editor._ring = trace
     try:
         with view():
@@ -169,13 +236,11 @@ def suite():
         assert state['page'] == 1 and state['history'] == 1, state
         initial = state['snapshot']
         assert initial[1][5][1] == 'From' and initial[1][3][1] == 'To'
-        # Each compass header starts with the swap icon, followed by copy and paste.
-        # The bottom row has three separated groups, SW, S and SE.
-        groups = boxes(pink(before))
-        log('toggle bounds', boxes=groups)
-        row = next([b for b in groups if b[1] == y] for y in sorted({b[1] for b in groups})
-                   if len([b for b in groups if b[1] == y]) == 3)
-        points = [(a + (d-b)//2, (b+d)//2) for a, b, c, d in row]
+        tab = (x0, y0, x1, y1)
+        points, lower_button, tools_y, pitch, right = ring_handles(before, background, tab)
+        x, y = points[0]
+        half = round(.4*pitch)
+        arrow = before[y-half:y+half, x-half:x+half, 0]
         # Drop over the noninteractive direction label, then cancel a valid drag.
         blank = (points[1][0] - 2*(y1-y0), points[1][1])
         for name, target, escape in (('miss', blank, False), ('escape', points[2], True),
@@ -194,31 +259,20 @@ def suite():
         delta = np.max(np.abs(after - before), axis=2)
         r, g, b = after.transpose(2, 0, 1)
         enabled = (r > .48) & (g < .24) & (b > .34) & (delta > .08)
-        enabled[:row[0][3]+1, :] = False
+        enabled[:tools_y-pitch//2, :] = False
+        enabled[tools_y+pitch//2:, :] = False
+        enabled[:, :right-round(.3*(right-x0))] = False
+        enabled[:, right+1:] = False
         candidates = boxes(enabled)
         log('enabled bounds', boxes=candidates)
         a, b, c, d = max(candidates, key=lambda box: box[2]-box[0])
         yield from click('undo', ((a+c)//2, (b+d)//2))
         capture('04-undone')
         assert state['snapshot'] == initial and state['selected'] is None and state['history'] == 1, state
-        # The first wide toggle immediately under the tab strip is Lower List.
-        top = max((g for g in groups if g[2]-g[0] > 3*(y1-y0)), key=lambda g: g[3])
-        yield from click('Lower list', (top[0]+(y1-y0), (top[1]+top[3])//2))
+        yield from click('Lower list', lower_button)
         lower = capture('05-list')
         assert state['lower'] and state['history'] == 1, state
-        # Three action rows, between the toolbar and the single Append button.
-        mask = pink(lower)
-        log('lower bounds', boxes=boxes(mask))
-        # Aligned rows can touch. Locate each first icon independently from the
-        # full-width Append button at the bottom of this native compact column.
-        pitch = round(20 * C.preferences.system.ui_scale)
-        bottom = next(lo for lo, hi in runs(mask.sum(axis=1) > 10*pitch) if hi-lo > pitch//3)
-        handles = []
-        for step in (3, 2, 1):
-            y = bottom + round((step+.5)*pitch)
-            cols = mask[y-pitch//3:y+pitch//3].sum(axis=0) > pitch*.12
-            start = next(lo for lo, hi in runs(cols, gap=4) if hi-lo > pitch//3)
-            handles.append((start+pitch//2, y))
+        handles = list_handles(lower, background, tab, right, pitch, arrow)
         yield from drag('row 1 across 2 to 3', handles)
         capture('06-list-swapped')
         assert state['history'] == 2 and state['snapshot'] == (*initial[:2], initial[2][::-1]), state

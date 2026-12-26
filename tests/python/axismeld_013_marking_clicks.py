@@ -155,14 +155,25 @@ def suite():
         initial = state['snapshot']
         log('conflict', text=state['warning'])
         red, green, blue = before.transpose(2, 0, 1)
-        changed = np.max(np.abs(before - background), axis=2) > .12
-        pink = changed & (red > .48) & (green < .24) & (blue > .34)
-        # Each compass header starts with the swap icon, followed by copy and paste.
-        # The bottom row has three separated groups, SW, S and SE.
-        groups = boxes(pink)
-        log('toggle bounds', boxes=groups)
-        row = next([b for b in groups if b[1] == y] for y in sorted({b[1] for b in groups})
-                   if len([b for b in groups if b[1] == y]) == 3)
+        # Icon-only switches use the regular button theme. Limit the search to the
+        # personal dialog, finding the bottom line of three buttons with its two side neighbors above.
+        pitch = y1 - y0
+        neutral = ((green > .285) & (green < .365) & (np.abs(red - green) < .02) &
+                   (np.abs(blue - green) < .02))
+        neutral[:, :x0] = False
+        right = max(b[2] for b in boxes((red > .48) & (green < .24) & (blue > .34))
+                    if x0 < b[0] < x0 + 5 * (x1 - x0) and b[2] - b[0] > 3 * pitch)
+        neutral[:, right + 2:] = False
+        neutral[y0:, :] = False
+        groups = [box for box in boxes(neutral) if 1.6 * pitch < box[2] - box[0] < 3.6 * pitch
+                  and .7 * pitch < box[3] - box[1] < 1.3 * pitch]
+        log('paired icon bounds', boxes=groups)
+        bands = [[b for b in groups if b[1] == y] for y in sorted({b[1] for b in groups})]
+        rows = [band for band in bands if len(band) == 3]
+        assert rows, groups
+        row = rows[0]
+        assert any(len(line) == 2 and [b[0] for b in line] == [row[0][0],row[2][0]]
+                   and line[0][1] > row[0][3] for line in bands), groups
         points = [(a + (d-b)//2, (b+d)//2) for a, b, c, d in row]
         yield from click('swap SW', points[0])
         capture('03-picked')
