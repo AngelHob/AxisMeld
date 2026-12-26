@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a111b">
+<meta name="color-scheme" content="dark">
+<title>AxisMeld · Maya 式操作与 Blender 建模</title>
+<style>
+:root{
+  --paper:#f6f1e8; --hint:#aab7c5; --accent:#ff9859; --ink:#0a111b;
+  --edge:#293646; --panel:#111c2a; --rail:0px; --air:212px;
+  font-family:"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--ink); color:var(--paper);
+}
+*{box-sizing:border-box}
+body,h1,h2,p,ol{margin:0}
+body{min-height:100vh;background:radial-gradient(ellipse 65% 80% at 20% 5%,#14243666,transparent)}
+a,button{color:inherit;font:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+button{cursor:pointer}
+a:focus-visible,button:focus-visible,video:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+a:hover{color:#fff}
+svg{display:block;width:18px;height:18px;flex:none}
+[hidden]{display:none!important}
+.shell{
+  width:min(1770px,94%,calc((100vh - var(--air)) * 16 / 9 + var(--rail)));
+  width:min(1770px,94%,calc((100svh - var(--air)) * 16 / 9 + var(--rail)));
+  min-width:min(94%,800px);margin:auto;
+}
+header,.brand,nav,nav a,.toolbar,.switches,.pair,.pair a,.save,.bar{display:flex;align-items:center}
+header,.toolbar,.bar{justify-content:space-between}
+header{height:68px;border-bottom:1px solid var(--edge)}
+.brand{gap:10px;font-size:22px;font-weight:700;letter-spacing:-.65px}
+.brand svg{width:30px;height:30px}
+nav{gap:25px;color:#ced7e1;font-size:14px}
+nav a,.save{gap:7px}
+.toolbar{padding:25px 0 20px;gap:16px}
+h1{font-size:clamp(20px,2vw,32px);font-weight:600;line-height:1.25;letter-spacing:-.025em}
+.switches{gap:12px}
+.pair{border:1px solid var(--edge);border-radius:9px;padding:3px;gap:2px;background:#0b1521}
+.pair a{
+  color:#b8c5d3;font-size:14px;line-height:1.1;font-weight:500;white-space:nowrap;
+  gap:8px;justify-content:center;min-height:34px;padding:0 14px;border-radius:6px;
+}
+.pair a:hover{background:#223040;color:#fff}
+.pair a[aria-current]{background:#303f51;color:var(--paper)}
+.pair.cut a[aria-current]{background:var(--accent);color:#191a1e;font-weight:600}
+time{font-size:12px;letter-spacing:.015em;font-family:Consolas,ui-monospace,monospace}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+.frame{align-self:start;position:relative;background:#04080e;border-radius:12px;overflow:hidden}
+.frame:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#050a11}
+#start{position:absolute;inset:0;margin:auto;display:grid;place-items:center;
+  height:clamp(54px,5.3vw,80px);aspect-ratio:1;width:auto;border-radius:50%;
+  background:#ff9859;border:1px solid #ffb684;box-shadow:0 6px 32px #0006,0 0 0 8px #0510214a}
+#start svg{width:40%;height:40%;margin-left:6%;fill:#111c2a}
+#start:hover{background:#ffb480}
+.bar{margin-top:15px;font-size:14px;color:var(--hint);gap:12px;line-height:1.5}
+.save{flex-shrink:0;color:var(--paper);padding:6px 0}
+.save:hover,nav a:hover{color:var(--accent)}
+aside{border-top:1px solid var(--edge);padding-top:18px}
+h2{font-size:16px;font-weight:600;line-height:1.5;margin:0 0 12px 4px}
+ol{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;list-style:none;padding:0}
+li{display:flex}
+li button{
+  display:flex;align-items:center;text-align:left;padding:0 10px;min-height:41px;gap:12px;
+  width:100%;font-size:14px;border:0;background:transparent;border-radius:6px;color:#dae1e8;
+}
+li time{color:var(--hint);font-size:13px}
+li button:hover{background:#1c2a3b}
+li button[aria-current]{background:#ff975417;color:var(--paper)}
+li button[aria-current] time{color:var(--accent)}
+main{padding-bottom:28px}
+#issue{padding:12px 0 0;color:var(--accent)}
+@media(min-width:1180px) and (min-height:700px){
+  :root[data-long]{--rail:290px}
+  [data-long] .stage{grid-template-columns:minmax(0,1fr) 266px}
+  aside{display:flex;flex-direction:column;border-top:0;padding:0}
+  h2{margin:0 0 10px 10px}
+  ol{grid-template-columns:auto;flex:1;grid-template-rows:repeat(10,1fr);max-height:570px}
+  li button{font-size:14px;min-height:38px}
+}
+@media(max-width:1000px),(max-height:640px){
+  :root{--air:160px}
+  .shell{min-width:min(94%,610px)}
+  .toolbar{padding:17px 0;gap:13px;flex-wrap:wrap}
+  header{height:58px}
+  .pair a{padding:0 11px;gap:6px}
+}
+@media(max-width:760px){
+  .shell{width:100%;min-width:0}
+  header,.toolbar,.bar,aside,#issue{margin-inline:4%}
+  .brand{font-size:19px;gap:7px}
+  .brand svg{width:26px;height:26px}
+  nav{font-size:13px;gap:16px}
+  .toolbar{display:flex;flex-direction:column;align-items:flex-start}
+  h1{font-size:clamp(18px,4.7vw,23px)}
+  .frame{border-radius:0}
+  .stage{gap:15px}
+  .bar{margin-top:8px;font-size:13px}
+  .save svg{width:16px}
+  .switches{gap:8px}
+  .pair a{font-size:13px;padding:0 10px}
+}
+@media(max-width:540px){
+  ol{grid-template-columns:auto;gap:2px}
+  li button{min-height:44px;font-size:15px}
+  .switches{width:100%;gap:6px}
+  .pair{padding:2px;gap:0}
+  .pair a{min-height:36px;padding:0 9px}
+  .pair.cut{flex:1}
+  .pair.cut a{flex:1;padding:0 6px}
+  nav{gap:12px}
+  nav a{gap:5px}
+  nav svg{width:16px}
+}
+@media(max-width:381px){
+  .pair.cut time,nav a:first-child svg{display:none}
+  .pair a{padding:0 7px}
+}
+@media(max-width:350px){
+  header{height:50px}
+  nav svg{display:none}
+  nav{font-size:12px;gap:10px}
+  .pair a{font-size:12px}
+}
+@media(max-height:530px) and (orientation:landscape){
+  :root{--air:18px}
+  .shell{min-width:0;width:100%;max-width:1000px;display:flex;flex-direction:column;padding:0 3%}
+  main{display:contents}
+  header{order:3;flex:none;border:0}
+  .toolbar{order:2;padding:8px 0}
+  .stage{order:1;display:contents}
+  .screen{order:0}
+  .frame{max-width:calc((100svh - 12px) * 16 / 9);margin:6px auto}
+  aside{order:4;padding:18px 0}
+  .toolbar,header,.bar,aside{margin-inline:0}
+  .bar{margin-top:3px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <a class="brand" href="../../" aria-label="AxisMeld">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff9859"/><path d="M7 24 16 7l9 17h-5l-4-8-4 8Z" fill="#101b29"/><path d="m13 23 3-5 3 5" stroke="#101b29" fill="none" stroke-width="2"/></svg>
+      AxisMeld
+    </a>
+    <nav>
+      <a href="../../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span id="home">软件下载</span></a>
+      <a href="https://github.com/AngelHob/AxisMeld">GitHub<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+    </nav>
+  </header>
+  <main>
+    <div class="toolbar">
+      <h1>Maya 式操作与 Blender 建模</h1>
+      <div class="switches">
+        <div class="pair" role="group" id="language">
+          <a href="?v=zh-short" id="zh" lang="zh-CN" hreflang="zh-CN">中文</a>
+          <a href="?v=en-short" id="en" lang="en" hreflang="en">English</a>
+        </div>
+        <div class="pair cut" role="group" id="duration">
+          <a href="?v=zh-short" id="short"><span>概览</span><time datetime="PT1M">1:00</time></a>
+          <a href="?v=zh-long" id="long"><span>完整演示</span><time datetime="PT10M">10:00</time></a>
+        </div>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="screen">
+        <div class="frame">
+          <video id="video" width="1920" controls playsinline preload="metadata" poster="poster.jpg"></video>
+          <button type="button" id="start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.45a1.5 1.5 0 0 1 2.3-1.27l14.1 8.55a1.5 1.5 0 0 1 0 2.54L7.3 21.82A1.5 1.5 0 0 1 5 20.55Z"/></svg></button>
+        </div>
+        <p role="status" id="issue" hidden></p>
+        <div class="bar">
+          <span id="subject">0.1.12 实机演示 · AI 普通话旁白与中文字幕</span>
+          <a class="save" download id="save" href="zh-short.mp4">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>下载视频</span>
+          </a>
+        </div>
+      </div>
+      <aside hidden>
+        <h2 id="chapters">章节</h2>
+        <ol aria-labelledby="chapters"></ol>
+      </aside>
+    </div>
+    <noscript><p><a href="zh-short.mp4">中文 · 1:00</a> · <a href="zh-long.mp4">中文 · 10:00</a> · <a href="en-short.mp4">English · 1:00</a> · <a href="en-long.mp4">English · 10:00</a></p></noscript>
+  </main>
+</div>
+<script>
+(() => {
+  const $ = selector => document.querySelector(selector);
+  const requested = new URLSearchParams(location.search).get('v');
+  const key = /^(zh|en)-(short|long)$/.test(requested) ? requested : 'zh-short';
+  const [lang, cut] = key.split('-');
+  const english = lang === 'en';
+  const long = cut === 'long';
+  const label = (zh, en) => english ? en : zh;
+  const title = label('Maya 式操作与 Blender 建模','Maya-style modeling in Blender');
+  const shortTitle = label('概览','Overview');
+  const longTitle = label('完整演示','Full tour');
+  document.documentElement.lang = label('zh-CN','en');
+  document.documentElement.toggleAttribute('data-long',long);
+  document.title = 'AxisMeld · ' + title + ' · ' + (long ? longTitle : shortTitle);
+  $('h1').textContent = title;
+  $('#home').textContent = label('软件下载','Get AxisMeld');
+  $('#subject').textContent = label('0.1.12 实机演示 · AI 普通话旁白与中文字幕','0.1.12 demo · AI narration and English captions');
+  $('#save span').textContent = label('下载视频','Download video');
+  $('#short span').textContent = shortTitle;
+  $('#long span').textContent = longTitle;
+  $('#language').setAttribute('aria-label',label('语言','Language'));
+  $('#duration').setAttribute('aria-label',label('版本','Edition'));
+  for (const id of ['en','zh']) $('#'+id).href = '?v='+id+'-'+cut;
+  for (const id of ['short','long']) $('#'+id).href = '?v='+lang+'-'+id;
+  for (const id of [lang,cut]) $('#'+id).setAttribute('aria-current','true');
+
+  const video = $('#video'), start = $('#start'), issue = $('#issue');
+  const file = key + '.mp4';
+  $('#save').href = file;
+  $('#save').download = 'AxisMeld-' + file;
+  start.setAttribute('aria-label',label('播放视频','Play video'));
+  video.setAttribute('aria-label',document.title);
+  const play = () => video.play().catch(() => {
+    if (!video.error && video.paused) start.hidden = false;
+  });
+  start.addEventListener('click',play);
+  video.addEventListener('play',() => start.hidden = true);
+  video.addEventListener('ended',() => start.hidden = false);
+  video.addEventListener('error',() => {
+    start.hidden = true;
+    issue.textContent = label('无法播放，请刷新或下载视频。','Unable to play. Reload or download the video.');
+    issue.hidden = false;
+  });
+  start.hidden = false;
+  video.src = file;
+  if (!long) return;
+
+  $('aside').hidden = false;
+  $('#chapters').textContent = label('章节','Chapters');
+  const topics = label(
+    ['项目愿景','界面','视图导航','变换','通道盒','组件与标记菜单','UV 壳','Blender 工作流','开发路线','试用边界与反馈'],
+    ['Project vision','Interface','View navigation','Transforms','Channel Box','Components & marking menus','UV shells','Blender workflow','Roadmap','Limits & feedback']
+  );
+  const buttons = topics.map((topic,i) => {
+    const li = document.createElement('li'), button = document.createElement('button');
+    const time = document.createElement('time');
+    time.dateTime = 'PT'+i+'M';
+    time.textContent = '0'+i+':00';
+    button.type = 'button';
+    button.append(time,document.createTextNode(topic));
+    button.addEventListener('click',() => {
+      if (video.error) return;
+      if (video.getBoundingClientRect().top < 0) video.scrollIntoView({block:"nearest"});
+      video.currentTime = i * 60;
+      play();
+    });
+    li.append(button);
+    $('ol').append(li);
+    return button;
+  });
+  let current = -1;
+  const mark = () => {
+    const next = Math.min(buttons.length-1,Math.floor(video.currentTime / 60));
+    if (current === next) return;
+    if (current >= 0) buttons[current].removeAttribute('aria-current');
+    buttons[next].setAttribute('aria-current','location');
+    current = next;
+  };
+  video.addEventListener('timeupdate', mark);
+  video.addEventListener('seeking', mark);
+  mark();
+})();
+</script>
+</body>
+</html>
