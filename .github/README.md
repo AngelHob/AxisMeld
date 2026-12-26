@@ -10,24 +10,24 @@
   · <a href="https://www.bilibili.com/video/BV16yS8ztEuN/">在 B 站观看</a>
 </p>
 
-## 0.1.12 · Windows x64 试用版
+## 0.1.13 · Windows x64 试用版
 
-**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.12-preview/AxisMeld-0.1.12-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.12-preview/AxisMeld-0.1.12-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.12-preview)**
+**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.13-preview/AxisMeld-0.1.13-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.13-preview/AxisMeld-0.1.13-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.13-preview)**
 
-[下载与反馈](https://angelhob.github.io/AxisMeld/) · [程序源码](https://github.com/AngelHob/AxisMeld/tree/4767ab01ede965e79ba9b8e01a06ce06def08311) · [版本与升级记录](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-26-0.1.12-windows.md) · [完整说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/README.md)
+[下载与反馈](https://angelhob.github.io/AxisMeld/) · [程序源码](https://github.com/AngelHob/AxisMeld/tree/a418d1b638a7fc995d4fa93eb63903a0d3a0ec0d) · [版本与升级记录](https://github.com/AngelHob/AxisMeld/blob/4d4022a2115512c83dc9d4afe446e7a34be35e5b/docs/compatibility/2026-12-27-0.1.13-windows.md) · [完整说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/README.md)
 
 > **反馈权限**　为防止有人在反馈中夹带指令，诱导我的 AI 执行恶意代码，目前只有获得授权的用户可以在 GitHub 提交反馈。想深入试用、提交详细反馈的同学，欢迎通过 **QQ 285638030** 私聊我，我会为你开通权限。
 
 **请用工程副本试用，先备份配置。** 在 Maya 布局下保存时，所有带 UV 的本地可写网格会清除接缝标记，包括隐藏、共享和其他场景的网格。UV 坐标保留。需要保留手工标记时，先在首选项切换到 Blender 兼容界面，用副本保存并重开确认。
 
-- **本次更新**　热盒一级划选可直接高亮，Windows 截图保留菜单和轨迹。补齐对象模式 UV 投射与常用快捷键，减少绘弧、圆角和 UV 统计的重复计算。
+- **本次更新**　编辑网格时，可用智能挤出拉出、切槽和穿孔，用智能倒角按选边、硬边或夹角调整宽度。个人热盒新增单页模板、同层拖动换位与快捷键冲突提示。
 - **UV 编辑器**　对象模式下也可按住右键，在热盒左上方选择 UV Shell。确认后进入编辑，Esc 取消。单击靠近相邻壳的面时优先拾取光标下的壳。
 - **视窗与热盒**　菜单按实际按钮和当前层中心判定外划方向。摄像机下拉菜单切换视角并保留对象选择，右侧按钮分别用于选择和创建相机。自由视图可调整焦距、裁剪范围。
 - **建模**　第二行提供镜像 XYZ 和自动合并。Maya 单组件选择只高亮当前类型，多切割支持按百分比沿边吸附。
 - **网格建模**　双击面选择同一网格壳。创建多边形时可以调整视图并右键确认。倒角可用中键逐个调参。关闭线框会同时隐藏软硬边线型。
-- **安装与升级**　关闭旧版后运行 `AxisMeld-0.1.12-Setup.exe`，可选择 0.1.11 安装或便携目录升级。单独使用便携版时，完整解压 ZIP 到新目录，再启动 `AxisMeld.exe`。
-- **内置 CAD**　从 3D 视图左上角的模式菜单选择 CAD Mode，打开 CAD Tools。曲线、曲面、STEP 和 IGES 均可离线使用，无需另装扩展。 [下载对应源码](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.12-preview/AxisMeld-0.1.12-CAD-Sources.zip)
-- **试用范围**　Windows x64 未签名试用版，基于 Blender 5.4.0 Alpha。Intel 与 AMD 渲染、实体手写板和大型工程整班使用仍需实测。 [0.1.8 长测记录](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-23-018-endurance.md) · [快捷键基线](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-23-017-keyboard.md) · [本机 MCP 指南](https://github.com/AngelHob/AxisMeld/blob/607ad925ae37ed6bdd577c6d5c8767bfe57e8a89/docs/compatibility/2026-12-23-017-mcp.md)。MCP 默认关闭，完整权限可以执行任意 Python。
+- **安装与升级**　关闭旧版后运行 `AxisMeld-0.1.13-Setup.exe`，可选择 0.1.12 安装或便携目录升级。单独使用便携版时，完整解压 ZIP 到新目录，再启动 `AxisMeld.exe`。
+- **内置 CAD**　从 3D 视图左上角的模式菜单选择 CAD Mode，打开 CAD Tools。曲线、曲面、STEP 和 IGES 均可离线使用，无需另装扩展。 [下载对应源码](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.13-preview/AxisMeld-0.1.13-CAD-Sources.zip)
+- **试用范围**　Windows x64 未签名试用版，基于 Blender 5.4.0 Alpha。Intel 与 AMD 渲染、实体手写板和大型工程整班使用仍需实测。 [0.1.8 长测记录](https://github.com/AngelHob/AxisMeld/blob/4d4022a2115512c83dc9d4afe446e7a34be35e5b/docs/compatibility/2026-12-23-018-endurance.md) · [快捷键基线](https://github.com/AngelHob/AxisMeld/blob/4d4022a2115512c83dc9d4afe446e7a34be35e5b/docs/compatibility/2026-12-23-017-keyboard.md) · [本机 MCP 指南](https://github.com/AngelHob/AxisMeld/blob/4d4022a2115512c83dc9d4afe446e7a34be35e5b/docs/compatibility/2026-12-23-017-mcp.md)。MCP 默认关闭，完整权限可以执行任意 Python。
 
 ## 项目入口
 

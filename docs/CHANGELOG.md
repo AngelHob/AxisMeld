@@ -1,5 +1,9 @@
 # AxisMeld 修改日志
 
+## 2026-12-27 · R983 发布 0.1.13
+
+- [Windows 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.13-preview)的安装包、便携版、CAD 对应源码及其校验文件已从公开地址下载核对。同步下载页、项目首页与反馈入口。
+
 ## 2026-12-27 · R982 Windows 0.1.13 成品验证
 
 - [构建与升级记录](compatibility/2026-12-27-0.1.13-windows.md)对应源码 a418d1b638a7。通过 6 组原生、9 组交付窗口检查和 3 组本版实窗操作，九类入口对照无缺失。核验安装、旧版升级、个人配置及卸载登记。
