@@ -82,36 +82,48 @@ def step_binding(context, key, tool_map=None):
                            for item in km.keymap_items))
 
 
-def reserved(context, event, held='NONE', tool_map=None, *, snap=False):
-    # Add-on items are prepended by Blender. Yield to explicit custom shortcuts.
+def reservations(context, event, held='NONE', tool_map=None, *, snap=False):
+    """Effective non-default rows that cause a UV handler to yield this chord."""
+    from axismeld.keymap import binding_declaration
+
     configs = context.window_manager.keyconfigs
-    # Space is evaluated in Frames before UV Editor. Image and Image Generic
-    # are later in the chain. Check them too, so this adapter never masks an
-    # explicit shortcut defined on a different applicable map.
+    if not configs.user:
+        return
+    # Space is evaluated in Frames before UV Editor. Check later Image maps
+    # as well, without reviving a disabled/moved item from the add-on preset.
     names = ('UV Editor', 'Image', 'Image Generic', 'Frames', 'Screen', 'Screen Editing', 'Window',
              tool_map or 'Image Editor Tool: Uv, Select Box')
     if snap:
         names += ('Transform Modal Map',)
-    for config in (configs.user, configs.addon):
-        if not config:
+    for name in names:
+        km = configs.user.keymaps.get(name)
+        if not km:
             continue
-        for name in names:
-            km = config.keymaps.get(name)
-            if not km:
+        declarations = None
+        for item in km.keymap_items:
+            if not item.active or item.type != event.type or item.key_modifier not in {'NONE', held}:
                 continue
-            for item in km.keymap_items:
-                if item.type != event.type or item.key_modifier not in {'NONE', held}:
-                    continue
-                if item.idname == 'uv.axismeld_uv_hold_step' or (not snap and item.idname in {
-                        'uv.axismeld_uv_shortcut', 'uv.axismeld_uv_marking', 'uv.axismeld_uv_pick',
-                        'uv.axismeld_uv_precision', 'uv.axismeld_uv_double_select'}):
-                    continue
-                if not item.any and any(getattr(item, k) not in {-1, getattr(event, k)}
-                                        for k in ('shift', 'ctrl', 'alt', 'oskey')):
-                    continue
-                if (config == configs.addon and item.active) or item.is_user_defined or item.is_user_modified:
-                    return True
-    return False
+            if item.idname == 'uv.axismeld_uv_hold_step' or (not snap and item.idname in {
+                    'uv.axismeld_uv_shortcut', 'uv.axismeld_uv_marking', 'uv.axismeld_uv_pick',
+                    'uv.axismeld_uv_precision', 'uv.axismeld_uv_double_select'}):
+                continue
+            if not item.any and any(getattr(item, k) not in {-1, getattr(event, k, False)}
+                                    for k in ('shift', 'ctrl', 'alt', 'oskey', 'hyper')):
+                continue
+            if item.is_user_defined or item.is_user_modified:
+                yield km, item
+                continue
+            # Only compare declaration parameters for a matching event.
+            if declarations is None:
+                addon = configs.addon and configs.addon.keymaps.get(name)
+                declarations = {binding_declaration(addon, raw) for raw in addon.keymap_items
+                                if raw.type == event.type} if addon else set()
+            if declarations and binding_declaration(km, item) in declarations:
+                yield km, item
+
+
+def reserved(context, event, held='NONE', tool_map=None, *, snap=False):
+    return next(reservations(context, event, held, tool_map, snap=snap), None) is not None
 
 
 def run(context, key, *, direct=False, value=0):

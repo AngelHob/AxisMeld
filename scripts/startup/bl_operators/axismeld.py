@@ -5,6 +5,7 @@ from bpy.types import Operator, KeyConfigPreferences, WindowManager
 from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty
 
 from axismeld import adapter, runtime, hotbox_runtime, hotkey_keyboard, hotkey_assign, marking_editor, marking_files, viewport_actions
+from axismeld import hotkey_inspector
 from axismeld.context_hotbox import COMPONENT_HOTBOX
 from axismeld import bezier_hotbox, control_hotbox, control_target
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
@@ -760,7 +761,8 @@ classes = (*append_polygon.classes, *quad_draw.classes, *quad_reference_ui.class
            POSE_OT_axismeld_select_all_bones, POSE_OT_axismeld_bone_command, ANIM_OT_axismeld_playback_fallback, WM_OT_axismeld_command,
            WM_OT_axismeld_reload_profile, WM_OT_axismeld_hotbox_dispatch, WM_OT_axismeld_hotbox_history,
            WM_OT_axismeld_hotbox_setting, WM_OT_axismeld_hotbox_refresh, WM_OT_axismeld_hotbox_reset_appearance,
-           *hotkey_keyboard.classes, *hotkey_assign.classes, *marking_files.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
+           *hotkey_keyboard.classes, *hotkey_assign.classes, *hotkey_inspector.classes,
+           *marking_files.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_clips.classes, *context_history.classes, *context_history_table.classes,
            *context_instances.classes, *context_materials.classes, *face_material_assign.classes,
            *context_metadata.classes, *context_paint.classes,

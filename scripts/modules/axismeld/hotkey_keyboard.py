@@ -406,6 +406,8 @@ def draw(context, layout, display_keymaps):
     elif current:
         info.label(text=_query(current, modifiers)[1:] + '   ' + str(active[current]) + ' / ' +
                    str(totals[current]) + '  ' + iface('active / total'), translate=False, icon='KEYINGSET')
+        from . import hotkey_inspector
+        hotkey_inspector.button(context, keyboard if narrow else info)
     else:
         info.label(text='Highlighted keys have active exact bindings', icon='INFO')
     draw_keys(keyboard, narrow=narrow, extra=prefs.hotkey_extra, current=current, active=active)
@@ -478,6 +480,9 @@ def _exact_key(item):
 
 def related_match(path, km, item):
     if path[0] is None:
+        if len(path) == 3:
+            from .hotkey_diagnostics import matches
+            return matches(path[2], km, item)
         from .keymap import conflict_row
         return conflict_row(km, item) in path[1]
     if len(path) == 2:
@@ -601,6 +606,10 @@ def draw_related_header(context, layout):
         row = layout.row(align=True)
         row.operator('wm.axismeld_hotkey_related', text='Back', icon='BACK')
         if path[0] is None:
+            if isinstance(path[1], tuple):
+                from .custom_axis import text
+                row.label(text=text(context, 'Diagnose Key · Native row', '按键诊断 · 原生行'), translate=False)
+                return None, (), path[1]
             from .keymap import live_conflicts
             locations = {}
             reports = live_conflicts(context.window_manager.keyconfigs, locations=locations)

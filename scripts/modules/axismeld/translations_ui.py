@@ -1793,6 +1793,8 @@ ZH_HANS = {
  'Larger Endpoint Gap': '两端间距的较大值',
  'Endpoint gap exceeds the limit. Neither edge was merged.': '端点间距超过上限，两条边均未合并。',
  'Merge by Distance Options': '按距离合并选项',
+ 'Merge Distance': '合并距离',
+ 'Diagnose Key': '按键诊断',
  'Poke Face Options': '戳面选项',
  'Relax Edge Loop Options': '松弛循环边选项',
  'Circularize Options': '圆形化选项',

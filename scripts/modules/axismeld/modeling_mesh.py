@@ -745,6 +745,13 @@ for name, value in (('custom', 'CUSTOM_NORMAL'), ('area', 'FACE_AREA'), ('corner
 from . import mesh_parameter_entries as _parameters
 for _params_body, _params_entry in _parameters.ENTRIES.items():
     _identity = _parameters.option_identity(_params_entry)
+    if _params_body == 'mesh.merge_distance':
+        # Remember and Reset must not inherit the generic mesh dialog's UNDO flag.
+        _edit(_params_body + '.options', _params_entry.title, 'mesh.axismeld_merge_options',
+              requires=_params_entry.requires, section=('Components',), invoke=True, replayable=False,
+              maya=(_identity,), source='scripts/modules/axismeld/merge_options.py',
+              difference='Use the merge distance and centroid setting for this session.')
+        continue
     _edit(_params_body + '.options', _params_entry.title, 'mesh.axismeld_mesh_parameters',
           category='Mesh' if _params_body in {'mesh.quadrangulate', 'mesh.reduce', 'mesh.smooth_subdivide', 'mesh.unsubdivide'} else 'Edit Mesh',
           requires=_params_entry.requires, section=('Components',), kwargs={'body': _params_body},

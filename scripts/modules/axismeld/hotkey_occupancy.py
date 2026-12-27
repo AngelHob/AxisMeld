@@ -22,16 +22,21 @@ def _scope(km, item, command, configs):
     return frozenset()
 
 
-def _overlaps(item, key, mods):
+def matches_chord(item, key, mods):
+    """Include inactive matches for diagnostics. Callers decide whether they occupy a key."""
     # A press can also eat the start of a release, click or key-modifier gesture.
     # WM checks a key_modifier only on the item that explicitly requests it.
-    if not item.active or item.type == 'NONE' or (item.type != key and item.key_modifier != key):
+    if item.type == 'NONE' or (item.type != key and item.key_modifier != key):
         return False
     if item.any:
         return True
     ctrl, shift, alt = mods
     return (item.ctrl in (-1, ctrl) and item.shift in (-1, shift) and item.alt in (-1, alt) and
             item.oskey != 1 and item.hyper != 1)
+
+
+def _overlaps(item, key, mods):
+    return item.active and matches_chord(item, key, mods)
 
 
 def _running_maps(wm, modes):

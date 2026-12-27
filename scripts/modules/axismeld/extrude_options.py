@@ -8,7 +8,8 @@ import bmesh
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 
-from . import menubar_runtime
+from . import edit_session, menubar_runtime
+from .modeling_schema import NativeCall
 from .translations import iface
 
 
@@ -112,12 +113,127 @@ def _snapshot(context):
     return stamp, axes, scale
 
 
+_SETTINGS = {True: edit_session.Settings(), False: edit_session.Settings()}
+
+
+def _settings(context):
+    if context.mode == 'EDIT_MESH':
+        mode = tuple(context.tool_settings.mesh_select_mode)
+        if mode in {(False, False, True), (False, True, False)}:
+            return _SETTINGS[mode[2]]
+    return None
+
+
+def saved_call(context):
+    settings = _settings(context)
+    if settings is not None and settings.values is not None:
+        return NativeCall('mesh.axismeld_extrude_saved', ('EDIT_MESH',))
+    return None
+
+
+def _values(dialog):
+    if dialog._faces and dialog.method == 'COMBINED':
+        return dict(method=dialog.method, thickness=dialog.thickness, offset=dialog.offset,
+                    divisions=dialog.divisions, keep_faces_together=dialog.keep_faces_together)
+    values = dict(distance=dialog.distance)
+    if dialog._faces:
+        values['method'] = dialog.method
+    if not dialog._faces or dialog.method == 'AXIS':
+        values['axis'] = dialog.axis
+    return values
+
+
+def _plan(context, snapshot, values):
+    _, axes, scale = snapshot
+    faces = context.tool_settings.mesh_select_mode[2]
+    method = values.get('method') if faces else 'AXIS'
+    if _combined_only(context.edit_object) and method != 'COMBINED':
+        raise ValueError(
+            'Extrude faces along normals or a world axis. Boundary and loose edges use a world axis. '
+            'For relative shape keys or a supported armature, use Face Extrusion (Offset and Divisions).')
+    if method == 'COMBINED':
+        if (not all(isfinite(values[k]) and abs(values[k]) <= 1e6 for k in ('thickness', 'offset')) or
+                values['thickness'] == values['offset'] == 0.0 or not 1 <= values['divisions'] <= 64):
+            raise ValueError('Set a nonzero thickness or offset.')
+        return bpy.ops.mesh.axismeld_extrude_faces, {k: v for k, v in values.items() if k != 'method'}
+
+    distance = values['distance']
+    if not isfinite(distance) or not max(1e-8, scale * 2e-7) < abs(distance) <= 1e6:
+        raise ValueError('Choose a nonzero distance large enough for this mesh.')
+    options = dict(mirror=False, use_proportional_edit=False, snap=False)
+    if method in {'REGION', 'INDIVIDUAL'}:
+        op = (bpy.ops.mesh.extrude_faces_move if method == 'INDIVIDUAL' else
+              bpy.ops.mesh.extrude_region_shrink_fatten)
+        if bpy.ops.transform.shrink_fatten.poll():
+            return op, dict(TRANSFORM_OT_shrink_fatten=dict(options, value=distance, use_even_offset=False))
+    elif method == 'AXIS':
+        index = 'XYZ'.index(values['axis'])
+        if index not in axes:
+            raise ValueError('This axis would produce a flat extrusion. Choose another axis.')
+        op = bpy.ops.mesh.extrude_region_move if faces else bpy.ops.mesh.extrude_edges_move
+        if bpy.ops.transform.translate.poll():
+            delta = [0.0, 0.0, 0.0]
+            delta[index] = distance
+            return op, dict(TRANSFORM_OT_translate=dict(
+                options, value=delta, orient_type='GLOBAL', use_automerge_and_split=False))
+    raise ValueError('Selection changed. Reopen the options.')
+
+
+def _run(operator, context, snapshot, values, operation):
+    if not snapshot:
+        operator.report({'WARNING'}, iface('Select a visible open face region, boundary edges or loose edges.'))
+        return {'CANCELLED'}
+    try:
+        op, kwargs = _plan(context, snapshot, values)
+    except ValueError as error:
+        operator.report({'WARNING'}, iface(str(error)))
+        return {'CANCELLED'}
+    if not op.poll():
+        return {'CANCELLED'}
+
+    obj = context.edit_object
+    mesh = obj.data
+    # Combined extrusion preflights its staged edit internally. The macros have no such check.
+    if ((operation == 'SAVE' or values.get('method') != 'COMBINED') and
+            (mesh.shape_keys or obj.vertex_groups or obj.animation_data or mesh.animation_data)):
+        if bpy.ops.mesh.axismeld_check_point_data('EXEC_DEFAULT', False) != {'FINISHED'}:
+            return {'CANCELLED'}
+    settings = _settings(context)
+    if operation == 'SAVE':
+        settings.remember(**values)
+        return {'FINISHED'}
+
+    old_count = len(bmesh.from_edit_mesh(mesh).faces)
+    result = op('EXEC_DEFAULT', True, **kwargs)
+    if result == {'FINISHED'} and operation == 'APPLY' and len(bmesh.from_edit_mesh(mesh).faces) > old_count:
+        settings.remember(**values)
+    return result
+
+
+class MESH_OT_axismeld_extrude_saved(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_extrude_saved'
+    bl_label = 'Extrude'
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        return saved_call(context) is not None and _available(context)
+
+    def execute(self, context):
+        settings = _settings(context)
+        values = settings.values if settings is not None else None
+        if values is None:
+            return {'CANCELLED'}
+        return _run(self, context, _snapshot(context), values, 'REPEAT')
+
+
 class MESH_OT_axismeld_extrude_options(bpy.types.Operator):
     bl_idname = 'mesh.axismeld_extrude_options'
     bl_label = 'Extrude Options'
     # The chosen native extrusion must own both undo and the adjustable last operation.
     bl_options = {'INTERNAL'}
 
+    operation: edit_session.operation_property()
     method: EnumProperty(name='Extrude', items=(
         ('REGION', 'Region Along Normals', ''),
         ('INDIVIDUAL', 'Individual Face Normals', ''),
@@ -147,14 +263,17 @@ class MESH_OT_axismeld_extrude_options(bpy.types.Operator):
         if not self._source or not self._snapshot or (not self._faces and not self._snapshot[1]):
             self.report({'WARNING'}, iface('Select a visible open face region, boundary edges or loose edges.'))
             return {'CANCELLED'}
+        _SETTINGS[self._faces].begin(self)
         self._combined_only = _combined_only(context.edit_object)
         if self._combined_only:
             self.method = 'COMBINED'
-        if self._snapshot[1]:
+        if self._snapshot[1] and not self.properties.is_property_set('axis'):
             self.axis = 'XYZ'[self._snapshot[1][-1]]
         return context.window_manager.invoke_props_dialog(self, width=360)
 
     def draw(self, context):
+        if edit_session.draw_actions(context, self.layout, self):
+            return
         if self._faces:
             if self._combined_only:
                 self.layout.label(text='Face Extrusion (Offset and Divisions)')
@@ -182,46 +301,15 @@ class MESH_OT_axismeld_extrude_options(bpy.types.Operator):
             return {'CANCELLED'}
         self._source = ''
         with menubar_runtime._override(owner):
-            if _snapshot(bpy.context) != self._snapshot:
+            settings = _SETTINGS[self._faces]
+            if not settings.current(self) or _snapshot(bpy.context) != self._snapshot:
                 self.report({'WARNING'}, iface('Selection changed. Reopen the options.'))
                 return {'CANCELLED'}
-            # The other macros do not transfer shape offsets through the native topology map.
-            if _combined_only(bpy.context.edit_object) and self.method != 'COMBINED':
-                return {'CANCELLED'}
-            if self._faces and self.method == 'COMBINED':
-                if (not isfinite(self.thickness) or not isfinite(self.offset) or
-                        self.thickness == self.offset == 0.0):
-                    self.report({'WARNING'}, iface('Set a nonzero thickness or offset.'))
-                    return {'CANCELLED'}
-                op = bpy.ops.mesh.axismeld_extrude_faces
-                if not op.poll():
-                    return {'CANCELLED'}
-                return op('EXEC_DEFAULT', True, thickness=self.thickness, offset=self.offset,
-                          divisions=self.divisions, keep_faces_together=self.keep_faces_together)
-            _, axes, scale = self._snapshot
-            if not isfinite(self.distance) or abs(self.distance) <= max(1e-8, scale * 2e-7):
-                self.report({'WARNING'}, iface('Choose a nonzero distance large enough for this mesh.'))
-                return {'CANCELLED'}
-            options = dict(mirror=False, use_proportional_edit=False, snap=False)
-            if self._faces and self.method != 'AXIS':
-                op = (bpy.ops.mesh.extrude_faces_move if self.method == 'INDIVIDUAL' else
-                      bpy.ops.mesh.extrude_region_shrink_fatten)
-                if not op.poll() or not bpy.ops.transform.shrink_fatten.poll():
-                    return {'CANCELLED'}
-                return op('EXEC_DEFAULT', True, TRANSFORM_OT_shrink_fatten=dict(
-                    options, value=self.distance, use_even_offset=False))
-            index = 'XYZ'.index(self.axis)
-            if index not in axes:
-                self.report({'WARNING'}, iface('This axis would produce a flat extrusion. Choose another axis.'))
-                return {'CANCELLED'}
-            op = bpy.ops.mesh.extrude_region_move if self._faces else bpy.ops.mesh.extrude_edges_move
-            if not op.poll() or not bpy.ops.transform.translate.poll():
-                return {'CANCELLED'}
-            delta = [0.0, 0.0, 0.0]
-            delta[index] = self.distance
-            return op('EXEC_DEFAULT', True, TRANSFORM_OT_translate=dict(
-                options, value=delta, orient_type='GLOBAL', use_automerge_and_split=False))
+            if self.operation == 'RESET':
+                settings.reset()
+                return {'FINISHED'}
+            return _run(self, bpy.context, self._snapshot, _values(self), self.operation)
 
 
 COMMAND_POLLS = {'mesh.extrude_region.options': _available}
-classes = (MESH_OT_axismeld_extrude_options,)
+classes = (MESH_OT_axismeld_extrude_options, MESH_OT_axismeld_extrude_saved)

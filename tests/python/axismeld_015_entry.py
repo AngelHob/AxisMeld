@@ -4,25 +4,22 @@
 
 import sys
 from contextlib import nullcontext
-from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import MagicMock, Mock, patch
 
 
 def main():
-    path = Path(__file__).resolve().parents[2] / 'scripts/modules/axismeld/extrude_options.py'
-    spec = spec_from_file_location('entry_test.extrude_options', path)
-    module = module_from_spec(spec)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
     runtime = Mock()
     runtime._override.side_effect = lambda owner: nullcontext()
     bpy = MagicMock()
     bpy.types.Operator = object
     bm = MagicMock()
     with patch.dict(sys.modules, {
-            'entry_test': NS(menubar_runtime=runtime), 'entry_test.translations': NS(iface=str),
+            'axismeld.menubar_runtime': runtime, 'axismeld.translations': NS(iface=str),
             'bpy': bpy, 'bpy.props': bpy.props, 'bmesh': NS(from_edit_mesh=lambda mesh: bm)}):
-        spec.loader.exec_module(module)
+        from axismeld import extrude_options as module
 
     context = bpy.context
     obj = context.edit_object
@@ -39,6 +36,8 @@ def main():
     mesh = obj.data = NS(shape_keys=keys, session_uid=3, users=1, is_editable=True, library=None,
                          override_library=None, use_mirror_x=False, use_mirror_y=False, use_mirror_z=False,
                          total_vert_sel=3, total_edge_sel=3, total_face_sel=1)
+    obj.vertex_groups = []
+    obj.animation_data = mesh.animation_data = None
     bm.verts = [Mock(select=True, co=co, hide=False, link_edges=[], link_faces=[])
                 for co in ((0, 0, 0), (0, 1, 0), (1, 0, 0))]
     bm.edges = [Mock(select=True, verts=(v, bm.verts[i - 1]), is_boundary=True) for i, v in enumerate(bm.verts)]
@@ -57,6 +56,8 @@ def main():
         op = cls()
         op.method, op.offset, op.thickness, op.divisions, op.keep_faces_together = 'REGION', 0, 0.2, 3, True
         op.layout, op.report = Mock(), Mock()
+        op.operation, op.axis, op.distance = 'APPLY', 'Z', .1
+        op.properties = NS(is_property_set=lambda field: False)
         assert op.invoke(context, None) is context.window_manager.invoke_props_dialog.return_value
         op.draw(context)
         fields = [call.args[1] for call in op.layout.prop.call_args_list]

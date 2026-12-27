@@ -311,6 +311,9 @@ def draw(context, layout, display_keymaps):
     listen.operator_context = 'INVOKE_REGION_WIN'
     listen.operator('wm.axismeld_hotkey_listen', text='Record Key', icon='KEY_EMPTY1', depress=listening)
 
+    if draft.key and not listening:
+        from . import hotkey_inspector
+        hotkey_inspector.button(context, box if narrow else bar)
     if listening:
         box.label(text='Press a shortcut (Esc or click to cancel)', icon='INFO')
     elif draft.error:

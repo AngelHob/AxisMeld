@@ -75,7 +75,7 @@ VIEW_ACTIONS = set(uv.VIEW_BAR) | (sets.ACTIONS - {'unmap'}) | {
 def route(key, value=0):
     from . import actions
 
-    if key in {'overlap', 'pin', 'unpin'}:
+    if key in {'overlap', 'pin', 'unpin', 'shell'}:
         return 'uv.axismeld_uv_command', {'action': key}
     if key in uv.EDITOR_ACTIONS:
         operator, options = uv.EDITOR_ACTIONS[key][3:]

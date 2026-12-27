@@ -290,6 +290,79 @@ def step(context, key, value):
     return {'FINISHED'}
 
 
+def _shell_target(m, border):
+    from .shell_components import touched
+
+    if m.mode == 'FACE':
+        identify = lambda l: l.face
+        selected = {f for f in m.faces if m.face(f)}
+    elif m.mode == 'EDGE':
+        point = _point(m)
+        identify = lambda l: frozenset((point(l), point(l.link_loop_next)))
+        selected = {identify(l) for l in m.loops if m.edge(l)}
+    else:
+        identify = _point(m)
+        selected = {identify(l) for l in m.selected}
+    if not selected:
+        return set()
+    groups = [{identify(l) for l in shell} for shell in m.shells]
+    outlines = None
+    if border:
+        endpoints = {p for l in m.borders for p in (l, l.link_loop_next)}
+        if m.mode == 'VERTEX':
+            outlines = [{identify(l) for l in shell if l in endpoints} for shell in m.shells]
+    indexes = touched(groups, selected, outlines)
+    result = {l for i in indexes for l in m.shells[i]}
+    if border:
+        return result & endpoints
+    if selected == {identify(l) for l in result}:
+        return None
+    return result
+
+
+def shell_selection(context, key, value):
+    """UV editor only. The 3D view keeps its existing explicit conversion."""
+    border = key == 'shell_border_uv'
+    ts = context.tool_settings
+    meshes = maps(context)
+    plans = [(m, _shell_target(m, border)) for m in meshes]
+    if not any(loops for _, loops in plans):
+        return {'CANCELLED'}
+    if not border:
+        for m, loops in plans:
+            if not loops:
+                continue
+            if m.mode == 'FACE':
+                m.select(faces={l.face for l in loops})
+            elif m.mode == 'EDGE':
+                m.select(edges=loops)
+            else:
+                m.select(vertices=loops)
+        return {'FINISHED'}
+
+    change = ts.use_uv_select_island
+    targets = {}
+    for m, loops in plans:
+        if m.sticky != 'DISABLED':
+            keys = {m.key(l) for l in loops}
+            if not m.sync and m.sticky == 'SHARED_VERTEX':
+                verts = {l.vert for l in loops}
+                if any(l.vert in verts and m.key(l) not in keys for l in m.loops):
+                    raise ValueError(t(context, 'Choose Shared Location to select only the UV border',
+                                       '请先改用共享位置粘连，避免选中切口另一侧的 UV'))
+            loops = {l for l in m.loops if m.key(l) in keys}
+        change |= (m.mode != 'VERTEX' or (m.sync and m.sticky != 'SHARED_LOCATION')
+                   or set(m.selected) != loops)
+        targets[m.obj.data.session_uid] = {i for i, l in enumerate(m.loops) if l in loops}
+    if not change:
+        return {'CANCELLED'}
+    _switch_target(context, 'uv', 'to_uv')
+    for m in maps(context):
+        indices = targets[m.obj.data.session_uid]
+        m.select(vertices=[l for i, l in enumerate(m.loops) if i in indices])
+    return {'FINISHED'}
+
+
 def _switch_target(context, mask, key):
     ts = context.tool_settings
     if (context.space_data.type != 'IMAGE_EDITOR' or ts.use_uv_select_sync or mask == 'vertex'
@@ -402,4 +475,5 @@ COMMANDS = dict.fromkeys(('unpin_all', 'nonoverlap', 'boundary', 'uv_seams', 'un
                           'contained', 'by_image', 'to_loop', 'to_ring', 'to_perimeter', 'to_border',
                           'to_vertices', 'vertex_perimeter', 'to_edges', 'contained_edges', 'direct_faces',
                           'face_path', 'face_perimeter', 'to_uv', 'uv_perimeter', 'uv_loop', 'symmetry_select'), select)
+COMMANDS.update(dict.fromkeys(('shell', 'shell_border_uv'), shell_selection))
 COMMANDS.update(dict.fromkeys(('grow', 'shrink', 'loop_grow', 'loop_shrink'), step))

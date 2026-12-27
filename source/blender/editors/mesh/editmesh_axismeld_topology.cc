@@ -33,12 +33,15 @@
 #include "BKE_deform.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_key.hh"
+#include "BKE_layer.hh"
 #include "BKE_library.hh"
 #include "BKE_mesh_types.hh"
 #include "BKE_nla.hh"
 #include "BKE_report.hh"
 
 #include "ED_screen.hh"
+#include "RNA_access.hh"
+#include "RNA_define.hh"
 #include "RNA_path.hh"
 #include "WM_types.hh"
 
@@ -273,6 +276,17 @@ static const char *check_shapes(const Object &ob, const Mesh &mesh, const BMesh 
   return nullptr;
 }
 
+static const char *indexed_animation_warning(const Object &ob, const Mesh &mesh)
+{
+  const std::array<const ID *, 3> owners = {&ob.id, &mesh.id, mesh.key ? &mesh.key->id : nullptr};
+  for (const ID *owner : owners) {
+    if (owner && has_indexed_animation(*owner, owners)) {
+      return "Animation or a driver uses mesh indices that this edit would change";
+    }
+  }
+  return nullptr;
+}
+
 static const char *preflight(Object &ob, const BMesh &bm)
 {
   Mesh &mesh = *id_cast<Mesh *>(ob.data);
@@ -281,11 +295,8 @@ static const char *preflight(Object &ob, const BMesh &bm)
   {
     return "Use one local, editable, single-user mesh";
   }
-  const std::array<const ID *, 3> owners = {&ob.id, &mesh.id, mesh.key ? &mesh.key->id : nullptr};
-  for (const ID *owner : owners) {
-    if (owner && has_indexed_animation(*owner, owners)) {
-      return "Animation or a driver uses mesh indices that this edit would change";
-    }
+  if (const char *warning = indexed_animation_warning(ob, mesh)) {
+    return warning;
   }
   Vector<int> offsets;
   if (const char *message = check_shapes(ob, mesh, bm, offsets)) {
@@ -618,6 +629,23 @@ namespace blender {
 
 static wmOperatorStatus check_point_data_exec(bContext *C, wmOperator *op)
 {
+  if (RNA_boolean_get(op->ptr, "selected_indices_only")) {
+    /* Check every participating object, even when two objects share their mesh.
+     * A non-active object can own curves targeting data.vertices[i]. */
+    for (const Object *object : BKE_view_layer_array_from_objects_in_edit_mode(
+             *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C), CTX_wm_view3d(C)))
+    {
+      if (object->type != OB_MESH || BKE_editmesh_bmesh_get(object)->totvertsel < 2) {
+        continue;
+      }
+      const Mesh &mesh = *id_cast<const Mesh *>(object->data);
+      if (const char *warning = ed::mesh::axismeld::indexed_animation_warning(*object, mesh)) {
+        BKE_report(op->reports, RPT_WARNING, warning);
+        return OPERATOR_CANCELLED;
+      }
+    }
+    return OPERATOR_FINISHED;
+  }
   Object *ob = CTX_data_edit_object(C);
   const BMesh *bm = BKE_editmesh_bmesh_get(ob);
   if (const char *warning = ed::mesh::axismeld::preflight(*ob, *bm)) {
@@ -638,6 +666,13 @@ void MESH_OT_axismeld_check_point_data(wmOperatorType *ot)
   ot->idname = "MESH_OT_axismeld_check_point_data";
   ot->poll = ED_operator_editmesh;
   ot->exec = check_point_data_exec;
+
+  PropertyRNA *prop = RNA_def_boolean(ot->srna,
+                                     "selected_indices_only",
+                                     false,
+                                     "Selected Mesh Indices",
+                                     "Check index-based animation before connecting or merging");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 }  // namespace blender

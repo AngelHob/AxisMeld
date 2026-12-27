@@ -43,6 +43,8 @@ def clear(*_args):
 
 
 def _label(context, key):
+    if key == 'shell_border_uv':
+        return t(context, 'Shell Border UVs', '壳边界 UV 点')
     if key == 'AxisMeld':
         return key
     if key.startswith(':'):
@@ -79,7 +81,10 @@ class UV_OT_axismeld_uv_marking(Operator):
             label = labels[key] = _label(context, key)
             return blf.dimensions(0, label)[0] / self.scale
 
-        ring = Ring(position, self.bounds, uv.RINGS[name], rows, width)
+        directions = uv.RINGS[name]
+        if name == 'uvs':
+            directions = {**directions, 'S': 'shell_border_uv'}
+        ring = Ring(position, self.bounds, directions, rows, width)
         self.stack.append((name, ring, labels))
         self.parked = position
         self.return_armed = False

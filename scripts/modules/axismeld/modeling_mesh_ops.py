@@ -18,7 +18,8 @@ from . import connect_tool, create_polygon_options, transform_components, wedge_
 
 from . import boolean_copy_options, boolean_options, combine_options, connect_options, extrude_options
 from . import color_set_options, face_output_options, mesh_display_tools, mesh_transfer_options, modifier_options
-from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
+from . import merge_options, mesh_parameters, normal_options, polygon_display, polygon_preferences
+from . import smooth_display, smooth_proxy, surface_display
 from . import color_link, color_preview, face_material_clipboard
 from . import point_motion, vertex_bake_ui, vertex_keys, vertex_prelight
 from . import primitive_workflow
@@ -1226,15 +1227,31 @@ def _connect_path(context):
 
 
 def _connect_pairs(context):
+    from itertools import islice
+    found = False
     for bm in _edit_meshes(context):
+        # vert_connect falls back to a cross-face path for exactly two vertices
+        # without a shared face. One suitable mesh must not authorize that on another.
+        sample = list(islice((v for v in bm.verts if v.select), 3))
+        if len(sample) < 2:
+            continue
+        if len(sample) == 2:
+            a, b = sample
+            if a.hide or b.hide or not any(not f.hide and b in f.verts for f in a.link_faces):
+                return False
+            found |= not any(b in e.verts for e in a.link_edges)
+            continue
+        if found:
+            continue
         for face in bm.faces:
             if face.hide:
                 continue
             selected = [vertex for vertex in face.verts if vertex.select and not vertex.hide]
             if any(not any(second in edge.verts for edge in first.link_edges)
                    for i, first in enumerate(selected) for second in selected[i + 1:]):
-                return True
-    return False
+                found = True
+                break
+    return found
 
 
 def _face_boolean(context):
@@ -1392,6 +1409,7 @@ classes = (*smart_bevel.classes, *smart_extrude.classes,
            *point_motion.classes, *vertex_bake_ui.classes, *vertex_keys.classes, *vertex_prelight.classes,
            *_color_classes, MESH_OT_axismeld_m3_color_display, VIEW3D_OT_axismeld_restore_vertex_lighting,
            MESH_OT_axismeld_m3_separate_shells,
+           merge_options.MESH_OT_axismeld_merge_options,
            *_component_classes, *mesh_parameters.classes, *normal_options.classes, *vertex_normal.classes, *explicit_normals.classes,
            *transfer_attributes.classes,
            VIEW3D_OT_axismeld_m3_modeling_toolkit, *cleanup_selection.classes, *object_cleanup.classes,

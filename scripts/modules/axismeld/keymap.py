@@ -907,6 +907,12 @@ def playback_key_free(context, event):
     return primary
 
 
+def interaction_mode(mode):
+    return {'OBJECT': 'Object Mode', 'EDIT_MESH': 'Mesh', 'EDIT_CURVE': 'Curve',
+            'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 'Lattice', 'POSE': 'Pose',
+            'EDIT_ARMATURE': 'Armature', 'SCULPT': 'Sculpt'}.get(mode)
+
+
 def interaction_key_free(context, command, event):
     """Keep an effective custom binding ahead of an implicit Maya chord."""
     if (command in interaction_keys.OPTIONAL_OBJECT_KEYS or command in interaction_keys.OBJECT_CHORDS or
@@ -916,9 +922,7 @@ def interaction_key_free(context, command, event):
     configs = context.window_manager.keyconfigs
     if getattr(configs.active, 'name', '') != PRESET_NAME or not configs.user:
         return False
-    scope = {'OBJECT': 'Object Mode', 'EDIT_MESH': 'Mesh', 'EDIT_CURVE': 'Curve',
-             'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 'Lattice', 'POSE': 'Pose',
-             'EDIT_ARMATURE': 'Armature', 'SCULPT': 'Sculpt'}.get(context.mode)
+    scope = interaction_mode(context.mode)
     if not scope or scope not in _command_modes(command):
         return False
     strict = command in interaction_keys.STRICT_FALLBACKS or command in interaction_keys.PROXY_KEYS
@@ -1035,6 +1039,16 @@ def _pose_space_owner(keyconfigs):
     if original('Frames', 'screen.animation_play', {}, enabled=False) is not None:
         return original('AxisMeld Hotbox', 'wm.axismeld_command', {'command': 'hotbox.open'})
     return None
+
+
+def binding_declaration(km, item):
+    # KeyMapItem.compare tests event overlap. It rejects inactive items and
+    # ignores operator parameters, so it cannot identify an add-on declaration.
+    arguments = () if km.is_modal or item.properties is None else tuple(
+        (name, repr(value)) for name, value in item.properties.items())
+    return (km.name, km.space_type, km.region_type, km.is_modal, item.idname, item.propvalue,
+            item.type, item.value, item.key_modifier, item.any, item.ctrl, item.shift, item.alt,
+            item.oskey, item.hyper, item.direction, item.repeat, tuple(sorted(arguments)))
 
 
 def conflict_row(km, item):

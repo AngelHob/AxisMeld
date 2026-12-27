@@ -47,9 +47,11 @@ _OBJECT_CONVERSION_CALLS = {
 def _mode_command(context, command):
     if context.mode == 'EDIT_MESH' and command in {'mesh.object_unsmooth', 'mesh.object_unsmooth.options'}:
         return command.replace('object_unsmooth', 'unsubdivide')
-    if context.mode == 'EDIT_MESH' and command == 'mesh.connect_path' and tuple(
-            context.tool_settings.mesh_select_mode) in {(False, True, False), (False, False, True)}:
-        return 'mesh.connect_components'
+    if context.mode == 'EDIT_MESH' and command == 'mesh.connect_path':
+        if tuple(context.tool_settings.mesh_select_mode) in {(False, True, False), (False, False, True)}:
+            return 'mesh.connect_components'
+        from .connect_options import vertex_command
+        return vertex_command(context)
     if context.mode == 'EDIT_MESH' and command == 'mesh.split_projected_copy':
         return 'mesh.project_cut'
     if context.mode == 'EDIT_MESH' and command in {'mesh.remesh_surface', 'mesh.remesh_surface.options'}:
@@ -66,6 +68,22 @@ _OBJECT_ENTRY_TOOLS = frozenset(('tool.mesh_poly_build', 'tool.mesh_append',
 
 def resolve(context, command):
     command = _mode_command(context, command)
+    if context.mode == 'EDIT_MESH':
+        # The component menu has separate edge actions. Its options belong to the
+        # same command as the main menu, with values scoped to the current domain.
+        if command == 'mesh.merge_distance':
+            from .merge_options import saved_call
+            if (call := saved_call()) is not None:
+                return call
+        if command == 'mesh.connect_components':
+            from .connect_options import saved_call
+            if (call := saved_call(context)) is not None:
+                return call
+        if command == 'mesh.extrude_region' or (command == 'mesh.extrude_edges' and
+                                                tuple(context.tool_settings.mesh_select_mode) == (False, True, False)):
+            from .extrude_options import saved_call
+            if (call := saved_call(context)) is not None:
+                return call
     if context.mode == 'EDIT_MESH' and command in {'mesh.duplicate_faces', 'mesh.extract_faces'}:
         from .face_output_options import saved_call
         if (call := saved_call(command)) is not None:
@@ -665,7 +683,7 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
             reason = _MESH_REQUIREMENTS.get(spec.requires, reason)
         return False, _SELECTION_HINTS.get(command, reason)
     for module in _modules():
-        if panel_preview and command in {'mesh.bridge', 'mesh.connect_path'}:
+        if panel_preview and command in {'mesh.bridge', 'mesh.connect_path', 'mesh.connect_pairs'}:
             break  # Count here. Check connectivity and hidden geometry when clicked.
         predicate = getattr(module, 'COMMAND_POLLS', {}).get(command)
         if predicate is None:
@@ -846,6 +864,14 @@ def run(context, command, *, invoke=True):
         return {'CANCELLED'}
     call = resolve(context, command)
     kwargs = dict(call.kwargs)
+    if command == 'mesh.merge_distance':
+        from .merge_options import problem
+        if reason := problem(context, kwargs['threshold']):
+            raise ValueError(reason)
+    if command in {'mesh.merge_distance', 'mesh.connect_path', 'mesh.connect_pairs', 'mesh.connect_components'}:
+        from .edit_session import safe_indices
+        if not safe_indices(context):
+            return {'CANCELLED'}
     if command == 'display.restore_material_color':
         kwargs['clear_all'] = not context.selected_objects
     if command == 'modify.search_replace_names':
