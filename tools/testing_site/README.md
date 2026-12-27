@@ -9,3 +9,9 @@ GitHub Pages 部署 index.html、styles.css、app.mjs、favicon.svg、config.jso
 ## 发布时核对源码
 
 网页可以先制作。生成最终便携包后，使用同一份打包结果执行 `python -B -X utf8 tests/validate_site.py --package-summary <打包目录>/summary.json`，核对版本标签和“查看源码”链接。若构建更换了提交，须更新页面再发布。沿用已核过的布局与交互结果，只复查变更部分。发布后的网址应与 GitHub 试用版的源码标签一致。
+
+## 保留演示入口
+
+下载页的 26 秒示例随源码提供。中英文对照片、字幕和章节页由 gh-pages 的 media/intro 目录维护，发布新程序时保留该目录和首页中的两个中文入口。只更新下载区的版本和目标，演示中的版本以实际录制内容为准。
+
+本地只核对两条章节页链接的格式、时长选项和共同版次。上线时另核对 gh-pages 上的目标与字幕文件，并用实际网址检查跳转。

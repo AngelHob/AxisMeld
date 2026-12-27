@@ -15,6 +15,7 @@ class Page(HTMLParser):
         super().__init__()
         self.links = {}
         self.local = []
+        self.intros = {}
 
     def handle_starttag(self, tag, attrs):
         data = dict(attrs)
@@ -27,7 +28,14 @@ class Page(HTMLParser):
             if attr not in data:
                 continue
             url = data[attr]
-            if url.startswith('./'):
+            # The bilingual player is deployed independently on gh-pages.
+            if url.startswith('./media/intro/'):
+                match = re.fullmatch(r'\./media/intro/\?v=zh-(short|long)&edition=([1-9][0-9]*)', url)
+                assert tag == 'a' and attr == 'href' and match, url
+                length, edition = match.groups()
+                assert length not in self.intros, url
+                self.intros[length] = edition
+            elif url.startswith('./'):
                 path = (ROOT / url).resolve()
                 assert path.is_relative_to(ROOT) and path.is_file(), url
                 self.local.append(url)
@@ -63,6 +71,7 @@ def main():
     html = (ROOT / 'index.html').read_text('utf-8')
     js = (ROOT / 'app.mjs').read_text('utf-8')
     page.feed(html)
+    assert set(page.intros) == {'short', 'long'} and page.intros['short'] == page.intros['long']
     for marker in ('catalog.json', 'localStorage', 'sessionStorage', 'indexedDB', 'test-list', '验收清单',
                    '测试清单', '{{ACCESS_NOTE}}', 'innerHTML', 'fetch(', 'XMLHttpRequest', 'sendBeacon'):
         assert marker not in html + js, marker
@@ -73,7 +82,7 @@ def main():
     assert page.links['feedback-list-link'] == REPO + '/issues'
     assert page.links['demo-bilibili'] == 'https://www.bilibili.com/video/' + config['demoBvid'] + '/'
     check_source_link(page.links['source-link'], tag, args.package_summary)
-    print(json.dumps(dict(result='passed', build=tag, links=len(page.links), assets=len(page.local))))
+    print(json.dumps(dict(result='passed', build=tag, links=len(page.links), assets=len(page.local), intros=page.intros)))
 
 
 if __name__ == '__main__':
