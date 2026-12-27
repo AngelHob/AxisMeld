@@ -1,751 +1,715 @@
 ﻿1
-00:00:00,220 --> 00:00:03,415
-If you already use Maya Workflow Kit,
+00:00:00,080 --> 00:00:04,215
+Hi, I'm the developer of AxisMeld.
 
 2
-00:00:03,415 --> 00:00:07,265
-why would you install a separate build of Blender?
+00:00:04,215 --> 00:00:07,980
+There's a simple reason I started this project.
 
 3
-00:00:07,265 --> 00:00:09,955
-Take a look at these two views.
+00:00:08,250 --> 00:00:10,825
+When a Maya artist opens Blender,
 
 4
-00:00:10,150 --> 00:00:12,820
-I'm working on the orange dial.
+00:00:10,825 --> 00:00:13,695
+I want them thinking about the model.
 
 5
-00:00:12,820 --> 00:00:16,650
-Up close, I can see the groove on top.
+00:00:13,695 --> 00:00:15,260
+Their hands should be able
 
 6
-00:00:16,650 --> 00:00:19,780
-But how does it look next to the faders?
+00:00:15,260 --> 00:00:18,910
+to follow the movements they already know.
 
 7
-00:00:20,120 --> 00:00:23,065
-I'd like to work on the dial on the left,
+00:00:19,160 --> 00:00:20,710
+Take this little mixer.
 
 8
-00:00:23,065 --> 00:00:26,940
-and keep the whole controller in view on the right.
+00:00:20,710 --> 00:00:23,740
+Someone says the knob looks too low and asks
 
 9
-00:00:26,940 --> 00:00:29,940
-Here's where the two setups differ.
+00:00:23,740 --> 00:00:27,900
+for a taller one. How tall is right?
 
 10
-00:00:30,160 --> 00:00:32,895
-I call this project AxisMeld.
+00:00:28,440 --> 00:00:30,970
+Here's my usual setup in Maya.
 
 11
-00:00:32,895 --> 00:00:35,345
-I want artists coming from Maya
+00:00:30,970 --> 00:00:33,280
+Two views of one mesh.
 
 12
-00:00:35,345 --> 00:00:37,515
-to keep the habits they rely
+00:00:33,280 --> 00:00:35,680
+I select the faces that make up the knob
 
 13
-00:00:37,515 --> 00:00:41,060
-on and freely explore Blender's open source ecosystem.
+00:00:35,680 --> 00:00:38,970
+and isolate them in the left panel.
 
 14
-00:00:42,650 --> 00:00:45,600
-Both setups offer a hotbox,
+00:00:39,200 --> 00:00:42,230
+Up close, I can see the profile.
 
 15
-00:00:45,600 --> 00:00:48,515
-marking menus and a Channel Box.
+00:00:42,230 --> 00:00:45,355
+Over on the right I still have the buttons
 
 16
-00:00:48,515 --> 00:00:51,920
-Those alone won't tell you which to choose.
+00:00:45,355 --> 00:00:49,770
+and faders for scale. Both views update as I edit.
 
 17
-00:00:52,220 --> 00:00:56,450
-Let's change the shape, hand a scene back to Maya,
+00:00:50,070 --> 00:00:52,135
+That looks a little high.
 
 18
-00:00:56,450 --> 00:00:59,630
-and bring in a surface from a designer.
+00:00:52,135 --> 00:00:54,945
+I glanced to the right without thinking.
 
 19
-00:01:00,080 --> 00:01:04,380
-I joined the entire controller into one mesh,
+00:00:54,945 --> 00:00:59,650
+In AxisMeld, I expect the whole mixer to be there too.
 
 20
-00:01:04,380 --> 00:01:08,085
-the way you might receive it from another artist.
+00:01:00,040 --> 00:01:05,165
+Watch the right viewport in this one-minute test.
 
 21
-00:01:08,085 --> 00:01:10,750
-I opened two viewports.
+00:01:05,240 --> 00:01:10,815
+Both builds offer familiar menus. What happens next?
 
 22
-00:01:11,130 --> 00:01:14,660
-The controller has over twenty-eight thousand faces.
+00:01:10,890 --> 00:01:15,145
+First, Blender with Maya Workflow Kit.
 
 23
-00:01:14,660 --> 00:01:18,231
-In both versions I selected the same eleven hundred
+00:01:15,220 --> 00:01:17,585
+The entire mixer is a single mesh.
 
 24
-00:01:18,231 --> 00:01:22,100
-and forty-two faces, including the black indicator.
+00:01:17,660 --> 00:01:20,915
+Select the knob and its index mark.
 
 25
-00:01:22,770 --> 00:01:26,065
-First, standard Blender with the kit.
+00:01:20,990 --> 00:01:23,955
+In the left viewport, press Ctrl + 1.
 
 26
-00:01:26,065 --> 00:01:30,370
-In the left view I press Control One.
+00:01:24,030 --> 00:01:26,685
+The left view isolates the knob.
 
 27
-00:01:30,370 --> 00:01:33,100
-Just the dial remains.
+00:01:26,760 --> 00:01:30,915
+The housing disappears on the right, too.
 
 28
-00:01:33,450 --> 00:01:36,915
-Notice the case vanished on the right as well.
+00:01:30,990 --> 00:01:34,065
+Raise the knob. How tall does it look now?
 
 29
-00:01:36,915 --> 00:01:41,090
-This version of the kit hides the other faces
+00:01:34,140 --> 00:01:38,315
+Without the panel, it's hard to judge.
 
 30
-00:01:41,090 --> 00:01:44,050
-on the mesh, so both views see that change.
+00:01:38,390 --> 00:01:40,965
+Leave isolation to check.
 
 31
-00:01:44,830 --> 00:01:48,475
-Leave isolation and the case comes back.
+00:01:41,040 --> 00:01:43,315
+Now try AxisMeld.
 
 32
-00:01:48,475 --> 00:01:52,745
-When you use a single viewport to inspect one part,
+00:01:43,390 --> 00:01:45,325
+Same faces, same shortcut.
 
 33
-00:01:52,745 --> 00:01:54,940
-this may be all you need.
+00:01:45,400 --> 00:01:48,465
+The housing stays visible on the right.
 
 34
-00:01:55,580 --> 00:01:59,710
-Now let's try the very same mesh in AxisMeld.
+00:01:48,540 --> 00:01:51,015
+Check the height as you drag.
 
 35
-00:02:00,090 --> 00:02:03,675
-In face selection mode I point to the left view
+00:01:51,090 --> 00:01:55,535
+Isolating an entire object may work differently.
 
 36
-00:02:03,675 --> 00:02:07,815
-and press Shift I. The dial is isolated.
+00:01:55,610 --> 00:01:59,900
+Can you judge the height as the knob rises?
 
 37
-00:02:07,815 --> 00:02:11,010
-The whole unit stays visible on the right.
+00:02:00,120 --> 00:02:03,755
+The key is identical. Here's the design question.
 
 38
-00:02:11,140 --> 00:02:13,155
-I'll exaggerate the height.
+00:02:03,755 --> 00:02:07,740
+Does a face belong out of sight on the mesh itself,
 
 39
-00:02:13,155 --> 00:02:16,610
-Up close, that looks easier to grip.
+00:02:07,740 --> 00:02:10,975
+or just in this particular view?
 
 40
-00:02:16,610 --> 00:02:21,010
-From the side, it towers over the two smaller knobs.
+00:02:11,120 --> 00:02:14,525
+In this case the kit temporarily hides
 
 41
-00:02:21,150 --> 00:02:25,545
-Let's lower it. Watch the other view change with it.
+00:02:14,525 --> 00:02:16,135
+the unselected faces on the mesh.
 
 42
-00:02:25,545 --> 00:02:28,440
-Both views use the same geometry,
+00:02:16,135 --> 00:02:18,760
+The other view reads the same mesh,
 
 43
-00:02:28,440 --> 00:02:31,630
-so there's no second model to keep in sync.
+00:02:18,760 --> 00:02:21,050
+including those hidden faces.
 
 44
-00:02:32,220 --> 00:02:36,040
-This is one reason I chose to work in Blender's source.
+00:02:21,190 --> 00:02:24,875
+In AxisMeld the count of hidden faces
 
 45
-00:02:36,040 --> 00:02:39,630
-Each viewport can track its own visible faces.
+00:02:24,875 --> 00:02:26,460
+on the mesh stays at zero.
 
 46
-00:02:39,630 --> 00:02:42,960
-The mesh's hidden flags stay untouched here.
+00:02:26,460 --> 00:02:31,040
+The left viewport keeps its own list of faces to display.
 
 47
-00:02:43,330 --> 00:02:45,435
-For a product, you might watch
+00:02:31,150 --> 00:02:33,320
+Python can change a selection,
 
 48
-00:02:45,435 --> 00:02:48,180
-a button gap against the entire panel.
+00:02:33,320 --> 00:02:36,285
+hide faces and draw overlays.
 
 49
-00:02:48,180 --> 00:02:51,525
-For a character, imagine shaping an eyelid
+00:02:36,285 --> 00:02:40,595
+Here I need to change how Blender itself draws the mesh
 
 50
-00:02:51,525 --> 00:02:53,480
-while you judge the expression.
+00:02:40,595 --> 00:02:42,920
+and decides what a click hits.
 
 51
-00:02:53,860 --> 00:02:56,570
-This test covers faces within one mesh.
+00:02:43,190 --> 00:02:45,315
+The standard add-on interface doesn't
 
 52
-00:02:56,570 --> 00:02:59,830
-Isolating whole objects is a different case.
+00:02:45,315 --> 00:02:48,075
+expose those internal decisions directly.
 
 53
-00:03:00,200 --> 00:03:04,140
-New task. A colleague hands me a Maya scene.
+00:02:48,075 --> 00:02:49,090
+Working in the source lets drawing
 
 54
-00:03:04,140 --> 00:03:07,360
-Move the right fader up twelve millimeters.
+00:02:49,090 --> 00:02:52,695
+and picking use the same per-view filter.
 
 55
-00:03:07,360 --> 00:03:10,070
-Leave the animation on the left alone.
+00:02:52,800 --> 00:02:56,080
+That's how I can work on a detail
 
 56
-00:03:10,400 --> 00:03:12,505
-This time the parts are separate.
+00:02:56,080 --> 00:02:59,800
+and judge it in context at the same time.
 
 57
-00:03:12,505 --> 00:03:14,935
-There are fifteen mesh objects,
+00:03:00,420 --> 00:03:04,105
+Here's a much smaller gesture on a different panel.
 
 58
-00:03:14,935 --> 00:03:18,410
-and the left fader has keys on frames one,
+00:03:04,105 --> 00:03:08,560
+I'd like to fit this orange knob into the fourth socket.
 
 59
-00:03:18,410 --> 00:03:20,870
-thirty-six and seventy-two.
+00:03:09,130 --> 00:03:11,110
+If you've used Maya for a while,
 
 60
-00:03:21,230 --> 00:03:23,890
-First I followed the kit's recommended route.
+00:03:11,110 --> 00:03:15,265
+your hands know the routine. W for Move.
 
 61
-00:03:23,890 --> 00:03:28,660
-Export an FBX file from Maya, then import it in Blender.
+00:03:15,265 --> 00:03:19,680
+Hold X for the grid. Let go to move freely again.
 
 62
-00:03:28,660 --> 00:03:31,060
-All fifteen meshes came through.
+00:03:20,110 --> 00:03:23,270
+In the AxisMeld viewport I press W
 
 63
-00:03:31,240 --> 00:03:33,330
-If your team delivers models,
+00:03:23,270 --> 00:03:26,035
+and drag with the middle mouse button.
 
 64
-00:03:33,330 --> 00:03:37,165
-that file may be all you need. The kit runs
+00:03:26,035 --> 00:03:29,595
+Now I hold X and keep dragging.
 
 65
-00:03:37,165 --> 00:03:41,690
-in your existing compatible Blender installation.
+00:03:29,595 --> 00:03:31,840
+Watch the center of the knob.
 
 66
-00:03:42,190 --> 00:03:46,620
-My colleague needs a revised copy of the original scene.
+00:03:32,240 --> 00:03:33,870
+There's socket four.
 
 67
-00:03:46,620 --> 00:03:50,160
-The kit doesn't read native Maya files,
+00:03:33,870 --> 00:03:36,890
+I want to try a slightly different position,
 
 68
-00:03:50,160 --> 00:03:52,830
-so how do I get that change back?
+00:03:36,890 --> 00:03:39,355
+so I release X first.
 
 69
-00:03:53,300 --> 00:03:55,835
-AxisMeld offers another route.
+00:03:39,355 --> 00:03:42,940
+The knob leaves the grid while I'm still dragging.
 
 70
-00:03:55,835 --> 00:03:59,720
-It requires a licensed local installation of Maya.
+00:03:43,640 --> 00:03:47,045
+One more time. If the fit looks right,
 
 71
-00:04:00,070 --> 00:04:03,480
-Follow the edit in Maya and AxisMeld.
+00:03:47,045 --> 00:03:49,210
+I release the mouse first.
 
 72
-00:04:03,500 --> 00:04:06,080
-Start with a trusted Maya scene.
+00:03:49,210 --> 00:03:53,600
+The knob stays in place, and my next move is free.
 
 73
-00:04:06,100 --> 00:04:08,980
-Native transfer uses the local, licensed Maya installation.
+00:03:54,160 --> 00:03:56,860
+That little choice of what to release first
 
 74
-00:04:09,000 --> 00:04:11,100
-Select fader B only.
+00:03:56,860 --> 00:03:59,610
+is exactly the feeling I want to preserve.
 
 75
-00:04:11,120 --> 00:04:13,800
-Move it up 12 mm.
+00:04:00,090 --> 00:04:03,965
+Let's take that habit into the UV editor.
 
 76
-00:04:13,820 --> 00:04:16,760
-Use the white stripe to check its position.
+00:04:03,965 --> 00:04:05,970
+Think of these islands
 
 77
-00:04:16,780 --> 00:04:19,330
-Export to a new Maya Binary file.
+00:04:05,970 --> 00:04:10,035
+as the pieces of the model laid out on a texture.
 
 78
-00:04:19,350 --> 00:04:23,880
-Choose Update a Copy and Selected Objects Only.
+00:04:10,170 --> 00:04:13,895
+Here's stock Blender. I press X during a move.
 
 79
-00:04:23,900 --> 00:04:26,570
-AxisMeld reopens the source scene in Maya.
+00:04:13,895 --> 00:04:17,345
+That constrains the island to a horizontal line.
 
 80
-00:04:26,590 --> 00:04:29,060
-Only fader B is updated in the new file.
+00:04:17,345 --> 00:04:20,995
+Releasing X leaves the constraint in place.
 
 81
-00:04:29,080 --> 00:04:32,100
-The original file stays in place.
+00:04:21,180 --> 00:04:24,805
+Maya Workflow Kit provides its own handles.
 
 82
-00:04:32,120 --> 00:04:35,900
-Reopen both in Maya and compare the white stripes.
+00:04:24,805 --> 00:04:28,550
+They already let you hold X to try a grid position,
 
 83
-00:04:35,920 --> 00:04:39,110
-Watch the left faders. Their motion stays in sync.
+00:04:28,550 --> 00:04:31,060
+then release it and keep moving.
 
 84
-00:04:39,130 --> 00:04:42,100
-The animation still has three keys.
+00:04:31,490 --> 00:04:34,400
+I want Blender's built-in Move tool to understand
 
 85
-00:04:42,120 --> 00:04:45,490
-The key times and values match.
+00:04:34,400 --> 00:04:36,935
+that gesture itself, reading each press
 
 86
-00:04:45,510 --> 00:04:48,820
-All 15 meshes retain their vertices and faces.
+00:04:36,935 --> 00:04:41,920
+and release and updating the preview as we go.
 
 87
-00:04:48,840 --> 00:04:52,280
-The original file has the same checksum.
+00:04:42,180 --> 00:04:47,020
+Python can call the tool or handle a drag of its own.
 
 88
-00:04:52,300 --> 00:04:55,630
-This test covers one change in position.
+00:04:47,020 --> 00:04:50,970
+To change that decision inside the native transform,
 
 89
-00:04:55,650 --> 00:04:59,860
-Test rigs, shaders and plug-ins on your own scenes.
+00:04:50,970 --> 00:04:53,055
+we worked in Blender's source.
 
 90
-00:05:00,200 --> 00:05:02,615
-What if the designer sends a surface
+00:04:53,230 --> 00:04:56,885
+Now I can try the position with the native handle
 
 91
-00:05:02,615 --> 00:05:05,100
-for the housing as a STEP file?
+00:04:56,885 --> 00:04:59,720
+and change my mind before I let go.
 
 92
-00:05:05,100 --> 00:05:07,800
-I want to inspect the profile
+00:05:00,110 --> 00:05:03,495
+There's another interruption I wanted to remove.
 
 93
-00:05:07,800 --> 00:05:10,650
-before I decide where to make changes.
+00:05:03,495 --> 00:05:08,235
+Imagine stopping to pick a new reference every time
 
 94
-00:05:11,210 --> 00:05:13,127
-I checked the import options
+00:05:08,235 --> 00:05:11,000
+you cross from one surface to the next.
 
 95
-00:05:13,127 --> 00:05:16,895
-in this installation of the kit. They include FBX,
+00:05:11,140 --> 00:05:15,310
+I want to place an indicator on this controller.
 
 96
-00:05:16,895 --> 00:05:19,810
-Alembic and several other exchange formats.
+00:05:15,310 --> 00:05:19,990
+It might go on the faceplate, or up on the knob.
 
 97
-00:05:19,810 --> 00:05:22,020
-STEP isn't on that list.
+00:05:19,990 --> 00:05:22,060
+There's a real height difference.
 
 98
-00:05:22,220 --> 00:05:24,100
-With standard Blender you can look
+00:05:22,150 --> 00:05:24,715
+I select the panel and the knob
 
 99
-00:05:24,100 --> 00:05:26,550
-for a converter or another extension.
+00:05:24,715 --> 00:05:27,235
+and make both surfaces live.
 
 100
-00:05:26,550 --> 00:05:29,141
-I chose to ship surface tools
+00:05:27,235 --> 00:05:29,560
+Then I select the indicator
 
 101
-00:05:29,141 --> 00:05:32,920
-and file support together, ready to use offline.
+00:05:29,560 --> 00:05:32,370
+and drag the center of the Move handle.
 
 102
-00:05:33,300 --> 00:05:36,520
-I made this sample by lofting through five curves,
+00:05:33,050 --> 00:05:34,895
+Watch the height readout.
 
 103
-00:05:36,520 --> 00:05:38,865
-then exported it as STEP.
+00:05:34,895 --> 00:05:39,445
+From the top of the knob to the plate and back again,
 
 104
-00:05:38,865 --> 00:05:41,795
-In the exchange menu in CAD mode,
+00:05:39,445 --> 00:05:43,680
+the indicator follows the surface underneath my cursor.
 
 105
-00:05:41,795 --> 00:05:43,850
-I bring that file back in.
+00:05:44,180 --> 00:05:47,000
+We changed the native translation itself.
 
 106
-00:05:44,240 --> 00:05:46,890
-See those control points? I can get back
+00:05:47,000 --> 00:05:50,485
+When the pointer ray meets several registered surfaces,
 
 107
-00:05:46,890 --> 00:05:50,675
-into control point editing on the imported surface.
+00:05:50,485 --> 00:05:53,030
+the nearest hit supplies the target.
 
 108
-00:05:50,675 --> 00:05:53,840
-I didn't have to install anything else for this step.
+00:05:53,320 --> 00:05:56,605
+That arrived in version 0.1.17.
 
 109
-00:05:54,200 --> 00:05:56,475
-That's one surface. Assembly structure
+00:05:56,605 --> 00:05:59,930
+This workflow uses separate static meshes.
 
 110
-00:05:56,475 --> 00:05:59,860
-and engineering tolerances are separate tests.
+00:06:00,100 --> 00:06:04,630
+So what can you actually do in the preview today?
 
 111
-00:06:00,200 --> 00:06:02,995
-There's a cost to installing another build.
+00:06:04,630 --> 00:06:08,610
+My first focus is modeling and UV editing.
 
 112
-00:06:02,995 --> 00:06:05,535
-What happens when the next artist
+00:06:09,190 --> 00:06:11,205
+I test a sequence of actions.
 
 113
-00:06:05,535 --> 00:06:07,730
-on the team uses standard Blender?
+00:06:11,205 --> 00:06:14,595
+Changing selection modes from a marking menu,
 
 114
-00:06:07,730 --> 00:06:09,820
-Can they work on my file?
+00:06:14,595 --> 00:06:18,650
+moving parts, isolating a detail,
 
 115
-00:06:10,280 --> 00:06:12,840
-The kit has a practical advantage here.
+00:06:18,650 --> 00:06:21,230
+and returning to the whole model.
 
 116
-00:06:12,840 --> 00:06:16,815
-Its users already work inside an official release.
+00:06:22,180 --> 00:06:25,835
+Version 0.1.16 brought temporary snapping
 
 117
-00:06:16,815 --> 00:06:19,950
-With a fork, I need to test that handoff.
+00:06:25,835 --> 00:06:28,025
+into native UV transforms.
 
 118
-00:06:20,300 --> 00:06:22,715
-Here's a test from the previous build.
+00:06:28,025 --> 00:06:33,110
+In rotation, hold J to try one angle at a time.
 
 119
-00:06:22,715 --> 00:06:26,485
-After adjusting both faders in the Channel Box,
+00:06:34,330 --> 00:06:37,090
+In version 0.1.17, Move gained support
 
 120
-00:06:26,485 --> 00:06:29,020
-I switched to the Blender interface
+00:06:37,090 --> 00:06:40,560
+for multiple reference surfaces.
 
 121
-00:06:29,020 --> 00:06:31,050
-and saved a separate file.
+00:06:40,560 --> 00:06:43,880
+That's what we used to place the indicator a moment ago.
 
 122
-00:06:31,350 --> 00:06:33,802
-Standard Blender warned that the file came
+00:06:44,860 --> 00:06:49,210
+Version 0.1.18 refines selection and framing.
 
 123
-00:06:33,802 --> 00:06:36,065
-from a newer version. This time,
+00:06:49,210 --> 00:06:52,080
+You can also remember options for duplicating
 
 124
-00:06:36,065 --> 00:06:38,910
-the positions, vertices, face connectivity
+00:06:52,080 --> 00:06:54,560
+and extracting faces during a session.
 
 125
-00:06:38,910 --> 00:06:42,150
-and UVs matched across all fifteen meshes.
+00:06:55,230 --> 00:06:56,680
+It's a public preview.
 
 126
-00:06:42,520 --> 00:06:44,415
-I could turn subdivision off
+00:06:56,680 --> 00:06:59,710
+I'd love feedback on your everyday routines.
 
 127
-00:06:44,415 --> 00:06:46,510
-to inspect the underlying mesh,
+00:07:00,230 --> 00:07:02,290
+Why start from Blender?
 
 128
-00:06:46,510 --> 00:06:49,990
-switch it on again, and keep adjusting the fader.
+00:07:02,290 --> 00:07:05,355
+I want the tools it already has,
 
 129
-00:06:49,990 --> 00:06:52,045
-That's the handoff I want.
+00:07:05,355 --> 00:07:08,195
+and I want to keep using the extensions
 
 130
-00:06:52,230 --> 00:06:53,740
-This sample passed.
+00:07:08,195 --> 00:07:09,660
+people have made for it.
 
 131
-00:06:53,740 --> 00:06:56,615
-Try your own add-ons and reopen a copy
+00:07:10,170 --> 00:07:12,330
+Take the opening for that knob.
 
 132
-00:06:56,615 --> 00:06:59,720
-in the exact version your teammate uses.
+00:07:12,330 --> 00:07:14,555
+Its outline is uneven,
 
 133
-00:07:00,140 --> 00:07:02,175
-There's another reason I wanted
+00:07:14,555 --> 00:07:18,785
+so I've installed the Blender extension LoopTools
 
 134
-00:07:02,175 --> 00:07:04,775
-to show the projects together.
+00:07:18,785 --> 00:07:20,760
+in this preview build.
 
 135
-00:07:04,775 --> 00:07:06,845
-Maya Workflow Kit is open source,
+00:07:21,100 --> 00:07:25,805
+Select the 32 inner edges, open Edit in the sidebar,
 
 136
-00:07:06,845 --> 00:07:10,880
-and some of its design decisions are well worth studying.
+00:07:25,805 --> 00:07:28,990
+expand LoopTools and choose Circle.
 
 137
-00:07:11,140 --> 00:07:14,115
-Take retopology. The dial and the panel
+00:07:28,990 --> 00:07:31,100
+There's our round opening.
 
 138
-00:07:14,115 --> 00:07:17,990
-underneath it started out as separate parts.
+00:07:33,580 --> 00:07:36,140
+The extension deserves credit for the circle.
 
 139
-00:07:17,990 --> 00:07:22,010
-I'd like to leave them separate while I draw new faces.
+00:07:36,140 --> 00:07:39,351
+What matters to me is that I can keep using it
 
 140
-00:07:22,270 --> 00:07:23,676
-The kit already knows
+00:07:39,351 --> 00:07:41,380
+on the mesh I've been editing.
 
 141
-00:07:23,676 --> 00:07:26,390
-how to manage several live reference objects.
+00:07:42,230 --> 00:07:45,140
+I save the file, then append the part
 
 142
-00:07:26,390 --> 00:07:28,690
-We studied its implementation.
+00:07:45,140 --> 00:07:49,055
+in stock Blender without the extension enabled.
 
 143
-00:07:28,690 --> 00:07:30,480
-Where we've reused code,
+00:07:49,055 --> 00:07:53,760
+All 32 vertices still sit at the same radius.
 
 144
-00:07:30,480 --> 00:07:33,140
-we've kept the attribution and license.
+00:07:54,120 --> 00:07:56,325
+That's one verified example.
 
 145
-00:07:33,450 --> 00:07:35,315
-Here's a recorded test.
+00:07:56,325 --> 00:07:59,670
+Other extensions need their own checks.
 
 146
-00:07:35,315 --> 00:07:38,745
-Nine new quads follow the top of the dial.
+00:08:00,020 --> 00:08:03,380
+How do I choose what comes next?
 
 147
-00:07:38,745 --> 00:07:40,955
-Four follow the panel.
+00:08:03,380 --> 00:08:07,095
+I look for the moment someone has to stop.
 
 148
-00:07:40,955 --> 00:07:44,080
-The two reference parts are still separate.
+00:08:07,095 --> 00:08:10,995
+That usually tells me where to start working.
 
 149
-00:07:44,630 --> 00:07:48,365
-My next question is what happens when I move a vertex.
+00:08:11,160 --> 00:08:16,655
+I'm recording the Windows preview, version 0.1.18.
 
 150
-00:07:48,365 --> 00:07:50,975
-Does it stay on the right surface?
+00:08:16,655 --> 00:08:19,895
+When you press F to frame a selection,
 
 151
-00:07:50,975 --> 00:07:54,890
-That's where the current preview takes this work further.
+00:08:19,895 --> 00:08:21,980
+what counts as the center?
 
 152
-00:07:55,170 --> 00:07:57,725
-Both projects support that workflow.
+00:08:22,150 --> 00:08:24,003
+Watch how the selection sits
 
 153
-00:07:57,725 --> 00:07:59,800
-They take different routes to it.
+00:08:24,003 --> 00:08:27,395
+in the middle of the space that's actually visible,
 
 154
-00:08:00,150 --> 00:08:03,780
-Inside the Windows preview. A revision in three steps.
+00:08:27,395 --> 00:08:29,540
+clear of the sidebar.
 
 155
-00:08:03,800 --> 00:08:07,130
-Modeling and UV editing come first.
+00:08:29,540 --> 00:08:33,000
+Press A to bring everything back into view.
 
 156
-00:08:07,150 --> 00:08:10,080
-Here is the kind of test that guides development.
+00:08:33,100 --> 00:08:36,430
+That's the priority in modeling and UV work.
 
 157
-00:08:10,100 --> 00:08:13,830
-The test scene contains 129 objects.
+00:08:36,430 --> 00:08:41,200
+Get selection, transforms and navigation working together,
 
 158
-00:08:13,850 --> 00:08:17,600
-Update the artwork on just two keys.
+00:08:41,200 --> 00:08:44,090
+in the order people actually use them.
 
 159
-00:08:17,620 --> 00:08:21,040
-A spare key must keep its shared mesh.
+00:08:44,500 --> 00:08:47,790
+Where a script can do the job, we use one.
 
 160
-00:08:21,060 --> 00:08:23,850
-First, move the print layout.
+00:08:47,790 --> 00:08:50,700
+Where the native tool has no hook,
 
 161
-00:08:23,870 --> 00:08:26,930
-Next, adjust a small part of the mask.
+00:08:50,700 --> 00:08:54,995
+we work in the source and add a test for that gesture.
 
 162
-00:08:26,950 --> 00:08:29,200
-Undo the change, then redo it.
+00:08:55,180 --> 00:08:59,830
+Then we check that the old gestures still work.
 
 163
-00:08:29,220 --> 00:08:32,330
-Save a copy and reopen both files.
+00:09:00,150 --> 00:09:03,290
+There's a cost to a separate build.
 
 164
-00:08:32,350 --> 00:08:35,530
-The original file is unchanged.
+00:09:03,290 --> 00:09:07,895
+As Blender moves forward, we have to revisit our changes
 
 165
-00:08:35,550 --> 00:08:38,100
-The spare still shares its mesh.
+00:09:07,895 --> 00:09:10,710
+and check the extensions people depend on.
 
 166
-00:08:38,120 --> 00:08:41,100
-We can repeat this check after a tool changes.
+00:09:11,390 --> 00:09:15,375
+You're seeing inputs replayed in real software windows.
 
 167
-00:08:41,120 --> 00:08:44,730
-Double-click a boundary in the newer preview.
+00:09:15,375 --> 00:09:19,075
+How a pen feels, what happens across monitors,
 
 168
-00:08:44,750 --> 00:08:48,080
-Both the opening and the outer boundary are selected.
+00:09:19,075 --> 00:09:23,040
+and a full day on a project still need human judgment.
 
 169
-00:08:48,100 --> 00:08:52,080
-Next, try snapping during a drag in larger scenes.
+00:09:23,930 --> 00:09:26,245
+If your team needs the official build,
 
 170
-00:08:52,100 --> 00:08:56,180
-I set priorities, make trade-offs and review the results.
+00:09:26,245 --> 00:09:28,900
+the kit is a practical choice.
 
 171
-00:08:56,200 --> 00:08:59,860
-AI writes the new code, tests and project scripts.
+00:09:28,900 --> 00:09:32,400
+If the behavior inside the tools matters to you,
 
 172
-00:09:00,130 --> 00:09:03,145
-Would I switch from the kit today?
+00:09:32,400 --> 00:09:34,730
+give AxisMeld a try.
 
 173
-00:09:03,145 --> 00:09:07,655
-I'd start with the task that's interrupting your work.
+00:09:35,150 --> 00:09:38,580
+Try an everyday task on a copy of a project.
 
 174
-00:09:07,655 --> 00:09:09,995
-Where exactly does it happen?
+00:09:38,580 --> 00:09:42,480
+If something feels awkward, show me where you started,
 
 175
-00:09:10,160 --> 00:09:13,965
-If the studio has settled on a supported Blender release
+00:09:42,480 --> 00:09:45,910
+what you pressed, and what you released first.
 
 176
-00:09:13,965 --> 00:09:17,800
-and you want familiar navigation, menus and shortcuts,
+00:09:46,150 --> 00:09:49,540
+You'll find the preview and a feedback link on GitHub.
 
 177
-00:09:17,800 --> 00:09:20,980
-the kit saves you another installation to maintain.
+00:09:49,540 --> 00:09:53,960
+Those few seconds you show me can shape the next change.
 
 178
-00:09:21,240 --> 00:09:24,660
-If you need a detail view beside the full mesh,
+00:09:54,210 --> 00:09:56,090
+Keep the way you work in Maya
 
 179
-00:09:24,660 --> 00:09:28,965
-or a way to send small changes back into a Maya scene,
-
-180
-00:09:28,965 --> 00:09:32,750
-those are good reasons to try AxisMeld.
-
-181
-00:09:33,240 --> 00:09:36,253
-I'll keep testing these tasks with physical mice
-
-182
-00:09:36,253 --> 00:09:38,885
-and tablets, track Blender updates,
-
-183
-00:09:38,885 --> 00:09:42,840
-and check how everyday extensions work together.
-
-184
-00:09:43,270 --> 00:09:46,800
-The most helpful feedback is a specific action.
-
-185
-00:09:46,800 --> 00:09:50,865
-Which faces did you select? Which view were you in?
-
-186
-00:09:50,865 --> 00:09:54,010
-What did you expect to see in the other one?
-
-187
-00:09:54,220 --> 00:09:56,285
-Bring the gestures you know.
-
-188
-00:09:56,285 --> 00:09:59,720
-Then choose which new tools you want to learn.
+00:09:56,090 --> 00:09:59,700
+and freely explore Blender's open source ecosystem.

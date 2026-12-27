@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a111b">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="让 Maya 用户保留操作习惯，自由使用 Blender 的开源生态。同一台控制器，实测 Maya Workflow Kit 和 AxisMeld 的双视窗面隔离，再看 Maya 场景交接、STEP 曲面和开发路线。">
-<title>AxisMeld · 有了 MWK，为什么还要改源码？</title>
+<meta name="description" content="让 Maya 用户保留操作习惯，自由使用 Blender 的开源生态。在 Maya、Maya Workflow Kit 和 AxisMeld 里改同一颗旋钮，看看视窗隔离和拖动时的交互如何影响建模，了解源码改造、开发进度与路线。">
+<title>AxisMeld · 同一个 Ctrl + 1，手感差在哪？</title>
 <style>
 :root{
   --paper:#f6f1e8; --hint:#aab7c5; --accent:#ff9859; --ink:#0a111b;
@@ -167,27 +167,27 @@ html[lang=en] .zh,html[lang=zh-CN] .eng{display:none}
   </header>
   <main>
     <div class="toolbar">
-      <h1>有了 MWK，为什么还要改源码？</h1>
+      <h1>同一个 Ctrl + 1，手感差在哪？</h1>
       <div class="switches">
         <div class="pair" role="group" id="language">
-          <a href="?v=zh-short&amp;edition=3" id="zh" lang="zh-CN" hreflang="zh-CN">中文</a>
-          <a href="?v=en-short&amp;edition=3" id="en" lang="en" hreflang="en">English</a>
+          <a href="?v=zh-short&amp;edition=4" id="zh" lang="zh-CN" hreflang="zh-CN">中文</a>
+          <a href="?v=en-short&amp;edition=4" id="en" lang="en" hreflang="en">English</a>
         </div>
         <div class="pair cut" role="group" id="duration">
-          <a href="?v=zh-short&amp;edition=3" id="short"><span>概览</span><time datetime="PT1M">1:00</time></a>
-          <a href="?v=zh-long&amp;edition=3" id="long"><span>项目长片</span><time datetime="PT10M">10:00</time></a>
+          <a href="?v=zh-short&amp;edition=4" id="short"><span>概览</span><time datetime="PT1M">1:00</time></a>
+          <a href="?v=zh-long&amp;edition=4" id="long"><span>项目长片</span><time datetime="PT10M">10:00</time></a>
         </div>
       </div>
     </div>
     <div class="stage">
       <div class="screen">
         <div class="frame">
-          <video id="video" width="1920" controls playsinline preload="metadata" poster="poster.jpg?compare3"></video>
+          <video id="video" width="1920" controls playsinline preload="metadata" poster="poster.jpg?maya4"></video>
           <button type="button" id="start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.45a1.5 1.5 0 0 1 2.3-1.27l14.1 8.55a1.5 1.5 0 0 1 0 2.54L7.3 21.82A1.5 1.5 0 0 1 5 20.55Z"/></svg></button>
         </div>
         <p role="status" id="issue" hidden></p>
         <div class="bar">
-          <span id="subject">AxisMeld 0.1.17 × MWK 0.35.0 · AI 普通话旁白</span>
+          <span id="subject">录制于 AxisMeld 0.1.18 · AI 普通话旁白</span>
           <div class="downloads"><a class="save" download id="captions" href="zh-short.srt">字幕 SRT</a>
           <a class="save" download id="save" href="zh-short.mp4">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>下载视频</span>
@@ -200,22 +200,25 @@ html[lang=en] .zh,html[lang=zh-CN] .eng{display:none}
       </aside>
     </div>
     <details>
-      <summary><span class="zh">两种方案怎么选？看实测条件与限制</span><span class="eng">Choosing a setup · Test conditions and limitations</span></summary>
+      <summary><span class="zh">怎样复现这两个动作？查看测试条件和试用提醒</span><span class="eng">How to repeat the tests and what to check before saving</span></summary>
       <div class="zh">
-        <p><strong>已经在用官方 Blender？</strong> 如果只想沿用 Maya 的导航、菜单和热键，可以先试 Maya Workflow Kit。它能装进受支持的官方版本。AxisMeld 是独立的 Blender 源码分支，需要单独安装和验证常用插件。</p>
-        <p><strong>需要边改局部、边看整机？</strong> 在同一网格的 28,130 个面中选中相同的 1,142 个面，打开两个视窗。Blender 5.3.0 搭配 MWK 0.35.0 时，按 Ctrl + 1 后两个视窗都只显示旋钮。AxisMeld 0.1.17 基于 Blender 5.4 Alpha，在左侧按 Shift + I，右侧保留整机。这里只比较网格内的面隔离。物体隔离、其他版本及其他插件不在本次测试范围内。</p>
-        <p><strong>需要交回 Maya 工程？</strong> 片中通过 FBX 交接 15 个网格，再用 AxisMeld 调用本机已授权的 Maya 2026.2，单独把右推子移动 12 毫米的修改写入场景副本。只打开可信文件，保留原件，并在接收方重开核对。STEP 演示仅验证一张曲面。</p>
-        <p><strong>试用提醒</strong>　0.1.17 是未签名的 Windows 预览版。在 Maya 布局下保存会清除本地可写网格上的 UV 接缝标记，包含隐藏、共享及其他场景中的网格，UV 坐标保留。要保留接缝，请先切至 Blender 兼容布局，另存副本并重开核对。</p>
-        <p>使用自制控制器与隔离配置，在实机中自动回放操作。部分片段取自画面标明的早期版本。中英文均使用 AI 配音，英文长片第 5、9 章用字幕和配乐讲解。</p>
+        <p><strong>用两个视窗判断旋钮的高度</strong>　打开调音台模型，在同一个网格的 28,130 个面里选中旋钮的 1,142 个面。仅在左侧隔离所选面，然后拉高旋钮。右侧还能看到作为参照的机身吗？</p>
+        <p>Maya 2026.2 的左侧面板启用了「隔离选择」。另两次都在左边回放 Ctrl + 1。Blender 5.3.0 安装 Maya Workflow Kit（MWK）0.35.0 后，两边都只剩旋钮。AxisMeld 0.1.18 基于 Blender 5.4 Alpha，右边保留了整机。这里比较的是一个网格中的面，隔离整个物体的结果可能不同。</p>
+        <p><strong>正在移动时按住 X，再松开</strong>　在 UV 编辑器里拖动选区，先松开 X，继续移动鼠标。MWK 自制的移动手柄支持临时吸附。AxisMeld 则把按下、预览和松开时的响应做进了 Blender 原生变换。原生工具怎样处理拖动、每个视窗怎样绘制和拾取面，这些内部判断没有对应的公开 Python 接口可以直接替换。</p>
+        <p><strong>录制后的进展</strong>　影片使用 0.1.18。随后发布的 0.1.19 让连接、按距离合并和挤出可以按类型记住参数，单次操作可一步撤销。可视键盘新增按键诊断，UV 选区可扩展到整块壳或壳边界点。</p>
+        <p><strong>试用提醒</strong>　使用工程副本，先备份配置。在 Maya 布局下保存时，所有带 UV 的本地可写网格会清除接缝标记，包括隐藏、共享和其他场景的网格。UV 坐标保留。需要保留手工标记时，先切换到 Blender 兼容界面，用副本保存并重开确认。</p>
+        <p>画面使用原创模型和真实软件窗口，通过脚本回放操作。插件示例测试了 LoopTools 4.7.7。其他版本与设备的实际手感需要另行验证。中英文使用 AI 旁白，英文长片第 2 章由字幕和配乐讲解。</p>
       </div>
       <div class="eng">
-        <p><strong>Already using stock Blender?</strong> For familiar Maya navigation, menus and shortcuts, try Maya Workflow Kit in a supported Blender release. AxisMeld is a separate Blender fork. You’ll need to install it independently and check your usual add-ons.</p>
-        <p><strong>Need to edit a detail while judging the whole design?</strong> In both setups, we selected the same 1,142 of 28,130 faces in a single mesh and opened two viewports. In Blender 5.3.0 with MWK 0.35.0, Ctrl + 1 isolated the dial in both views. In AxisMeld 0.1.17, based on Blender 5.4 Alpha, Shift + I isolated it on the left while the right view kept the entire unit visible. This test covers face isolation in one mesh. It does not address object isolation, other releases or other add-ons.</p>
-        <p><strong>Returning a scene to Maya?</strong> We transferred 15 meshes via FBX. In a separate test, AxisMeld used a licensed local copy of Maya 2026.2 to write a 12 mm change to just the right fader in a scene copy. Use trusted files only, keep originals, and reopen copies in the receiving application. The STEP example covers one surface.</p>
-        <p><strong>Before saving</strong>　0.1.17 is an unsigned Windows preview. Saving in the Maya layout clears UV seam flags on local writable meshes, including hidden meshes, shared data and meshes in other scenes. UV coordinates remain. To preserve seams, switch to the Blender compatibility layout first, save a copy and reopen it to verify.</p>
-        <p>Filmed with a custom controller and automated playback in isolated installations. Earlier footage is labeled by version. Both languages use AI narration. Chapters 5 and 9 of the full English film use captions and music.</p>
+        <p><strong>Check the height of the knob in two views.</strong> Open a single mesh in two viewports. Select the same 1,142 faces of the knob out of 28,130 faces in the mixer. Isolate that selection in the left panel and raise the knob. Can you still see the housing on the right?</p>
+        <p>We used Isolate Select in the left panel of Maya 2026.2 and replayed Ctrl + 1 on the left in both Blender setups. In Blender 5.3.0 with Maya Workflow Kit (MWK) 0.35.0, both views showed only the knob. AxisMeld 0.1.18, based on Blender 5.4 Alpha, kept the housing visible on the right. Isolating whole objects is a separate case.</p>
+        <p><strong>Hold X during a drag, then release it.</strong> Move a UV selection, let go of X and keep dragging. MWK supports temporary snapping in its own handles. AxisMeld changes how Blender’s built-in transform responds to the press, preview and release. The public Python API has no direct hook to replace those decisions inside the native tool or the per-viewport mesh drawing and picking logic.</p>
+        <p><strong>Since filming</strong>　We recorded 0.1.18. The 0.1.19 release adds per-type options and single-step undo for Connect, Merge by Distance and Extrude. It also adds key diagnostics and selection expansion to a whole UV shell or its boundary vertices.</p>
+        <p><strong>Before saving</strong>　Back up your settings and use a project copy. In the Maya layout, saving clears UV seam flags on all writable local meshes with UVs, including hidden meshes, shared meshes and meshes in other scenes. UV coordinates remain. If you need the seams, switch to the Blender compatibility layout first, save a copy and reopen it to check.</p>
+        <p>We used an original model and scripted playback in real application windows. The extension test covers LoopTools 4.7.7. Other versions, input devices and hands-on use need separate checks. Both films use AI narration. Chapter 2 of the full English film uses on-screen text and music.</p>
       </div>
-      <p><a href="https://github.com/5hyuns/maya-workflow-kit-for-blender/releases/tag/v0.35.0">Maya Workflow Kit 0.35.0</a>　·　<a href="https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.17-preview">AxisMeld 0.1.17</a></p>
+      <p><a href="https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Basics/files/GUID-C885C0EA-A412-4528-B387-11BF093A45CC.htm">Maya · Isolate Select</a>　·　<a href="https://github.com/5hyuns/maya-workflow-kit-for-blender/blob/8d324d7f81f6e036e3f95cdf3ced31047fa15ec1/src/allset/operators/isolate_parts.py">MWK · isolate_parts.py</a>　·　<a href="https://github.com/AngelHob/AxisMeld/blob/8ca9ae20538d186834cf7497295f2c8c5f7581a1/source/blender/draw/intern/draw_axismeld_isolate.cc">AxisMeld · Draw</a>　·　<a href="https://github.com/AngelHob/AxisMeld/blob/8ca9ae20538d186834cf7497295f2c8c5f7581a1/source/blender/editors/transform/transform_axismeld_uv.cc">AxisMeld · UV</a>　·　<a href="https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.18-preview">0.1.18</a></p>
+      <p><a href="https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.19-preview"><span class="zh">0.1.19 更新说明</span><span class="eng">0.1.19 release notes</span></a>　·　<a href="https://github.com/5hyuns/maya-workflow-kit-for-blender/blob/8d324d7f81f6e036e3f95cdf3ced31047fa15ec1/src/allset/ui/uv_manipulator.py">MWK · UV</a>　·　<a href="https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Modeling/files/GUID-E4D170CB-0B18-49B5-9594-A19DAC6EA420.htm">Maya · Snap</a></p>
     </details>
     <noscript><p><a href="zh-short.mp4">中文 · 1:00</a> · <a href="zh-long.mp4">中文 · 10:00</a> · <a href="en-short.mp4">English · 1:00</a> · <a href="en-long.mp4">English · 10:00</a></p></noscript>
   </main>
@@ -229,7 +232,7 @@ html[lang=en] .zh,html[lang=zh-CN] .eng{display:none}
   const english = lang === 'en';
   const long = cut === 'long';
   const label = (zh, en) => english ? en : zh;
-  const title = label('有了 MWK，为什么还要改源码？','Why fork Blender?');
+  const title = label('同一个 Ctrl + 1，手感差在哪？','Same keys. Same feel?');
   const shortTitle = label('概览','Overview');
   const longTitle = label('项目长片','Full film');
   document.documentElement.lang = label('zh-CN','en');
@@ -237,21 +240,21 @@ html[lang=en] .zh,html[lang=zh-CN] .eng{display:none}
   document.title = 'AxisMeld · ' + title + ' · ' + (long ? longTitle : shortTitle);
   $('h1').textContent = title;
   $('#home').textContent = label('软件下载','Get AxisMeld');
-  $('#subject').textContent = label('AxisMeld 0.1.17 × MWK 0.35.0 · AI 普通话旁白','AxisMeld 0.1.17 × MWK 0.35.0 · AI narration');
+  $('#subject').textContent = label('录制于 AxisMeld 0.1.18 · AI 普通话旁白','Recorded in AxisMeld 0.1.18 · AI narration');
   $('#save span').textContent = label('下载视频','Download video');
   $('#short span').textContent = shortTitle;
   $('#long span').textContent = longTitle;
   $('#language').setAttribute('aria-label',label('语言','Language'));
   $('#duration').setAttribute('aria-label',label('版本','Edition'));
-  for (const id of ['en','zh']) $('#'+id).href = '?v='+id+'-'+cut+'&edition=3';
-  for (const id of ['short','long']) $('#'+id).href = '?v='+lang+'-'+id+'&edition=3';
+  for (const id of ['en','zh']) $('#'+id).href = '?v='+id+'-'+cut+'&edition=4';
+  for (const id of ['short','long']) $('#'+id).href = '?v='+lang+'-'+id+'&edition=4';
   for (const id of [lang,cut]) $('#'+id).setAttribute('aria-current','true');
 
   const video = $('#video'), start = $('#start'), issue = $('#issue');
-  const rev = location.protocol === 'file:' ? '' : '?compare3';
+  const rev = location.protocol === 'file:' ? '' : '?maya4';
   const file = key + '.mp4';
   video.poster=(english ? 'poster-en.jpg' : 'poster.jpg') + rev;
-  if (english && long) $('#subject').textContent = 'AI narration · Chapters 5 and 9 use captions and music';
+  if (english && long) $('#subject').textContent = 'AI narration · Chapter 2 uses text and music';
   const cc = $('#captions');
   cc.href = key + '.srt' + rev;
   cc.download = 'AxisMeld-' + key + '.srt';
@@ -279,8 +282,8 @@ html[lang=en] .zh,html[lang=zh-CN] .eng{display:none}
   $('aside').hidden = false;
   $('#chapters').textContent = label('章节','Chapters');
   const topics = label(
-    ['为什么做独立版本','同一网格，隔离旋钮','同时看局部和整机','从 Maya 交出模型','只修改工程副本','STEP 曲面读写','交给原版 Blender','向 MWK 借鉴什么','从返工看开发路线','你的项目该怎么选？'],
-    ['Why a separate build?','One mesh, two views','Detail and proportion','From Maya to Blender','Updating a Maya copy','A STEP surface','Back to stock Blender','Learning from MWK','The roadmap','Which setup fits?']
+    ['Maya 用户的手感','与 MWK 做同一遍','为何要改源码？','拖动中松开 X','UV 里的原生移动','指定两个参考面','开发进度与版本','实测 LoopTools','建模和 UV 路线','我希望你能自由选择'],
+    ['A familiar gesture','The MWK comparison','Why change the source?','Releasing X mid-drag','Native UV transforms','Two live surfaces','What works today','Testing LoopTools','The roadmap','A choice for Maya artists']
   );
   const offsets = [0,60,120,180,240,300,360,420,480,540];
   const pad = n => String(n).padStart(2,'0');
@@ -295,6 +298,7 @@ html[lang=en] .zh,html[lang=zh-CN] .eng{display:none}
       if (video.error) return;
       if (video.getBoundingClientRect().top < 0) video.scrollIntoView({block:"nearest"});
       video.currentTime = offsets[i];
+      shareTime(offsets[i]);
       play();
     });
     li.append(button);
@@ -311,6 +315,28 @@ html[lang=en] .zh,html[lang=zh-CN] .eng{display:none}
   };
   video.addEventListener('timeupdate', mark);
   video.addEventListener('seeking', mark);
+  const shareTime = seconds => {
+    const link = new URL(location.href);
+    if (seconds) link.searchParams.set('t',String(seconds));
+    else link.searchParams.delete('t');
+    if (location.protocol !== 'file:') history.replaceState(null,'',link);
+    for (const id of ['en','zh']) {
+      const langLink = new URL($('#'+id).href);
+      if (seconds) langLink.searchParams.set('t',String(seconds));
+      else langLink.searchParams.delete('t');
+      $('#'+id).href = langLink.href;
+    }
+  };
+  const initialSeconds = Number(new URLSearchParams(location.search).get('t'));
+  if (Number.isInteger(initialSeconds) && initialSeconds > 0 && initialSeconds < 600) {
+    const seekFirst = () => {
+      video.currentTime = initialSeconds;
+      shareTime(initialSeconds);
+      mark();
+    };
+    if (video.readyState >= 1) seekFirst();
+    else video.addEventListener('loadedmetadata',seekFirst,{once:true});
+  }
   mark();
 })();
 </script>

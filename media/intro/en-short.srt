@@ -1,71 +1,79 @@
 ﻿1
-00:00:00,200 --> 00:00:03,405
-With Maya Workflow Kit already available,
+00:00:00,220 --> 00:00:03,365
+Does this knob look a little too tall?
 
 2
-00:00:03,405 --> 00:00:06,015
-why change Blender's source code?
+00:00:03,365 --> 00:00:07,010
+In Maya, I use two views to decide.
 
 3
-00:00:06,015 --> 00:00:08,015
-Watch the view on the right.
+00:00:07,170 --> 00:00:10,000
+On the left, I select the faces of the knob
 
 4
-00:00:08,190 --> 00:00:10,750
-This whole controller is one mesh.
+00:00:10,000 --> 00:00:11,865
+and press Control One.
 
 5
-00:00:10,750 --> 00:00:15,265
-In the kit, when I isolate the dial faces on the left,
+00:00:11,865 --> 00:00:15,140
+Detail here, proportions over there.
 
 6
-00:00:15,265 --> 00:00:18,070
-the case disappears on the right, too.
+00:00:15,530 --> 00:00:18,130
+That's what I want from AxisMeld.
 
 7
-00:00:18,640 --> 00:00:23,965
-Same faces in AxisMeld. Just the dial on the left.
+00:00:18,130 --> 00:00:20,580
+When I sit down in Blender,
 
 8
-00:00:23,965 --> 00:00:26,820
-The entire controller on the right.
+00:00:20,580 --> 00:00:24,710
+I want my usual way of working to feel familiar.
 
 9
-00:00:27,380 --> 00:00:31,450
-Now I'll make the dial taller. Looks fine up close.
+00:00:25,240 --> 00:00:28,385
+Here's the same controller in Maya Workflow Kit.
 
 10
-00:00:31,450 --> 00:00:34,215
-On the controller, it's way too tall.
+00:00:28,385 --> 00:00:31,440
+It's a single mesh. In this test,
 
 11
-00:00:34,215 --> 00:00:36,040
-Let's bring it back down.
+00:00:31,440 --> 00:00:34,720
+the housing disappears in both views.
 
 12
-00:00:36,600 --> 00:00:39,925
-Each viewport controls which faces it shows.
+00:00:35,100 --> 00:00:37,980
+Watch AxisMeld. Same shortcut.
 
 13
-00:00:39,925 --> 00:00:43,950
-I can check details and proportions at the same time.
+00:00:37,980 --> 00:00:40,215
+I adjust the knob on the left.
 
 14
-00:00:44,230 --> 00:00:46,825
-The Windows preview is available now.
+00:00:40,215 --> 00:00:42,950
+The housing stays visible on the right,
 
 15
-00:00:46,825 --> 00:00:49,500
-Next, I'll test these workflows on larger projects
+00:00:42,950 --> 00:00:44,680
+so I can judge the height.
 
 16
-00:00:49,500 --> 00:00:52,920
-with the add-ons artists use every day.
+00:00:45,300 --> 00:00:48,215
+The Python interface gives us no direct hook
 
 17
-00:00:53,300 --> 00:00:55,970
-I want Maya artists to keep their habits
+00:00:48,215 --> 00:00:51,185
+into those native drawing and picking decisions.
 
 18
-00:00:55,970 --> 00:00:59,870
-and freely explore Blender's open source ecosystem.
+00:00:51,185 --> 00:00:54,955
+We changed Blender's source to make them work per view.
+
+19
+00:00:55,170 --> 00:00:56,795
+Keep your Maya habits.
+
+20
+00:00:56,795 --> 00:00:59,740
+Work freely with Blender's open-source tools.
