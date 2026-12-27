@@ -211,7 +211,11 @@ def registration():
             assert hasattr(bpy.types.WindowManager, 'axismeld_uv_fields')
             assert all('bl_rna' in vars(cls) for cls in entry._classes)
             keys = entry.shortcuts._items
-            assert len(keys) == len(uv.SHORTCUTS) + len(uv.MARKING_KEYS) + 6 + 2 * len(entry.precision.TOOLS)
+            doubles = {(bool(item.shift), bool(item.ctrl)) for _, item in keys
+                       if item.idname == 'uv.axismeld_uv_double_select' and item.type == 'LEFTMOUSE'
+                       and item.value == 'DOUBLE_CLICK'}
+            assert doubles == {(False, False), (True, False), (False, True)}
+            assert len(keys) == len(uv.SHORTCUTS) + len(uv.MARKING_KEYS) + 9 + 2 * len(entry.precision.TOOLS)
             active = handlers()
             assert active != before
             entry.register()

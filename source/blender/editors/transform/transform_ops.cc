@@ -524,6 +524,17 @@ static bool world_drag_recorded(wmOperator *op)
          RNA_boolean_get(op->ptr, world_drag_marker);
 }
 
+static bool axismeld_geometry_transform(wmOperator *op)
+{
+  for (const char *name : {"cursor_transform", "texture_space", "gpencil_strokes", "view2d_edge_pan"}) {
+    if (RNA_struct_property_is_set(op->ptr, name) && RNA_boolean_get(op->ptr, name)) {
+      return false;
+    }
+  }
+  return !RNA_struct_property_is_set(op->ptr, "axismeld_pivot_owner") ||
+         RNA_int_get(op->ptr, "axismeld_pivot_owner") == 0;
+}
+
 static const View3D *axismeld_tool_drag_view(bContext *C,
                                          wmOperator *op,
                                          const wmEvent *event,
@@ -568,17 +579,7 @@ static const View3D *axismeld_tool_drag_view(bContext *C,
   {
     return nullptr;
   }
-  for (const char *name : {"cursor_transform", "texture_space", "gpencil_strokes", "view2d_edge_pan"}) {
-    if (RNA_struct_property_is_set(op->ptr, name) && RNA_boolean_get(op->ptr, name)) {
-      return nullptr;
-    }
-  }
-  if (RNA_struct_property_is_set(op->ptr, "axismeld_pivot_owner") &&
-      RNA_int_get(op->ptr, "axismeld_pivot_owner") != 0)
-  {
-    return nullptr;
-  }
-  return v3d;
+  return axismeld_geometry_transform(op) ? v3d : nullptr;
 }
 
 static AxisMeldPivotTarget component_pivot_target(const int mode)
@@ -695,6 +696,28 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
     t->undo_name = op->type->name;
 
     int mode = transformops_mode(op);
+    /* The registration belongs to this 3D view, not to macros, redo or a numeric API call.
+     * Guard the selection before constructing any transform data or changing the active tool. */
+    if (event && mode == TFM_TRANSLATION && !op->opm && CTX_wm_view3d(C) &&
+        STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+        STR_ELEM(op->idname, OP_TRANSLATION, "TRANSFORM_OT_transform") &&
+        !(event->modifier & (KM_ALT | KM_OSKEY)) &&
+        !RNA_struct_property_is_set(op->ptr, "value") && axismeld_geometry_transform(op) &&
+        ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH))
+    {
+      const AxisMeldMoveStatus status = ED_view3d_axismeld_live_move_targets(
+          C, t->axismeld_snap.move_group);
+      if (status == AxisMeldMoveStatus::Selected) {
+        BKE_report(op->reports,
+                   RPT_WARNING,
+                   BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+                       "选区包含移动参考面，请改选或先取消激活" :
+                       "Deselect the Move surfaces or clear Make Live first");
+        MEM_delete(t);
+        return 0;
+      }
+      t->axismeld_snap.group_registered = status != AxisMeldMoveStatus::Inactive;
+    }
     const View3D *view = axismeld_tool_drag_view(C, op, event, mode);
     if (view && CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH) {
       t->axismeld_soft_curve = ED_view3d_axismeld_soft_profile_enabled(view, false);
@@ -845,6 +868,25 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
         applyMouseInput(t, &t->mouse, t->mval, t->values);
         t->redraw |= TREDRAW_HARD;
       }
+    }
+  }
+
+  if (t->axismeld_snap.group_registered && t->state != TRANS_CANCEL &&
+      (t->redraw != TREDRAW_NOTHING || t->state == TRANS_CONFIRM))
+  {
+    AxisMeldMoveTargets current{};
+    const bool lost_targets = t->axismeld_snap.move_group.count &&
+                              (ED_view3d_axismeld_live_move_targets(C, current) !=
+                                   AxisMeldMoveStatus::Ready ||
+                               current != t->axismeld_snap.move_group);
+    if (lost_targets || ((t->options & CTX_OBJECT) && (t->flag & T_PROP_EDIT)))
+    {
+      BKE_report(op->reports,
+                 RPT_WARNING,
+                 BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+                     "移动参考面发生变化或启用了物体比例编辑，已取消移动" :
+                     "Move cancelled: live surfaces changed or object proportional editing is on");
+      t->state = TRANS_CANCEL;
     }
   }
 
@@ -2122,7 +2164,7 @@ static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const 
   auto *t = static_cast<TransInfo *>(op->customdata);
   t->options |= CTX_NO_PET;
   if (t->data_type != &TransConvertType_Mesh || t->data_container_len != 1 ||
-      t->mode != mode || t->axismeld_snap.live_target)
+      t->mode != mode || t->axismeld_snap.has_live())
   {
     transform_cancel(C, op);
     return OPERATOR_CANCELLED;

@@ -19,6 +19,7 @@ namespace blender {
 
 // #define DEBUG_SNAP_TIME
 
+struct AxisMeldMoveTargets;
 struct ARegion;
 struct Depsgraph;
 struct Object;
@@ -95,6 +96,8 @@ struct SnapObjectParams {
   bool axismeld_curve_only : 1 = false;
   /** Non-zero limits this projection to one direct visible object. */
   unsigned int axismeld_live_target = 0;
+  /** Borrowed from the owning TransInfo for this view projection only. */
+  const AxisMeldMoveTargets *axismeld_live_group = nullptr;
 };
 
 struct SnapObjectContext;

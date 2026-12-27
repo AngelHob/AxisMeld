@@ -786,6 +786,8 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 #  include "ED_axismeld_layout.hh"
 #  include "ED_axismeld_view_targets.hh"
 #  include "UI_axismeld_dock.hh"
+#  include "ED_axismeld_live.hh"
+#  include "ED_axismeld_uv_pivot.hh"
 #  include "ED_view3d.hh"
 
 #  include "GPU_material.hh"
@@ -1443,6 +1445,21 @@ static bool rna_SpaceView3D_axismeld_quad_restore(
 {
   return C && CTX_wm_view3d(C) == view &&
          ED_view3d_axismeld_quad_restore(C, slot, object_uid, mesh_uid);
+}
+
+static int rna_SpaceView3D_axismeld_live_move_count(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_move_count(C) : 0;
+}
+
+static void rna_SpaceView3D_axismeld_live_move_members(
+    View3D *view, bContext *C, bool candidate, const char **result, int *r_length)
+{
+  const std::string rows = C && CTX_wm_view3d(C) == view ?
+                               ED_view3d_axismeld_live_move_members(C, candidate) :
+                               std::string();
+  *result = BLI_strdup(rows.c_str());
+  *r_length = int(rows.size());
 }
 
 static void rna_SpaceView3D_axismeld_live_history(View3D *view,
@@ -3461,6 +3478,23 @@ static int rna_SpaceImageEditor_display_channels_get(PointerRNA *ptr)
   ED_space_image_release_buffer(sima, ibuf, lock);
 
   return sima->flag & mask;
+}
+
+static void rna_SpaceImageEditor_axismeld_uv_pivot_info(SpaceImage *sima,
+                                                         bContext *C,
+                                                         int *r_source,
+                                                         float r_position[2])
+{
+  *r_source = ed::image::uv_pivot::source(C, *sima);
+  copy_v2_v2(r_position, sima->cursor);
+}
+
+static bool rna_SpaceImageEditor_axismeld_uv_pivot_set(SpaceImage *sima,
+                                                        bContext *C,
+                                                        int source,
+                                                        const float position[2])
+{
+  return ed::image::uv_pivot::set(C, *sima, source, position);
 }
 
 static void rna_SpaceImageEditor_axismeld_grid_increment(SpaceImage *sima,
@@ -7561,6 +7595,21 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_boolean(func, "success", false, "", "Reference restored");
   RNA_def_function_return(func, prop);
 
+  func = RNA_def_function(
+      srna, "axismeld_live_move_count", "rna_SpaceView3D_axismeld_live_move_count");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Count the members of the explicit Move snap group");
+  prop = RNA_def_int(func, "count", 0, 0, 32, "", "Number of Move targets", 0, 32);
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_live_move_members", "rna_SpaceView3D_axismeld_live_move_members");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Read this view's registered or proposed Move surfaces");
+  RNA_def_boolean(func, "candidate", false, "", "Read the selection before Make Live");
+  prop = RNA_def_string(func, "rows", nullptr, 0, "", "Object ID, mesh ID and display name");
+  RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
+
   func = RNA_def_function(srna, "axismeld_live_history", "rna_SpaceView3D_axismeld_live_history");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Read the move snap menu for this view");
@@ -9160,6 +9209,31 @@ static void rna_def_space_image(BlenderRNA *brna)
       func, "step", 2, nullptr, 0.0f, FLT_MAX, "Step", "UV grid spacing", 0.0f, 1.0f);
   RNA_def_parameter_flags(prop, PROP_THICK_WRAP, ParameterFlag(0));
   RNA_def_function_output(func, prop);
+
+  auto pivot_source = [](FunctionRNA *fn) {
+    return RNA_def_int(fn, "source", -2, -2, 8, "Source", "-2 reset, -1 custom, 0-8 grid", -2, 8);
+  };
+  auto pivot_position = [](FunctionRNA *fn) {
+    return RNA_def_float_vector(
+        fn, "position", 2, nullptr, -FLT_MAX, FLT_MAX, "Position", "UV coordinates", -1.0f, 1.0f);
+  };
+  func = RNA_def_function(
+      srna, "axismeld_uv_pivot_info", "rna_SpaceImageEditor_axismeld_uv_pivot_info");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Get the editor pivot source and normalized UV cursor");
+  RNA_def_function_output(func, pivot_source(func));
+  prop = pivot_position(func);
+  RNA_def_parameter_flags(prop, PROP_THICK_WRAP, ParameterFlag(0));
+  RNA_def_function_output(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_uv_pivot_set", "rna_SpaceImageEditor_axismeld_uv_pivot_set");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Place a selection pivot or restore the bounding box center");
+  RNA_def_parameter_flags(pivot_source(func), PropertyFlag(0), PARM_REQUIRED);
+  RNA_def_parameter_flags(pivot_position(func), PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_boolean(func, "success", false, "", "Pivot updated");
+  RNA_def_function_return(func, prop);
 
   rna_def_space_generic_show_region_toggles(srna,
                                             ((1 << RGN_TYPE_TOOL_HEADER) | (1 << RGN_TYPE_TOOLS) |

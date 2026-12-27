@@ -5,7 +5,7 @@ import bpy
 from bpy.types import Panel, UIList
 
 from axismeld.workflows import uv
-from . import in_editor, materials, sets, translate as t, unavailable
+from . import in_editor, materials, pivot as uv_pivot, sets, translate as t, unavailable
 from .buttons import active_mask, active_tool, button
 
 
@@ -96,9 +96,13 @@ def _grid(row, ctx, fields, key, y):
     split = row.split(factor=.44, align=True)
     grid = split.row(align=True)
     pivot = key == 'pivot'
+    if pivot:
+        active, _ = uv_pivot.info(ctx)
+        if active == uv_pivot.INACTIVE:
+            active = uv_pivot.CENTER
     for x in range(3):
         index = y * 3 + x
-        icon = ('RADIOBUT_ON' if fields.pivot == index else 'RADIOBUT_OFF') if pivot else 'CHECKBOX_DEHLT'
+        icon = ('RADIOBUT_ON' if active == index else 'RADIOBUT_OFF') if pivot else 'CHECKBOX_DEHLT'
         button(grid, ctx, key, text='', icon=icon, value=index)
     cell = split.row(align=True)
     if y == 2:

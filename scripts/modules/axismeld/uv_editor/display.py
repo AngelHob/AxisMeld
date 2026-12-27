@@ -387,7 +387,7 @@ def _hud(pending):
             u, v = context.region.view2d.region_to_view(*location)
             rows.append(f'U {u:.4f}    V {v:.4f}')
         else:
-            u, v = context.space_data.cursor_location
+            _, (u, v) = context.space_data.axismeld_uv_pivot_info()
             rows.append(t(context, 'Cursor ', '游标 ') + f'U {u:.4f}    V {v:.4f}')
     if settings.get('stats') and _previewable(context):
         _, _, (_, faces, points), stats, _, _ = _geometry(

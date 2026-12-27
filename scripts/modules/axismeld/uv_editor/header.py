@@ -231,6 +231,12 @@ def _restore_inactive():
                         _restore(window, area)
 
 
+# Sync belongs to the scene, not to a UV area. Apply the Maya default
+# once, then respect explicit changes even across multiple editors.
+_sync_seen = set()
+_sync_pending = set()
+
+
 def _sync_editors():
     # Defer ToolSettings writes out of the draw callback. Re-check ownership
     # because a floating window can close before this one-shot timer runs.
@@ -240,8 +246,11 @@ def _sync_editors():
     ctx = bpy.context
     if mesh_busy(ctx):
         return .1
+    pending = _sync_pending.copy()
+    _sync_pending.clear()
     for window in ctx.window_manager.windows:
-        if window.scene.tool_settings.use_uv_select_sync:
+        uid = window.scene.session_uid
+        if uid not in pending or uid in _sync_seen:
             continue
         for area in window.screen.areas:
             if area.ui_type != 'UV':
@@ -249,6 +258,7 @@ def _sync_editors():
             with ctx.temp_override(window=window, area=area):
                 if in_editor(ctx):
                     enable_sync(ctx)
+                    _sync_seen.add(uid)
                     break
     return None
 
@@ -260,8 +270,15 @@ def menu_bar(self, context):
             bpy.app.timers.register(_restore_inactive)
         return
     area = context.area
-    if not context.tool_settings.use_uv_select_sync and not bpy.app.timers.is_registered(_sync_editors):
-        bpy.app.timers.register(_sync_editors)
+    uid = context.scene.session_uid
+    if uid not in _sync_seen:
+        _sync_seen.intersection_update(scene.session_uid for scene in bpy.data.scenes)
+        if context.tool_settings.use_uv_select_sync:
+            _sync_seen.add(uid)
+        else:
+            _sync_pending.add(uid)
+            if not bpy.app.timers.is_registered(_sync_editors):
+                bpy.app.timers.register(_sync_editors)
     if context.mode == 'EDIT_MESH' and (context.space_data.uv_editor.use_live_unwrap or
                                         context.tool_settings.use_edge_path_live_unwrap):
         from .overlay import resume
@@ -356,5 +373,7 @@ def clear():
         if bpy.app.timers.is_registered(fn):
             bpy.app.timers.unregister(fn)
     _activate.clear()
+    _sync_seen.clear()
+    _sync_pending.clear()
     _initialized.clear()
     _pending.clear()

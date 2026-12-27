@@ -1228,6 +1228,19 @@ class WM_OT_axismeld_status_button(Operator):
         return {'FINISHED'}
 
 
+def _move_group(context, view, *, candidate):
+    members = getattr(view, 'axismeld_live_move_members', None)
+    rows = members(candidate=candidate).splitlines() if members else ()
+    if not rows:
+        return ()
+    # Include every identity in the click token. Names may change while the popup is open.
+    entries = [row.split(' ', 2) for row in rows]
+    keys = tuple((int(obj), int(mesh)) for obj, mesh, _ in entries)
+    title = _t(context, 'Move surfaces', '移动参考面')
+    name = entries[0][2] if all(entry[2] for entry in entries) else _t(context, 'Unavailable', '不可用')
+    return ((-1 if candidate else 0, keys), f'{title} ({len(keys)}) · {name}')
+
+
 def _status_live_rows(context, source):
     if not source or not is_maya(context):
         return ()
@@ -1261,11 +1274,15 @@ def _status_live_rows(context, source):
             key, name = current
             name = name or _t(context, 'Unavailable', '不可用')
             current = key, name + ' · ' + _t(context, 'Quad Draw only', '仅四边形绘制')
+        if not current:
+            current = _move_group(context, view, candidate=False)
         registration = current[0] if current else ()
         if not current:
             obj = reference(candidate=True)
             if obj:
                 current = ((-1, obj.session_uid, obj.data.session_uid), obj.name)
+            else:
+                current = _move_group(context, view, candidate=True)
         if current:
             recent.insert(0, current)
         return tuple((str((origin, registration, key)), key, name) for key, name in recent)
@@ -1279,8 +1296,8 @@ class VIEW3D_OT_axismeld_status_live(Operator):
 
     @classmethod
     def description(cls, context, properties):
-        return _t(context, 'Set or clear a Quad Draw reference. Static meshes also support move snapping.',
-                  '设置或清除四边形绘制的参考曲面。静态网格还支持移动吸附。')
+        return _t(context, 'Select up to 32 static meshes for Move, or one mesh for Quad Draw. Click again to clear',
+                  '选择最多 32 个静态网格用于移动吸附，也可单选网格用于四边形绘制。再次单击清除')
 
     def execute(self, context):
         source = _source(context)
@@ -1315,12 +1332,17 @@ def _status_live_menu(layout, context):
             continue
         clear = key[0] == 0
         layout.separator()
-        label = (_t(context, 'Live Surface', '活动参考曲面') if clear else
-                 _t(context, 'Active Mesh', '活动网格'))
-        label += ' · ' + (name or _t(context, 'Unavailable', '不可用'))
+        if len(key) == 2:
+            label = name
+            text = (_t(context, 'Clear Move Surfaces', '清除移动参考面') if clear else
+                    _t(context, 'Make Selected Meshes Live', '将所选网格设为移动参考面'))
+        else:
+            label = (_t(context, 'Live Surface', '活动参考曲面') if clear else
+                     _t(context, 'Active Mesh', '活动网格'))
+            label += ' · ' + (name or _t(context, 'Unavailable', '不可用'))
+            text = (_t(context, 'Clear Live Surface', '取消激活参考曲面') if clear else
+                    _t(context, 'Make Active Mesh Live', '激活当前网格作为参考曲面'))
         layout.label(text=label, translate=False, icon='MESH_DATA')
-        text = (_t(context, 'Clear Live Surface', '取消激活参考曲面') if clear else
-                _t(context, 'Make Active Mesh Live', '激活当前网格作为参考曲面'))
         layout.operator('view3d.axismeld_status_live', text=text, translate=False).identity = identity
 
 

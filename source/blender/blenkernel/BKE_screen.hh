@@ -41,6 +41,7 @@ namespace ui {
 struct Layout;
 struct Block;
 struct ChannelStack;
+struct UVSelectionPivot;
 struct SidebarOrigin;
 }  // namespace ui
 
@@ -655,6 +656,9 @@ struct ARegionRuntime {
   std::shared_ptr<ui::ChannelStack> channel_stack;
   /** Edit selection/data revision for the optional point page, never stored in a file. */
   uint32_t axismeld_point_revision = 0;
+
+  /** Per-editor UV pivot selection. Allocated only upon an explicit toolkit placement. */
+  std::shared_ptr<ui::UVSelectionPivot> axismeld_uv_pivot;
 
   /** Only assigned when a Maya sidebar category floats directly from its owner. */
   std::shared_ptr<ui::SidebarOrigin> sidebar_origin;

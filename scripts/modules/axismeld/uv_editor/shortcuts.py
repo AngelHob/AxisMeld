@@ -98,7 +98,7 @@ def reserved(context, event, held='NONE', tool_map=None, *, snap=False):
                     continue
                 if item.idname == 'uv.axismeld_uv_hold_step' or (not snap and item.idname in {
                         'uv.axismeld_uv_shortcut', 'uv.axismeld_uv_marking', 'uv.axismeld_uv_pick',
-                        'uv.axismeld_uv_precision'}):
+                        'uv.axismeld_uv_precision', 'uv.axismeld_uv_double_select'}):
                     continue
                 if not item.any and any(getattr(item, k) not in {-1, getattr(event, k)}
                                         for k in ('shift', 'ctrl', 'alt', 'oskey')):
@@ -140,6 +140,9 @@ class UV_OT_axismeld_uv_shortcut(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if properties.action == 'edit_pivot':
+            from .pivot import description
+            return description(context)
         entry = uv.EDITOR_ACTIONS.get(properties.action) or uv.TOOLKIT_ACTIONS.get(properties.action)
         return t(context, *entry[:2]) if entry else ''
 
@@ -172,8 +175,6 @@ class UV_OT_axismeld_uv_shortcut(Operator):
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if self.action in {'checker_more', 'checker_less'} and not display.state(context).get('checker'):
             return {'PASS_THROUGH'}
-        if self.action == 'edit_pivot' and context.window_manager.axismeld_uv_fields.custom_pivot:
-            return run(context, 'reset_pivot')
         result = run(context, self.action, direct=self.action not in {'context_menu', 'unmap', 'find', 'edit_pivot'})
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
@@ -234,6 +235,8 @@ def show_reference(context):
                 ('F12 / Alt + F12', 'UVs / UV shells', 'UV / UV 壳'),
                 ('Ctrl + F12', 'Convert selection to UVs', '将所选转换为 UV'),
                 ('Alt + D', 'Deselect all', '取消全选'),
+                ('Double LMB', 'Box Select: shell, border or loop', '框选工具双击选壳、边界或循环'),
+                ('Shift / Ctrl + Double LMB', 'Extend a row or remove a group', 'Shift 追加或选段，Ctrl 成组减选'),
                 ('RMB', 'Components', '切换点、边、面、UV、UV 壳'),
                 ('Ctrl + RMB', 'Convert selection', '转换选择，悬停进入下一级'),
                 ('Shift + RMB', 'Tools for the current component', '当前组件的常用操作'),
@@ -244,7 +247,7 @@ def show_reference(context):
                 ('Alt + Z / Y   [ / ]', 'Undo / redo view change', '撤消 / 重做视图更改'),
                 ('4 / 5 / 6 / 7', 'Wire / Shade / Texture / Distortion', '线框 / 着色 / 纹理 / 扭曲'),
                 ('8 / 9   Ctrl + 1', 'Shell edges / Borders / Isolate', '壳边界 / 纹理边界 / 隔离'),
-                ('Insert   Del', 'Edit pivot / Delete UVs…', '编辑枢轴 / 删除 UV…'),
+                ('Insert   Del', 'Drag pivot (X/V snap) / Delete UVs…', '拖动枢轴（X/V 吸附）/ 删除 UV…'),
                 ('Ctrl + F   F1', 'Search / UV help', '搜索 / UV 帮助'),
                 ('Ctrl + ↑ / ↓', 'Finer / coarser checker map', '加密 / 放大棋盘格'),
                 (None, '', ''),
@@ -263,7 +266,7 @@ def show_reference(context):
                 col.separator()
                 continue
             row = col.split(factor=.36)
-            label = key.replace('LMB', '左键').replace('RMB', '右键').replace('Space', '空格')
+            label = key.replace('Double LMB', '双击左键').replace('LMB', '左键').replace('RMB', '右键').replace('Space', '空格')
             row.label(text=t(ctx, key, label), translate=False)
             row.label(text=t(ctx, en, zh), translate=False)
         col.separator()
@@ -283,6 +286,10 @@ def register():
         target = box if event == 'CLICK_DRAG' else km
         item = target.keymap_items.new('uv.axismeld_uv_pick', 'LEFTMOUSE', event, shift='S' in mods, ctrl='C' in mods)
         _items.append((target, item))
+    for mods in ('', 'S', 'C'):
+        item = km.keymap_items.new('uv.axismeld_uv_double_select', 'LEFTMOUSE', 'DOUBLE_CLICK',
+                                   shift=mods == 'S', ctrl=mods == 'C')
+        _items.append((km, item))
     from .precision import TOOLS
     _items.append((km, km.keymap_items.new('uv.axismeld_uv_hold_step', 'J', 'PRESS')))
     for name in TOOLS.values():

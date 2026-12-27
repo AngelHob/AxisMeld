@@ -5,7 +5,7 @@ from math import atan2, copysign, degrees, radians, sqrt
 
 from mathutils import Matrix, Vector
 
-from . import translate as t
+from . import pivot, translate as t
 from .geometry import anchor, apply, bounds, groups, maps
 
 
@@ -19,11 +19,12 @@ def _step(value, step):
 
 
 def _pivot(context, fields, box):
-    if fields.custom_pivot and context.space_data.pivot_point == 'CURSOR':
-        return context.space_data.cursor_location.copy()
+    slot, position = pivot.info(context)
+    if slot == pivot.CUSTOM:
+        return position
     if fields.pivot_region:
         box = region_box(fields, 'region')
-    return anchor(box, fields.pivot)
+    return anchor(box, slot if slot >= 0 else pivot.CENTER)
 
 
 def _translate(fields, pivot, key, value):
@@ -138,10 +139,9 @@ def reset_soft(context, key, value):
 
 def transform(context, key, value):
     fields = context.window_manager.axismeld_uv_fields
-    space = context.space_data
     if key == 'reset_pivot':
-        fields.pivot, fields.pivot_region, fields.custom_pivot = 4, False, False
-        space.pivot_point = 'BOUNDING_BOX_CENTER'
+        pivot.place(context, pivot.INACTIVE)
+        fields.pivot_region = False
         return {'FINISHED'}
     meshes = maps(context)
     selected = [(m, l, m.co(l)) for m in meshes for l in m.selected]
@@ -151,9 +151,8 @@ def transform(context, key, value):
     if key == 'pivot':
         if value not in range(9):
             return {'CANCELLED'}
-        fields.pivot, fields.custom_pivot = value, False
-        space.cursor_location = _pivot(context, fields, box)
-        space.pivot_point = 'CURSOR'
+        region = region_box(fields, 'region') if fields.pivot_region else box
+        pivot.place(context, value, anchor(region, value))
         return {'FINISHED'}
     center = _pivot(context, fields, box)
     if key == 'get_position':

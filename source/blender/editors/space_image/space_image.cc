@@ -37,6 +37,7 @@
 #include "IMB_imbuf_types.hh"
 
 #include "ED_asset_shelf.hh"
+#include "ED_axismeld_uv_pivot.hh"
 #include "ED_image.hh"
 #include "ED_mask.hh"
 #include "ED_node.hh"
@@ -289,6 +290,7 @@ static void image_refresh(const bContext *C, ScrArea *area)
 
   ima = ED_space_image(sima);
   BKE_image_user_frame_calc(ima, &sima->iuser, scene->r.cfra);
+  ed::image::uv_pivot::refresh(C, area);
 }
 
 static void image_listener(const wmSpaceTypeListenerParams *params)
@@ -314,9 +316,14 @@ static void image_listener(const wmSpaceTypeListenerParams *params)
           break;
         case ND_OB_ACTIVE:
         case ND_OB_SELECT:
+          ed::image::uv_pivot::tag_selection(area);
           ED_area_tag_redraw(area);
           break;
+        case ND_TOOLSETTINGS:
+          ed::image::uv_pivot::tag_selection(area);
+          break;
         case ND_MODE:
+          ed::image::uv_pivot::tag_selection(area);
           ED_paint_cursor_start(&params->scene->toolsettings->imapaint.paint,
                                 ED_image_tools_paint_poll);
 
@@ -348,6 +355,7 @@ static void image_listener(const wmSpaceTypeListenerParams *params)
       break;
     case NC_SPACE:
       if (wmn->data == ND_SPACE_IMAGE) {
+        ed::image::uv_pivot::tag_selection(area);
         image_scopes_tag_refresh(area);
         ED_area_tag_redraw(area);
       }
@@ -386,6 +394,7 @@ static void image_listener(const wmSpaceTypeListenerParams *params)
       switch (wmn->data) {
         case ND_DATA:
         case ND_SELECT:
+          ed::image::uv_pivot::tag_selection(area);
           image_scopes_tag_refresh(area);
           ED_area_tag_refresh(area);
           ED_area_tag_redraw(area);
@@ -432,6 +441,7 @@ static void image_listener(const wmSpaceTypeListenerParams *params)
     }
     case NC_WM:
       if (wmn->data == ND_UNDO) {
+        ed::image::uv_pivot::tag_selection(area);
         ED_area_tag_redraw(area);
         ED_area_tag_refresh(area);
       }

@@ -40,6 +40,7 @@
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
 #include "ED_axismeld_isolate.hh"
+#include "ED_axismeld_live.hh"
 #include "ED_screen.hh"
 #include "ED_transform.hh"
 #include "ED_view3d.hh"
@@ -308,7 +309,7 @@ static bool slide_freeze_edges(AxisMeldSlideSurface &surface, BMesh *bm, const O
 int axismeld_slide_mode(bContext *C, const bool temporary_edge)
 {
   if (!(temporary_edge ? slide_tool_active(C) : move_slide_enabled(C)) ||
-      ED_view3d_axismeld_live_target(C))
+      ED_view3d_axismeld_live_target(C) || ED_view3d_axismeld_live_move_count(C))
   {
     return -1;
   }
@@ -323,7 +324,8 @@ AxisMeldSlideSurface *axismeld_surface_begin(bContext *C,
   const View3D *view = CTX_wm_view3d(C);
   Scene *scene = CTX_data_scene(C);
   if (!view || !scene || view->localvd ||
-      ED_view3d_axismeld_live_target(C) || ED_screen_animation_playing(CTX_wm_manager(C)) ||
+      ED_view3d_axismeld_live_target(C) || ED_view3d_axismeld_live_move_count(C) ||
+      ED_screen_animation_playing(CTX_wm_manager(C)) ||
       !U.undosteps || (scene->toolsettings->proportional_edit & PROP_EDIT_USE) ||
       (scene->toolsettings->automerge & AUTO_MERGE) || !move_slide_operator(C))
   {

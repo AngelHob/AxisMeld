@@ -70,6 +70,7 @@
 #include "DNA_workspace_types.h"
 #include "UI_axismeld_dock.hh"
 #include "ED_axismeld_isolate.hh"
+#include "ED_axismeld_live.hh"
 #include "ED_axismeld_snap_keys.hh"
 #include "ED_axismeld_view_targets.hh"
 #include "ED_screen.hh"
@@ -398,19 +399,19 @@ struct ComponentPivot {
   bool dirty = false;
 };
 
-using LiveIdentity = std::array<unsigned int, 2>;
+using LiveIdentity = AxisMeldMoveTargets::Identity;
 static constexpr int live_history_limit = 8;
 static constexpr int quad_reference_limit = 32;
 
-struct QuadReferenceEntry {
+struct LiveReferenceEntry {
   LiveIdentity key;
   int64_t base_index = -1;
 };
 
 /* An explicit drawing list is never a candidate for transform or creation snapping. */
 struct QuadReferences {
-  std::vector<QuadReferenceEntry> entries;
-  std::vector<QuadReferenceEntry> recent;
+  std::vector<LiveReferenceEntry> entries;
+  std::vector<LiveReferenceEntry> recent;
 };
 
 struct ViewSlots {
@@ -498,6 +499,7 @@ struct ViewCache {
   bool live_quad_only = false;
   int64_t live_base_index = -1;
   std::array<LiveIdentity, live_history_limit> live_history{};
+  std::vector<LiveReferenceEntry> live_move_group;
   QuadReferences quad_references;
   std::shared_ptr<DetachedPanel> detached;
   eV3DShadingColorType last_color = V3D_SHADING_MATERIAL_COLOR;
@@ -575,9 +577,11 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   const bool same_scene = cache && cache->scene_uid == scene_uid;
   const auto object_colors = same_scene ? cache->object_colors : nullptr;
   const uint64_t color_generation = same_scene ? cache->object_color_generation : 0;
+  std::vector<LiveReferenceEntry> live_move_group;
   QuadReferences quad_references;
   if (same_scene && cache->topology != signature) {
     targets = std::move(cache->targets);
+    live_move_group = std::move(cache->live_move_group);
     quad_references = std::move(cache->quad_references);
   }
   std::vector<ViewCache::EdgeStyle> edge_styles;
@@ -601,6 +605,7 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
     cache->object_colors = object_colors;
     cache->object_color_generation = color_generation;
     cache->targets = std::move(targets);
+    cache->live_move_group = std::move(live_move_group);
     cache->quad_references = std::move(quad_references);
     cache->scene_uid = scene_uid;
     cache->topology = signature;
@@ -829,16 +834,20 @@ void axismeld_view_cache_undo(View3D &view, ScrArea &area, const unsigned int sc
   if (!cache) {
     return;
   }
-  /* Keep only this view's explicit Quad Draw identities. Base indices are hints checked
+  /* Keep this view's explicit drawing and Move group identities. Base indices are hints checked
    * against both UIDs on every read. Legacy Live and all other caches expire as before. */
   QuadReferences saved;
+  std::vector<LiveReferenceEntry> move_group;
   if (scene_uid != 0 && cache->scene_uid == scene_uid) {
     saved = std::move(cache->quad_references);
+    move_group = std::move(cache->live_move_group);
   }
   axismeld_view_cache_free(cache);
   view.runtime.axismeld_view_cache = nullptr;
-  if (!saved.entries.empty() || !saved.recent.empty()) {
-    cache_ensure_for_scene(&view, &area, scene_uid).quad_references = std::move(saved);
+  if (!saved.entries.empty() || !saved.recent.empty() || !move_group.empty()) {
+    auto &restored = cache_ensure_for_scene(&view, &area, scene_uid);
+    restored.quad_references = std::move(saved);
+    restored.live_move_group = std::move(move_group);
   }
 }
 
@@ -1717,6 +1726,7 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
     cache->live_base_index = -1;
     cache->pivot = {};
     cache->live_history = {};
+    cache->live_move_group.clear();
     cache->quad_references = {};
   }
 }
@@ -2609,11 +2619,11 @@ static ViewCache *live_cache(bContext *C)
 {
   View3D *view = CTX_wm_view3d(C);
   auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
-  if (!cache || !cache->live_object) {
+  if (!cache || (!cache->live_object && cache->live_move_group.empty())) {
     return nullptr;
   }
   ED_view3d_axismeld_live_scene(view, CTX_data_scene(C));
-  return cache->live_object ? cache : nullptr;
+  return (cache->live_object || !cache->live_move_group.empty()) ? cache : nullptr;
 }
 
 unsigned int ED_view3d_axismeld_pivot_target(bContext *C)
@@ -2654,7 +2664,7 @@ Object *ED_view3d_axismeld_live_object(bContext *C)
     return nullptr;
   }
   ViewCache *cache = live_cache(C);
-  if (!cache || cache->live_quad_only) {
+  if (!cache || !cache->live_object || cache->live_quad_only) {
     return nullptr;
   }
   ViewLayer *layer = CTX_data_view_layer(C);
@@ -2758,32 +2768,59 @@ static bool quad_reference_surface(bContext *C, Object *ob, const bool validate)
   return true;
 }
 
+/* A second selected object changes the whole operation to a Move group. Never admit a
+ * drawing-only mesh or copy the separate Quad Draw list into the transform filter. */
+static bool live_selection(bContext *C, std::vector<LiveReferenceEntry> &group)
+{
+  View3D *view = CTX_wm_view3d(C);
+  if (!view || view->localvd || CTX_data_mode_enum(C) != CTX_MODE_OBJECT) {
+    return false;
+  }
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  const Base *active = BKE_view_layer_active_base_get(layer);
+  if (!active || !(active->flag & BASE_SELECTED) ||
+      (!live_surface(view, active) && !quad_reference_candidate(C, active)))
+  {
+    return false;
+  }
+
+  const Span<Base *> bases = layer->object_bases_array();
+  int64_t active_index = -1;
+  for (const int64_t i : bases.index_range()) {
+    const Base *base = bases[i];
+    if (base == active) {
+      active_index = i;
+      continue;
+    }
+    if (!(base->flag & BASE_SELECTED) || !BASE_VISIBLE(view, base)) {
+      continue;
+    }
+    if (int(group.size()) >= AxisMeldMoveTargets::capacity - 1 || !live_surface(view, base) ||
+        !quad_reference_candidate(C, base))
+    {
+      return false;
+    }
+    const Object &ob = *base->object;
+    group.push_back({{ob.id.session_uid, ob.data->session_uid}, i});
+  }
+  if (!group.empty()) {
+    if (active_index < 0 || !live_surface(view, active) || !quad_reference_candidate(C, active)) {
+      return false;
+    }
+    const Object &ob = *active->object;
+    group.insert(group.begin(), LiveReferenceEntry{{ob.id.session_uid, ob.data->session_uid}, active_index});
+  }
+  return true;
+}
+
 static bool live_poll(bContext *C)
 {
   if (!axismeld_view_context_poll(C) || !screen_maya_layout(CTX_wm_window(C))) {
     return false;
   }
-  if (live_cache(C)) {
-    return true;
-  }
-  View3D *view = CTX_wm_view3d(C);
-  if (view->localvd || CTX_data_mode_enum(C) != CTX_MODE_OBJECT) {
-    return false;
-  }
-  ViewLayer *layer = CTX_data_view_layer(C);
-  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
-  const Base *base = BKE_view_layer_active_base_get(layer);
-  if ((!live_surface(view, base) && !quad_reference_candidate(C, base)) ||
-      !(base->flag & BASE_SELECTED))
-  {
-    return false;
-  }
-  for (const Base &other : *BKE_view_layer_object_bases_get(layer)) {
-    if (&other != base && (other.flag & BASE_SELECTED) && BASE_VISIBLE(view, &other)) {
-      return false;
-    }
-  }
-  return true;
+  std::vector<LiveReferenceEntry> group;
+  return live_cache(C) || live_selection(C, group);
 }
 
 Object *ED_view3d_axismeld_live_reference(bContext *C, const bool candidate)
@@ -2800,8 +2837,13 @@ Object *ED_view3d_axismeld_live_reference(bContext *C, const bool candidate)
   /* Registration candidates may also be read-only Quad Draw references. */
   const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
   if (!cache || !cache->live_object) {
-    /* Only the unoccupied branch of live_poll is read-only and checks the selection. */
-    return candidate && live_poll(C) ? BKE_view_layer_active_object_get(layer) : nullptr;
+    std::vector<LiveReferenceEntry> group;
+    if (!candidate || (cache && !cache->live_move_group.empty()) ||
+        !live_selection(C, group) || !group.empty())
+    {
+      return nullptr;
+    }
+    return BKE_view_layer_active_object_get(layer);
   }
   if (candidate || cache->live_quad_only || cache->scene_uid != scene->id.session_uid) {
     return nullptr;
@@ -2820,6 +2862,7 @@ Object *ED_view3d_axismeld_live_reference(bContext *C, const bool candidate)
 static void live_set(bContext *C, ViewCache &cache, const Object &ob, const bool quad_only)
 {
   const LiveIdentity key{ob.id.session_uid, ob.data->session_uid};
+  cache.live_move_group.clear();
   cache.live_object = key[0];
   cache.live_mesh = key[1];
   cache.live_quad_only = quad_only;
@@ -2938,7 +2981,7 @@ static Span<Base *> quad_bases(bContext *C)
 }
 
 static const Base *quad_base(const Span<Base *> bases,
-                             QuadReferenceEntry &entry,
+                             LiveReferenceEntry &entry,
                              const bool relocate)
 {
   const int64_t index = entry.base_index;
@@ -3007,6 +3050,72 @@ static void quad_append_label(std::string &rows, const char *name)
   }
 }
 
+int ED_view3d_axismeld_live_move_count(bContext *C)
+{
+  const ViewCache *cache = live_history_cache(C);
+  return cache ? int(cache->live_move_group.size()) : 0;
+}
+
+/* Reuse the checked index hint from the drawing list. Unlike a drawing reference, all members
+ * must still be independent, static and outside the transform. Do not use a partial set. */
+AxisMeldMoveStatus ED_view3d_axismeld_live_move_targets(bContext *C,
+                                                       AxisMeldMoveTargets &r_targets)
+{
+  ViewCache *cache = live_history_cache(C);
+  if (!cache || cache->live_move_group.empty()) {
+    return AxisMeldMoveStatus::Inactive;
+  }
+  const Span<Base *> bases = quad_bases(C);
+  bool valid = true;
+  for (LiveReferenceEntry &entry : cache->live_move_group) {
+    const Base *base = quad_base(bases, entry, true);
+    if (base && (base->flag & BASE_SELECTED) && BASE_VISIBLE(CTX_wm_view3d(C), base)) {
+      return AxisMeldMoveStatus::Selected;
+    }
+    if (!live_surface(CTX_wm_view3d(C), base) || quad_unavailable(C, base, false)) {
+      valid = false;
+    }
+  }
+  if (!valid) {
+    return AxisMeldMoveStatus::Unavailable;
+  }
+  r_targets.count = int(cache->live_move_group.size());
+  for (int i = 0; i < r_targets.count; i++) {
+    r_targets.ids[i] = cache->live_move_group[i].key;
+  }
+  std::sort(r_targets.ids.begin(), r_targets.ids.begin() + r_targets.count);
+  return AxisMeldMoveStatus::Ready;
+}
+
+std::string ED_view3d_axismeld_live_move_members(bContext *C, const bool candidate)
+{
+  if (!axismeld_view_context_poll(C) || !screen_maya_layout(CTX_wm_window(C))) {
+    return {};
+  }
+  ViewCache *cache = live_cache(C);
+  std::vector<LiveReferenceEntry> selection;
+  if (candidate) {
+    if (cache || !live_selection(C, selection) || selection.empty()) {
+      return {};
+    }
+  }
+  else if (!cache || cache->live_move_group.empty()) {
+    return {};
+  }
+  auto &entries = candidate ? selection : cache->live_move_group;
+  const Span<Base *> bases = quad_bases(C);
+  std::string rows;
+  for (LiveReferenceEntry &entry : entries) {
+    const Base *base = quad_base(bases, entry, true);
+    rows += std::to_string(entry.key[0]) + " " + std::to_string(entry.key[1]) + " ";
+    if (live_surface(CTX_wm_view3d(C), base) && !quad_unavailable(C, base, false)) {
+      quad_append_label(rows, base->object->id.name + 2);
+    }
+    rows += "\n";
+  }
+  return rows;
+}
+
 std::string ED_view3d_axismeld_quad_references(bContext *C,
                                                const bool validate,
                                                const bool history)
@@ -3019,7 +3128,7 @@ std::string ED_view3d_axismeld_quad_references(bContext *C,
   const Span<Base *> bases = quad_bases(C);
   std::string rows;
   int slot = history ? 1 : 0;
-  for (QuadReferenceEntry &entry : items) {
+  for (LiveReferenceEntry &entry : items) {
     const Base *base = quad_base(bases, entry, true);
     const char *reason = quad_unavailable(C, base, validate);
     rows += std::to_string(slot++) + " " + std::to_string(int(entry.key[0])) + " " +
@@ -3035,10 +3144,10 @@ std::string ED_view3d_axismeld_quad_references(bContext *C,
 /* Stage updates, including the recent order. Invalid batches leave both lists untouched. */
 static int quad_stage(bContext *C,
                       QuadReferences &list,
-                      const QuadReferenceEntry &entry,
+                      const LiveReferenceEntry &entry,
                       const Base *base)
 {
-  const auto matches = [&](const QuadReferenceEntry &item) { return item.key == entry.key; };
+  const auto matches = [&](const LiveReferenceEntry &item) { return item.key == entry.key; };
   if (std::any_of(list.entries.begin(), list.entries.end(), matches)) {
     return 0;
   }
@@ -3070,7 +3179,7 @@ bool ED_view3d_axismeld_quad_reference_add(bContext *C, const int object_uid, co
   }
   const QuadReferences *list = quad_list(C);
   QuadReferences next = list ? *list : QuadReferences{};
-  QuadReferenceEntry entry{{uint32_t(object_uid), uint32_t(mesh_uid)}};
+  LiveReferenceEntry entry{{uint32_t(object_uid), uint32_t(mesh_uid)}};
   const Base *base = quad_base(quad_bases(C), entry, true);
   if (quad_stage(C, next, entry, base) != 1) {
     return false;
@@ -3099,7 +3208,7 @@ int ED_view3d_axismeld_quad_references_add_selected(bContext *C)
     if (!ob->data) {
       return -1;
     }
-    const QuadReferenceEntry entry{{ob->id.session_uid, ob->data->session_uid}, i};
+    const LiveReferenceEntry entry{{ob->id.session_uid, ob->data->session_uid}, i};
     const int result = quad_stage(C, next, entry, base);
     if (result < 0) {
       return -1;
@@ -3243,6 +3352,7 @@ static wmOperatorStatus live_clear_exec(bContext *C, wmOperator *op)
     return OPERATOR_CANCELLED;
   }
   const bool quad_only = cache->live_quad_only;
+  cache->live_move_group.clear();
   cache->live_object = cache->live_mesh = 0;
   cache->live_quad_only = false;
   cache->live_base_index = -1;
@@ -3261,8 +3371,25 @@ static wmOperatorStatus live_exec(bContext *C, wmOperator *op)
   if (live_cache(C)) {
     return live_clear_exec(C, op);
   }
-  if (!live_poll(C)) {
+  std::vector<LiveReferenceEntry> group;
+  if (!axismeld_view_context_poll(C) || !screen_maya_layout(CTX_wm_window(C)) ||
+      !live_selection(C, group))
+  {
     return OPERATOR_CANCELLED;
+  }
+  if (!group.empty()) {
+    const Span<Base *> bases = quad_bases(C);
+    for (const LiveReferenceEntry &entry : group) {
+      if (!quad_reference_surface(C, bases[entry.base_index]->object, true)) {
+        BKE_report(op->reports, RPT_WARNING, "A selected mesh has no visible snap surface");
+        return OPERATOR_CANCELLED;
+      }
+    }
+    auto &cache = cache_ensure(C, CTX_wm_view3d(C), CTX_wm_area(C));
+    cache.live_move_group = std::move(group);
+    ED_area_tag_redraw(CTX_wm_area(C));
+    BKE_report(op->reports, RPT_INFO, "Move surfaces set. Select another object to move");
+    return OPERATOR_FINISHED;
   }
   const Base *base = BKE_view_layer_active_base_get(CTX_data_view_layer(C));
   const bool quad_only = !live_surface(CTX_wm_view3d(C), base);
@@ -3284,7 +3411,7 @@ void VIEW3D_OT_axismeld_live(wmOperatorType *ot)
 {
   ot->name = "Make Live";
   ot->description =
-      "Use a static mesh for move snapping or a complex mesh for Quad Draw only. Click again to clear";
+      "Select up to 32 static meshes for Move, or one mesh for Quad Draw. Click again to clear";
   ot->idname = "VIEW3D_OT_axismeld_live";
   ot->poll = live_poll;
   ot->exec = live_exec;

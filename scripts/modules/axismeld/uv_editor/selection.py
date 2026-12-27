@@ -6,7 +6,7 @@ from collections import defaultdict
 import bpy
 from mathutils import Vector
 
-from . import translate as t
+from . import pivot, translate as t
 from .geometry import maps
 
 
@@ -108,8 +108,9 @@ def _symmetric(context, m, *, include_source=True):
         return []
     axis = 0 if fields.symmetry == 'U' else 1
     mid = sum(fields.region_u if axis == 0 else fields.region_v) * .5
-    if fields.custom_pivot and context.space_data.pivot_point == 'CURSOR':
-        mid = context.space_data.cursor_location[axis]
+    slot, position = pivot.info(context)
+    if slot == pivot.CUSTOM:
+        mid = position[axis]
     points = KDTree(len(m.loops))
     for i, loop in enumerate(m.loops):
         points.insert(m.co(loop).to_3d(), i)

@@ -694,6 +694,9 @@ ZH_HANS = {
     'Map to a triangle or the unit square boundary': '映射到三角形或单位正方形边界',
     'Equal segments per edge, up to 2048 corners': '逐边等分，最多 2048 个角点',
     'Off mesh, Tab + middle-drag sets strip width.': '在网格外按住 Tab 并用中键拖动可调节带宽。',
+    'Select up to 32 static meshes for Move, or one mesh for Quad Draw. Click again to clear': '选择最多 32 个静态网格用于移动吸附，也可单选网格用于四边形绘制。再次单击清除',
+    'A selected mesh has no visible snap surface': '所选网格中有不可用的吸附表面',
+    'Move surfaces set. Select another object to move': '已设置移动参考面。请改选其他对象进行移动',
     'Live Surface': '活动参考曲面',
     'Clear Live Surface': '取消激活参考曲面',
     'Make Active Mesh Live': '激活当前网格作为参考曲面',
@@ -4727,6 +4730,9 @@ ZH_HANS.update({
 
 ZH_HANS.update({
     'Check Point Data': '检查点数据',
+    'Delete Vertices and Keep Motion...': '删除顶点并保留动画…',
+    'In Object Mode, delete the last Edit Mode vertex selection and retarget surviving position curves':
+        '在物体模式删除上次编辑选中的顶点，让保留点的位置曲线跟随新索引',
     'Check shape keys, vertex weights and animation before supported topology edits':
         '在面挤出、点挤出或面边界倒角前检查形态键、顶点权重和动画',
     'Shape layers have no matching keys': '找不到与形态数据层匹配的形态键',

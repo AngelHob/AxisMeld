@@ -59,7 +59,7 @@ _EDIT_EXTENSION_GROUPS = {
         'Split': ('detach_selection',),
         'Merge': ('merge_cursor', 'merge_first', 'merge_last', 'merge_collapse', 'merge_border_edges'),
         'Transform': ('flatten', 'spin'),
-        'Topology': ('check_point_data',),
+        'Topology': ('check_point_data', 'delete_keep_motion'),
         'Connect': ('connect_components',),
         'Creases': ('create_crease_set',),
         'Smart Bevel': ('smart_bevel', 'smart_bevel_sharp', 'smart_bevel_angle'),

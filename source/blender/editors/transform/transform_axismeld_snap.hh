@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma once
 
+#include "ED_axismeld_live.hh"
 #include "ED_axismeld_snap_keys.hh"
 
 namespace blender {
@@ -38,6 +39,10 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   /** Final per-axis world steps for Adjust Last Operation, not part of the temporary key stack. */
   float individual_grid[3];
   unsigned int live_target;
+  AxisMeldMoveTargets move_group;
+  /** An unavailable member disables snapping, but the others must not move with falloff. */
+  bool group_registered;
+  bool group_translate;
   bool live_applying;
   /** The standard edit-mesh translation owns the modal pointer for this gesture. */
   bool mesh_translate_cursor;
@@ -65,9 +70,13 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   {
     return size && active() != AxisMeldSnapKey::Increment;
   }
+  bool has_live() const
+  {
+    return live_target || group_translate;
+  }
   bool step_pinned() const
   {
-    return step_mode > 0 && !live_target && !projected_center && fallback == AxisMeldSnapKey::None;
+    return step_mode > 0 && !has_live() && !projected_center && fallback == AxisMeldSnapKey::None;
   }
   bool pinned() const
   {

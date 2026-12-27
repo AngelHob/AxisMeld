@@ -15,6 +15,7 @@ set(INC_SYS
 )
 
 set(SRC
+  image_axismeld_pivot.cc
   image_buttons.cc
   image_draw.cc
   image_edit.cc

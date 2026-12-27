@@ -470,6 +470,11 @@ _edit('mesh.check_point_data', 'Check Point Data', 'mesh.axismeld_check_point_da
       source='source/blender/editors/mesh/editmesh_axismeld_topology.cc',
       difference='Check shape keys, vertex weights and animation before supported topology edits')
 
+_add('mesh.delete_keep_motion', 'Delete Vertices and Keep Motion...', 'Edit Mesh',
+     'mesh.axismeld_delete_keep_motion', modes=('OBJECT',), requires='mesh', section=('Topology',),
+     invoke=True, replayable=False, source='scripts/modules/axismeld/point_motion.py',
+     difference='In Object Mode, delete the last Edit Mode vertex selection and retarget surviving position curves')
+
 # Keep native macros independently addressable, including in pre-0.1.13 shelf layouts.
 _edit('mesh.smart_extrude', 'Smart Extrude', 'mesh.axismeld_smart_extrude', section=('Extrude',),
       requires='faces', invoke=True, maya=('SmartExtrude',),

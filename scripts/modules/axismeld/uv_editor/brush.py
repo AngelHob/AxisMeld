@@ -11,7 +11,7 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 from axismeld.workflows import uv
-from . import can_edit, seams, stroke_model, translate as t
+from . import can_edit, pivot, seams, stroke_model, translate as t
 from ._stroke_path import StrokePath
 from .drawing import draw, square
 from .geometry import apply, bounds, edit_source, maps, uv_layout, view_signature
@@ -110,6 +110,8 @@ class UV_OT_axismeld_uv_stroke(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if properties.action == 'edit_pivot':
+            return pivot.description(context)
         if properties.action == 'path_tool':
             return t(context, 'Pick UVs on one shell. Backspace removes a point. Enter confirms. Esc cancels',
                      '依次单击同壳 UV。退格删除末点，回车确认，Esc 取消')
@@ -127,7 +129,8 @@ class UV_OT_axismeld_uv_stroke(Operator):
         self.view = view_signature(context.region)
         self.settings = _settings(context)
         self.paint_path = self.timer = self.scope = None
-        self.meshes = maps(context)
+        self.placement = pivot.Placement(context) if self.action == 'edit_pivot' else None
+        self.meshes = [] if self.placement else maps(context)
         self.layouts = [uv_layout(m) for m in self.meshes]
         self.points = []
         self.stroke = None
@@ -186,6 +189,8 @@ class UV_OT_axismeld_uv_stroke(Operator):
                 self.tree.insert(((co - origin) * self.scale).to_3d(), i)
             self.tree.balance()
         self.baseline = [stroke_model.snapshot(m) for m in self.meshes]
+        if self.placement:
+            self.placement.update(context, self.mouse, self._pivot_meshes)
         self.handle_draw = SpaceImageEditor.draw_handler_add(self._preview, (), 'WINDOW', 'POST_PIXEL')
         _active[self.region_id] = self
         try:
@@ -220,6 +225,9 @@ class UV_OT_axismeld_uv_stroke(Operator):
         def pixel(co):
             return context.region.view2d.view_to_region(*co, clip=False)
 
+        if self.placement:
+            self.placement.draw(context, pixel)
+            return
         if self.action == 'path_tool':
             self.path.preview(pixel, self.mouse)
             return
@@ -236,7 +244,7 @@ class UV_OT_axismeld_uv_stroke(Operator):
         elif self.mover and self.changes:
             future = {self.points[i][1]: pixel(co) for i, co in self.changes.items()}
             draw('LINES', [p for l in future for p in (future[l], future[l.link_loop_next])], _MINT)
-        elif self.action not in {'edit_pivot', 'move_shell'}:
+        elif self.action != 'move_shell':
             if self.symmetry and self.symmetry.pairs:
                 axis = self.symmetry.axis
                 p = pixel((self.symmetry.position, self.symmetry.position))
@@ -383,8 +391,16 @@ class UV_OT_axismeld_uv_stroke(Operator):
             self.timer = None
         return {'RUNNING_MODAL'}
 
+    def _pivot_meshes(self, context):
+        # Free and grid placement need no writable BMesh lookup or Python corner snapshot.
+        self.meshes = maps(context)
+        self.layouts = [uv_layout(m) for m in self.meshes]
+        self.baseline = [stroke_model.snapshot(m) for m in self.meshes]
+        return self.meshes
+
     def _current(self, context):
         return (_active.get(self.region_id) is self and context.region and
+                (not self.placement or self.placement.current(context)) and
                 self.region_id == context.region.as_pointer() and can_edit(context, owner=self) and
                 self.source == edit_source(context) and self.settings == _settings(context) and
                 self.view == view_signature(context.region) and all(
@@ -435,6 +451,12 @@ class UV_OT_axismeld_uv_stroke(Operator):
             return {'RUNNING_MODAL'}
         self.mouse = self._mouse(event)
         context.area.tag_redraw()
+        if self.placement:
+            try:
+                return self.placement.event(context, event, self.mouse, self._pivot_meshes, self._unchanged)
+            except ValueError as error:
+                self.report({'WARNING'}, str(error))
+                return {'CANCELLED'}
         if self.action == 'path_tool':
             if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
                 if not self.path.pick(context, self.mouse):
@@ -474,11 +496,6 @@ class UV_OT_axismeld_uv_stroke(Operator):
                     return self._drain(context)
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
-            if self.action == 'edit_pivot':
-                context.space_data.cursor_location = context.region.view2d.region_to_view(*self.mouse)
-                context.space_data.pivot_point = 'CURSOR'
-                context.window_manager.axismeld_uv_fields.custom_pivot = True
-                return {'FINISHED'}
             self._dab(context, event)
         elif event.type == 'MOUSEMOVE' and self.previous is not None:
             self._dab(context, event)

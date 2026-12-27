@@ -369,11 +369,17 @@ static AxisMeldSnapKey view_snap_target(TransInfo *t, wmOperator *op)
 static void refresh_live_target(TransInfo *t)
 {
   t->axismeld_snap.live_target = 0;
+  t->axismeld_snap.group_translate = false;
   if (t->mode == TFM_TRANSLATION && (t->flag & T_MODAL) &&
       !(t->modifiers & MOD_SNAP_FORCED) &&
       !((t->options & CTX_OBJECT) && (t->flag & T_PROP_EDIT)))
   {
-    t->axismeld_snap.live_target = ED_view3d_axismeld_live_target(t->context);
+    if (t->axismeld_snap.move_group.count) {
+      t->axismeld_snap.group_translate = true;
+    }
+    else {
+      t->axismeld_snap.live_target = ED_view3d_axismeld_live_target(t->context);
+    }
   }
 }
 

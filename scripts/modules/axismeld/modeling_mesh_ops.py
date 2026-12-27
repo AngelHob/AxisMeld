@@ -20,7 +20,7 @@ from . import boolean_copy_options, boolean_options, combine_options, connect_op
 from . import color_set_options, face_output_options, mesh_display_tools, mesh_transfer_options, modifier_options
 from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
 from . import color_link, color_preview, face_material_clipboard
-from . import vertex_bake_ui, vertex_keys, vertex_prelight
+from . import point_motion, vertex_bake_ui, vertex_keys, vertex_prelight
 from . import primitive_workflow
 from .modeling_mesh import MESH_TOOL_IDS
 from .pick_walk import MESH_OT_axismeld_pick_walk_loop
@@ -1389,7 +1389,7 @@ classes = (*smart_bevel.classes, *smart_extrude.classes,
            VIEW3D_OT_axismeld_m3_vertex_size, VIEW3D_OT_axismeld_m3_edge_width, MESH_OT_axismeld_m3_remesh_surface,
            MESH_OT_axismeld_m3_remesh_faces,
            VIEW3D_OT_axismeld_m3_normal_length, VIEW3D_OT_axismeld_m3_modeling_toolbar, VIEW3D_OT_axismeld_m3_mesh_distortion,
-           *vertex_bake_ui.classes, *vertex_keys.classes, *vertex_prelight.classes,
+           *point_motion.classes, *vertex_bake_ui.classes, *vertex_keys.classes, *vertex_prelight.classes,
            *_color_classes, MESH_OT_axismeld_m3_color_display, VIEW3D_OT_axismeld_restore_vertex_lighting,
            MESH_OT_axismeld_m3_separate_shells,
            *_component_classes, *mesh_parameters.classes, *normal_options.classes, *vertex_normal.classes, *explicit_normals.classes,

@@ -29,7 +29,12 @@ def view(context, key, value):
     elif key == 'help':
         def draw(menu, ctx):
             menu.layout.label(text=t(ctx, 'Edit a mesh with an active UV map.', '请先编辑带有 UV 图层的网格。'))
-            menu.layout.label(text=t(ctx, 'Select UVs or shells in the editor.', '在编辑器中选择 UV 或 UV 壳。'))
+            menu.layout.label(text=t(ctx, 'Double-click a UV or face with Box Select to select its shell.',
+                                     '使用框选工具双击 UV 或面，选择整个壳。'))
+            menu.layout.label(text=t(ctx, 'Double-click edges for shell borders or interior loops.',
+                                     '双击边选择壳边界或内部循环。'))
+            menu.layout.label(text=t(ctx, 'Insert edits the pivot. Hold X for grid or V for points.',
+                                     '按 Insert 编辑枢轴。按住 X 吸附网格，V 吸附 UV 点。'))
             menu.layout.label(text=t(ctx, 'Drag on edges to cut or sew. Esc cancels.', '沿边拖刷切割或缝合，Esc 取消。'))
             menu.layout.label(text=t(ctx, 'Shift unpins with the Pin Tool.', '固定工具按住 Shift 取消固定。'))
             menu.layout.label(text=t(ctx, 'Rip by dragging on the side to move.', '拖动撕开时在要移动的一侧拖动。'))

@@ -38,6 +38,7 @@
 #include "DEG_depsgraph_query.hh"
 
 #include "ED_axismeld_isolate.hh"
+#include "ED_axismeld_live.hh"
 #include "ED_axismeld_masked_copy.hh"
 #include "ED_axismeld_view_targets.hh"
 #include "BLI_string.hh"
@@ -698,15 +699,26 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx,
   auto &batch = sctx->copy_batch ? *sctx->copy_batch : local;
   DupliList duplilist;
   const unsigned int live = sctx->runtime.params.axismeld_live_target;
+  const AxisMeldMoveTargets *group = sctx->runtime.params.axismeld_live_group;
   for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
     if (targets && !(base.flag & (BASE_FROM_SET | BASE_FROM_DUPLI)) &&
         targets->hidden.contains(base.object->id.session_uid))
     {
       continue;
     }
-    if (live && (base.object->id.session_uid != live || base.object->type != OB_MESH ||
-                 base.object->mode != OB_MODE_OBJECT || (base.flag & BASE_SELECTED) ||
-                 !BASE_VISIBLE(view, &base)))
+    if ((live || group) &&
+        (base.object->type != OB_MESH || base.object->mode != OB_MODE_OBJECT ||
+         (base.flag & BASE_SELECTED) || !BASE_VISIBLE(view, &base) ||
+         (live && base.object->id.session_uid != live)))
+    {
+      continue;
+    }
+    if (group &&
+        (!base.object->data ||
+         !std::binary_search(group->ids.begin(),
+                             group->ids.begin() + group->count,
+                             AxisMeldMoveTargets::Identity{base.object->id.session_uid,
+                                                          base.object->data->session_uid})))
     {
       continue;
     }
@@ -813,7 +825,7 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx,
     }
 
     /* A registered copy represents one direct Base, never a dupli-list instance. */
-    if (live || masked_copy || cage_only || (base.flag_legacy & BA_SNAP_FIX_DEPS_FIASCO)) {
+    if (live || group || masked_copy || cage_only || (base.flag_legacy & BA_SNAP_FIX_DEPS_FIASCO)) {
       continue;
     }
 

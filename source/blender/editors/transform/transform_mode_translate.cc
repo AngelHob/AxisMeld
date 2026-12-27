@@ -722,9 +722,21 @@ static void applyTranslation(TransInfo *t)
   auto &state = t->axismeld_snap;
   const auto saved_mode = t->tsnap.mode;
   const auto saved_flag = t->tsnap.flag;
-  state.live_applying = state.live_target && !state.engaged() &&
+  /* The free and plane handles project the pivot. A single axis must remain free along
+   * its line. Keep this distinction local to the new group, preserving the single slot. */
+  const bool free_axis = state.group_translate && (t->con.mode & CON_APPLY) &&
+                         getConstraintSpaceDimension(t) == 1;
+  state.live_applying = state.has_live() && !free_axis && !state.engaged() &&
                         !(t->modifiers & (MOD_EDIT_SNAP_SOURCE | MOD_SNAP_FORCED)) &&
                         !(t->flag & T_INPUT_IS_VALUES_FINAL);
+  if (state.group_translate && !state.engaged()) {
+    /* A previous surface cannot remain active on a quick release outside the group or
+     * immediately after the user changes the constraint. */
+    t->tsnap.status &= ~(SNAP_TARGET_FOUND | SNAP_SOURCE_FOUND);
+    t->tsnap.target_type = SCE_SNAP_TO_NONE;
+    t->tsnap.source_type = SCE_SNAP_TO_NONE;
+    t->tsnap.last = 0;
+  }
   if (state.live_applying) {
     t->tsnap.mode = SCE_SNAP_TO_FACE;
     t->tsnap.flag &= ~SCE_SNAP_ROTATE;

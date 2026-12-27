@@ -7,7 +7,7 @@ from bl_ui.space_image import IMAGE_HT_header, IMAGE_HT_tool_header
 from axismeld.workflows import uv
 
 from axismeld.uv_editor import (
-    actions, brush, checker, colors, display, header, icons, isolate, marking, material_control, material_filter,
+    actions, brush, checker, colors, display, double_select, header, icons, isolate, marking, material_control, material_filter,
     materials, options, overlay, picking, precision, presets, save, search, sets, settings, shelf, shortcuts,
     snapshot, solvers, surface, texture_links, toolkit, viewport, warp,
 )
@@ -22,6 +22,7 @@ _classes = (
     materials.IMAGE_MT_axismeld_uv_materials, materials.IMAGE_MT_axismeld_uv_id_filter, *material_control.classes,
     colors.UV_OT_axismeld_uv_colors, display.AXISMELD_GT_uv_pointer, display.AXISMELD_GGT_uv_pointer,
     precision.UV_OT_axismeld_uv_hold_step, precision.UV_OT_axismeld_uv_precision,
+    double_select.UV_OT_axismeld_uv_double_select,
     picking.UV_OT_axismeld_uv_pick, presets.UV_OT_axismeld_uv_preset, search.UV_OT_axismeld_uv_find,
     snapshot.UV_OT_axismeld_uv_snapshot, warp.UV_OT_axismeld_uv_warp, texture_links.UV_OT_axismeld_uv_link_texture,
     sets.UV_OT_axismeld_uv_sets, shortcuts.UV_OT_axismeld_uv_shortcut, marking.UV_OT_axismeld_uv_marking,
