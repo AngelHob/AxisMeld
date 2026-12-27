@@ -52,14 +52,62 @@ def _target(context):
             tuple(context.tool_settings.mesh_select_mode), mesh.uv_layers.active_index)
 
 
+def _separated_at_edge(a, b):
+    """Prove a false BVH hit without dismissing other contacts between neighbors."""
+    edge = next((edge for edge in a.edges if b in edge.link_faces), None)
+    if edge is None:
+        return False
+
+    # Only reached for reported contacts. Use exact signs of the stored floats,
+    # not a scene-wide epsilon that could hide a real crossing on a thin wall.
+    from fractions import Fraction
+
+    def point(v):
+        return tuple(Fraction(x) for x in v.co)
+
+    ends = set(edge.verts)
+    start, end = map(point, edge.verts)
+    left = [point(v) for v in a.verts if v not in ends]
+    right = [point(v) for v in b.verts if v not in ends]
+    for i, j in ((0, 1), (0, 2), (1, 2)):
+        dx, dy = end[i] - start[i], end[j] - start[j]
+        if not dx and not dy:
+            continue
+
+        def side(p):
+            return dx * (p[j] - start[j]) - dy * (p[i] - start[i])
+
+        # A separating projection for every non-edge vertex also separates
+        # every triangle, even when the polygon is non-planar.
+        if ((all(side(p) > 0 for p in left) and all(side(p) < 0 for p in right)) or
+                (all(side(p) < 0 for p in left) and all(side(p) > 0 for p in right))):
+            return True
+    return False
+
+
+def _has_intersection(bm):
+    bm.faces.index_update()
+    tree = BVHTree.FromBMesh(bm)
+    pairs = tree.overlap(tree)
+    if not pairs:
+        return False
+    bm.faces.ensure_lookup_table()
+    checked = set()
+    for a, b in pairs:
+        if a == b or (b, a) in checked:
+            continue
+        if not _separated_at_edge(bm.faces[a], bm.faces[b]):
+            return True
+        checked.add((a, b))
+    return False
+
+
 def _closed(bm):
     _require(bm.faces and all(v.is_manifold for v in bm.verts) and
              all(e.is_contiguous and e.calc_length() > 0 for e in bm.edges) and
              all(f.calc_area() > 0 for f in bm.faces),
              'Need a nonempty, closed, consistently wound solid', '需非空、封闭且朝向一致的实体')
-    bm.faces.index_update()
-    tree = BVHTree.FromBMesh(bm)
-    _require(not any(a != b for a, b in tree.overlap(tree)),
+    _require(not _has_intersection(bm),
              'Intersecting faces in solid or sweep', '实体或扫掠体中有相交的面')
     # A globally positive volume could hide a second, inverted shell.
     remaining = set(bm.faces)
