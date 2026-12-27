@@ -7,7 +7,7 @@
 - [0.1.15](2026-12-27-015-integration.md) 以组合手柄、原生点来源和相对形态键为范围。已完成 05、10、11 的限定范围，见[实测记录](../compatibility/2026-12-27-0.1.15-windows.md)。
 - [0.1.16](2026-12-27-016-integration.md) 承接已合并的 UV 分支，完成 01、02、13 的拖动临时吸附、画笔采样和原生抓取。见[实测记录](../compatibility/2026-12-27-0.1.16-windows.md)。
 - [0.1.17](2026-12-27-017-integration.md) 推进 14、15，增加多参考面移动、受控删点保留位置动画，以及 UV 双击选择和拖放枢轴。见[成品验证记录](../compatibility/2026-12-27-0.1.17-windows.md)。
-- [0.1.18](2026-12-27-018-integration.md) 根据 [MWK 0.35.0 的独立对照](2026-12-27-018-mwk-comparison.md)扩展面输出选项、Quad Draw 补面、UV 聚焦、选择及平面投影。16 至 23 的原有边界不变。
+- [0.1.18](2026-12-27-018-integration.md) 根据 [MWK 0.35.0 的独立对照](2026-12-27-018-mwk-comparison.md)扩展面输出选项、Quad Draw 补面、UV 聚焦、选择及平面投影。16 至 23 的原有边界不变。见[成品验证记录](../compatibility/2026-12-27-0.1.18-windows.md)。
 
 ## 如何取舍
 
@@ -445,3 +445,26 @@ python -B -I -X utf8 tools/axismeld/quickcheck.py --only axismeld_workflows_test
 | 16 至 20、23 | [权重](../../tests/python/axismeld_skin_weight_events.py)、[绑定工作区](../../tests/python/axismeld_rigging_workspace_events.py)、[时间轴](../../tests/python/axismeld_time_slider_events.py)、[导出选择](../../tests/python/axismeld_export_selection.py)。 |
 
 这次未做 MWK 0.34.0 与 AxisMeld 的同工程窗口对照、原生编译、生产工程回写或长测。开发时按[反馈流程](2026-12-25-github-feedback.md)分项验证。任务勾选仅用于开发跟踪。
+
+## 0.1.18 补充调研与建议顺序
+
+以下是设计候选，未计入已交付功能。沿用原清单 23 项的编号与状态。先扩展经验证的命令选项，再做以下工作。不要同时更改用户的键表、工具架文件和选区。
+
+1. **让用户知道哪个动作收到了按键。** 从 [现有冲突检查](../../scripts/modules/axismeld/hotkey_occupancy.py#L64)的键位和活动模态列表出发，参照 [MWK 的快捷键行](https://github.com/5hyuns/maya-workflow-kit-for-blender/blob/8d324d7f81f6e036e3f95cdf3ced31047fa15ec1/src/allset/keymap/hotkey_rows.py)。按 F 时能区分 3D 和 UV 的聚焦，按 X 时能区分工具内的轴约束和按住吸附。先显示已有候选及来源，只对明确有事件分派证据的操作显示“已接收”。不记录文本框输入，不暗改插件绑定。
+2. **把常用插件带到 Maya 风格的工具架。** [MWK 的插件页签](https://github.com/5hyuns/maya-workflow-kit-for-blender/blob/8d324d7f81f6e036e3f95cdf3ced31047fa15ec1/src/allset/ui/shelf_addon_tabs.py)可以手动添加，也能选择自动收集，删除后不会自动加回。AxisMeld 优先仅供用户手动固定。保留原生 N 面板、第三方插件和按键设置。沿用[工具架命令检查](../../scripts/modules/axismeld/shelf_config.py#L137)、[来源视图](../../scripts/modules/axismeld/menubar_runtime.py)和[原生页签激活](../../scripts/startup/bl_ui/space_axismeld_dock.py#L79)。只保存已验证的扩展、面板标识和分类，拒绝任意脚本。插件缺失时保留灰项并说明原因。验收覆盖停用、重启、重装、重名分类、两组视窗和旧配置回读。
+3. **按点选顺序分配目标。** [MWK 的选择跟踪](https://github.com/5hyuns/maya-workflow-kit-for-blender/blob/8d324d7f81f6e036e3f95cdf3ced31047fa15ec1/src/allset/operators/pick_order.py#L52)在视图层内保留点选顺序。在模拟数据中分别点选 A、B、C 和 B、A、C，最后均激活 C。MWK 的顺序分别为 ABC 和 BAC，AxisMeld 的[对齐输入](../../scripts/modules/axismeld/align_objects_options.py#L13)都为 CAB，活动物体优先，其余按会话标识排序。两个函数用途不同，结果不表示对齐错误。只在沿线排列、按序配对等明确需要顺序的命令中提供可预览的点选记录。没有顺序的框选不能伪装成逐点点击，撤销、切换视图层和重载后不得沿用失效对象。
+4. **快速手势留作可选项。** [MWK 默认关闭该选项](https://github.com/5hyuns/maya-workflow-kit-for-blender/blob/8d324d7f81f6e036e3f95cdf3ced31047fa15ec1/src/allset/preferences.py#L715)。观察以下方向差异再决定是否做用户试用。不能推断真人误选率。不能改变已显示按钮的直接命中、空槽、返回中心取消和子菜单起点。
+
+### 两个方向函数的差异
+
+把同一组轨迹交给 MWK 的 [GestureRecognizer](https://github.com/5hyuns/maya-workflow-kit-for-blender/blob/8d324d7f81f6e036e3f95cdf3ced31047fa15ec1/src/allset/marking/gesture_recognition.py) 和 AxisMeld 0.1.18 本机构建中的 [nearest_marking_rect](../../source/blender/axismeld/intern/hotbox_menu.cc#L1708)。八向菜单没有空槽，中心为 (0,0)，中心半宽和半高各 8 像素。显式传入起点，只比较菜单显示前的方向。轨迹持续 160 毫秒，采样间隔 4、8、16 毫秒，分段线性插值。每条轨迹在这三种间隔下各自的终点输出一致。未模拟停留、松手、子菜单或可见按钮。
+
+| 轨迹，单位为像素 | MWK 开启快速手势 | AxisMeld |
+| --- | --- | --- |
+| 直达右上 (96,64) | 右上 | 右上 |
+| 前 96 毫秒向右 96，接着向上 64 | 上 | 右上 |
+| 前 96 毫秒向上 64，接着向右 96 | 右 | 右上 |
+| 前 96 毫秒向右 120，接着向左回勾 48 | 左 | 右 |
+| 前 128 毫秒向右 110，接着向上 28 | 上 | 右 |
+
+先向右再向上与直达右上到达同一终点。根据最后一段移动判断有助于转弯，同时也会把回勾理解成反向选择。保留现有默认方案。
