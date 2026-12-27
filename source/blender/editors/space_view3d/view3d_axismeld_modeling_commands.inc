@@ -695,6 +695,7 @@
 "mesh.bridge.options",
 "mesh.bridge_faces",
 "mesh.bridge_faces.options",
+"mesh.check_point_data",
 "mesh.circularize",
 "mesh.circularize.options",
 "mesh.cleanup_degenerate",

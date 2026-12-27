@@ -31,9 +31,15 @@ if(WITH_GTESTS)
   set(menu_fixture "${CMAKE_CURRENT_BINARY_DIR}/hotbox_menu_fixture.hh")
   add_custom_command(
     OUTPUT ${menu_fixture}
+    # A missing command rejects the whole snapshot. Report registry drift before building tests.
+    COMMAND ${PYTHON_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tools/axismeld/generate_modeling_allowlist.py --check
     COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/hotbox_menu_fixture.py ${menu_fixture}
     DEPENDS
       tests/hotbox_menu_fixture.py
+      ${CMAKE_SOURCE_DIR}/tools/axismeld/generate_modeling_allowlist.py
+      ${CMAKE_SOURCE_DIR}/source/blender/editors/space_view3d/view3d_axismeld_modeling_commands.inc
+      ${CMAKE_SOURCE_DIR}/source/blender/editors/space_view3d/view3d_axismeld_mask_rows.inc
+      ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/mask_menu.py
       ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/hotbox_catalog.py
       ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/hotbox_runtime.py
       ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/context_hotbox.py
