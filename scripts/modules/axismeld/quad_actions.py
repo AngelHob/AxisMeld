@@ -2,12 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Plan a Quad Draw click once per event. Nothing here survives an event."""
 
-from itertools import combinations
-
 from mathutils import Vector
 
 from . import quad_geometry as geo
-from .quad_picking import cross2, point_in_poly
+from . import quad_fill
 
 
 def _cycle(items):
@@ -23,18 +21,14 @@ def _touches_hidden(element):
             any(f.hide for f in element.link_faces))
 
 
-def _fillable(picker, verts, pos):
+def _fillable(picker, verts):
     if not geo.can_make_face(picker.bm, verts):
         return False
-    points = [picker.co2d[v] for v in verts]
-    if not point_in_poly(pos, points):
-        return False
-    # Require a consistent turn in screen space. Two triangles with opposing
-    # normals must not pass because the aggregate normal happened to be valid.
-    sides = [b - a for a, b in _cycle(points)]
-    turns = [cross2(a, b) for a, b in _cycle(sides)]
-    if not (min(turns) > 0.25 or max(turns) < -0.25):
-        return False
+    # Never hang a new disconnected fan off a single vertex of an existing face.
+    for i, v in enumerate(verts):
+        if v.link_faces and not any(edge is not None and edge.is_boundary for edge in
+                                    (picker.bm.edges.get((v, verts[j])) for j in (i-1, (i+1) % len(verts)))):
+            return False
     axis = geo.poly_normal([v.co for v in verts])
     edges = [b.co - a.co for a, b in _cycle(verts)]
     if any(a.cross(b).dot(axis) <= 1e-12 for a, b in _cycle(edges)):
@@ -50,33 +44,37 @@ def _fillable(picker, verts, pos):
 def _face(picker, pos, radius):
     if picker.face_under(pos, any_hit=True) is not None:
         return None
-    candidate = picker.fill_candidate(pos, radius)
-    if candidate:
-        picks, edge = candidate
-        if edge:
-            verts = geo.order_from_edge(edge, picks)
-            if _fillable(picker, verts, pos):
-                return verts
-    # A closer unrelated dot may form an invalid face. Limit alternate
-    # combinations so dense meshes don't turn hover into an exhaustive search.
+    nearby = picker._sorted_candidates(pos, radius * 1.5, geo.is_open)
     nearest = []
-    for _, vert in picker._sorted_candidates(pos, radius, geo.is_open):
-        if picker.visible(vert):
-            nearest.append(vert)
-            if len(nearest) == 6:
-                break
-    if len(nearest) < 3:
+    for distance, v in nearby:
+        if distance > radius or len(nearest) == 8:
+            break
+        if picker.visible(v):
+            nearest.append(v.index)
+    borders = list(picker.fill_borders(pos, radius, nearby))
+    ids = set(nearest)
+    for a, b, dots in borders:
+        ids.update((a, b, *dots))
+    bm = picker.bm
+    xy = {i: picker.co2d[bm.verts[i]] for i in ids}
+    rings = quad_fill.proposals(xy, pos, nearest, borders)
+    if not rings:
         return None
-    normal = picker.surface.normal_local(nearest[0].co, Vector((0, 0, 1)))
-    for size in (4, 3):
-        for group in combinations(nearest, size):
-            if size == 3 and len(nearest) > 3:
-                if sum(bool(picker.bm.edges.get(pair)) for pair in _cycle(group)) < 2:
-                    continue
-            verts = geo.order_by_normal(group, normal)
-            verts = geo.fix_winding(picker.bm, geo.orient(verts, normal))
-            if _fillable(picker, verts, pos):
-                return verts
+    groups = [tuple(bm.verts[i] for i in ring) for ring in rings]
+    obstacles = None
+    normal = picker.surface.normal_local(groups[0][0].co, Vector((0, 0, 1)))
+    for group in groups:
+        if len(group) == 3 and len(nearest) > 3:
+            if sum(bm.edges.get(pair) is not None for pair in _cycle(group)) < 2:
+                continue
+        verts = geo.fix_winding(bm, geo.orient(group, normal))
+        if not _fillable(picker, verts):
+            continue
+        if obstacles is None:
+            obstacles = quad_fill.Obstacles(groups, picker.co2d, (e.verts for e in bm.edges if not e.hide),
+                                            picker.visible)
+        if obstacles.clear(group):
+            return verts
     return None
 
 
@@ -155,7 +153,7 @@ def plan(picker, pos, kind, radius, fill_radius):
         if not verts:
             return None
         points = [matrix @ v.co for v in verts]
-        return 'FILL', verts, dict(faces=[points], active=points, lines=_cycle(points))
+        return 'FILL', verts, dict(faces=[points], active=points, lines=_cycle(points), tri_fill=len(verts) == 3)
     if kind in {'LOOP', 'MIDPOINT'}:
         return _loop(picker, pos, radius, kind == 'MIDPOINT')
     if kind == 'ERASE':

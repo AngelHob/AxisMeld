@@ -2,32 +2,38 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """UV bindings. Leave existing items, keymaps and key configuration files intact."""
 import bpy
-from bpy.props import StringProperty
+from bpy.props import BoolProperty, StringProperty
 from bpy.types import Operator
 
 from axismeld.commands import PRESET_NAME
 from axismeld.workflows import uv
 from . import buttons, can_edit, display, in_editor, translate as t
+from .navigation import FRAME_ACTIONS
 
 _items = []
 _paint_timers = {}
 
 
-def enabled(context, *, owner=None):
+def _active_preset(context):
     wm = context.window_manager
     return (context.region and context.region.type == 'WINDOW' and
             wm.keyconfigs.active and wm.keyconfigs.active.name == PRESET_NAME and
-            wm.axismeld_uv_fields.use_shortcuts and can_edit(context, owner=owner))
+            wm.axismeld_uv_fields.use_shortcuts)
+
+
+def enabled(context, *, owner=None):
+    return _active_preset(context) and can_edit(context, owner=owner)
+
+
+def _object_enabled(context):
+    from .geometry import mesh_busy
+    return context.mode == 'OBJECT' and _active_preset(context) and in_editor(context) and not mesh_busy(context)
 
 
 def object_source(context):
     """Validate the object entry and snapshot identities without retaining RNA."""
-    from .geometry import mesh_busy
-    wm = context.window_manager
-    configs = wm.keyconfigs
-    if (context.mode != 'OBJECT' or not context.region or context.region.type != 'WINDOW' or
-            not in_editor(context) or not configs.active or configs.active.name != PRESET_NAME or
-            not wm.axismeld_uv_fields.use_shortcuts or mesh_busy(context)):
+    configs = context.window_manager.keyconfigs
+    if not _object_enabled(context):
         return None
     # The Image binding must follow the user's original UV Editor binding.
     km = configs.user and configs.user.keymaps.get('UV Editor')
@@ -133,10 +139,11 @@ class UV_OT_axismeld_uv_shortcut(Operator):
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'INTERNAL'}
     action: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    object_frame: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
-        return bool(enabled(context))
+        return bool(enabled(context) or _object_enabled(context))
 
     @classmethod
     def description(cls, context, properties):
@@ -147,6 +154,17 @@ class UV_OT_axismeld_uv_shortcut(Operator):
         return t(context, *entry[:2]) if entry else ''
 
     def invoke(self, context, event):
+        if self.object_frame != (context.mode == 'OBJECT'):
+            return {'PASS_THROUGH'}
+        if self.object_frame:
+            # Image is polled in object mode. Respect edits to the primary UV binding.
+            km = context.window_manager.keyconfigs.user.keymaps.get('UV Editor')
+            if self.action not in FRAME_ACTIONS or not km or not any(
+                    item.idname == 'uv.axismeld_uv_shortcut' and item.active and item.properties.action == self.action
+                    and item.type == event.type and item.value == 'PRESS' and item.key_modifier == 'NONE'
+                    and not (item.any or item.shift or item.ctrl or item.alt or item.oskey or item.hyper)
+                    for item in km.keymap_items):
+                return {'PASS_THROUGH'}
         if reserved(context, event) or self.action not in {key for _, _, key in uv.SHORTCUTS}:
             return {'PASS_THROUGH'}
         if self.action == 'drag':
@@ -310,6 +328,12 @@ def register():
         item.properties.action = action
     # UV Editor only polls in Edit Mode. Keep the object entry local to Image.
     image = addon.keymaps.new(name='Image', space_type='IMAGE_EDITOR', region_type='WINDOW')
+    for key, mods, action in uv.SHORTCUTS:
+        if action in FRAME_ACTIONS and not mods:
+            item = image.keymap_items.new(UV_OT_axismeld_uv_shortcut.bl_idname, key, 'PRESS')
+            item.properties.action = action
+            item.properties.object_frame = True
+            _items.append((image, item))
     item = image.keymap_items.new('uv.axismeld_uv_marking', 'RIGHTMOUSE', 'PRESS')
     item.properties.root = 'object_components'
     _items.append((image, item))

@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Frame visible UVs and revisit native pan/zoom positions, separately from mesh undo."""
+from itertools import chain
 from math import isclose, isfinite
 from time import monotonic
 
 import bpy
 
 from . import can_edit
-from .geometry import bounds, mesh_busy
+from .geometry import bounds, maps, mesh_busy
 
 
 def visible_bounds(context, scale=1.):
@@ -108,34 +109,78 @@ class History:
         return result
 
 
+def _object_bounds(context):
+    """Read only UV and face visibility arrays, one shared data-block at a time."""
+    import numpy as np
+    from mathutils import Vector
+
+    from .visual import objects
+
+    low = high = None
+    for obj in objects(context):
+        mesh = obj.data
+        coords = np.empty((len(mesh.loops), 2), dtype=np.float32)
+        mesh.uv_layers.active.uv.foreach_get('vector', coords.ravel())
+        if '.hide_poly' in mesh.attributes:
+            hidden = np.empty(len(mesh.polygons), dtype=bool)
+            mesh.polygons.foreach_get('hide', hidden)
+            if hidden.any():
+                counts = np.empty(len(hidden), dtype=np.int32)
+                mesh.polygons.foreach_get('loop_total', counts)
+                coords = coords[np.repeat(~hidden, counts)]
+        if len(coords):
+            lo, hi = coords.min(axis=0), coords.max(axis=0)
+            low = lo if low is None else np.minimum(low, lo)
+            high = hi if high is None else np.maximum(high, hi)
+    return (Vector(low), Vector(high)) if low is not None else None
+
+
+def frame_bounds(context, selected):
+    if context.mode == 'OBJECT':
+        return _object_bounds(context)
+    meshes = maps(context)
+    # Resolve selection across *all* edited meshes before falling back. A mesh
+    # with no selected UVs must not expand the frame of a different mesh.
+    if selected:
+        chosen = (m.co(loop) for m in meshes for f in m.faces for loop in f.loops if m.vertex(loop))
+        first = next(chosen, None)
+        if first is not None:
+            return bounds(chain((first,), chosen))
+    if any(m.faces for m in meshes):
+        return bounds(m.co(loop) for m in meshes for f in m.faces for loop in f.loops)
+    return None
+
+
+FRAME_ACTIONS = {'view_all', 'view_selected'}
+
+
 def navigate(context, key, value):
     from . import display
     history = display.state(context).get('history')
-    if key != 'view_all':
+    if key not in FRAME_ACTIONS:
         return history.jump(context, key) if history else {'CANCELLED'}
     sample = _position(context)
-    from . import visual
     ready = not mesh_busy(context) if context.mode == 'OBJECT' else can_edit(context)
-    if not sample or not ready:
+    box = frame_bounds(context, key == 'view_selected') if sample and ready else None
+    if box is None:
         return bpy.ops.image.view_all('EXEC_REGION_WIN', False, fit_view=True)
     current, size = sample
-    with visual.preview_maps(context, visual.objects(context)) as meshes:
-        if not any(m.faces for m in meshes):
-            return bpy.ops.image.view_all('EXEC_REGION_WIN', False, fit_view=True)
-        low, high = bounds(m.co(l) for m in meshes for l in m.loops)
+    low, high = box
     if not all(isfinite(v) for v in (*low, *high)):
         return {'CANCELLED'}
     left, bottom, right, top = visible_bounds(context)
     region = context.region
     screen = (right - left, top - bottom)
+    if min(screen) <= 0:
+        return {'CANCELLED'}
     delta = ((region.width - left - right) * .5, (region.height - bottom - top) * .5)
     span = high - low
     fit = min((p / (v * s) for p, v, s in zip(screen, span, size) if v > 0), default=current[0])
-    zoom = max(.004, min(800., .9 * fit))
+    zoom = max(.004, min(800., .9 * fit)) if any(span) else current[0]
     center = tuple(c + d / (zoom * s) for c, d, s in zip((high + low) * .5, delta, size))
     if history:
         history.last = 0.
     return _move(context, current, (zoom, *center), size)
 
 
-VIEWS = dict.fromkeys(('view_all', 'view_back', 'view_forward'), navigate)
+VIEWS = dict.fromkeys((*FRAME_ACTIONS, 'view_back', 'view_forward'), navigate)

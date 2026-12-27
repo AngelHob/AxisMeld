@@ -535,8 +535,6 @@ for name, label, operator, requires, props, identity in (
         ('space_loops', 'Space Edge Loops Evenly', 'mesh.space_edge_loops_evenly', 'two_edges', {}, ''),
         ('flatten', 'Flatten', 'mesh.flatten', 'two_vertices', {}, ''),
         ('poke_faces', 'Poke Faces', 'mesh.poke', 'faces', {}, 'PokePolygon'),
-        ('duplicate_faces', 'Duplicate Faces in Place', 'mesh.duplicate', 'faces', {}, 'DuplicateFace'),
-        ('extract_faces', 'Extract Faces (Separate)', 'mesh.separate', 'faces', {'type': 'SELECTED'}, 'ExtractFace'),
         ('make_edge_face', 'Make Edge / Face', 'mesh.edge_face_add', 'two_vertices', {}, ''),
         ('fill', 'Fill', 'mesh.fill', 'edges', {}, 'FillHole'),
         ('grid_fill', 'Grid Fill', 'mesh.fill_grid', 'two_edges', {}, ''),
@@ -581,6 +579,13 @@ _edit('mesh.project_cut', 'Knife Project', 'mesh.knife_project', requires='face_
       difference='Project wire/boundary edges of selected non-Edit objects through the active view; '
                  'does not create Maya curve-on-mesh dependency data.')
 
+# Preserve the native calls until this specific face command has saved settings.
+for _key, _label, _operator, _kwargs, _rtc in (
+        ('mesh.duplicate_faces', 'Duplicate Face', 'mesh.duplicate', {}, 'DuplicateFace'),
+        ('mesh.extract_faces', 'Extract Faces', 'mesh.separate', {'type': 'SELECTED'}, 'ExtractFace')):
+    _edit(_key, _label, _operator, requires='faces', kwargs=_kwargs, maya=(_rtc,), section=('Topology',),
+          source='scripts/modules/axismeld/face_output_options.py',
+          difference='Separate into a new object or keep an independent shell in this mesh.')
 for _key, _action, _label, _rtc in (
         ('mesh.duplicate_faces.options', 'DUPLICATE', 'Duplicate Face Options', 'DuplicateFaceOptions'),
         ('mesh.extract_faces.options', 'EXTRACT', 'Extract Faces Options', 'ExtractFaceOptions')):

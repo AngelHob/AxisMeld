@@ -13,6 +13,7 @@ from axismeld import context_face_mapping as mapping, menubar_runtime
 from axismeld.workflows import uv
 from . import checker, projection, seams, selection, solvers, surface, translate as t
 from .geometry import apply, maps, mesh_busy, viewport_scope
+from . import options as tool_options
 
 _NATIVE = {'smart': 'smart_project',
            'cylinder': 'cylinder_project', 'sphere': 'sphere_project'}
@@ -30,6 +31,8 @@ _SETTINGS = {
     'project_margin': ('Island Margin', '壳间距'),
     'project_clip': ('Clip to 0–1', '限制在 0–1'),
     'project_keep_ratio': ('Keep Ratio', '保持比例'),
+    'planar_keep_ratio': tool_options.LABELS['planar_keep_ratio'],
+    'mapping_axis': tool_options.LABELS['mapping_axis'],
     'project_turn': ('Rotate 90°', '旋转 90°'),
     'project_scale': ('Scale to Bounds', '缩放至边界'),
     'project_aspect': ('Correct Aspect', '校正宽高比'),
@@ -40,7 +43,8 @@ _OPTIONS = {
     'preview': ('checker_size',),
     'surface_cut': ('edge_radius',), 'surface_grab': ('surface_radius', 'surface_strength'),
     'smart': ('project_angle', 'project_margin', 'project_aspect', 'project_scale'),
-    'camera': ('project_clip',), 'contour': ('project_turn',), 'planar': ('project_turn',),
+    'camera': ('project_clip',), 'contour': ('project_turn',),
+    'planar': tool_options.SPECS['planar'],
     'auto_seams': ('seam_angle',), 'merge': ('merge_threshold',),
     'normal': ('project_keep_ratio', 'project_turn'),
     **dict.fromkeys(('cylinder', 'sphere'), ('project_aspect', 'project_scale', 'project_clip')),
@@ -254,7 +258,7 @@ def _execute(context, key):
                 args.update(direction='ALIGN_TO_OBJECT', seam=False)
         return getattr(bpy.ops.uv, _NATIVE[key])('EXEC_REGION_WIN', False, **args)
     if key in {'camera', 'best_plane', 'contour', 'planar', 'normal'}:
-        return projection.project(context, key, 0, clip=key == 'camera' and fields.project_clip,
+        return projection.project(context, key, 0, clip=key in {'camera', 'planar'} and fields.project_clip,
                                   turn=key in {'normal', 'planar', 'contour'} and fields.project_turn)
     if key in seams.COMMANDS:
         return seams.COMMANDS[key](context, key, 0)

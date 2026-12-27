@@ -172,11 +172,11 @@ class Picker:
             return 'FACE', f
         return None
 
-    def fill_candidate(self, pos, radius):
-        """Verts for a Shift-click fill: (picks, border_edge) or (verts, None), or None."""
+    def fill_borders(self, pos, radius, nearby):
+        """Bounded empty-side anchors, including edges with distant endpoints."""
         co2d = self.co2d
         left, right, bottom, top = _pick_box(pos, radius)
-        best = None
+        borders = []
         for e in self.bm.edges:
             if e.hide or not e.is_boundary:
                 continue
@@ -201,26 +201,20 @@ class Picker:
                 continue  # cursor is on the side that already has a face
             if not (self.visible(a) and self.visible(b)):
                 continue
-            if best is None or d < best[0]:
-                best = (d, e, sm)
-
-        if best is not None:
-            _d, e, sm = best
+            if geometry.is_open(a) and geometry.is_open(b):
+                borders.append((d, e.index, e, sm))
+        for _, _, e, sm in sorted(borders)[:6]:
             a, b = e.verts
             pa, pb = co2d[a], co2d[b]
-            ab = (pb - pa)
-            ab_len = max(ab.length, 1e-6)
+            ab = pb - pa
+            minimum = 4.0 * ab.length
             picks = []
-            for _dist, v in self._sorted_candidates(
-                    pos, radius * 1.5, lambda v: v != a and v != b and geometry.is_open(v)):
-                if not self.visible(v):
+            for _, v in nearby:
+                if v == a or v == b:
                     continue
                 side = cross2(ab, co2d[v] - pa)
-                if side * sm > 0 and abs(side) / ab_len > 4.0:
-                    picks.append(v)
-                    if len(picks) == 2:
+                if side * sm > 0 and abs(side) > minimum and self.visible(v):
+                    picks.append(v.index)
+                    if len(picks) == 4:
                         break
-            return (picks, e) if picks else None
-
-        # Dot combinations are ranked by the caller after boundary candidates.
-        return None
+            yield a.index, b.index, picks

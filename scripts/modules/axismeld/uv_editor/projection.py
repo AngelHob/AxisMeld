@@ -12,7 +12,7 @@ from .geometry import apply, bounds, maps
 
 def _plane(context, points, faces, key):
     fields = context.window_manager.axismeld_uv_fields
-    chosen = fields.mapping_axis if context.area.ui_type == 'UV' else 'AUTO'
+    chosen = fields.mapping_axis
     fixed = key in {'planar_x', 'planar_y', 'planar_z'}
     if fixed:
         normal = Vector(tuple(axis == key[-1] for axis in 'xyz'))
@@ -48,7 +48,9 @@ def _plane(context, points, faces, key):
     size = hi - lo
     if min(size) < 1e-10:
         raise ValueError(t(context, 'Projection has no area', '投影面积为零'))
-    if key == 'normal' and fields.project_keep_ratio:
+    # Normal and planar mapping have different defaults and independent options.
+    keep_ratio = fields.project_keep_ratio if key == 'normal' else fields.planar_keep_ratio
+    if keep_ratio:
         center = (lo + hi) * .5
         return [(co - center) / max(size) + Vector((.5, .5)) for co in result]
     factor = Vector((1 / size.x, 1 / size.y))

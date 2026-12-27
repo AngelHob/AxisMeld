@@ -30,7 +30,7 @@ def _show(context, picker, visual):
     if dots:
         visual = dict(visual, dots=(*dots, *visual.get('dots', ())))
     if visual:
-        quad_preview.show(context, **visual)
+        return quad_preview.show(context, **visual)
     else:
         quad_preview.clear(context)
 
@@ -98,7 +98,7 @@ class Stroke:
         threshold = inputs.drag_threshold_tablet if event.is_tablet else inputs.drag_threshold_mouse
         self.threshold = max(1, threshold * context.preferences.system.ui_scale)
         self.mutated = False
-        self._display(context, picker)
+        self.press_ring = self._display(context, picker)
 
     def _current(self, context, final):
         obj = quad_guard.edit_object(context)
@@ -158,7 +158,9 @@ class Stroke:
 
     def _display(self, context, picker):
         act = self._action(picker)
-        _show(context, picker, act[2] if act else {})
+        shown = _show(context, picker, act[2] if act else {})
+        if shown and act and act[0] == 'FILL':
+            return tuple(v.index for v in act[1])
 
     def move(self, context, event):
         pos = position(context, event)
@@ -166,7 +168,9 @@ class Stroke:
             return
         _, picker = self._current(context, False)
         self._move(picker, pos)
-        self._display(context, picker)
+        ring = self._display(context, picker)
+        if ring != self.press_ring:
+            self.press_ring = None
 
     def confirm(self, context, event):
         obj, picker = self._current(context, True)
@@ -177,6 +181,8 @@ class Stroke:
             return False
         kind, value, _ = action
         if value is None:
+            return False
+        if kind == 'FILL' and self.press_ring != tuple(v.index for v in value):
             return False
         if kind == 'WIDTH':
             # A tool setting is not a mesh edit. Do not push an empty mesh undo.

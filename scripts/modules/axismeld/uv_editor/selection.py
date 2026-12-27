@@ -6,7 +6,7 @@ from collections import defaultdict
 import bpy
 from mathutils import Vector
 
-from . import pivot, translate as t
+from . import pivot, selection_steps, translate as t
 from .geometry import maps
 
 
@@ -52,18 +52,12 @@ def _grow(m, key, *, seeds=None):
                 if incoming.dot(direction(best)) > .5:
                     yield best
 
-    if key == 'loop_shrink':
-        selected = {s for s in selected if len(selected.intersection(onward(s))) >= 2}
-    elif selected:
-        pending = list(selected)
-        for side in pending:
-            for nxt in onward(side):
-                if nxt not in selected:
-                    selected.add(nxt)
-                    if key in {'to_loop', 'to_ring'}:
-                        pending.append(nxt)
-    elif key == 'loop_grow':
-        selected = {s for l in m.selected for s in adjacent[m.key(l)]}
+    pending = list(selected)
+    for side in pending:
+        for nxt in onward(side):
+            if nxt not in selected:
+                selected.add(nxt)
+                pending.append(nxt)
     return [l for s in selected for l in graph[s]]
 
 
@@ -143,18 +137,22 @@ def _edges(m, key, constraint):
     if key == 'uv_seams':
         from .boundaries import split_edge
         return [l for l in m.borders if split_edge(l.edge, m.layer)]
-    if key in {'to_ring', 'to_loop', 'loop_grow', 'loop_shrink'}:
+    if key in {'to_ring', 'to_loop'}:
         return _grow(m, key)
     if key == 'to_perimeter':
         return _perimeter(m)
     if key in {'to_edges', 'contained_edges'}:
+        if m.mode == 'EDGE':
+            return [l for l in m.loops if m.edge(l)]
         if m.mode == 'FACE':
+            if m.sticky == 'DISABLED' and key == 'to_edges':
+                return [l for f in m.faces if m.face(f) for l in f.loops]
             include = any if key == 'to_edges' else all
             return [l for side in m.edges.values() if include(m.face(s.face) for s in side) for l in side]
-        points = {m.key(l) for l in m.selected}
-        if key == 'contained_edges':
-            return [l for side, loops in m.edges.items() if side <= points for l in loops]
-        return [l for side, loops in m.edges.items() if side & points for l in loops]
+        point = _point(m)
+        points = {point(l) for l in m.selected}
+        include = all if key == 'contained_edges' else any
+        return [l for l in m.loops if include((point(l) in points, point(l.link_loop_next) in points))]
     if key == 'to_border':
         shells = {l for shell in m.selected_shells() for l in shell}
         return [l for l in m.borders if l in shells]
@@ -239,6 +237,87 @@ def overlap(context, key, value):
     return {'FINISHED'}
 
 
+def _point(m):
+    if m.mode != 'FACE':
+        if m.sticky == 'SHARED_VERTEX':
+            return lambda corner: corner.vert
+        if m.sticky == 'DISABLED':
+            return lambda corner: corner
+    return m.key
+
+
+def _step_target(m, key, island):
+    point = _point(m)
+    if m.mode == 'FACE':
+        domain, source, test = 'faces', m.faces, m.face
+        identify = lambda face: face
+    elif m.mode == 'EDGE':
+        domain, source, test = 'edges', m.loops, m.edge
+        identify = lambda corner: frozenset((point(corner), point(corner.link_loop_next)))
+    else:
+        domain, source, test = 'vertices', m.loops, m.vertex
+        identify = point
+    picked = {element for element in source if test(element)}
+    if not picked:
+        return None
+    chosen = {identify(element) for element in picked}
+    shrink = key.endswith('shrink')
+    if island:
+        result = set()
+        for shell in m.shells:
+            group = {identify(l.face if m.mode == 'FACE' else l) for l in shell}
+            if (group <= chosen if shrink else not group.isdisjoint(chosen)):
+                result.update(group)
+    else:
+        faces = ((f, tuple(point(l) for l in f.loops)) for f in m.faces)
+        step = selection_steps.along if key.startswith('loop_') else selection_steps.layer
+        result = step(faces, m.mode, chosen, shrink)
+    if result == chosen:
+        return None
+    return {domain: [element for element in source if identify(element) in result]}
+
+
+def step(context, key, value):
+    island = context.tool_settings.use_uv_select_island
+    if island and key.startswith('loop_'):
+        return {'CANCELLED'}
+    plans = [(m, _step_target(m, key, island)) for m in maps(context)]
+    if not any(target for _, target in plans):
+        return {'CANCELLED'}
+    for m, target in plans:
+        if target:
+            m.select(**target)
+    return {'FINISHED'}
+
+
+def _switch_target(context, mask, key):
+    ts = context.tool_settings
+    if (context.space_data.type != 'IMAGE_EDITOR' or ts.use_uv_select_sync or mask == 'vertex'
+            or key not in _UV_CONVERSIONS):
+        select_mask(context, mask, 0)
+        return
+    # An explicit conversion should not reveal previously unselected mesh
+    # faces. Keep the user's independent UV domain and sticky setting.
+    if ts.use_uv_select_island:
+        ts.use_uv_select_island = False
+    mode = {'uv': 'VERTEX', 'edge': 'EDGE', 'face': 'FACE'}[mask]
+    if ts.uv_select_mode != mode:
+        ts.uv_select_mode = mode
+
+
+_UV_CONVERSIONS = {'to_faces', 'direct_faces', 'contained', 'to_edges', 'contained_edges',
+                   'to_loop', 'to_ring', 'to_perimeter', 'to_border', 'face_path', 'face_perimeter',
+                   'to_uv', 'uv_perimeter', 'uv_loop'}
+
+
+def _domain(m, faces):
+    for face in m.bm.faces:
+        if faces:
+            yield face
+        else:
+            yield from face.loops
+
+
 def select(context, key, value):
     if key == 'unpin_all':
         for m in maps(context):
@@ -273,13 +352,17 @@ def select(context, key, value):
             result = _face_path(context, m)
         elif key == 'face_perimeter':
             result = {l.face for l in _perimeter(m)}
-        elif key == 'direct_faces' and m.mode == 'EDGE':
-            result = {l.face for side in m.edges.values() if any(m.edge(s) for s in side) for l in side}
-        elif key == 'direct_faces' and m.mode == 'FACE':
+        elif key in {'direct_faces', 'to_faces'} and m.mode == 'EDGE':
+            if m.sticky == 'DISABLED':
+                result = {l.face for l in m.loops if m.edge(l)}
+            else:
+                result = {l.face for side in m.edges.values() if any(m.edge(s) for s in side) for l in side}
+        elif key in {'direct_faces', 'to_faces'} and m.mode == 'FACE':
             result = [f for f in m.faces if m.face(f)]
         elif key in {'to_faces', 'direct_faces'}:
-            points = {m.key(l) for l in m.selected}
-            result = [f for f in m.faces if any(m.key(l) in points for l in f.loops)]
+            point = _point(m)
+            points = {point(l) for l in m.selected}
+            result = [f for f in m.faces if any(point(l) in points for l in f.loops)]
         elif key == 'contained':
             result = [f for f in m.faces if m.face(f)]
         elif key == 'by_image':
@@ -294,15 +377,18 @@ def select(context, key, value):
             result = [f for f in m.faces if any(m.vertex(l) for l in f.loops) and sign * _face_area(m, f) > 0]
         else:
             result = _edges(m, key, constraint)
-        targets[m.obj.data.session_uid] = result
-    # A mode change can clear flags. Compute targets first, then read the new mode.
+        # Changing modes may invalidate selection flags. Keep only local ordinals
+        # across the RNA update, including any faces outside the visible domain.
+        chosen = set(result)
+        targets[m.obj.data.session_uid] = {i for i, item in enumerate(_domain(m, face_mode)) if item in chosen}
     if vertex_mode:
         mask = 'vertex' if key in {'to_vertices', 'vertex_perimeter'} else 'uv'
     else:
         mask = 'face' if face_mode else 'edge'
-    select_mask(context, mask, 0)
+    _switch_target(context, mask, key)
     for m in maps(context):
-        result = targets[m.obj.data.session_uid]
+        indexes = targets[m.obj.data.session_uid]
+        result = [item for i, item in enumerate(_domain(m, face_mode)) if i in indexes]
         if vertex_mode:
             m.select(vertices=result)
         elif face_mode:
@@ -315,5 +401,5 @@ def select(context, key, value):
 COMMANDS = dict.fromkeys(('unpin_all', 'nonoverlap', 'boundary', 'uv_seams', 'unmapped', 'constraint', 'to_faces',
                           'contained', 'by_image', 'to_loop', 'to_ring', 'to_perimeter', 'to_border',
                           'to_vertices', 'vertex_perimeter', 'to_edges', 'contained_edges', 'direct_faces',
-                          'face_path', 'face_perimeter', 'to_uv', 'uv_perimeter', 'uv_loop', 'symmetry_select',
-                          'loop_grow', 'loop_shrink'), select)
+                          'face_path', 'face_perimeter', 'to_uv', 'uv_perimeter', 'uv_loop', 'symmetry_select'), select)
+COMMANDS.update(dict.fromkeys(('grow', 'shrink', 'loop_grow', 'loop_shrink'), step))

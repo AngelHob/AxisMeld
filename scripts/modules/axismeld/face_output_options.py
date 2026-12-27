@@ -151,6 +151,7 @@ def _new_object(context, operator, obj):
             if mesh is not None:
                 bpy.data.meshes.remove(mesh, do_unlink=False)
         except Exception:
+            operator._incomplete = True
             operator.report({'ERROR'}, text(context, 'Incomplete rollback. Undo this operation.',
                                             '回滚未完成，请撤销本次操作。'))
             return {'FINISHED'}
@@ -159,14 +160,99 @@ def _new_object(context, operator, obj):
     return {'FINISHED'}
 
 
-class MESH_OT_axismeld_face_output_options(bpy.types.Operator):
-    bl_idname = 'mesh.axismeld_face_output_options'
+# Like Duplicate Special, this state belongs to the running app. Never store an
+# object, selection or an operation in an old file, a hotkey or a shelf button.
+_ACTIONS = {'mesh.duplicate_faces': 'DUPLICATE', 'mesh.extract_faces': 'EXTRACT'}
+_ITEMS = (('DUPLICATE', 'Duplicate', ''), ('EXTRACT', 'Extract', ''))
+_session = {action: (0, None) for action in _ACTIONS.values()}
+
+
+def _remember(action, separate):
+    _session[action] = (_session[action][0] + 1, separate)
+
+
+def saved_call(command):
+    from .modeling_schema import NativeCall
+
+    action = _ACTIONS.get(command)
+    if action and _session[action][1] is not None:
+        return NativeCall('mesh.axismeld_face_output', ('EDIT_MESH',), (('action', action),))
+    return None
+
+
+def _usable(context, operator, stamp):
+    from . import component_duplicate, component_partition
+
+    obj = context.edit_object
+    duplicate = operator.action == 'DUPLICATE'
+    if operator.separate:
+        collection = obj.users_collection[0]
+        if not collection.is_editable or collection.library or collection.override_library:
+            operator.report({'WARNING'}, text(context, 'Use a writable local collection', '需要可写的本地集合'))
+            return False
+    if any(_tracked(obj)):
+        prepare = component_duplicate.prepare if duplicate else component_partition.prepare
+        if duplicate == operator.separate or not prepare(obj):
+            operator.report({'WARNING'}, text(context, 'Cannot safely map component sets or face bookmarks',
+                                               '无法安全映射组件集或面书签'))
+            return False
+    if duplicate and operator.separate and obj.data.has_custom_normals:
+        operator.report({'WARNING'}, text(context, 'Use in-place duplication for custom normals',
+                                           '自定义法线网格请用原位复制'))
+        return False
+    if not duplicate and not operator.separate and not stamp[8]:
+        operator.report({'WARNING'}, text(context, 'Selection is already disconnected', '所选区域已断开'))
+        return False
+    return True
+
+
+class MESH_OT_axismeld_face_output(bpy.types.Operator):
+    """Only this step owns undo. A saved choice never authorizes a stale target."""
+    bl_idname = 'mesh.axismeld_face_output'
     bl_label = 'Face Output Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
-    action: EnumProperty(items=(('DUPLICATE', 'Duplicate', ''), ('EXTRACT', 'Extract', '')),
-                         options={'HIDDEN', 'SKIP_SAVE'})
+    action: EnumProperty(items=_ITEMS, options={'HIDDEN', 'SKIP_SAVE'})
+    separate: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return allowed(context)
+
+    def execute(self, context):
+        explicit = self.properties.is_property_set('separate')
+        if not explicit:
+            saved = _session[self.action][1]
+            if saved is None:
+                return {'CANCELLED'}
+            self.separate = saved
+        stamp = _snapshot(context, self.action)
+        if not stamp:
+            self.report({'WARNING'}, text(context, 'Confirm the current face selection', '请重新确认当前面选择'))
+            return {'CANCELLED'}
+        if not _usable(context, self, stamp):
+            return {'CANCELLED'}
+        if self.action == 'DUPLICATE':
+            result = (_new_object(context, self, context.edit_object) if self.separate else
+                      bpy.ops.mesh.duplicate('EXEC_DEFAULT', False))
+        elif self.separate:
+            result = bpy.ops.mesh.separate('EXEC_DEFAULT', False, type='SELECTED')
+        else:
+            result = bpy.ops.mesh.split('EXEC_DEFAULT', False)
+        if explicit and not any(stamp[9]) and result == {'FINISHED'} and not getattr(self, '_incomplete', False):
+            _remember(self.action, self.separate)
+        return result
+
+
+class MESH_OT_axismeld_face_output_options(bpy.types.Operator):
+    bl_idname = 'mesh.axismeld_face_output_options'
+    bl_label = 'Face Output Options'
+    bl_options = {'INTERNAL'}
+
+    action: EnumProperty(items=_ITEMS, options={'HIDDEN', 'SKIP_SAVE'})
     separate: BoolProperty(default=True, options={'SKIP_SAVE'})
+    operation: EnumProperty(items=(('APPLY', 'Apply', ''), ('SAVE', 'Save', ''), ('RESET', 'Reset', '')),
+                            options={'SKIP_SAVE'})
 
     def invoke(self, context, _event):
         self._stamp = _snapshot(context, self.action)
@@ -176,8 +262,11 @@ class MESH_OT_axismeld_face_output_options(bpy.types.Operator):
                                           '请在单个独立网格上选择可见面。提取后原件须有剩余面。'))
             return {'CANCELLED'}
         duplicate = self.action == 'DUPLICATE'
+        self._version, saved = _session[self.action]
         if any(self._stamp[9]):
             self.separate = not duplicate
+        elif saved is not None and not self.properties.is_property_set('separate'):
+            self.separate = saved
         title = ('Duplicate Faces', '复制面') if duplicate else ('Extract Faces', '提取面')
         return context.window_manager.invoke_props_dialog(
             self, width=460, title=text(context, *title), translate=False)
@@ -187,12 +276,30 @@ class MESH_OT_axismeld_face_output_options(bpy.types.Operator):
         count = self._stamp[7]
         layout.label(text=text(context, f'{self._stamp[5]} · {count} selected faces',
                                f'{self._stamp[5]} · 已选 {count} 个面'), translate=False)
+        restricted = any(self._stamp[9])
+        choices = layout.row(align=True)
+        choices.prop_enum(self, 'operation', 'APPLY', translate=False,
+                          text=text(context, 'Apply', '执行') if restricted else
+                          text(context, 'Apply and Remember', '执行并记住'))
+        if not restricted:
+            choices.prop_enum(self, 'operation', 'SAVE', text=text(context, 'Remember Only', '仅记住'),
+                              translate=False)
+        choices.prop_enum(self, 'operation', 'RESET', text=text(context, 'Reset', '重置'), translate=False)
+        if self.operation == 'RESET':
+            info = (('Restore in-place duplication. Leave geometry unchanged.', '恢复原位复制，不改变几何。')
+                    if self.action == 'DUPLICATE' else
+                    ('Restore extraction to a new object. Leave geometry unchanged.', '恢复分离至新物体，不改变几何。'))
+            layout.label(text=text(context, *info), translate=False, icon='INFO')
+            return
         row = layout.row()
-        row.enabled = not any(self._stamp[9])
+        row.enabled = not restricted
         row.prop(self, 'separate', text=text(context, 'Separate into a new object', '分离为新物体'), translate=False)
-        if not row.enabled:
+        if restricted:
             layout.label(text=text(context, 'Output restricted to preserve component sets and face bookmarks.',
                                    '为保护组件集和面书签，已限定输出方式。'), translate=False, icon='INFO')
+        else:
+            layout.label(text=text(context, 'Remember for this command until reset or exit.',
+                                   '仅此命令使用，重置或退出程序后失效。'), translate=False, icon='INFO')
         if self.action == 'DUPLICATE':
             info = (('Overlapping copy. Rendering off. Object sets are not inherited.',
                      '同位副本，不参与渲染，不继承物体组。') if self.separate else
@@ -207,45 +314,26 @@ class MESH_OT_axismeld_face_output_options(bpy.types.Operator):
         from . import menubar_runtime
 
         stamp = getattr(self, '_stamp', None)
+        self._stamp = None
         source = menubar_runtime._from_token(context, stamp[0], True) if stamp else None
         if source:
             with menubar_runtime._override(source):
-                if stamp == _snapshot(bpy.context, self.action):
-                    return self._apply(bpy.context)
-        self.report({'WARNING'}, text(context, 'Confirm the current face selection', '请重新确认当前面选择'))
+                ctx = bpy.context
+                if self._version == _session[self.action][0] and stamp == _snapshot(ctx, self.action):
+                    if self.operation == 'RESET':
+                        _remember(self.action, None)
+                        return {'FINISHED'}
+                    if self.operation == 'SAVE':
+                        if any(stamp[9]) or not _usable(ctx, self, stamp):
+                            return {'CANCELLED'}
+                        _remember(self.action, self.separate)
+                        return {'FINISHED'}
+                    return bpy.ops.mesh.axismeld_face_output('EXEC_DEFAULT', True, action=self.action,
+                                                              separate=self.separate)
+        self.report({'WARNING'}, text(context, 'Selection or settings changed. Reopen the options.',
+                                      '选区或设置已变化，请重新打开选项。'))
         return {'CANCELLED'}
-
-    def _apply(self, context):
-        from . import component_duplicate, component_partition
-
-        obj = context.edit_object
-        duplicate = self.action == 'DUPLICATE'
-        if self.separate:
-            collection = obj.users_collection[0]
-            if not collection.is_editable or collection.library or collection.override_library:
-                self.report({'WARNING'}, text(context, 'Use a writable local collection', '需要可写的本地集合'))
-                return {'CANCELLED'}
-        if any(_tracked(obj)):
-            prepare = component_duplicate.prepare if duplicate else component_partition.prepare
-            if duplicate == self.separate or not prepare(obj):
-                self.report({'WARNING'}, text(context, 'Cannot safely map component sets or face bookmarks',
-                                              '无法安全映射组件集或面书签'))
-                return {'CANCELLED'}
-        if duplicate:
-            if self.separate:
-                if obj.data.has_custom_normals:
-                    self.report({'WARNING'}, text(context, 'Use in-place duplication for custom normals',
-                                                  '自定义法线网格请用原位复制'))
-                    return {'CANCELLED'}
-                return _new_object(context, self, obj)
-            return bpy.ops.mesh.duplicate('EXEC_DEFAULT', False)
-        if self.separate:
-            return bpy.ops.mesh.separate('EXEC_DEFAULT', False, type='SELECTED')
-        if not self._stamp[8]:
-            self.report({'WARNING'}, text(context, 'Selection is already disconnected', '所选区域已断开'))
-            return {'CANCELLED'}
-        return bpy.ops.mesh.split('EXEC_DEFAULT', False)
 
 
 COMMAND_POLLS = {'mesh.duplicate_faces.options': allowed, 'mesh.extract_faces.options': allowed}
-classes = (MESH_OT_axismeld_face_output_options,)
+classes = (MESH_OT_axismeld_face_output, MESH_OT_axismeld_face_output_options,)

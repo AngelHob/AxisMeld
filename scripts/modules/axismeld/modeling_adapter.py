@@ -66,6 +66,10 @@ _OBJECT_ENTRY_TOOLS = frozenset(('tool.mesh_poly_build', 'tool.mesh_append',
 
 def resolve(context, command):
     command = _mode_command(context, command)
+    if context.mode == 'EDIT_MESH' and command in {'mesh.duplicate_faces', 'mesh.extract_faces'}:
+        from .face_output_options import saved_call
+        if (call := saved_call(command)) is not None:
+            return call
     if command in cad_catalog.REPLACEMENTS:
         return NativeCall('curve.axismeld_cad_replacement', tuple(sorted(MODES)), (('command', command),),
                           invoke=True, undo=False)

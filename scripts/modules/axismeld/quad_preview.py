@@ -123,10 +123,12 @@ def _discs(points, radius, color):
     _fill(vertices, color)
 
 
-def _paint(data, erase, scale):
+def _paint(data, erase, scale, tri_fill=False):
     import gpu
     dots, edges, triangles, active, ring = data
     rgb = (1.0, 0.09, 0.045) if erase else (0.13, 1.0, 0.32)
+    if tri_fill and not erase:
+        rgb = (0.68, 0.24, 1.0)
     color = (*rgb, 1.0)
     hot = (1.0, 0.40, 0.26, 1.0) if erase else (1.0, 0.80, 0.18, 1.0)
     blend = gpu.state.blend_get()
@@ -169,7 +171,7 @@ def _draw(xy):
             del _views[old]
     entry = _views.get(key)
     if entry is not None:
-        source, data, erase = entry
+        source, data, erase, tri_fill = entry
         try:
             region = ctx.region
             if (0 <= xy[0] - region.x < region.width and 0 <= xy[1] - region.y < region.height and
@@ -178,7 +180,7 @@ def _draw(xy):
                 # Cursor callbacks draw in window pixels, unlike POST_PIXEL.
                 with gpu.matrix.push_pop():
                     gpu.matrix.translate((region.x, region.y, 0.0))
-                    _paint(data, erase, ctx.preferences.system.ui_scale)
+                    _paint(data, erase, ctx.preferences.system.ui_scale, tri_fill)
                 return
         except _ERRORS:
             pass
@@ -198,7 +200,8 @@ def _prune(ctx):
         del _views[key]
 
 
-def show(context, *, dots=(), lines=(), faces=(), active=(), erase=False, brush=None, square=None):
+def show(context, *, dots=(), lines=(), faces=(), active=(), erase=False, brush=None, square=None,
+         tri_fill=False):
     """Replace this region's preview. Input geometry is world-space, brush is in pixels."""
     global _handle
     try:
@@ -216,8 +219,9 @@ def show(context, *, dots=(), lines=(), faces=(), active=(), erase=False, brush=
         if _handle is None:
             # Leave optional space/region filters unset so departure also clears the snapshot.
             _handle = bpy.types.WindowManager.draw_cursor_add(_draw, ())
-        _views[key] = source, data, bool(erase)
+        _views[key] = source, data, bool(erase), bool(tri_fill)
         context.region.tag_redraw()
+        return bool(data[2])
     except _ERRORS:
         clear(context)
 
