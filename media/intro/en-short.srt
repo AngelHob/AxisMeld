@@ -1,0 +1,71 @@
+﻿1
+00:00:00,200 --> 00:00:03,405
+With Maya Workflow Kit already available,
+
+2
+00:00:03,405 --> 00:00:06,015
+why change Blender's source code?
+
+3
+00:00:06,015 --> 00:00:08,015
+Watch the view on the right.
+
+4
+00:00:08,190 --> 00:00:10,750
+This whole controller is one mesh.
+
+5
+00:00:10,750 --> 00:00:15,265
+In the kit, when I isolate the dial faces on the left,
+
+6
+00:00:15,265 --> 00:00:18,070
+the case disappears on the right, too.
+
+7
+00:00:18,640 --> 00:00:23,965
+Same faces in AxisMeld. Just the dial on the left.
+
+8
+00:00:23,965 --> 00:00:26,820
+The entire controller on the right.
+
+9
+00:00:27,380 --> 00:00:31,450
+Now I'll make the dial taller. Looks fine up close.
+
+10
+00:00:31,450 --> 00:00:34,215
+On the controller, it's way too tall.
+
+11
+00:00:34,215 --> 00:00:36,040
+Let's bring it back down.
+
+12
+00:00:36,600 --> 00:00:39,925
+Each viewport controls which faces it shows.
+
+13
+00:00:39,925 --> 00:00:43,950
+I can check details and proportions at the same time.
+
+14
+00:00:44,230 --> 00:00:46,825
+The Windows preview is available now.
+
+15
+00:00:46,825 --> 00:00:49,500
+Next, I'll test these workflows on larger projects
+
+16
+00:00:49,500 --> 00:00:52,920
+with the add-ons artists use every day.
+
+17
+00:00:53,300 --> 00:00:55,970
+I want Maya artists to keep their habits
+
+18
+00:00:55,970 --> 00:00:59,870
+and freely explore Blender's open source ecosystem.

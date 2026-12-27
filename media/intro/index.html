@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a111b">
 <meta name="color-scheme" content="dark">
-<title>AxisMeld · Maya 式操作与 Blender 建模</title>
+<meta name="description" content="让 Maya 用户保留操作习惯，自由使用 Blender 的开源生态。同一台控制器，实测 Maya Workflow Kit 和 AxisMeld 的双视窗面隔离，再看 Maya 场景交接、STEP 曲面和开发路线。">
+<title>AxisMeld · 有了 MWK，为什么还要改源码？</title>
 <style>
 :root{
   --paper:#f6f1e8; --hint:#aab7c5; --accent:#ff9859; --ink:#0a111b;
@@ -71,6 +72,10 @@ li button:hover{background:#1c2a3b}
 li button[aria-current]{background:#ff975417;color:var(--paper)}
 li button[aria-current] time{color:var(--accent)}
 main{padding-bottom:28px}
+.downloads{display:flex;align-items:baseline;gap:18px;flex:none}
+#captions{color:var(--hint)}
+#captions:hover{color:var(--accent)}
+@media(max-width:760px){.downloads{gap:12px}.bar{flex-wrap:wrap;gap:2px 12px}}
 #issue{padding:12px 0 0;color:var(--accent)}
 @media(min-width:1180px) and (min-height:700px){
   :root[data-long]{--rail:290px}
@@ -137,46 +142,56 @@ main{padding-bottom:28px}
   .toolbar,header,.bar,aside{margin-inline:0}
   .bar{margin-top:3px}
 }
+details{order:5;border-top:1px solid var(--edge);margin-top:17px;color:#c5d0dc;font-size:14px;line-height:1.73;padding-top:12px}
+details summary{display:list-item;cursor:pointer;min-height:39px;padding:5px 0;font-weight:600;color:var(--paper)}
+summary::marker{color:var(--accent)}
+details p{max-width:85ch;margin:6px 0 14px}
+details strong{color:var(--paper)}
+details a{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+html[lang=en] .zh,html[lang=zh-CN] .eng{display:none}
+@media(max-width:760px){details{margin-inline:4%}}
+@media(min-width:761px) and (max-width:1130px){.toolbar{flex-wrap:wrap}h1{font-size:20px}}
 </style>
 </head>
 <body>
 <div class="shell">
   <header>
-    <a class="brand" href="../../" aria-label="AxisMeld">
+    <a class="brand" href="https://angelhob.github.io/AxisMeld/" aria-label="AxisMeld">
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff9859"/><path d="M7 24 16 7l9 17h-5l-4-8-4 8Z" fill="#101b29"/><path d="m13 23 3-5 3 5" stroke="#101b29" fill="none" stroke-width="2"/></svg>
       AxisMeld
     </a>
     <nav>
-      <a href="../../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span id="home">软件下载</span></a>
+      <a href="https://angelhob.github.io/AxisMeld/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span id="home">软件下载</span></a>
       <a href="https://github.com/AngelHob/AxisMeld">GitHub<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </nav>
   </header>
   <main>
     <div class="toolbar">
-      <h1>Maya 式操作与 Blender 建模</h1>
+      <h1>有了 MWK，为什么还要改源码？</h1>
       <div class="switches">
         <div class="pair" role="group" id="language">
-          <a href="?v=zh-short" id="zh" lang="zh-CN" hreflang="zh-CN">中文</a>
-          <a href="?v=en-short" id="en" lang="en" hreflang="en">English</a>
+          <a href="?v=zh-short&amp;edition=3" id="zh" lang="zh-CN" hreflang="zh-CN">中文</a>
+          <a href="?v=en-short&amp;edition=3" id="en" lang="en" hreflang="en">English</a>
         </div>
         <div class="pair cut" role="group" id="duration">
-          <a href="?v=zh-short" id="short"><span>概览</span><time datetime="PT1M">1:00</time></a>
-          <a href="?v=zh-long" id="long"><span>完整演示</span><time datetime="PT10M">10:00</time></a>
+          <a href="?v=zh-short&amp;edition=3" id="short"><span>概览</span><time datetime="PT1M">1:00</time></a>
+          <a href="?v=zh-long&amp;edition=3" id="long"><span>项目长片</span><time datetime="PT10M">10:00</time></a>
         </div>
       </div>
     </div>
     <div class="stage">
       <div class="screen">
         <div class="frame">
-          <video id="video" width="1920" controls playsinline preload="metadata" poster="poster.jpg"></video>
+          <video id="video" width="1920" controls playsinline preload="metadata" poster="poster.jpg?compare3"></video>
           <button type="button" id="start" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.45a1.5 1.5 0 0 1 2.3-1.27l14.1 8.55a1.5 1.5 0 0 1 0 2.54L7.3 21.82A1.5 1.5 0 0 1 5 20.55Z"/></svg></button>
         </div>
         <p role="status" id="issue" hidden></p>
         <div class="bar">
-          <span id="subject">0.1.12 实机演示 · AI 普通话旁白与中文字幕</span>
+          <span id="subject">AxisMeld 0.1.17 × MWK 0.35.0 · AI 普通话旁白</span>
+          <div class="downloads"><a class="save" download id="captions" href="zh-short.srt">字幕 SRT</a>
           <a class="save" download id="save" href="zh-short.mp4">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>下载视频</span>
-          </a>
+          </a></div>
         </div>
       </div>
       <aside hidden>
@@ -184,6 +199,24 @@ main{padding-bottom:28px}
         <ol aria-labelledby="chapters"></ol>
       </aside>
     </div>
+    <details>
+      <summary><span class="zh">两种方案怎么选？看实测条件与限制</span><span class="eng">Choosing a setup · Test conditions and limitations</span></summary>
+      <div class="zh">
+        <p><strong>已经在用官方 Blender？</strong> 如果只想沿用 Maya 的导航、菜单和热键，可以先试 Maya Workflow Kit。它能装进受支持的官方版本。AxisMeld 是独立的 Blender 源码分支，需要单独安装和验证常用插件。</p>
+        <p><strong>需要边改局部、边看整机？</strong> 在同一网格的 28,130 个面中选中相同的 1,142 个面，打开两个视窗。Blender 5.3.0 搭配 MWK 0.35.0 时，按 Ctrl + 1 后两个视窗都只显示旋钮。AxisMeld 0.1.17 基于 Blender 5.4 Alpha，在左侧按 Shift + I，右侧保留整机。这里只比较网格内的面隔离。物体隔离、其他版本及其他插件不在本次测试范围内。</p>
+        <p><strong>需要交回 Maya 工程？</strong> 片中通过 FBX 交接 15 个网格，再用 AxisMeld 调用本机已授权的 Maya 2026.2，单独把右推子移动 12 毫米的修改写入场景副本。只打开可信文件，保留原件，并在接收方重开核对。STEP 演示仅验证一张曲面。</p>
+        <p><strong>试用提醒</strong>　0.1.17 是未签名的 Windows 预览版。在 Maya 布局下保存会清除本地可写网格上的 UV 接缝标记，包含隐藏、共享及其他场景中的网格，UV 坐标保留。要保留接缝，请先切至 Blender 兼容布局，另存副本并重开核对。</p>
+        <p>使用自制控制器与隔离配置，在实机中自动回放操作。部分片段取自画面标明的早期版本。中英文均使用 AI 配音，英文长片第 5、9 章用字幕和配乐讲解。</p>
+      </div>
+      <div class="eng">
+        <p><strong>Already using stock Blender?</strong> For familiar Maya navigation, menus and shortcuts, try Maya Workflow Kit in a supported Blender release. AxisMeld is a separate Blender fork. You’ll need to install it independently and check your usual add-ons.</p>
+        <p><strong>Need to edit a detail while judging the whole design?</strong> In both setups, we selected the same 1,142 of 28,130 faces in a single mesh and opened two viewports. In Blender 5.3.0 with MWK 0.35.0, Ctrl + 1 isolated the dial in both views. In AxisMeld 0.1.17, based on Blender 5.4 Alpha, Shift + I isolated it on the left while the right view kept the entire unit visible. This test covers face isolation in one mesh. It does not address object isolation, other releases or other add-ons.</p>
+        <p><strong>Returning a scene to Maya?</strong> We transferred 15 meshes via FBX. In a separate test, AxisMeld used a licensed local copy of Maya 2026.2 to write a 12 mm change to just the right fader in a scene copy. Use trusted files only, keep originals, and reopen copies in the receiving application. The STEP example covers one surface.</p>
+        <p><strong>Before saving</strong>　0.1.17 is an unsigned Windows preview. Saving in the Maya layout clears UV seam flags on local writable meshes, including hidden meshes, shared data and meshes in other scenes. UV coordinates remain. To preserve seams, switch to the Blender compatibility layout first, save a copy and reopen it to verify.</p>
+        <p>Filmed with a custom controller and automated playback in isolated installations. Earlier footage is labeled by version. Both languages use AI narration. Chapters 5 and 9 of the full English film use captions and music.</p>
+      </div>
+      <p><a href="https://github.com/5hyuns/maya-workflow-kit-for-blender/releases/tag/v0.35.0">Maya Workflow Kit 0.35.0</a>　·　<a href="https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.17-preview">AxisMeld 0.1.17</a></p>
+    </details>
     <noscript><p><a href="zh-short.mp4">中文 · 1:00</a> · <a href="zh-long.mp4">中文 · 10:00</a> · <a href="en-short.mp4">English · 1:00</a> · <a href="en-long.mp4">English · 10:00</a></p></noscript>
   </main>
 </div>
@@ -196,27 +229,34 @@ main{padding-bottom:28px}
   const english = lang === 'en';
   const long = cut === 'long';
   const label = (zh, en) => english ? en : zh;
-  const title = label('Maya 式操作与 Blender 建模','Maya-style modeling in Blender');
+  const title = label('有了 MWK，为什么还要改源码？','Why fork Blender?');
   const shortTitle = label('概览','Overview');
-  const longTitle = label('完整演示','Full tour');
+  const longTitle = label('项目长片','Full film');
   document.documentElement.lang = label('zh-CN','en');
   document.documentElement.toggleAttribute('data-long',long);
   document.title = 'AxisMeld · ' + title + ' · ' + (long ? longTitle : shortTitle);
   $('h1').textContent = title;
   $('#home').textContent = label('软件下载','Get AxisMeld');
-  $('#subject').textContent = label('0.1.12 实机演示 · AI 普通话旁白与中文字幕','0.1.12 demo · AI narration and English captions');
+  $('#subject').textContent = label('AxisMeld 0.1.17 × MWK 0.35.0 · AI 普通话旁白','AxisMeld 0.1.17 × MWK 0.35.0 · AI narration');
   $('#save span').textContent = label('下载视频','Download video');
   $('#short span').textContent = shortTitle;
   $('#long span').textContent = longTitle;
   $('#language').setAttribute('aria-label',label('语言','Language'));
   $('#duration').setAttribute('aria-label',label('版本','Edition'));
-  for (const id of ['en','zh']) $('#'+id).href = '?v='+id+'-'+cut;
-  for (const id of ['short','long']) $('#'+id).href = '?v='+lang+'-'+id;
+  for (const id of ['en','zh']) $('#'+id).href = '?v='+id+'-'+cut+'&edition=3';
+  for (const id of ['short','long']) $('#'+id).href = '?v='+lang+'-'+id+'&edition=3';
   for (const id of [lang,cut]) $('#'+id).setAttribute('aria-current','true');
 
   const video = $('#video'), start = $('#start'), issue = $('#issue');
+  const rev = location.protocol === 'file:' ? '' : '?compare3';
   const file = key + '.mp4';
-  $('#save').href = file;
+  video.poster=(english ? 'poster-en.jpg' : 'poster.jpg') + rev;
+  if (english && long) $('#subject').textContent = 'AI narration · Chapters 5 and 9 use captions and music';
+  const cc = $('#captions');
+  cc.href = key + '.srt' + rev;
+  cc.download = 'AxisMeld-' + key + '.srt';
+  cc.textContent = label('字幕 SRT','Subtitles');
+  $('#save').href = file + rev;
   $('#save').download = 'AxisMeld-' + file;
   start.setAttribute('aria-label',label('播放视频','Play video'));
   video.setAttribute('aria-label',document.title);
@@ -224,34 +264,37 @@ main{padding-bottom:28px}
     if (!video.error && video.paused) start.hidden = false;
   });
   start.addEventListener('click',play);
-  video.addEventListener('play',() => start.hidden = true);
-  video.addEventListener('ended',() => start.hidden = false);
+  video.addEventListener('play',() => { start.hidden = true; video.controls = true; });
+  video.addEventListener('ended',() => { start.hidden = false; video.controls = false; });
   video.addEventListener('error',() => {
     start.hidden = true;
     issue.textContent = label('无法播放，请刷新或下载视频。','Unable to play. Reload or download the video.');
     issue.hidden = false;
   });
+  video.controls = false;
   start.hidden = false;
-  video.src = file;
+  video.src = file + rev;
   if (!long) return;
 
   $('aside').hidden = false;
   $('#chapters').textContent = label('章节','Chapters');
   const topics = label(
-    ['项目愿景','界面','视图导航','变换','通道盒','组件与标记菜单','UV 壳','Blender 工作流','开发路线','试用边界与反馈'],
-    ['Project vision','Interface','View navigation','Transforms','Channel Box','Components & marking menus','UV shells','Blender workflow','Roadmap','Limits & feedback']
+    ['为什么做独立版本','同一网格，隔离旋钮','同时看局部和整机','从 Maya 交出模型','只修改工程副本','STEP 曲面读写','交给原版 Blender','向 MWK 借鉴什么','从返工看开发路线','你的项目该怎么选？'],
+    ['Why a separate build?','One mesh, two views','Detail and proportion','From Maya to Blender','Updating a Maya copy','A STEP surface','Back to stock Blender','Learning from MWK','The roadmap','Which setup fits?']
   );
+  const offsets = [0,60,120,180,240,300,360,420,480,540];
+  const pad = n => String(n).padStart(2,'0');
   const buttons = topics.map((topic,i) => {
     const li = document.createElement('li'), button = document.createElement('button');
     const time = document.createElement('time');
-    time.dateTime = 'PT'+i+'M';
-    time.textContent = '0'+i+':00';
+    time.dateTime = 'PT'+offsets[i]+'S';
+    time.textContent = pad(Math.floor(offsets[i]/60))+':'+pad(offsets[i]%60);
     button.type = 'button';
     button.append(time,document.createTextNode(topic));
     button.addEventListener('click',() => {
       if (video.error) return;
       if (video.getBoundingClientRect().top < 0) video.scrollIntoView({block:"nearest"});
-      video.currentTime = i * 60;
+      video.currentTime = offsets[i];
       play();
     });
     li.append(button);
@@ -260,7 +303,7 @@ main{padding-bottom:28px}
   });
   let current = -1;
   const mark = () => {
-    const next = Math.min(buttons.length-1,Math.floor(video.currentTime / 60));
+    const next = offsets.reduce((active,sec,i) => video.currentTime + 0.001 >= sec ? i : active, 0);
     if (current === next) return;
     if (current >= 0) buttons[current].removeAttribute('aria-current');
     buttons[next].setAttribute('aria-current','location');
