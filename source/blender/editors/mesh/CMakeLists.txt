@@ -30,6 +30,7 @@ set(SRC
   editmesh_axismeld_loop_distance.cc
   editmesh_axismeld_loop_offset.cc
   editmesh_axismeld_loop_path.cc
+  editmesh_axismeld_topology.cc
   editmesh_axismeld_vertex_extrude.cc
   editmesh_axismeld_walk.cc
   editmesh_axismeld_shift_border.cc
@@ -89,6 +90,7 @@ set(SRC
   editmesh_axismeld_modeling.hh
   editmesh_axismeld_partition.hh
   editmesh_axismeld_slice.hh
+  editmesh_axismeld_topology.hh
   mesh_axismeld_join.hh
   mesh_axismeld_span.hh
   editmesh_axismeld_shift_border.hh
@@ -101,6 +103,7 @@ set(SRC
 )
 
 set(LIB
+  PRIVATE bf::animrig
   PRIVATE bf::blenfont
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib

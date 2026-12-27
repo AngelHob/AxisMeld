@@ -2726,7 +2726,7 @@ ZH_HANS = {
  'Region Along World Axis': '区域沿世界轴',
  'Individual Face Normals': '各面沿自身法线',
  'World Axis': '世界轴',
- 'Extrude faces along normals or a world axis. Boundary and loose edges use a world axis.': '沿法线或世界轴挤出面。边界边和独立边沿世界轴挤出。',
+ 'Extrude faces along normals or a world axis. Boundary and loose edges use a world axis. For relative shape keys or a supported armature, use Face Extrusion (Offset and Divisions).': '沿法线或世界轴挤出面。边界边和独立边沿世界轴挤出。带相对形态键或受支持的骨架时，请使用面挤出（偏移与分段）。',
  'Select a visible open face region, boundary edges or loose edges.': '请选择可见的开放面区域、边界边或独立边。',
  'Choose a nonzero distance large enough for this mesh.': '请指定适合此网格且足够大的非零距离。',
  'This axis would produce a flat extrusion. Choose another axis.': '沿此轴挤出会产生扁平面，请换一个轴。',
@@ -4686,8 +4686,8 @@ ZH_HANS.update({
     'All visible edges at or above the angle threshold': '所有夹角达到阈值的可见边',
     'Bevel visible two-sided edges with a world-space offset limited by nearby geometry':
         '按世界空间宽度为可见的双面邻接边倒角，邻近几何限制最大宽度',
-    'Push or pull coplanar faces on a closed solid with Exact Boolean':
-        '用精确布尔沿封闭实体的共面选区拉出、开槽或穿孔',
+    'Push or pull coplanar faces on a closed solid with Exact Boolean. Drag the handles to adjust the cap, then press Enter or click empty space to apply':
+        '用精确布尔沿封闭实体的共面选区拉出、开槽或穿孔。拖动手柄调整顶盖，按回车或单击空白处确认',
     'Tilt X': '倾斜 X',
     'Tilt Y': '倾斜 Y',
     'The selected geometry has no unique normal direction': '所选几何无法确定唯一的法线方向',
@@ -4723,6 +4723,30 @@ ZH_HANS.update({
     'Edit a face extrusion and the following bevel on one static, unshared mesh': '在单个独占静态网格上修改面挤出和后续倒角',
     'Check the current history step and select the required components on one static mesh': '请检查建模历史的当前步骤，在单个静态网格上选择所需组件',
     'Select only Live surfaces for a new mesh, or one separate target mesh': '仅选择参考曲面以新建网格，或选择一个独立的目标网格',
+})
+
+ZH_HANS.update({
+    'Check Point Data': '检查点数据',
+    'Check shape keys, vertex weights and animation before supported topology edits':
+        '在面挤出、点挤出或面边界倒角前检查形态键、顶点权重和动画',
+    'Shape layers have no matching keys': '找不到与形态数据层匹配的形态键',
+    'This topology edit requires relative shape keys': '此拓扑操作只支持相对形态键',
+    'Shape key layers or the active shape do not match the edit mesh': '形态键数据层或活动形态与编辑网格不匹配',
+    'Unlock all shape keys before changing topology': '更改拓扑前，请先解锁所有形态键',
+    'Invalid relative shape key data': '相对形态键的数据不完整',
+    'The Basis shape must reference itself': '基准形态键必须引用自身',
+    'Relative shape key dependencies contain a cycle': '相对形态键之间存在循环引用',
+    'Use one local, editable, single-user mesh': '请选择一个本地、可编辑且未共享的网格',
+    'Animation or a driver uses mesh indices that this edit would change':
+        '动画或驱动器依赖网格下标，此操作可能改变下标，已取消',
+    'Mesh positions must be finite': '网格中存在无效的顶点坐标',
+    'A vertex group weight or group index is invalid': '顶点组权重或组索引无效',
+    'Some vertices have no confirmed shape key source': '无法确认部分顶点的形态键来源，已保留原网格',
+    'Shape key coordinates must be finite': '形态键中存在无效坐标',
+    'Unable to track vertex sources': '无法追踪顶点来源',
+    'Vertex sources or custom data changed. Mesh left untouched': '顶点来源或自定义数据发生变化，已保留原网格',
+    'Point data is compatible with face extrusion, vertex extrusion and face boundary bevel. Geometry is checked on execution':
+        '点数据兼容面挤出、点挤出和面边界倒角。执行时将检查几何条件',
 })
 
 UNCHANGED = frozenset(['Maya %s', 'Rigify'])

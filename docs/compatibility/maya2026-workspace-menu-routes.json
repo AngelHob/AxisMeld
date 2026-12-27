@@ -7129,8 +7129,8 @@
     "scripts/modules/axismeld/uv_editor/surface.py": "b2fe6221c30f97e1d47260da868658cfa72c799328f16512794460c9cd0488a7",
     "scripts/startup/bl_ui/space_axismeld_layout.py": "8a092f344aaf699f51f8c6d58c6372531a41ab1f8a0455005877f8b10b7b3511",
     "scripts/modules/axismeld/menubar_reference.py": "7bc6e96cbbdb931bf8ee416356d00823368c503abfba7ed5ca6594e020646ded",
-    "scripts/modules/axismeld/menubar_catalog.py": "70520cff82d6c746b7709719e16603bdcb02a368f942c6374e7799e14a504b36",
-    "scripts/modules/axismeld/workspace_menu_catalog.py": "d27ee670d2b4c1a7cb7f10d7b53467c18e5d0327604c9952e5b698024718dbe9",
+    "scripts/modules/axismeld/menubar_catalog.py": "2727e1b0547df7365404c0f69385d563db6fa701feb421163180a526a502a38a",
+    "scripts/modules/axismeld/workspace_menu_catalog.py": "b2bdedebb7b47bf7ecb190f2ce1fa9486b5a3f39c75b1a38bb9ecc897f50ab9e",
     "scripts/modules/axismeld/workspace_native_catalog.py": "4ebf7c6f5d093d41943ce572b903a0581ec8d67f77bd012fa694b3263c1e7ff5",
     "scripts/modules/axismeld/workspace_native_groups.py": "f565595812692c5fbf0f7554e66d53b7cc69d78e3db6862e913fdd607a7a4d05",
     "scripts/startup/bl_ui/space_axismeld_native_modeling.py": "9199e9e36df88b33389d2e064ebd8116744563322cf89bc43c7e491bd681f6d5",
@@ -9987,7 +9987,7 @@
       "availability": "runtime_context",
       "binding_kind": "command",
       "binding_key": "mesh.extrude_region.options",
-      "reason": "Extrude faces along normals or a world axis. Boundary and loose edges use a world axis."
+      "reason": "Extrude faces along normals or a world axis. Boundary and loose edges use a world axis. For relative shape keys or a supported armature, use Face Extrusion (Offset and Divisions)."
     },
     {
       "id": "maya.modeling.edit_mesh.smart_extrude",
@@ -10025,7 +10025,7 @@
       "availability": "runtime_context",
       "binding_kind": "command",
       "binding_key": "mesh.smart_extrude",
-      "reason": "Push or pull coplanar faces on a closed solid with Exact Boolean"
+      "reason": "Push or pull coplanar faces on a closed solid with Exact Boolean. Drag the handles to adjust the cap, then press Enter or click empty space to apply"
     },
     {
       "id": "maya.modeling.edit_mesh.merge",

@@ -65,7 +65,9 @@
  *   and the #Mesh.key is only used in object-mode.
  *   Although the #CD_SHAPEKEY custom-data layer is converted into #Key data-blocks for each
  *   undo-step while in edit-mode.
- * - The #CD_SHAPE_KEYINDEX layer is used to check if vertices existed when entering edit-mode.
+ * - The #CD_SHAPE_KEYINDEX layer also distinguishes newly created vertices with complete
+ *   shape data (#BM_SHAPE_KEYINDEX_NEW_COMPLETE) from untracked ones (#ORIGINDEX_NONE).
+ *   Complete vertices participate in basis updates but never in old-index lookups.
  *   Values of the indices are only used for shape-keys when the #CD_SHAPEKEY layer can't be found,
  *   allowing coordinates from the #Key to be used to prevent data-loss.
  *   These indices are also used to maintain correct indices for hook modifiers and vertex parents.
@@ -106,6 +108,7 @@
 #include "DEG_depsgraph_query.hh"
 
 #include "bmesh.hh"
+#include "bmesh_shape_key_index.hh"
 
 #include "CLG_log.h"
 
@@ -749,7 +752,7 @@ static BMVert **bm_to_mesh_vertex_map(BMesh *bm, const int old_verts_num)
   if (cd_shape_keyindex_offset != -1) {
     BM_ITER_MESH_INDEX (eve, &iter, bm, BM_VERTS_OF_MESH, i) {
       const int keyi = BM_ELEM_CD_GET_INT(eve, cd_shape_keyindex_offset);
-      if ((keyi != ORIGINDEX_NONE) && (keyi < old_verts_num) &&
+      if (BM_shape_key_index_is_original(keyi, old_verts_num) &&
           /* Not fool-proof, but chances are if we have many verts with the same index,
            * we will want to use the first one,
            * since the second is more likely to be a duplicate. */
@@ -931,7 +934,7 @@ static void bm_to_mesh_shape(BMesh *bm,
   if ((key->type == KEY_RELATIVE) &&
       /* The shape-key coordinates used from entering edit-mode are used. */
       (actkey_has_layer == true) &&
-      /* Original key-indices are only used to check the vertex existed when entering edit-mode. */
+      /* Each vertex must have complete coordinates, including any newly generated ones. */
       (cd_shape_keyindex_offset != -1) &&
       /* Offsets are only needed if the current shape is a basis for others. */
       (dependent = BKE_keyblock_get_dependent_keys(key, bm->shapenr - 1)).has_value())
@@ -949,14 +952,14 @@ static void bm_to_mesh_shape(BMesh *bm,
     int i;
     BM_ITER_MESH_INDEX (eve, &iter, bm, BM_VERTS_OF_MESH, i) {
       const int keyi = BM_ELEM_CD_GET_INT(eve, cd_shape_keyindex_offset);
-      /* Check the vertex existed when entering edit-mode (otherwise don't apply an offset). */
+      /* Includes new points for which the editing tool supplied all shape coordinates. */
       if (keyi != ORIGINDEX_NONE) {
         float *co_orig = static_cast<float *> BM_ELEM_CD_GET_VOID_P(eve, cd_shape_offset);
         /* Could use 'eve->co' or the destination position, they're the same at this point. */
         sub_v3_v3v3(ofs[i], eve->co, co_orig);
       }
       else {
-        /* If there are new vertices in the mesh, we can't propagate the offset
+        /* If there are untracked new vertices in the mesh, we can't propagate the offset
          * because it will only work for the existing vertices and not the new
          * ones, creating a mess when doing e.g. subdivide + translate. */
         MEM_delete(ofs);
@@ -1063,9 +1066,9 @@ static void bm_to_mesh_shape(BMesh *bm,
       int i;
       BM_ITER_MESH_INDEX (eve, &iter, bm, BM_VERTS_OF_MESH, i) {
 
-        if ((currkey.data != nullptr) && (cd_shape_keyindex_offset != -1) &&
-            ((keyi = BM_ELEM_CD_GET_INT(eve, cd_shape_keyindex_offset)) != ORIGINDEX_NONE) &&
-            (keyi < currkey.totelem))
+        keyi = cd_shape_keyindex_offset == -1 ? ORIGINDEX_NONE :
+                                                BM_ELEM_CD_GET_INT(eve, cd_shape_keyindex_offset);
+        if (currkey.data && BM_shape_key_index_is_original(keyi, currkey.totelem))
         {
           /* Reconstruct keys via vertices original key indices.
            * WARNING(@ideasman42): `currkey->data` is known to be unreliable as the edit-mesh
@@ -1917,25 +1920,21 @@ void BM_mesh_bm_to_me(Main *bmain, BMesh *bm, Mesh *mesh, const BMeshToMeshParam
 
           mesh->mselect[i].index = BM_elem_index_get(selected.ele);
         }
-      },
-      [&]() {
-        /* Run this even when shape keys aren't used since it may be used for hooks or vertex
-         * parents. */
-        if (params->update_shapekey_indices) {
-          /* We have written a new shape key, if this mesh is _not_ going to be freed,
-           * update the shape key indices to match the newly updated. */
-          const int cd_shape_keyindex_offset = CustomData_get_offset(&bm->vdata,
-                                                                     CD_SHAPE_KEYINDEX);
-          if (cd_shape_keyindex_offset != -1) {
-            BMIter iter;
-            BMVert *vert;
-            int i;
-            BM_ITER_MESH_INDEX (vert, &iter, bm, BM_VERTS_OF_MESH, i) {
-              BM_ELEM_CD_SET_INT(vert, cd_shape_keyindex_offset, i);
-            }
-          }
+      });
+
+  /* Both shape conversion and hook/parent remapping above read the original
+   * indices. Remap only after both readers have finished, also on large meshes
+   * where parallel_invoke does not execute its callbacks in order. */
+  if (params->update_shapekey_indices) {
+    const int offset = CustomData_get_offset(&bm->vdata, CD_SHAPE_KEYINDEX);
+    if (offset != -1) {
+      threading::parallel_for(vert_table.index_range(), 1024, [&](const IndexRange range) {
+        for (const int i : range) {
+          BM_ELEM_CD_SET_INT(vert_table[i], offset, i);
         }
       });
+    }
+  }
 
   select_vert.finish();
   hide_vert.finish();

@@ -370,6 +370,7 @@ KEY_ICONS = {
     'snap.point_to_point': 'SNAP_VERTEX', 'snap.two_points': 'SNAP_EDGE', 'snap.three_points': 'SNAP_FACE',
     'edit.undo': 'LOOP_BACK', 'edit.redo': 'LOOP_FORWARDS', 'edit.undo_history': 'LOOP_BACK',
     'edit.repeat_last': 'FILE_REFRESH', 'edit.search': 'VIEWZOOM',
+    'mesh.check_point_data': 'VIEWZOOM',
     'mesh.smart_extrude': 'MOD_SOLIDIFY', 'mesh.smart_bevel': 'MOD_BEVEL',
     'snap.quad_references': 'MOD_SHRINKWRAP',
     'mesh.history_enable': 'ADD', 'mesh.history_extrude': 'MOD_SOLIDIFY',

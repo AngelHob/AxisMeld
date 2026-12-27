@@ -83,6 +83,7 @@ set(SRC
   intern/bmesh_mesh.hh
   intern/bmesh_mesh_convert.cc
   intern/bmesh_mesh_convert.hh
+  intern/bmesh_shape_key_index.hh
   intern/bmesh_mesh_debug.cc
   intern/bmesh_mesh_debug.hh
   intern/bmesh_mesh_duplicate.cc

@@ -9,7 +9,7 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1450,
+  "command_count": 1451,
   "category_commands": {
     "Select": 137,
     "Display": 244,
@@ -18,7 +18,7 @@
     "Create": 115,
     "Deform": 195,
     "Mesh": 97,
-    "Edit Mesh": 108,
+    "Edit Mesh": 109,
     "Mesh Tools": 49,
     "Mesh Display": 92,
     "Curves": 82,
@@ -32227,7 +32227,7 @@
       "requires": "vertices",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Extrude separate interior vertices along local normals. Width is measured along adjacent edges.",
+      "difference": "Extrude separate interior vertices along local normals. Width is measured along adjacent edges. Supports relative shape keys.",
       "source": "source/blender/editors/mesh/editmesh_axismeld_vertex_extrude.cc",
       "maya": [
         "ExtrudeVertex"
@@ -32335,7 +32335,7 @@
       "requires": "vertices",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Extrude separate interior vertices along local normals. Width is measured along adjacent edges.",
+      "difference": "Extrude separate interior vertices along local normals. Width is measured along adjacent edges. Supports relative shape keys.",
       "source": "source/blender/editors/mesh/editmesh_axismeld_vertex_extrude.cc",
       "maya": [
         "ExtrudeVertexOptions"
@@ -37329,6 +37329,39 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.check_point_data",
+      "label": "Check Point Data",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_check_point_data",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Check shape keys, vertex weights and animation before supported topology edits",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_topology.cc",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.smart_extrude",
       "label": "Smart Extrude",
       "category": "Edit Mesh",
@@ -37350,7 +37383,7 @@
       "requires": "faces",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Push or pull coplanar faces on a closed solid with Exact Boolean",
+      "difference": "Push or pull coplanar faces on a closed solid with Exact Boolean. Drag the handles to adjust the cap, then press Enter or click empty space to apply",
       "source": "scripts/modules/axismeld/smart_extrude.py",
       "maya": [
         "SmartExtrude"
@@ -37499,7 +37532,7 @@
       "requires": "faces",
       "replayable": false,
       "classification": "blender",
-      "difference": "Bevel only the manifold border of selected faces. Local offset and overlap clamp.",
+      "difference": "Bevel only the manifold border of selected faces. Local offset and overlap clamp. Supports relative shape keys.",
       "source": "source/blender/editors/mesh/editmesh_axismeld_face_bevel.cc",
       "maya": [],
       "key": null,
@@ -37532,7 +37565,7 @@
       "requires": "faces",
       "replayable": false,
       "classification": "blender",
-      "difference": "Bevel only the manifold border of selected faces. Local offset and overlap clamp.",
+      "difference": "Bevel only the manifold border of selected faces. Local offset and overlap clamp. Supports relative shape keys.",
       "source": "source/blender/editors/mesh/editmesh_axismeld_face_bevel.cc",
       "maya": [],
       "key": null,
@@ -39522,7 +39555,7 @@
       "requires": "edges",
       "replayable": false,
       "classification": "blender",
-      "difference": "Extrude faces along normals or a world axis. Boundary and loose edges use a world axis.",
+      "difference": "Extrude faces along normals or a world axis. Boundary and loose edges use a world axis. For relative shape keys or a supported armature, use Face Extrusion (Offset and Divisions).",
       "source": "scripts/modules/axismeld/extrude_options.py",
       "maya": [],
       "key": null,

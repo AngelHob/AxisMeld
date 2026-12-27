@@ -36,10 +36,14 @@
 #include "WM_types.hh"
 
 #include "bmesh.hh"
+#include "editmesh_axismeld_topology.hh"
 #include "mesh_intern.hh"
 
 namespace blender {
 namespace {
+
+using ed::mesh::axismeld::PointEdit;
+using ed::mesh::axismeld::TopologyEdit;
 
 static bool extrude_faces_poll(bContext *C)
 {
@@ -54,7 +58,7 @@ static bool extrude_faces_poll(bContext *C)
          ob == CTX_data_active_object(C) && BKE_object_is_visible_in_viewport(view, ob) &&
          ID_IS_EDITABLE(CTX_data_scene(C)) && ID_IS_EDITABLE(ob) && ID_IS_EDITABLE(mesh) &&
          !ID_IS_OVERRIDE_LIBRARY(ob) && !ID_IS_OVERRIDE_LIBRARY(mesh) && mesh->id.us == 1 &&
-         !mesh->key && !mesh->symmetry && BKE_editmesh_from_object(ob)->selectmode == SCE_SELECT_FACE &&
+         !mesh->symmetry && BKE_editmesh_from_object(ob)->selectmode == SCE_SELECT_FACE &&
          bm->totfacesel > 0 && !CustomData_has_layer(&bm->ldata, CD_MDISPS) &&
          !CustomData_has_layer(&bm->ldata, CD_GRID_PAINT_MASK);
 }
@@ -321,7 +325,11 @@ static wmOperatorStatus extrude_faces_exec(bContext *C, wmOperator *op)
   }
 
   BMEditMesh *em = BKE_editmesh_from_object(ob);
-  BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
+  TopologyEdit edit(*ob, *BKE_editmesh_bmesh_get_for_write(ob), op->reports, PointEdit::FaceExtrusion);
+  BMesh *bm = edit.begin();
+  if (!bm) {
+    return OPERATOR_CANCELLED;
+  }
   Vector<Cap> caps;
   int64_t walls = 0;
   if (!plan_caps(bm, together, caps, walls)) {
@@ -344,33 +352,24 @@ static wmOperatorStatus extrude_faces_exec(bContext *C, wmOperator *op)
   BMFace *active = bm->act_face && BM_elem_flag_test(bm->act_face, BM_ELEM_SELECT) ?
                        bm->act_face :
                        caps.first().face;
-  BMBackup backup = EDBM_redo_state_store(bm);
   BM_select_history_clear(bm);
   BM_mesh_normals_update(bm);
   Vector<BMFace *> sides;
   const bool ok = inset_walls(bm, op, together, offset, depth, sides) && sides.size() == walls &&
                   divide_walls(bm, caps, sides, divisions) && bm->totvert == verts &&
                   bm->totedge == edges && bm->totface == faces && bm->totloop == loops;
-  if (ok) {
-    EDBM_flag_disable_all(bm, BM_ELEM_SELECT);
-    for (const Cap &cap : caps) {
-      BM_face_select_set(bm, cap.face, true);
-    }
-    EDBM_selectmode_flush(bm, em->selectmode);
-    BM_mesh_active_face_set(bm, active);
-    BM_select_history_store(bm, active);
-    EDBM_redo_state_free(&backup);
-  }
-  else {
-    EDBM_redo_state_restore_and_free(&backup, em, bm, false);
+  if (!ok) {
     BKE_report(op->reports, RPT_WARNING, "Extrusion collapsed or produced invalid sides. Mesh restored");
+    return OPERATOR_CANCELLED;
   }
-  EDBMUpdate_Params update{};
-  update.calc_looptris = true;
-  update.calc_normals = true;
-  update.is_destructive = true;
-  EDBM_update(id_cast<Mesh *>(ob->data), &update);
-  return ok ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+  EDBM_flag_disable_all(bm, BM_ELEM_SELECT);
+  for (const Cap &cap : caps) {
+    BM_face_select_set(bm, cap.face, true);
+  }
+  EDBM_selectmode_flush(bm, em->selectmode);
+  BM_mesh_active_face_set(bm, active);
+  BM_select_history_store(bm, active);
+  return edit.commit(*em) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
 }
 
 }  // namespace

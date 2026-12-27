@@ -12,6 +12,18 @@ from . import menubar_runtime
 from .translations import iface
 
 
+def _weight_armature(modifiers):
+    if len(modifiers) != 1:
+        return False
+    armature = modifiers[0]
+    return (armature.type == 'ARMATURE' and armature.object is not None and
+            armature.use_vertex_groups and not armature.use_bone_envelopes and not armature.show_on_cage)
+
+
+def _combined_only(obj):
+    return obj.data.shape_keys is not None or bool(obj.modifiers)
+
+
 def _available(context):
     obj = context.edit_object
     view = context.space_data
@@ -20,13 +32,21 @@ def _available(context):
             getattr(view, 'type', '') != 'VIEW_3D' or
             (view.local_view is not None and view.axismeld_isolate_counts()) or
             tuple(context.objects_in_mode) != (obj,) or obj.library or obj.override_library or
-            not obj.is_editable or obj.modifiers or ts.use_mesh_automerge):
+            not obj.is_editable or ts.use_mesh_automerge):
         return False
     mesh = obj.data
     mode = tuple(ts.mesh_select_mode)
+    keys = mesh.shape_keys
+    if _combined_only(obj):
+        if mode != (False, False, True) or (keys and not keys.use_relative):
+            return False
+        if obj.modifiers and not _weight_armature(obj.modifiers):
+            return False
+        if not bpy.ops.mesh.axismeld_extrude_faces.poll():
+            return False
     matrix = obj.matrix_world.to_3x3()
     return (mesh.users == 1 and mesh.is_editable and not mesh.library and not mesh.override_library and
-            not mesh.shape_keys and not (mesh.use_mirror_x or mesh.use_mirror_y or mesh.use_mirror_z) and
+            not (mesh.use_mirror_x or mesh.use_mirror_y or mesh.use_mirror_z) and
             matrix.is_orthogonal and matrix.determinant() > 0 and
             0 < mesh.total_vert_sel <= 65536 and
             ((mode == (False, True, False) and mesh.total_edge_sel > 0) or
@@ -73,7 +93,12 @@ def _snapshot(context):
         return None
 
     # Record actual edit elements without assigning BMesh indices. No geometry is held by the dialog.
-    stamp = (context.view_layer.as_pointer(), obj.session_uid, mesh.session_uid, faces,
+    keys = mesh.shape_keys
+    active = obj.active_shape_key if keys else None
+    key_state = (keys.session_uid, obj.active_shape_key_index, active.as_pointer() if active else 0) if keys else None
+    armature = obj.modifiers[0] if obj.modifiers else None
+    rig = (armature.as_pointer(), armature.object.session_uid) if armature else None
+    stamp = (context.view_layer.as_pointer(), obj.session_uid, mesh.session_uid, faces, key_state, rig,
              tuple(map(tuple, obj.matrix_world)), len(bm.verts), len(bm.edges), len(bm.faces),
              frozenset((hash(v), tuple(v.co)) for v in verts),
              frozenset((hash(e), tuple(map(hash, e.verts)), tuple(map(hash, e.link_faces))) for e in edges),
@@ -122,13 +147,19 @@ class MESH_OT_axismeld_extrude_options(bpy.types.Operator):
         if not self._source or not self._snapshot or (not self._faces and not self._snapshot[1]):
             self.report({'WARNING'}, iface('Select a visible open face region, boundary edges or loose edges.'))
             return {'CANCELLED'}
+        self._combined_only = _combined_only(context.edit_object)
+        if self._combined_only:
+            self.method = 'COMBINED'
         if self._snapshot[1]:
             self.axis = 'XYZ'[self._snapshot[1][-1]]
         return context.window_manager.invoke_props_dialog(self, width=360)
 
     def draw(self, context):
         if self._faces:
-            self.layout.prop(self, 'method')
+            if self._combined_only:
+                self.layout.label(text='Face Extrusion (Offset and Divisions)')
+            else:
+                self.layout.prop(self, 'method')
             if self.method == 'COMBINED':
                 self.layout.prop(self, 'keep_faces_together')
                 self.layout.prop(self, 'thickness')
@@ -153,6 +184,9 @@ class MESH_OT_axismeld_extrude_options(bpy.types.Operator):
         with menubar_runtime._override(owner):
             if _snapshot(bpy.context) != self._snapshot:
                 self.report({'WARNING'}, iface('Selection changed. Reopen the options.'))
+                return {'CANCELLED'}
+            # The other macros do not transfer shape offsets through the native topology map.
+            if _combined_only(bpy.context.edit_object) and self.method != 'COMBINED':
                 return {'CANCELLED'}
             if self._faces and self.method == 'COMBINED':
                 if (not isfinite(self.thickness) or not isfinite(self.offset) or

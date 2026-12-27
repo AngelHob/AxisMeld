@@ -10,7 +10,6 @@
 #include <string>
 
 #include "BLI_math_vector_c.hh"
-#include "BLI_string.hh"
 #include "BLI_vector.hh"
 #include "BLI_set.hh"
 
@@ -39,34 +38,14 @@
 #include "WM_types.hh"
 
 #include "bmesh.hh"
+#include "editmesh_axismeld_topology.hh"
 #include "mesh_intern.hh"
 
 namespace blender {
 namespace {
 
-static bool bevel_layers(const CustomData &a, const CustomData &b)
-{
-  int j = 0;
-  for (int i = 0; i < a.totlayer; i++) {
-    const CustomDataLayer &src = a.layers[i];
-    if (src.type == CD_BM_ELEM_PYPTR) {
-      continue;
-    }
-    while (j < b.totlayer && b.layers[j].type == CD_BM_ELEM_PYPTR) {
-      j++;
-    }
-    if (j == b.totlayer) {
-      return false;
-    }
-    const CustomDataLayer &dst = b.layers[j++];
-    if (src.type != dst.type || src.flag != dst.flag || src.uid != dst.uid ||
-        src.active != dst.active || src.active_rnd != dst.active_rnd || !STREQ(src.name, dst.name))
-    {
-      return false;
-    }
-  }
-  return true;
-}
+using ed::mesh::axismeld::PointEdit;
+using ed::mesh::axismeld::TopologyEdit;
 
 static bool boundary_poll(bContext *C)
 {
@@ -77,7 +56,7 @@ static bool boundary_poll(bContext *C)
   Object *ob = CTX_data_edit_object(C);
   const Mesh *mesh = id_cast<Mesh *>(ob->data);
   const BMesh *bm = BKE_editmesh_bmesh_get(ob);
-  return view && !view->localvd && !ed::mesh::isolate::active_session(view) && !mesh->key &&
+  return view && !view->localvd && !ed::mesh::isolate::active_session(view) &&
          mesh->id.us == 1 && ID_IS_EDITABLE(ob) && ID_IS_EDITABLE(CTX_data_scene(C)) &&
          ID_IS_EDITABLE(mesh) && !ID_IS_OVERRIDE_LIBRARY(ob) && !ID_IS_OVERRIDE_LIBRARY(mesh) &&
          BKE_editmesh_from_object(ob)->selectmode == SCE_SELECT_FACE && bm->totfacesel > 0 &&
@@ -88,10 +67,7 @@ static bool boundary_poll(bContext *C)
 static std::string boundary_source(const Object *ob)
 {
   const BMesh *bm = BKE_editmesh_bmesh_get(ob);
-  std::string source = std::to_string(ob->id.session_uid) + "/" +
-                       std::to_string(id_cast<const Mesh *>(ob->data)->id.session_uid) + "/" +
-                       std::to_string(bm->totvert) + "/" + std::to_string(bm->totedge) + "/" +
-                       std::to_string(bm->totface);
+  std::string source = ed::mesh::axismeld::point_edit_target(*ob, *bm);
   BMIter iter;
   BMFace *face;
   int index;
@@ -251,29 +227,18 @@ static wmOperatorStatus boundary_exec(bContext *C, wmOperator *op)
     BKE_report(op->reports, RPT_WARNING, "Reveal hidden mesh elements before beveling a region");
     return OPERATOR_CANCELLED;
   }
-  BMBackup staged = EDBM_redo_state_store(bm);
-  BMesh *copy = staged.bmcopy;
-  if (!bevel_layers(bm->vdata, copy->vdata) || !bevel_layers(bm->edata, copy->edata) ||
-      !bevel_layers(bm->pdata, copy->pdata) || !bevel_layers(bm->ldata, copy->ldata))
-  {
-    EDBM_redo_state_free(&staged);
-    BKE_report(op->reports, RPT_WARNING, "Cannot preserve the edit mesh attributes");
+  TopologyEdit edit(*vc.obedit, *bm, op->reports, PointEdit::FaceBoundaryBevel);
+  BMesh *copy = edit.begin();
+  if (!copy) {
     return OPERATOR_CANCELLED;
   }
   if (!boundary_bevel(copy, offset, segments, profile)) {
-    EDBM_redo_state_free(&staged);
     BKE_report(op->reports,
                RPT_WARNING,
                "Select faces with a closed manifold border or reduce the offset or segments");
     return OPERATOR_CANCELLED;
   }
-  EDBM_redo_state_restore_and_free(&staged, vc.em, bm, false);
-  EDBMUpdate_Params params{};
-  params.calc_looptris = true;
-  params.calc_normals = true;
-  params.is_destructive = true;
-  EDBM_update(id_cast<Mesh *>(vc.obedit->data), &params);
-  return OPERATOR_FINISHED;
+  return edit.commit(*vc.em) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
 }
 
 static wmOperatorStatus boundary_invoke(bContext *C, wmOperator *op, const wmEvent * /*event*/)

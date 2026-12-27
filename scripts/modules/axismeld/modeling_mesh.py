@@ -63,7 +63,8 @@ for _option in (False, True):
           'Extrude Vertex' + (' Options' if _option else ''), 'mesh.axismeld_extrude_vertex_faces',
           section=('Extrude',), invoke=_option, replayable=False, maya=('ExtrudeVertex' + ('Options' if _option else ''),),
           source='source/blender/editors/mesh/editmesh_axismeld_vertex_extrude.cc',
-          difference='Extrude separate interior vertices along local normals. Width is measured along adjacent edges.')
+          difference='Extrude separate interior vertices along local normals. Width is measured along adjacent edges. '
+                     'Supports relative shape keys.')
     _edit('mesh.subdiv_hole_copy' + ('.options' if _option else ''),
           'Subdivision Hole Copy' + (' Options' if _option else ''), 'mesh.axismeld_subdiv_hole_copy',
           requires='faces', invoke=True, replayable=False,
@@ -464,11 +465,16 @@ for _action, _label, _selection in (
           source='scripts/modules/axismeld/construction_history.py',
           difference='Edit a face extrusion and the following bevel on one static, unshared mesh')
 
+_edit('mesh.check_point_data', 'Check Point Data', 'mesh.axismeld_check_point_data',
+      section=('Topology',), requires='', undo=False, replayable=False,
+      source='source/blender/editors/mesh/editmesh_axismeld_topology.cc',
+      difference='Check shape keys, vertex weights and animation before supported topology edits')
+
 # Keep native macros independently addressable, including in pre-0.1.13 shelf layouts.
 _edit('mesh.smart_extrude', 'Smart Extrude', 'mesh.axismeld_smart_extrude', section=('Extrude',),
       requires='faces', invoke=True, maya=('SmartExtrude',),
       source='scripts/modules/axismeld/smart_extrude.py',
-      difference='Push or pull coplanar faces on a closed solid with Exact Boolean')
+      difference='Push or pull coplanar faces on a closed solid with Exact Boolean. Drag the handles to adjust the cap, then press Enter or click empty space to apply')
 for suffix, label, candidate in (
         ('', 'Smart Bevel', 'SELECTED'),
         ('_sharp', 'Smart Bevel by Sharp Edges', 'SHARP'),
@@ -484,7 +490,8 @@ for _option in (False, True):
           'Bevel Face Boundary' + (' Options' if _option else ''), 'mesh.axismeld_bevel_region_boundary',
           section=('Components',), requires='faces', invoke=_option, replayable=False,
           source='source/blender/editors/mesh/editmesh_axismeld_face_bevel.cc',
-          difference='Bevel only the manifold border of selected faces. Local offset and overlap clamp.')
+          difference='Bevel only the manifold border of selected faces. Local offset and overlap clamp. '
+                     'Supports relative shape keys.')
 
 for name, affect, requires, identity in (('edges', 'EDGES', 'edges', 'BevelPolygon'),
                                          ('vertices', 'VERTICES', 'vertices', 'ChamferVertex')):
@@ -579,7 +586,8 @@ for _key, _action, _label, _rtc in (
 _edit('mesh.extrude_region.options', 'Extrude Options', 'mesh.axismeld_extrude_options',
       requires='edges', section=('Extrude',), invoke=True, replayable=False,
       source='scripts/modules/axismeld/extrude_options.py',
-      difference='Extrude faces along normals or a world axis. Boundary and loose edges use a world axis.')
+      difference='Extrude faces along normals or a world axis. Boundary and loose edges use a world axis. '
+                 'For relative shape keys or a supported armature, use Face Extrusion (Offset and Divisions).')
 _edit('mesh.connect_path.options', 'Connect Components Options', 'mesh.axismeld_connect_options',
       requires='two_vertices', section=('Components',), maya=('ConnectComponentsOptions',),
       invoke=True, replayable=False, source='scripts/modules/axismeld/connect_options.py',

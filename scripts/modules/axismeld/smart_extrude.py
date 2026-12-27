@@ -8,6 +8,9 @@ from time import monotonic
 import bpy
 from bpy.props import FloatProperty
 
+from mathutils import Vector
+
+from . import smart_extrude_gizmo as gizmo
 from .custom_axis import text
 from .smart_extrude_geometry import PARAMS, Session
 
@@ -24,11 +27,11 @@ _ERRORS = (ArithmeticError, AttributeError, IndexError, KeyError, ReferenceError
            TypeError, ValueError, StopIteration)
 
 
-def _wire(session, area):
+def _wire(session, region):
     import gpu
     from .parameter_draw import _line
     ctx = bpy.context
-    if not ctx.area or ctx.area.as_pointer() != area or not session.result:
+    if not ctx.region or ctx.region.as_pointer() != region or not session.result:
         return
     depth, mask = gpu.state.depth_test_get(), gpu.state.depth_mask_get()
     try:
@@ -43,7 +46,8 @@ def _wire(session, area):
 class MESH_OT_axismeld_smart_extrude(bpy.types.Operator):
     bl_idname = 'mesh.axismeld_smart_extrude'
     bl_label = 'Smart Extrude'
-    bl_description = 'Push or pull coplanar faces on a closed solid with Exact Boolean'
+    bl_description = ('Push or pull coplanar faces on a closed solid with Exact Boolean. '
+                      'Drag the handles to adjust the cap, then press Enter or click empty space to apply')
     bl_options = {'REGISTER', 'UNDO', 'BLOCKING'}
 
     distance: FloatProperty(name='Depth', default=0.1, subtype='DISTANCE', unit='LENGTH',
@@ -81,6 +85,12 @@ class MESH_OT_axismeld_smart_extrude(bpy.types.Operator):
             self.report({'WARNING'}, text(context, 'Start in a 3D View', '请在三维视图内启动'))
             return {'CANCELLED'}
         try:
+            from .menubar_runtime import resolve_source
+            source = resolve_source(context)
+            if not source or source.area != context.area:
+                return {'CANCELLED'}
+            self._region = source.region.as_pointer()
+            self._grab = self._hover = None
             self._session = Session(context)
             self._area = context.area.as_pointer()
             self._workspace = context.workspace
@@ -90,7 +100,9 @@ class MESH_OT_axismeld_smart_extrude(bpy.types.Operator):
             self._dirty = True
             self._preview(context)
             self._handle = bpy.types.SpaceView3D.draw_handler_add(
-                _wire, (self._session, self._area), 'WINDOW', 'POST_VIEW')
+                _wire, (self._session, self._region), 'WINDOW', 'POST_VIEW')
+            self._controls = bpy.types.SpaceView3D.draw_handler_add(
+                gizmo.draw, (self,), 'WINDOW', 'POST_PIXEL')
             self._timer = context.window_manager.event_timer_add(.04, window=context.window)
             context.window_manager.modal_handler_add(self)
             return {'RUNNING_MODAL'}
@@ -100,6 +112,10 @@ class MESH_OT_axismeld_smart_extrude(bpy.types.Operator):
             return {'CANCELLED'}
 
     def cancel(self, context):
+        if getattr(self, '_controls', None):
+            bpy.types.SpaceView3D.draw_handler_remove(self._controls, 'WINDOW')
+            self._controls = None
+        self._grab = self._hover = None
         if getattr(self, '_handle', None):
             bpy.types.SpaceView3D.draw_handler_remove(self._handle, 'WINDOW')
             self._handle = None
@@ -131,12 +147,56 @@ class MESH_OT_axismeld_smart_extrude(bpy.types.Operator):
         number = self._typed or format(degrees(value) if index >= 4 else value, '.6g')
         label = text(context, *_LABELS[index])
         guide = self._error or text(
-            context, 'MMB Drag   D Depth   X/Y Offset   S Scale   T Spin   U/V Tilt   Shift Fine   '
+            context, 'LMB Handle   MMB Drag   D Depth   X/Y Offset   S Scale   T Spin   U/V Tilt   Shift Fine   '
             'Enter Apply   Esc Cancel',
-            '中键拖动   D 深度   X/Y 偏移   S 缩放   T 旋转   U/V 倾斜   Shift 微调   回车 确认   Esc 取消')
+            '左键拖手柄   中键调值   D 深度   X/Y 偏移   S 缩放   T 旋转   U/V 倾斜   Shift 微调   回车 确认   Esc 取消')
         unit = '°' if index >= 4 else ''
-        self._workspace.status_text_set(f'{label}  {number}{unit}    |    {guide}')
+        if self._grab and self._grab.key == gizmo.PLANE:
+            label, number, unit = 'X / Y', f'{self.offset_x:.6g} / {self.offset_y:.6g}', ''
+        self._caption = f'{label}  {number}{unit}'
+        self._workspace.status_text_set(f'{self._caption}    |    {guide}')
         context.area.tag_redraw()
+
+    def _pointer(self, context, event, region):
+        point = Vector((event.mouse_x - region.x, event.mouse_y - region.y))
+        if self._grab:
+            changed = self._grab.update(point, event.shift)
+            for key, value in changed.items():
+                if value != getattr(self, key):
+                    setattr(self, key, value)
+                    self._dirty = True
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                self._grab = self._hover = None
+                self._preview(context)
+            elif self._dirty and monotonic() >= self._next:
+                self._preview(context)
+            return True
+        if event.type == 'LEFTMOUSE' and event.value != 'PRESS':
+            return True
+        if not (0 <= point.x < region.width and 0 <= point.y < region.height):
+            if self._hover:
+                self._hover = None
+                context.area.tag_redraw()
+            return True
+        if context.region == region:
+            frame = gizmo.project(context, self._session)
+        else:
+            with context.temp_override(region=region):
+                frame = gizmo.project(context, self._session)
+        hit = frame.pick(point) if frame else None
+        if self._hover != hit:
+            self._hover = hit
+            context.area.tag_redraw()
+        if event.type != 'LEFTMOUSE':
+            return True
+        if not hit:
+            return False  # Blank click confirms.
+        self._grab = gizmo.Drag(frame, hit, point, zip(PARAMS, self._values()))
+        self._param = 'offset_x' if hit == gizmo.PLANE else hit
+        self._typed = ''
+        self._dirty = True
+        self._preview(context)
+        return True
 
     def modal(self, context, event):
         try:
@@ -156,10 +216,19 @@ class MESH_OT_axismeld_smart_extrude(bpy.types.Operator):
                 not context.area or context.area.type != 'VIEW_3D' or context.area.as_pointer() != self._area):
             self.cancel(context)
             return {'CANCELLED'}
+        region = next((r for r in context.area.regions if r.as_pointer() == self._region), None)
+        if not region or region.type != 'WINDOW':
+            self.cancel(context)
+            return {'CANCELLED'}
+        if key in {'LEFTMOUSE', 'MOUSEMOVE'}:
+            if self._drag is None and self._pointer(context, event, region):
+                return {'RUNNING_MODAL'}
+            if key == 'LEFTMOUSE' and self._drag is not None:
+                return {'RUNNING_MODAL'}
         if key == 'TIMER':
             if self._dirty and monotonic() >= self._next:
                 self._preview(context)
-        elif key == 'MIDDLEMOUSE' and event.value == 'PRESS':
+        elif key == 'MIDDLEMOUSE' and event.value == 'PRESS' and not self._grab:
             self._drag = event.mouse_x
             self._typed = ''
             self._dirty = True
@@ -185,6 +254,8 @@ class MESH_OT_axismeld_smart_extrude(bpy.types.Operator):
                     self._session.commit(context)
                     self.cancel(context)
                     return {'FINISHED', 'PASS_THROUGH'} if handoff else {'FINISHED'}
+            elif self._grab:
+                return {'RUNNING_MODAL'}
             elif local and key in _KEYS:
                 self._param = _KEYS[key]
                 self._typed = ''

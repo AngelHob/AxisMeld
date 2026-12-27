@@ -10,7 +10,6 @@
 #include <string>
 
 #include "BLI_math_vector_c.hh"
-#include "BLI_string.hh"
 #include "BLI_vector.hh"
 
 #include "DNA_layer_types.h"
@@ -38,10 +37,14 @@
 #include "WM_types.hh"
 
 #include "bmesh.hh"
+#include "editmesh_axismeld_topology.hh"
 #include "mesh_intern.hh"
 
 namespace blender {
 namespace {
+
+using ed::mesh::axismeld::PointEdit;
+using ed::mesh::axismeld::TopologyEdit;
 
 static bool vertex_faces_poll(bContext *C)
 {
@@ -52,7 +55,7 @@ static bool vertex_faces_poll(bContext *C)
   Object *ob = CTX_data_edit_object(C);
   const Mesh *mesh = id_cast<Mesh *>(ob->data);
   const BMesh *bm = BKE_editmesh_bmesh_get(ob);
-  return view && !view->localvd && !ed::mesh::isolate::active_session(view) && !mesh->key &&
+  return view && !view->localvd && !ed::mesh::isolate::active_session(view) &&
          mesh->id.us == 1 && ID_IS_EDITABLE(ob) && ID_IS_EDITABLE(CTX_data_scene(C)) &&
          ID_IS_EDITABLE(mesh) && !ID_IS_OVERRIDE_LIBRARY(ob) && !ID_IS_OVERRIDE_LIBRARY(mesh) &&
          BKE_editmesh_from_object(ob)->selectmode == SCE_SELECT_VERTEX && bm->totvertsel > 0 &&
@@ -64,10 +67,7 @@ static bool vertex_faces_poll(bContext *C)
 static std::string vertex_faces_source(const Object *ob)
 {
   const BMesh *bm = BKE_editmesh_bmesh_get(ob);
-  std::string source = std::to_string(ob->id.session_uid) + "/" +
-                       std::to_string(id_cast<const Mesh *>(ob->data)->id.session_uid) + "/" +
-                       std::to_string(bm->totvert) + "/" + std::to_string(bm->totedge) + "/" +
-                       std::to_string(bm->totface);
+  std::string source = ed::mesh::axismeld::point_edit_target(*ob, *bm);
   BMIter iter;
   BMVert *v;
   int index;
@@ -120,7 +120,12 @@ static int vertex_faces_valence(BMVert *tip, const float width)
   return count >= 3 ? count : 0;
 }
 
-static bool vertex_faces_fan(BMesh *bm, BMVert *tip, float width, float length, int divisions)
+static bool vertex_faces_fan(TopologyEdit &edit,
+                             BMesh *bm,
+                             BMVert *tip,
+                             float width,
+                             float length,
+                             int divisions)
 {
   float destination[3];
   madd_v3_v3v3fl(destination, tip->co, tip->no, length);
@@ -140,8 +145,11 @@ static bool vertex_faces_fan(BMesh *bm, BMVert *tip, float width, float length, 
        * only the triangle fan, from the base toward the already displaced tip. */
       const float factor = remaining == divisions ? width / BM_edge_calc_length(spoke) :
                                                    float(remaining) / float(remaining + 1);
+      BMVert *other = BM_edge_other_vert(spoke, tip);
       BMVert *v = BM_edge_split(bm, spoke, tip, nullptr, factor);
-      if (!v || BM_elem_flag_test(v, BM_ELEM_SELECT)) {
+      if (!v || BM_elem_flag_test(v, BM_ELEM_SELECT) ||
+          !edit.record_split(tip, other, v, factor))
+      {
         return false;
       }
     }
@@ -180,7 +188,11 @@ static bool vertex_faces_fan(BMesh *bm, BMVert *tip, float width, float length, 
   return BM_vert_is_manifold(tip);
 }
 
-static bool vertex_faces_build(BMesh *bm, const float width, const float length, const int divisions)
+static bool vertex_faces_build(TopologyEdit &edit,
+                               BMesh *bm,
+                               const float width,
+                               const float length,
+                               const int divisions)
 {
   const int vertices = bm->totvert, edges = bm->totedge, faces = bm->totface;
   BM_mesh_normals_update(bm);
@@ -202,38 +214,12 @@ static bool vertex_faces_build(BMesh *bm, const float width, const float length,
     return false;
   }
   for (BMVert *v : tips) {
-    if (!vertex_faces_fan(bm, v, width, length, divisions)) {
+    if (!vertex_faces_fan(edit, bm, v, width, length, divisions)) {
       return false;
     }
   }
   return bm->totvert == vertices + added && bm->totedge == edges + 2 * added &&
          bm->totface == faces + added && bm->totvertsel == tips.size();
-}
-
-/* As for shift-extrude, never publish a staging copy that dropped a custom layer.
- * Python element wrappers are transient and cannot survive topology edits. */
-static bool vertex_faces_layers(const CustomData &a, const CustomData &b)
-{
-  int j = 0;
-  for (int i = 0; i < a.totlayer; i++) {
-    const CustomDataLayer &src = a.layers[i];
-    if (src.type == CD_BM_ELEM_PYPTR) {
-      continue;
-    }
-    while (j < b.totlayer && b.layers[j].type == CD_BM_ELEM_PYPTR) {
-      j++;
-    }
-    if (j == b.totlayer) {
-      return false;
-    }
-    const CustomDataLayer &dst = b.layers[j++];
-    if (src.type != dst.type || src.flag != dst.flag || src.uid != dst.uid ||
-        src.active != dst.active || src.active_rnd != dst.active_rnd || !STREQ(src.name, dst.name))
-    {
-      return false;
-    }
-  }
-  return true;
 }
 
 static wmOperatorStatus vertex_faces_exec(bContext *C, wmOperator *op)
@@ -260,32 +246,19 @@ static wmOperatorStatus vertex_faces_exec(bContext *C, wmOperator *op)
     return OPERATOR_CANCELLED;
   }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
-  BMBackup staged = EDBM_redo_state_store(bm);
-  BMesh *copy = staged.bmcopy;
-  if (!vertex_faces_layers(bm->vdata, copy->vdata) ||
-      !vertex_faces_layers(bm->edata, copy->edata) ||
-      !vertex_faces_layers(bm->pdata, copy->pdata) ||
-      !vertex_faces_layers(bm->ldata, copy->ldata))
-  {
-    EDBM_redo_state_free(&staged);
-    BKE_report(op->reports, RPT_WARNING, "Cannot preserve the edit mesh attributes");
+  TopologyEdit edit(*vc.obedit, *bm, op->reports, PointEdit::VertexExtrusion);
+  BMesh *copy = edit.begin();
+  if (!copy) {
     return OPERATOR_CANCELLED;
   }
-  if (!vertex_faces_build(copy, width, length, divisions)) {
-    EDBM_redo_state_free(&staged);
+  if (!vertex_faces_build(edit, copy, width, length, divisions)) {
     BKE_report(op->reports,
                RPT_WARNING,
                "Select separate interior vertices with visible convex faces; use a width below "
                "half the shortest incident edge and reduce divisions");
     return OPERATOR_CANCELLED;
   }
-  EDBM_redo_state_restore_and_free(&staged, vc.em, bm, false);
-  EDBMUpdate_Params params{};
-  params.calc_looptris = true;
-  params.calc_normals = true;
-  params.is_destructive = true;
-  EDBM_update(id_cast<Mesh *>(vc.obedit->data), &params);
-  return OPERATOR_FINISHED;
+  return edit.commit(*vc.em) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
 }
 
 static wmOperatorStatus vertex_faces_invoke(bContext *C, wmOperator *op, const wmEvent * /*event*/)

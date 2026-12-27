@@ -1150,8 +1150,8 @@ ZH_HANS = {
         "对基形及各静态相对形态键应用相同的固定级别细分。副本只保留几何体和形态键，沿世界 X 轴偏移，不参与渲染。",
     "Assign group numbers to static relative shape keys with separate masks. Normalize a chosen group once per vertex on copies. No slider or animation edits.":
         "为各有独立遮罩的静态相对形态键指定组号。在副本上对所选组逐顶点归一化一次，不改动滑块值或动画。",
-    "Bevel only the manifold border of selected faces. Local offset and overlap clamp.":
-        "仅对所选面区域的流形边界倒角。使用局部偏移量，限制重叠。",
+    "Bevel only the manifold border of selected faces. Local offset and overlap clamp. Supports relative shape keys.":
+        "仅对所选面区域的流形边界倒角。使用局部偏移量，限制重叠。支持相对形态键。",
     "Bind one additional driver after the original Surface Deform. Select the active driven mesh and one driver. Session only. Serial Blender modifiers do not blend Maya influence weights.":
         "选中活动的被驱动网格和一个驱动物体，在原表面形变之后再绑定该驱动物体。仅限本次会话。Blender 串联修改器不按 Maya 方式混合影响权重。",
     "Choose a drawing plane or project corners onto a mesh on confirmation. Optionally reverse the face or close it at a chosen corner count.":
@@ -1172,8 +1172,8 @@ ZH_HANS = {
         "仅作用于当前视图层中已登记的参数点空物体。撤销或重新打开工程后，请使用大纲视图。",
     "Disable the modifier on this session’s projection copy. Nodes and object links stay intact. Re-enable in the modifier panel.":
         "停用本次会话所建投影副本上的修改器。保留节点和物体链接，可在修改器面板中重新启用。",
-    "Extrude separate interior vertices along local normals. Width is measured along adjacent edges.":
-        "沿局部法线分别挤出互不相邻的内部顶点。宽度沿相邻边测量。",
+    "Extrude separate interior vertices along local normals. Width is measured along adjacent edges. Supports relative shape keys.":
+        "沿局部法线分别挤出互不相邻的内部顶点。宽度沿相邻边测量。支持相对形态键。",
     "Four-wave approximation on a closed sphere. Adjust frequencies and powers in Adjust Last Operation.":
         "在闭合球面上以四个波形近似。可在“调整上一步操作”中修改频率和幂次。",
     "Frame the selection in free 3D views of the current window.":
