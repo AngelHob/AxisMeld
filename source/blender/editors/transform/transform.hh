@@ -870,6 +870,7 @@ struct TransInfo {
   TransSnap tsnap;
   /** Held Maya snap modifiers exist only for this transform, never in ToolSettings. */
   AxisMeldSnapState axismeld_snap;
+  AxisMeldUVSnapState axismeld_uv_snap;
   AxisMeldPivotStart axismeld_pivot;
   AxisMeldCreaseMode axismeld_crease_mode;
   bool axismeld_extend_selection;

@@ -615,6 +615,15 @@ float ED_space_image_increment_snap_value(const int grid_dimensions,
   return grid_steps[0];
 }
 
+void ED_space_image_grid_increment(SpaceImage *sima, const View2D *v2d, float r_step[2])
+{
+  const float zoom = ED_space_image_zoom_level(v2d, SI_GRID_STEPS_LEN);
+  float grid_x[SI_GRID_STEPS_LEN], grid_y[SI_GRID_STEPS_LEN];
+  ED_space_image_grid_steps(sima, grid_x, grid_y, SI_GRID_STEPS_LEN);
+  r_step[0] = ED_space_image_increment_snap_value(SI_GRID_STEPS_LEN, grid_x, zoom);
+  r_step[1] = ED_space_image_increment_snap_value(SI_GRID_STEPS_LEN, grid_y, zoom);
+}
+
 void draw_image_uv_custom_region(const ARegion *region, const rctf &custom_region)
 {
   const uint shdr_pos = GPU_vertformat_attr_add(

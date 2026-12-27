@@ -47,6 +47,9 @@ float ED_space_image_increment_snap_value(int grid_dimensions,
                                           const float grid_steps[SI_GRID_STEPS_LEN],
                                           float zoom_factor);
 
+/** Shared UV grid spacing for native transforms and the UV Editor precision preview. */
+void ED_space_image_grid_increment(SpaceImage *sima, const View2D *v2d, float r_step[2]);
+
 /* `image_edit.cc`, exported for transform. */
 
 Image *ED_space_image(const SpaceImage *sima);

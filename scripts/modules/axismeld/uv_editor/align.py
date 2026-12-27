@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Placement, snapping and UV-space alignment."""
-from math import atan2, cos, sin, tau
+from math import atan2, copysign, cos, floor, isfinite, sin, tau
 
 import bmesh
 from mathutils import Vector
@@ -10,6 +10,47 @@ from mathutils.kdtree import KDTree
 from . import translate as t
 from .geometry import anchor, apply, bounds, groups, maps, selected_shells
 from .transform import region_box
+
+
+def grid_point(point, steps):
+    """Use the native grid convention (half steps away from zero, unlike J)."""
+    cells = Vector(x / step for x, step in zip(point, steps))  # Round the quotient to float32 first.
+    return Vector(copysign(floor(abs(x) + .5) * step, x) for x, step in zip(cells, steps))
+
+
+def snap_targets(region, meshes, points):
+    # UVMap.loops only includes editable visible faces. Exclude moving corners
+    # by identity, never by coordinate: a different shell can share this UV.
+    moving = {loop for _, loop, _, _ in points}
+    origin = Vector(region.view2d.region_to_view(0, 0))
+    extent = Vector(region.view2d.region_to_view(region.width, region.height)) - origin
+    scale = Vector((region.width / extent.x, region.height / extent.y))
+
+    def pixel(co):
+        return ((co - origin) * scale).to_3d()
+
+    targets = []
+    capacity = sum(len(mesh.loops) for mesh in meshes) - len(moving)
+    if capacity <= 0:
+        return lambda point: None
+    tree = KDTree(capacity)
+    for mesh in meshes:
+        for loop in mesh.loops:
+            if loop not in moving:
+                co = mesh.co(loop)
+                if all(map(isfinite, co)):
+                    tree.insert(pixel(co), len(targets))
+                    targets.append(co)
+    if not targets:
+        return lambda point: None
+    tree.balance()
+
+    def nearest(point):
+        _, index, distance = tree.find(pixel(point))
+        # Match the native UV transform's SNAP_MIN_DISTANCE in region pixels.
+        return targets[index] if distance < 30 else None
+
+    return nearest
 
 
 def snap(context, key, value):

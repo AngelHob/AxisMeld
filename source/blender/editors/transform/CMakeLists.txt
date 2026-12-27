@@ -90,6 +90,7 @@ set(SRC
   transform_axismeld_snap.cc
   transform_axismeld_soft_global.cc
   transform_axismeld_soft_targets.cc
+  transform_axismeld_uv.cc
   transform_orientations.cc
   transform_snap.cc
   transform_snap_animation.cc

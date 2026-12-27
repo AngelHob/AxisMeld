@@ -13,11 +13,11 @@ _items = []
 _paint_timers = {}
 
 
-def enabled(context):
+def enabled(context, *, owner=None):
     wm = context.window_manager
     return (context.region and context.region.type == 'WINDOW' and
             wm.keyconfigs.active and wm.keyconfigs.active.name == PRESET_NAME and
-            wm.axismeld_uv_fields.use_shortcuts and can_edit(context))
+            wm.axismeld_uv_fields.use_shortcuts and can_edit(context, owner=owner))
 
 
 def object_source(context):
@@ -57,7 +57,26 @@ def object_source(context):
     return (active.session_uid, tuple(sorted(ob.session_uid for ob in selected)), tuple(sorted(targets)))
 
 
-def reserved(context, event, held='NONE', tool_map=None):
+def step_binding(context, key, tool_map=None):
+    """Read the merged active map. The tool chord is only needed for a pre-held key."""
+    config = context.window_manager.keyconfigs.user
+    km = config and config.keymaps.get('UV Editor')
+    if not km or not any(item.idname == 'uv.axismeld_uv_hold_step' and item.active and
+                         item.type == key and item.value == 'PRESS' and item.key_modifier == 'NONE' and
+                         not (item.any or item.alt or item.ctrl or item.shift or item.oskey or item.hyper)
+                         for item in km.keymap_items):
+        return False
+    if not tool_map:
+        return True
+    km = config.keymaps.get(tool_map)
+    return bool(km and any(item.idname == 'uv.axismeld_uv_precision' and item.active and
+                           item.type == 'LEFTMOUSE' and item.value == 'CLICK_DRAG' and
+                           item.key_modifier == key and item.properties.temporary and
+                           not (item.any or item.alt or item.ctrl or item.shift or item.oskey or item.hyper)
+                           for item in km.keymap_items))
+
+
+def reserved(context, event, held='NONE', tool_map=None, *, snap=False):
     # Add-on items are prepended by Blender. Yield to explicit custom shortcuts.
     configs = context.window_manager.keyconfigs
     # Space is evaluated in Frames before UV Editor. Image and Image Generic
@@ -65,6 +84,8 @@ def reserved(context, event, held='NONE', tool_map=None):
     # explicit shortcut defined on a different applicable map.
     names = ('UV Editor', 'Image', 'Image Generic', 'Frames', 'Screen', 'Screen Editing', 'Window',
              tool_map or 'Image Editor Tool: Uv, Select Box')
+    if snap:
+        names += ('Transform Modal Map',)
     for config in (configs.user, configs.addon):
         if not config:
             continue
@@ -73,10 +94,11 @@ def reserved(context, event, held='NONE', tool_map=None):
             if not km:
                 continue
             for item in km.keymap_items:
-                if (item.type != event.type or item.idname in {
-                        'uv.axismeld_uv_shortcut', 'uv.axismeld_uv_marking', 'uv.axismeld_uv_pick', 'uv.axismeld_uv_precision',
-                        'uv.axismeld_uv_hold_step'}
-                        or item.key_modifier not in {'NONE', held}):
+                if item.type != event.type or item.key_modifier not in {'NONE', held}:
+                    continue
+                if item.idname == 'uv.axismeld_uv_hold_step' or (not snap and item.idname in {
+                        'uv.axismeld_uv_shortcut', 'uv.axismeld_uv_marking', 'uv.axismeld_uv_pick',
+                        'uv.axismeld_uv_precision'}):
                     continue
                 if not item.any and any(getattr(item, k) not in {-1, getattr(event, k)}
                                         for k in ('shift', 'ctrl', 'alt', 'oskey')):
@@ -229,7 +251,9 @@ def show_reference(context):
                 ('Ctrl + Shift + A / I', 'Select all / Invert', '全选 / 反选'),
                 ('< / >   Ctrl + < / >', 'Shrink / Grow, Ctrl along loops', '收缩 / 扩选，Ctrl 沿循环'),
                 ('Tab', 'Switch marquee/drag, hold to paint', '切换框选和拖选，按住临时涂选'),
-                ('J + LMB', 'Toggle step snap while dragging W/E/R tools', '拖动 W/E/R 工具时临时切换步进捕捉'),
+                ('J + LMB', 'Toggle step snap before dragging W/E/R tools', '先按 J 再拖动 W/E/R 工具以切换步进'),
+                ('X / V / J', 'Hold while moving: grid / UV / step. J also steps rotation and scale',
+                 '移动中按住，分别吸附网格、UV 点、步进。旋转缩放也可按 J 步进'),
                 ('Ctrl + Shift + LMB', 'Drag with a transform tool to slide', '使用变换工具拖动，沿边滑动点或边'),
                 ('Ctrl + C / V', 'Copy / Paste UVs', '复制 / 粘贴 UV'),
                 ('Ctrl + Shift + X', 'Create UV shell', '创建 UV 壳'),

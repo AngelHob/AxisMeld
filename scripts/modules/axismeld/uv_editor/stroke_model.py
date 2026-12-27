@@ -1,9 +1,46 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Local UV brush targets evaluated on a frozen, visible edit mesh."""
+from array import array
 from collections import defaultdict
 
 from mathutils import Vector
+
+
+def snapshot(mesh):
+    # Compact baseline of the visible corners. No UV layer item survives a layer change.
+    coordinates = array('f')
+    flags = bytearray()
+    layer = mesh.bm.loops.layers.uv.active
+    for loop in mesh.loops:
+        value = loop[layer]
+        coordinates.extend(value.uv)
+        flags.append(value.pin_uv | (mesh.vertex(loop) << 1))
+    return coordinates, flags
+
+
+def unchanged(mesh, baseline):
+    if any(not f.is_valid or f.hide or not (mesh.sync or f.select) for f in mesh.faces):
+        return False
+    if any(not loop.is_valid for loop in mesh.loops):
+        return False
+    return snapshot(mesh) == baseline
+
+
+def shell_scope(meshes, points, center, scale):
+    """Pick the nearest visible shell before dropping pins or applying falloff."""
+    nearest = None
+    distance = float('inf')
+    for mesh in meshes:
+        for loop in mesh.loops:
+            d = ((mesh.co(loop) - center) * scale).length_squared
+            if d < distance:
+                nearest, distance = (mesh, loop), d
+    if nearest is None:
+        return set()
+    mesh, seed = nearest
+    shell = set(next(loops for loops in mesh.shells if seed in loops))
+    return {i for i, (m, loop, _) in enumerate(points) if m is mesh and loop in shell}
 
 
 def editable(meshes, key, fields):

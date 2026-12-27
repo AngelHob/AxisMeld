@@ -379,6 +379,10 @@ static void refresh_live_target(TransInfo *t)
 
 void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *event)
 {
+  if (t->data_type == &TransConvertType_MeshUV) {
+    axismeld_uv_snap_init(t, op, event);
+    return;
+  }
   const Object *object = CTX_data_active_object(t->context);
   t->axismeld_snap.enabled = event && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
                             t->spacetype == SPACE_VIEW3D && t->region &&
@@ -536,6 +540,9 @@ bool axismeld_transform_snap_event(TransInfo *t,
                                    const wmEvent *event,
                                    short &r_tap_action)
 {
+  if (t->axismeld_uv_snap.enabled()) {
+    return axismeld_uv_snap_event(t, event);
+  }
   AxisMeldSnapState &state = t->axismeld_snap;
   if (!state.enabled) {
     return false;

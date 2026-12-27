@@ -73,7 +73,7 @@ def _active(context):
 
 
 def ready(context, key, *, surface_owner=None):
-    if mesh_busy(context, surface_owner=surface_owner):
+    if mesh_busy(context, owner=surface_owner):
         return False
     obj = context.active_object
     if key == 'preview':

@@ -7,6 +7,8 @@
  * UV Sculpt tools.
  */
 
+#include <string>
+
 #include "MEM_guardedalloc.h"
 
 #include "BLI_ghash.hh"
@@ -14,9 +16,11 @@
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_utildefines.hh"
+#include "BLI_vector.hh"
 
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_userdef_types.h"
 
 #include "BKE_brush.hh"
 #include "BKE_colortools.hh"
@@ -33,6 +37,7 @@
 #include "ED_mesh.hh"
 #include "ED_screen.hh"
 #include "ED_uvedit.hh"
+#include "ED_view3d.hh"
 
 #include "WM_api.hh"
 #include "WM_types.hh"
@@ -106,6 +111,22 @@ struct UVInitialStroke {
   float init_coord[2];
 };
 
+/** A welded UV may group corners that differ by a small tolerance. Keep each
+ * touched corner for exact cancellation, without copying the whole edit mesh. */
+struct UVGrabBackup {
+  struct Corner {
+    BMLoop *loop;
+    float2 uv;
+  };
+  const Object *object;
+  const BMesh *bm;
+  const BLI_mempool *loop_pool;
+  int loop_count;
+  std::string layer_name;
+  const float *live_uv = nullptr;
+  Vector<Corner> corners;
+};
+
 /** Custom data for UV smoothing. */
 struct UvSculptData {
   /**
@@ -125,6 +146,8 @@ struct UvSculptData {
 
   /** data for initial stroke, used by tools like grab */
   UVInitialStroke *initial_stroke;
+  UVGrabBackup *grab_backup;
+  bool live_unwrap;
 
   /** Timer to be used for airbrush-type. */
   wmTimer *timer;
@@ -570,22 +593,22 @@ static void uv_sculpt_stroke_apply(bContext *C,
         UvElement *element;
         int uvindex = sculptdata->initial_stroke->initialSelection[i].uv;
         float strength = sculptdata->initial_stroke->initialSelection[i].strength;
-        sculptdata->uv[uvindex].uv[0] =
-            sculptdata->initial_stroke->initialSelection[i].initial_uv[0] + strength * diff[0];
-        sculptdata->uv[uvindex].uv[1] =
-            sculptdata->initial_stroke->initialSelection[i].initial_uv[1] + strength * diff[1];
-
-        apply_sculpt_data_constraints(sculptdata, sculptdata->uv[uvindex].uv);
+        /* Access the current CustomData block only. A temporary Python BMesh wrapper can
+         * move all loop attributes without replacing the mesh or changing the UV map. */
+        float uv[2];
+        madd_v2_v2v2fl(
+            uv, sculptdata->initial_stroke->initialSelection[i].initial_uv, diff, strength);
+        apply_sculpt_data_constraints(sculptdata, uv);
 
         for (element = sculptdata->uv[uvindex].element; element; element = element->next) {
           if (element->separate && element != sculptdata->uv[uvindex].element) {
             break;
           }
           float (*luv)[2] = BM_ELEM_CD_GET_FLOAT2_P(element->l, cd_loop_uv_offset);
-          copy_v2_v2(*luv, sculptdata->uv[uvindex].uv);
+          copy_v2_v2(*luv, uv);
         }
       }
-      if (sima->flag & SI_LIVE_UNWRAP) {
+      if (sculptdata->live_unwrap) {
         ED_uvedit_live_unwrap_re_solve();
       }
       break;
@@ -593,13 +616,56 @@ static void uv_sculpt_stroke_apply(bContext *C,
   }
 }
 
-static void uv_sculpt_stroke_exit(bContext *C, wmOperator *op)
+static bool uv_grab_mesh_valid(const UVGrabBackup &backup, const Object *obedit)
 {
-  SpaceImage *sima = CTX_wm_space_image(C);
-  if (sima->flag & SI_LIVE_UNWRAP) {
-    ED_uvedit_live_unwrap_end(false);
+  return obedit && obedit == backup.object && obedit->type == OB_MESH &&
+         BKE_editmesh_bmesh_get(obedit) == backup.bm && backup.bm->lpool == backup.loop_pool &&
+         backup.bm->totloop == backup.loop_count && !(backup.bm->elem_index_dirty & BM_LOOP);
+}
+
+static bool uv_grab_source_valid(const UVGrabBackup &backup, const Object *obedit)
+{
+  if (!uv_grab_mesh_valid(backup, obedit)) {
+    return false;
   }
+  const char *name = CustomData_get_active_layer_name(&backup.bm->ldata, CD_PROP_FLOAT2);
+  /* Live unwrap keeps direct pointers to the original UV data for the whole solve. */
+  if (!name || backup.layer_name != name) {
+    return false;
+  }
+  if (backup.live_uv) {
+    const int offset = CustomData_get_offset(&backup.bm->ldata, CD_PROP_FLOAT2);
+    return BM_ELEM_CD_GET_FLOAT_P(backup.corners.first().loop, offset) == backup.live_uv;
+  }
+  return true;
+}
+
+static void uv_sculpt_stroke_exit(bContext *C, wmOperator *op, const bool cancel = false)
+{
   UvSculptData *data = static_cast<UvSculptData *>(op->customdata);
+  if (!data) {
+    return;
+  }
+  if (data->live_unwrap) {
+    /* A protected grab restores by name below, never through a stale solver pointer. */
+    ED_uvedit_live_unwrap_end(cancel && !data->grab_backup);
+  }
+  if (cancel && data->grab_backup) {
+    Object *obedit = CTX_data_edit_object(C);
+    const UVGrabBackup &backup = *data->grab_backup;
+    const int offset = uv_grab_mesh_valid(backup, obedit) ?
+                           CustomData_get_offset_named(
+                               &backup.bm->ldata, CD_PROP_FLOAT2, backup.layer_name) :
+                           -1;
+    if (offset >= 0) {
+      for (const UVGrabBackup::Corner &corner : backup.corners) {
+        copy_v2_v2(BM_ELEM_CD_GET_FLOAT_P(corner.loop, offset), corner.uv);
+      }
+      DEG_id_tag_update(obedit->data, ID_RECALC_GEOMETRY);
+      WM_event_add_notifier(C, NC_GEOM | ND_DATA, obedit->data);
+    }
+  }
+  MEM_SAFE_DELETE(data->grab_backup);
   if (data->timer) {
     WM_event_timer_remove(CTX_wm_manager(C), CTX_wm_window(C), data->timer);
   }
@@ -692,6 +758,9 @@ static UvSculptData *uv_sculpt_stroke_init(bContext *C, wmOperator *op, const wm
   else {
     data->tool = UV_SCULPT_BRUSH_TYPE_PINCH;
   }
+  const bool protect_grab = data->tool == UV_SCULPT_BRUSH_TYPE_GRAB &&
+                            !(U.flag & USER_AXISMELD_BLENDER_UI) &&
+                            ED_view3d_axismeld_maya_panel(C);
   data->invert = RNA_boolean_get(op->ptr, "use_invert");
 
   data->uvsculpt = &ts->uvsculpt;
@@ -715,12 +784,16 @@ static UvSculptData *uv_sculpt_stroke_init(bContext *C, wmOperator *op, const wm
   /* We need to find the active island here. */
   if (do_island_optimization) {
     UvNearestHit hit = uv_nearest_hit_init_max(&region->v2d);
-    uv_find_nearest_vert(scene, obedit, co, 0.0f, &hit);
-
-    UvElement *element = BM_uv_element_get(data->elementMap, hit.l);
-    if (element) {
-      island_index = element->island;
+    if (!uv_find_nearest_vert(scene, obedit, co, 0.0f, &hit) || !hit.l) {
+      uv_sculpt_stroke_exit(C, op);
+      return nullptr;
     }
+    UvElement *element = BM_uv_element_get(data->elementMap, hit.l);
+    if (!element) {
+      uv_sculpt_stroke_exit(C, op);
+      return nullptr;
+    }
+    island_index = element->island;
   }
 
   /* Count 'unique' UVs */
@@ -769,11 +842,12 @@ static UvSculptData *uv_sculpt_stroke_init(bContext *C, wmOperator *op, const wm
         counter++;
         data->uv[counter].element = element;
         data->uv[counter].uv = *luv;
-        if (data->tool != UV_SCULPT_BRUSH_TYPE_GRAB) {
-          if (BM_ELEM_CD_GET_BOOL(element->l, offsets.pin)) {
-            data->uv[counter].is_locked = true;
-          }
-        }
+      }
+      /* Grab writes every coincident corner. A pin on any of them protects the group. */
+      if ((protect_grab || (element->separate && data->tool != UV_SCULPT_BRUSH_TYPE_GRAB)) &&
+          offsets.pin >= 0 && BM_ELEM_CD_GET_BOOL(element->l, offsets.pin))
+      {
+        data->uv[counter].is_locked = true;
       }
       /* Pointer arithmetic to the rescue, as always :). */
       uniqueUv[element - data->elementMap->storage] = counter;
@@ -876,14 +950,16 @@ static UvSculptData *uv_sculpt_stroke_init(bContext *C, wmOperator *op, const wm
     const float radius_sq = radius * radius;
 
     /* Allocate selection stack */
-    data->initial_stroke = MEM_new_uninitialized<UVInitialStroke>(__func__);
+    data->initial_stroke = MEM_new_zeroed<UVInitialStroke>(__func__);
     if (!data->initial_stroke) {
       uv_sculpt_stroke_exit(C, op);
+      return nullptr;
     }
     data->initial_stroke->initialSelection = MEM_new_array_uninitialized<UVInitialStrokeElement>(
         data->totalUniqueUvs, __func__);
     if (!data->initial_stroke->initialSelection) {
       uv_sculpt_stroke_exit(C, op);
+      return nullptr;
     }
 
     copy_v2_v2(data->initial_stroke->init_coord, co);
@@ -910,7 +986,45 @@ static UvSculptData *uv_sculpt_stroke_init(bContext *C, wmOperator *op, const wm
     }
 
     data->initial_stroke->totalInitialSelected = counter;
+    if (protect_grab) {
+      if (counter == 0) {
+        uv_sculpt_stroke_exit(C, op);
+        return nullptr;
+      }
+      UVGrabBackup &backup = *(data->grab_backup = MEM_new<UVGrabBackup>(__func__));
+      backup.object = obedit;
+      backup.bm = bm;
+      BM_mesh_elem_index_ensure(bm, BM_LOOP);
+      backup.loop_pool = bm->lpool;
+      backup.loop_count = bm->totloop;
+      backup.layer_name = CustomData_get_active_layer_name(&bm->ldata, CD_PROP_FLOAT2);
+      const auto store = [&](BMLoop *loop) {
+        backup.corners.append({loop, float2(BM_ELEM_CD_GET_FLOAT_P(loop, offsets.uv))});
+      };
+      if (sima->flag & SI_LIVE_UNWRAP) {
+        /* A live solve can move corners outside the brush footprint. */
+        backup.corners.reserve(bm->totloop);
+        BM_ITER_MESH (efa, &iter, bm, BM_FACES_OF_MESH) {
+          BM_ITER_ELEM (l, &liter, efa, BM_LOOPS_OF_FACE) {
+            store(l);
+          }
+        }
+        backup.live_uv = BM_ELEM_CD_GET_FLOAT_P(backup.corners.first().loop, offsets.uv);
+      }
+      else {
+        backup.corners.reserve(counter);
+        for (int i = 0; i < counter; i++) {
+          const int index = data->initial_stroke->initialSelection[i].uv;
+          UvElement *element = data->uv[index].element;
+          do {
+            store(element->l);
+            element = element->next;
+          } while (element && !element->separate);
+        }
+      }
+    }
     if (sima->flag & SI_LIVE_UNWRAP) {
+      data->live_unwrap = true;
       wmWindow *win_modal = CTX_wm_window(C);
       ED_uvedit_live_unwrap_begin(scene, obedit, win_modal);
     }
@@ -930,21 +1044,49 @@ static wmOperatorStatus uv_sculpt_stroke_invoke(bContext *C, wmOperator *op, con
 
   uv_sculpt_stroke_apply(C, op, event, obedit);
 
-  data->timer = WM_event_timer_add(CTX_wm_manager(C), CTX_wm_window(C), TIMER, 0.001f);
-
-  if (!data->timer) {
-    uv_sculpt_stroke_exit(C, op);
-    return OPERATOR_CANCELLED;
+  /* A grab evaluates from its frozen origin. Reapplying the same mouse position
+   * every millisecond only repaints the editor, except for live unwrap iterations. */
+  if (!data->grab_backup || data->live_unwrap) {
+    data->timer = WM_event_timer_add(CTX_wm_manager(C), CTX_wm_window(C), TIMER, 0.001f);
+    if (!data->timer) {
+      uv_sculpt_stroke_exit(C, op, true);
+      return OPERATOR_CANCELLED;
+    }
   }
   WM_event_add_modal_handler(C, op);
 
   return OPERATOR_RUNNING_MODAL;
 }
 
+static void uv_sculpt_grab_cancel(bContext *C, wmOperator *op)
+{
+  uv_sculpt_stroke_exit(C, op, true);
+}
+
 static wmOperatorStatus uv_sculpt_stroke_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   UvSculptData *data = static_cast<UvSculptData *>(op->customdata);
   Object *obedit = CTX_data_edit_object(C);
+
+  if (data->grab_backup) {
+    if (event->type == WINDEACTIVATE ||
+        (ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE) && event->val == KM_PRESS) ||
+        !uv_grab_source_valid(*data->grab_backup, obedit))
+    {
+      uv_sculpt_grab_cancel(C, op);
+      return OPERATOR_CANCELLED;
+    }
+    if (event->type == LEFTMOUSE && event->val == KM_RELEASE) {
+      uv_sculpt_stroke_apply(C, op, event, obedit);
+      WM_event_add_notifier(C, NC_GEOM | ND_DATA, obedit->data);
+      DEG_id_tag_update(obedit->data, ID_RECALC_GEOMETRY);
+    }
+    else if (ELEM(event->type, MIDDLEMOUSE, RIGHTMOUSE, LEFTMOUSE) ||
+             (event->type == TIMER && !data->timer))
+    {
+      return OPERATOR_RUNNING_MODAL;
+    }
+  }
 
   switch (event->type) {
     case LEFTMOUSE:
@@ -987,6 +1129,7 @@ void SCULPT_OT_uv_sculpt_grab(wmOperatorType *ot)
   ot->description = "Grab UVs";
   ot->idname = "SCULPT_OT_uv_sculpt_grab";
 
+  ot->cancel = uv_sculpt_grab_cancel;
   ot->invoke = uv_sculpt_stroke_invoke;
   ot->modal = uv_sculpt_stroke_modal;
   ot->poll = ED_operator_uvedit_space_image;

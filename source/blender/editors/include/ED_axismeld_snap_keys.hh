@@ -18,6 +18,9 @@ using bke::AxisMeldSnapKeys;
 /** Snapshot an opt-in target without modifying native snapping settings. */
 AxisMeldSnapKey axismeld_view_snap_target(bContext *C);
 
+/** Resolved key for the active UV tool. Zero leaves the native hint intact. */
+short axismeld_uv_snap_binding(const wmOperator *op, AxisMeldSnapKey key);
+
 /** For an active Transform Modal Map only. Respect custom press and release bindings. */
 bool axismeld_transform_snap_hint(const wmOperator *op,
                                   const wmKeyMap *map,

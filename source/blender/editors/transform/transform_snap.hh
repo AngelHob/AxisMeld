@@ -48,6 +48,7 @@ void initSnapAngleIncrements(TransInfo *t);
 bool transform_snap_project_individual_is_active(const TransInfo *t);
 void transform_snap_project_individual_apply(TransInfo *t);
 void transform_snap_mixed_apply(TransInfo *t, float *vec);
+bool transform_snap_uv_vertex(TransInfo *t, bool ignore_selected, float r_target[2]);
 void resetSnapping(TransInfo *t);
 eRedrawFlag handleSnapping(TransInfo *t, const wmEvent *event);
 void drawSnapping(TransInfo *t);

@@ -617,6 +617,9 @@ static bool transform_snap_mixed_is_active(const TransInfo *t)
 
 void transform_snap_mixed_apply(TransInfo *t, float *vec)
 {
+  if (t->axismeld_uv_snap.size && axismeld_uv_snap_apply(t, vec)) {
+    return;
+  }
   if (!transform_snap_mixed_is_active(t)) {
     return;
   }
@@ -921,17 +924,7 @@ void transform_snap_grid_init(const TransInfo *t, float r_snap[3], float *r_snap
   else if (t->spacetype == SPACE_IMAGE) {
     if (t->region && t->region->regiontype == RGN_TYPE_WINDOW) {
       SpaceImage *sima = t->area->spacedata.first_as<SpaceImage>();
-      const View2D *v2d = &t->region->v2d;
-      int grid_size = SI_GRID_STEPS_LEN;
-      float zoom_factor = ED_space_image_zoom_level(v2d, grid_size);
-      float grid_steps_x[SI_GRID_STEPS_LEN];
-      float grid_steps_y[SI_GRID_STEPS_LEN];
-
-      ED_space_image_grid_steps(sima, grid_steps_x, grid_steps_y, grid_size);
-      /* Snapping value based on what type of grid is used (adaptive-subdividing or custom-grid).
-       */
-      r_snap[0] = ED_space_image_increment_snap_value(grid_size, grid_steps_x, zoom_factor);
-      r_snap[1] = ED_space_image_increment_snap_value(grid_size, grid_steps_y, zoom_factor);
+      ED_space_image_grid_increment(sima, &t->region->v2d, r_snap);
       *r_snap_precision = 0.5f;
     }
   }
@@ -1377,26 +1370,55 @@ static void snap_target_view3d_fn(TransInfo *t, float * /*vec*/)
   t->tsnap.target_type = snap_elem;
 }
 
+bool transform_snap_uv_vertex(TransInfo *t, const bool ignore_selected, float r_target[2])
+{
+  const View2D *view = &t->region->v2d;
+  float dist_sq = square_f(float(SNAP_MIN_DISTANCE));
+  if ((t->flag & T_PROP_EDIT) && t->axismeld_uv_snap.active() == AxisMeldSnapKey::Vertex) {
+    /* With proportional editing the transform already contains the visible UVs.
+     * Even unselected corners can be moving. Never chase the previous preview. */
+    float scale[2], origin[2];
+    ui::view2d_scale_get(view, &scale[0], &scale[1]);
+    ui::view2d_view_to_region_fl(view, 0.0f, 0.0f, &origin[0], &origin[1]);
+    bool found = false;
+    FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+      for (int i = 0; i < tc->data_len; i++) {
+        const TransData &td = tc->data[i];
+        if ((td.flag & TD_SELECTED) || td.factor != 0.0f) {
+          continue;
+        }
+        const float dx = origin[0] + td.iloc[0] * scale[0] / t->aspect[0] - t->mval[0];
+        const float dy = origin[1] + td.iloc[1] * scale[1] / t->aspect[1] - t->mval[1];
+        const float distance = dx * dx + dy * dy;
+        if (distance < dist_sq) {
+          dist_sq = distance;
+          copy_v2_v2(r_target, td.iloc);
+          found = true;
+        }
+      }
+    }
+    return found;
+  }
+  const Vector<Object *> objects =
+      BKE_view_layer_array_from_objects_in_edit_mode_unique_data_with_uvs(
+          *t->bmain, t->scene, t->view_layer, nullptr);
+  if (!ED_uvedit_nearest_uv_multi(
+          view, t->scene, objects, t->mval, ignore_selected, &dist_sq, r_target))
+  {
+    return false;
+  }
+  mul_v2_v2(r_target, t->aspect);
+  return true;
+}
+
 static void snap_target_uv_fn(TransInfo *t, float * /*vec*/)
 {
   BLI_assert(t->spacetype == SPACE_IMAGE);
   bool found = false;
   if (t->tsnap.mode & SCE_SNAP_TO_VERTEX) {
-    const Vector<Object *> objects =
-        BKE_view_layer_array_from_objects_in_edit_mode_unique_data_with_uvs(
-            *t->bmain, t->scene, t->view_layer, nullptr);
-
-    float dist_sq = square_f(float(SNAP_MIN_DISTANCE));
-    if (ED_uvedit_nearest_uv_multi(&t->region->v2d,
-                                   t->scene,
-                                   objects,
-                                   t->mval,
-                                   t->tsnap.target_operation & SCE_SNAP_TARGET_NOT_SELECTED,
-                                   &dist_sq,
-                                   t->tsnap.snap_target))
+    if (transform_snap_uv_vertex(
+            t, t->tsnap.target_operation & SCE_SNAP_TARGET_NOT_SELECTED, t->tsnap.snap_target))
     {
-      t->tsnap.snap_target[0] *= t->aspect[0];
-      t->tsnap.snap_target[1] *= t->aspect[1];
       t->tsnap.target_type = SCE_SNAP_TO_EDGE_ENDPOINT;
       found = true;
     }
@@ -1859,6 +1881,11 @@ static void snap_increment_apply(const TransInfo *t, const float loc[3], float r
 
 bool transform_snap_increment_ex(const TransInfo *t, bool use_local_space, float *r_val)
 {
+  /* Scale asks for increments before mixed snap, move and rotate afterwards.
+   * Quantize the original input once in the common mixed-snap stage. */
+  if (t->axismeld_uv_snap.size && axismeld_uv_snap_active(t)) {
+    return false;
+  }
   if (!transform_snap_is_active(t)) {
     return false;
   }

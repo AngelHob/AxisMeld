@@ -12,19 +12,27 @@ from mathutils.kdtree import KDTree
 
 from axismeld.workflows import uv
 from . import can_edit, seams, stroke_model, translate as t
+from ._stroke_path import StrokePath
 from .drawing import draw, square
-from .geometry import apply, bounds, edit_source, maps
+from .geometry import apply, bounds, edit_source, maps, uv_layout, view_signature
 
 TOOLS = {'path_tool', 'pin_tool', 'smear', 'lattice', 'edit_pivot', 'cut_brush', 'sew_tool',
          'smooth', 'smudge', 'symmetrize', 'symmetry_brush', 'move_shell', 'unfold_tool'}
 _MINT = (.3, 1., .65, 1.)
 _active = {}
+_LOCAL = {'smudge', 'smear', 'unfold_tool'}
+_PAINT = _LOCAL | {'pin_tool', 'symmetry_brush', 'cut_brush', 'sew_tool'}
 
 
-def clear():
-    for handle in _active.values():
-        SpaceImageEditor.draw_handler_remove(handle, 'WINDOW')
-    _active.clear()
+def clear(*_args):
+    for session in tuple(_active.values()):
+        session.cancel(bpy.context)
+
+
+def _settings(context):
+    ts = context.tool_settings
+    return (ts.use_uv_select_sync, ts.uv_sticky_select_mode, ts.uv_select_mode,
+            tuple(ts.mesh_select_mode), ts.uv_sculpt_all_islands)
 
 
 class _EdgeStroke:
@@ -63,26 +71,22 @@ class _EdgeStroke:
     def _cell(self, p):
         return int(p.x // self.pitch), int(p.y // self.pitch)
 
-    def dab(self, start, end):
-        delta = end - start
-        samples = max(1, min(256, int(delta.length / self.radius) + 1))
-        for i in range(1, samples + 1):
-            pos = start.lerp(end, i / samples)
-            u, v = self._cell(pos)
-            distance = self.radius ** 2
-            closest = None
-            for x in range(u - 1, u + 2):
-                for y in range(v - 1, v + 2):
-                    for m, edge, a, direction in self.cells.get((x, y), ()):
-                        amount = min(1., max(0., (pos - a).dot(direction) / direction.length_squared))
-                        d = (pos - a - amount * direction).length_squared
-                        if d < distance:
-                            distance, closest = d, (m, edge, a, a + direction)
-            if closest:
-                m, edge, a, b = closest
-                if edge not in self.chosen[m]:
-                    self.chosen[m].add(edge)
-                    self.preview.extend((a, b))
+    def dab(self, pos):
+        u, v = self._cell(pos)
+        distance = self.radius ** 2
+        closest = None
+        for x in range(u - 1, u + 2):
+            for y in range(v - 1, v + 2):
+                for m, edge, a, direction in self.cells.get((x, y), ()):
+                    amount = min(1., max(0., (pos - a).dot(direction) / direction.length_squared))
+                    d = (pos - a - amount * direction).length_squared
+                    if d < distance:
+                        distance, closest = d, (m, edge, a, a + direction)
+        if closest:
+            m, edge, a, b = closest
+            if edge not in self.chosen[m]:
+                self.chosen[m].add(edge)
+                self.preview.extend((a, b))
 
     def finish(self, context):
         if not self.chosen:
@@ -102,7 +106,7 @@ class UV_OT_axismeld_uv_stroke(Operator):
 
     @classmethod
     def poll(cls, context):
-        return can_edit(context) and context.region.type == 'WINDOW'
+        return bool(context.region and context.region.type == 'WINDOW' and can_edit(context))
 
     @classmethod
     def description(cls, context, properties):
@@ -120,7 +124,11 @@ class UV_OT_axismeld_uv_stroke(Operator):
         if self.action not in TOOLS or self.region_id in _active:
             return {'CANCELLED'}
         self.source = edit_source(context)
+        self.view = view_signature(context.region)
+        self.settings = _settings(context)
+        self.paint_path = self.timer = self.scope = None
         self.meshes = maps(context)
+        self.layouts = [uv_layout(m) for m in self.meshes]
         self.points = []
         self.stroke = None
         self.fields = fields = context.window_manager.axismeld_uv_fields
@@ -166,14 +174,31 @@ class UV_OT_axismeld_uv_stroke(Operator):
                 if self.action == 'symmetrize' and self.symmetry.pairs:
                     self._mirror()
                     return self._finish(context)
+            # The cursor and the sampling interval are measured in screen pixels,
+            # even on non-square images. Use a local origin to avoid tile-dependent drift.
+            width, height, lo, hi = self.view
+            if not width or not height or hi[0] == lo[0] or hi[1] == lo[1]:
+                return {'CANCELLED'}
+            self.scale = Vector((width / (hi[0] - lo[0]), height / (hi[1] - lo[1])))
+            origin = Vector(lo)
             self.tree = KDTree(len(self.points))
             for i, (_, _, co) in enumerate(self.points):
-                self.tree.insert(co.to_3d(), i)
+                self.tree.insert(((co - origin) * self.scale).to_3d(), i)
             self.tree.balance()
-        _active[self.region_id] = SpaceImageEditor.draw_handler_add(self._preview, (), 'WINDOW', 'POST_PIXEL')
-        context.window.cursor_modal_set('CROSSHAIR')
-        context.window_manager.modal_handler_add(self)
-        context.area.tag_redraw()
+        self.baseline = [stroke_model.snapshot(m) for m in self.meshes]
+        self.handle_draw = SpaceImageEditor.draw_handler_add(self._preview, (), 'WINDOW', 'POST_PIXEL')
+        _active[self.region_id] = self
+        try:
+            if clear not in bpy.app.handlers.load_pre:
+                bpy.app.handlers.load_pre.append(clear)
+            context.window.cursor_modal_set('CROSSHAIR')
+            if not context.window_manager.modal_handler_add(self):
+                self.cancel(context)
+                return {'CANCELLED'}
+            context.area.tag_redraw()
+        except Exception:
+            self.cancel(context)
+            raise
         return {'RUNNING_MODAL'}
 
     @staticmethod
@@ -182,9 +207,16 @@ class UV_OT_axismeld_uv_stroke(Operator):
 
     def _preview(self):
         context = bpy.context
-        if context.region.as_pointer() != self.region_id:
+        if not context.region or context.region.as_pointer() != self.region_id:
+            return
+        try:
+            if self._current(context):
+                self._draw(context)
+        except ReferenceError:
+            # A redraw may precede the modal cancellation after replacing the mesh.
             return
 
+    def _draw(self, context):
         def pixel(co):
             return context.region.view2d.view_to_region(*co, clip=False)
 
@@ -247,10 +279,6 @@ class UV_OT_axismeld_uv_stroke(Operator):
             return {'CANCELLED'}
 
     def _dab(self, context, event):
-        if self.stroke:
-            self.stroke.dab(self.mouse if self.previous is None else self.previous, self.mouse)
-            self.previous = self.mouse
-            return
         view = context.region.view2d.region_to_view
         cur = Vector(view(*self.mouse))
         fields = self.fields
@@ -296,49 +324,115 @@ class UV_OT_axismeld_uv_stroke(Operator):
             for _ in range(1 + int(6 * strength)):
                 self.smooth.dab(self.points, self.changes, hits, strength * fields.brush_strength,
                                 delta < 0 or event.shift)
-        elif self.action != 'symmetrize':
-            start = self.previous if self.previous is not None else cur
-            delta = cur - start
-            count = min(64, 1 + int(2 * delta.length / radius))
-            for step in range(count):
-                point = start + delta * ((step + 1) / count)
-                hits = [(i, max(0., 1 - dist / radius) ** fields.brush_falloff)
-                        for _, i, dist in self.tree.find_range(point.to_3d(), radius)]
-                if self.symmetry:
-                    self._mirror(hits, fields.symmetry_flood or event.ctrl)
-                elif self.smooth:
-                    self.smooth.dab(self.points, self.changes, hits, fields.brush_strength, not event.shift)
-                elif self.action == 'pin_tool':
-                    self.changes.update((i, not event.shift) for i, _ in hits)
-                else:
-                    directions = {}
-                    for i, weight in hits:
-                        m, l, co = self.points[i]
-                        direction = delta
-                        if self.action == 'smear':
-                            key = (m, m.key(l))
-                            if key not in directions:
-                                directions[key] = stroke_model.smear(m, l, delta)
-                            direction = directions[key]
-                        move = direction * (fields.brush_strength * weight / count)
-                        self.changes[i] = self.changes.get(i, co) + move
         self.previous = cur
 
+    def _sample(self, point, last, state):
+        if self.stroke:
+            self.stroke.dab(Vector(point))
+            return
+        radius, shift, ctrl = state
+        fields = self.fields
+        hits = [(i, max(0., 1 - dist / radius) ** fields.brush_falloff)
+                for _, i, dist in self.tree.find_range((*point, 0.), radius)
+                if self.scope is None or i in self.scope]
+        if self.symmetry:
+            self._mirror(hits, fields.symmetry_flood or ctrl)
+        elif self.smooth:
+            self.smooth.dab(self.points, self.changes, hits, fields.brush_strength, not shift)
+        elif self.action == 'pin_tool':
+            self.changes.update((i, not shift) for i, _ in hits)
+        elif point != last:
+            delta = Vector(((point[0] - last[0]) / self.scale.x, (point[1] - last[1]) / self.scale.y))
+            directions = {}
+            for i, weight in hits:
+                m, loop, co = self.points[i]
+                direction = delta
+                if self.action == 'smear':
+                    key = (m, m.key(loop))
+                    if key not in directions:
+                        directions[key] = stroke_model.smear(m, loop, delta)
+                    direction = directions[key]
+                self.changes[i] = self.changes.get(i, co) + direction * (fields.brush_strength * weight)
+
+    def _paint(self, context, event):
+        state = self.radius, event.shift, event.ctrl
+        if self.paint_path is None:
+            if self.symmetry and not self.symmetry.pairs:
+                self._dab(context, event)
+                return
+            if self.action in _LOCAL and not self.settings[-1]:
+                center = Vector(context.region.view2d.region_to_view(*self.mouse))
+                self.scope = stroke_model.shell_scope(self.meshes, self.points, center, self.scale)
+            self.paint_path = StrokePath(self.mouse, max(1., self.radius * .5))
+            point = tuple(self.mouse)
+            self._sample(point, point, state)
+        else:
+            end = event.type == 'LEFTMOUSE' and event.value == 'RELEASE'
+            self.paint_path.append(self.mouse, state, end=end)
+
+    def _drain(self, context):
+        for sample in self.paint_path.take():
+            self._sample(*sample)
+        if self.paint_path.pending:
+            if self.timer is None:
+                self.timer = context.window_manager.event_timer_add(.01, window=context.window)
+        elif self.paint_path.closed:
+            return self._commit(context)
+        elif self.timer is not None:
+            context.window_manager.event_timer_remove(self.timer)
+            self.timer = None
+        return {'RUNNING_MODAL'}
+
+    def _current(self, context):
+        return (_active.get(self.region_id) is self and context.region and
+                self.region_id == context.region.as_pointer() and can_edit(context, owner=self) and
+                self.source == edit_source(context) and self.settings == _settings(context) and
+                self.view == view_signature(context.region) and all(
+                    m.bm.is_valid and uv_layout(m) == layout and
+                    (not m.loops or m.loops[0].is_valid) for m, layout in zip(self.meshes, self.layouts)))
+
+    def _unchanged(self):
+        return all(stroke_model.unchanged(m, baseline) for m, baseline in zip(self.meshes, self.baseline))
+
     def cancel(self, context):
-        handle = _active.pop(self.region_id, None)
-        if handle is not None:
-            SpaceImageEditor.draw_handler_remove(handle, 'WINDOW')
-        context.window.cursor_modal_restore()
+        if _active.get(self.region_id) is not self:
+            return
+        del _active[self.region_id]
+        if not _active and clear in bpy.app.handlers.load_pre:
+            bpy.app.handlers.load_pre.remove(clear)
+        SpaceImageEditor.draw_handler_remove(self.handle_draw, 'WINDOW')
+        # Closing a window also releases its timers. Never pass a departed owner's timer to WM.
+        for window in context.window_manager.windows:
+            if window.as_pointer() == self.source[0]:
+                if self.timer is not None:
+                    context.window_manager.event_timer_remove(self.timer)
+                window.cursor_modal_restore()
+                break
+        self.timer = None
         if context.area:
             context.area.tag_redraw()
 
     def modal(self, context, event):
-        if ((event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS') or
-                event.type == 'WINDOW_DEACTIVATE' or self.region_id not in _active or
-                not context.region or self.region_id != context.region.as_pointer() or not can_edit(context) or
-                self.source != edit_source(context) or any(not m.bm.is_valid for m in self.meshes)):
+        try:
+            result = self._event(context, event)
+        except ReferenceError:
+            result = {'CANCELLED'}
+        except Exception:
             self.cancel(context)
+            raise
+        if result != {'RUNNING_MODAL'}:
+            self.cancel(context)
+        return result
+
+    def _event(self, context, event):
+        if ((event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS') or
+                event.type == 'WINDOW_DEACTIVATE' or not self._current(context)):
             return {'CANCELLED'}
+        if event.type == 'TIMER' and self.timer is not None:
+            context.area.tag_redraw()
+            return self._drain(context)
+        if self.paint_path and self.paint_path.closed:
+            return {'RUNNING_MODAL'}
         self.mouse = self._mouse(event)
         context.area.tag_redraw()
         if self.action == 'path_tool':
@@ -349,13 +443,15 @@ class UV_OT_axismeld_uv_stroke(Operator):
                 self.path.back()
             elif ((event.type in {'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS') or
                   (event.type == 'LEFTMOUSE' and event.value == 'DOUBLE_CLICK')):
-                self.cancel(context)
-                return self.path.finish(context)
+                return self.path.finish(context) if self._unchanged() else {'CANCELLED'}
             return {'RUNNING_MODAL'}
         if event.type == 'MIDDLEMOUSE' and event.value == 'PRESS' and not self.stroke:
             axis = self.symmetry and event.ctrl
             self.adjust = ('axis' if axis else 'radius', self.mouse.copy(), self.radius)
         if self.adjust is not None:
+            if (event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and
+                    (self.paint_path or self.previous is not None)):
+                return {'CANCELLED'}
             mode, origin, radius = self.adjust
             if mode == 'axis':
                 uv = context.region.view2d.region_to_view(*self.mouse)[self.symmetry.axis]
@@ -368,33 +464,45 @@ class UV_OT_axismeld_uv_stroke(Operator):
             return {'RUNNING_MODAL'}
         if not self.stroke and event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}:
             self.radius = min(256, max(4, self.radius + (4 if event.type == 'WHEELUPMOUSE' else -4)))
+        if self.action in _PAINT:
+            press = event.type == 'LEFTMOUSE' and event.value == 'PRESS'
+            release = event.type == 'LEFTMOUSE' and event.value == 'RELEASE'
+            moving = event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}
+            if (press and not self.paint_path) or (self.paint_path and (moving or release)):
+                self._paint(context, event)
+                if self.paint_path:
+                    return self._drain(context)
+            return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             if self.action == 'edit_pivot':
                 context.space_data.cursor_location = context.region.view2d.region_to_view(*self.mouse)
                 context.space_data.pivot_point = 'CURSOR'
                 context.window_manager.axismeld_uv_fields.custom_pivot = True
-                self.cancel(context)
                 return {'FINISHED'}
             self._dab(context, event)
         elif event.type == 'MOUSEMOVE' and self.previous is not None:
             self._dab(context, event)
         elif event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and self.previous is not None:
             self._dab(context, event)
-            self.cancel(context)
-            if self.stroke:
-                try:
-                    return self.stroke.finish(context)
-                except ValueError as error:
-                    self.report({'WARNING'}, str(error))
-                    return {'CANCELLED'}
-            if not self.changes:
-                return {'CANCELLED'}
-            if self.action == 'pin_tool':
-                for i, pin in self.changes.items():
-                    m, l, _ = self.points[i]
-                    l[m.layer].pin_uv = pin
-                for m in self.meshes:
-                    m.update()
-                return {'FINISHED'}
-            return self._finish(context)
+            return self._commit(context)
         return {'RUNNING_MODAL'}
+
+    def _commit(self, context):
+        if not self._unchanged():
+            return {'CANCELLED'}
+        if self.stroke:
+            try:
+                return self.stroke.finish(context)
+            except ValueError as error:
+                self.report({'WARNING'}, str(error))
+                return {'CANCELLED'}
+        if not self.changes:
+            return {'CANCELLED'}
+        if self.action == 'pin_tool':
+            for i, pin in self.changes.items():
+                m, loop, _ = self.points[i]
+                loop[m.layer].pin_uv = pin
+            for m in self.meshes:
+                m.update()
+            return {'FINISHED'}
+        return self._finish(context)

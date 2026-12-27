@@ -8589,13 +8589,31 @@ bool WM_window_modal_keymap_status_draw(bContext *C, wmWindow *win, ui::Layout &
   /* This draws in the status bar. The originating area may have been replaced
    * by a workspace switch, so check membership before reading its editor type. */
   const bScreen *screen = WM_window_get_active_screen(win);
-  const bool maya_transform = source && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
-                              STREQ(keymap->idname, "Transform Modal Map") &&
-                              source->context.region_type == RGN_TYPE_WINDOW &&
-                              source->context.area && screen &&
-                              BLI_findindex(&screen->areabase, source->context.area) != -1 &&
-                              source->context.area->spacetype == SPACE_VIEW3D;
-  const bool zh = maya_transform && BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+  const bool maya_modal = source && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+                          STREQ(keymap->idname, "Transform Modal Map") &&
+                          source->context.region_type == RGN_TYPE_WINDOW && source->context.area &&
+                          screen && BLI_findindex(&screen->areabase, source->context.area) != -1;
+  const bool maya_transform = maya_modal && source->context.area->spacetype == SPACE_VIEW3D;
+  const bool zh = maya_modal && BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+  bool uv_owns_x = false;
+  if (maya_modal && source->context.area->spacetype == SPACE_IMAGE) {
+    using ed::transform::AxisMeldSnapKey;
+    std::string held;
+    const auto hint = [&](const AxisMeldSnapKey action, const char *label) {
+      const short key = ed::transform::axismeld_uv_snap_binding(op, action);
+      if (key) {
+        held += fmt::format(" {} {}", WM_key_event_string(key, true), label);
+        uv_owns_x |= key == EVT_XKEY;
+      }
+    };
+    hint(AxisMeldSnapKey::Grid, zh ? "网格" : "Grid");
+    hint(AxisMeldSnapKey::Vertex, zh ? "UV 点" : "UV Point");
+    hint(AxisMeldSnapKey::Increment, zh ? "步进" : "Step");
+    if (!held.empty()) {
+      row.label((zh ? "按住" : "Hold") + held, ICON_NONE);
+      row.separator(0.6f);
+    }
+  }
   for (int i = 0; items[i].identifier; i++) {
     if (!items[i].identifier[0]) {
       continue;
@@ -8606,6 +8624,9 @@ bool WM_window_modal_keymap_status_draw(bContext *C, wmWindow *win, ui::Layout &
       continue;
     }
 
+    if (uv_owns_x && STREQ(items[i].identifier, "AXIS_X")) {
+      continue;
+    }
     if (maya_transform) {
       const wmKeyMapItem *first = WM_modalkeymap_find_propvalue(keymap, items[i].value);
       const wmKeyMapItem *binding = first;

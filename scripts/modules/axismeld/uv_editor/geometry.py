@@ -163,6 +163,18 @@ class UVMap:
         bmesh.update_edit_mesh(self.obj.data, loop_triangles=False, destructive=False)
 
 
+def view_signature(region):
+    return (region.width, region.height, tuple(region.view2d.region_to_view(0, 0)),
+            tuple(region.view2d.region_to_view(region.width, region.height)))
+
+
+def uv_layout(mesh):
+    bm = mesh.bm
+    layers = bm.loops.layers.uv
+    return (len(bm.verts), len(bm.edges), len(bm.faces), tuple(layers.keys()),
+            layers.active.name if layers.active else None)
+
+
 def edit_source(context):
     """Remember the editable objects and active maps without holding any data pointers."""
     return (context.window.as_pointer(), context.area.as_pointer(), context.mode,
@@ -171,18 +183,21 @@ def edit_source(context):
                   for ob in (context.objects_in_mode_unique_data or ())))
 
 
-def mesh_busy(context, *, surface_owner=None):
+def mesh_busy(context, *, owner=None):
     # In this Blender build even bmesh.from_edit_mesh() acquires the mesh for
     # writing. Reading it mid-transform can detach the native cancellation
     # buffer. Observe modal ownership in every window sharing this data.
-    # The passive marking menu remains modal during its nested command poll.
-    # A running surface stroke must not reject its own next input. Other strokes,
-    # even in the same area, still count as writers.
-    return any(op.bl_idname != 'UV_OT_axismeld_uv_marking' and
-               not (surface_owner is not None and op.bl_idname == 'UV_OT_axismeld_uv_surface'
-                    and op.as_pointer() == surface_owner.as_pointer()) and
-               op.bl_idname.startswith(('TRANSFORM_OT_', 'MESH_OT_', 'UV_OT_', 'SCULPT_OT_', 'GIZMOGROUP_OT_'))
-               for window in context.window_manager.windows for op in window.modal_operators)
+    # Marking menus and the passive step key never write. A tool may poll its
+    # own preview, but no other instance (even in another window) can share it.
+    current = owner.as_pointer() if owner is not None else None
+    for window in context.window_manager.windows:
+        for op in window.modal_operators:
+            if op.bl_idname in {'UV_OT_axismeld_uv_marking', 'UV_OT_axismeld_uv_hold_step'}:
+                continue
+            if op.bl_idname.startswith(('TRANSFORM_OT_', 'MESH_OT_', 'UV_OT_', 'SCULPT_OT_', 'GIZMOGROUP_OT_')):
+                if current is None or op.as_pointer() != current:
+                    return True
+    return False
 
 
 def viewport_scope(context):

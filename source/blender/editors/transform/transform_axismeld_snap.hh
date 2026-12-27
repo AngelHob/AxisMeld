@@ -14,6 +14,17 @@ namespace blender::ed::transform {
 
 struct AxisMeldSlideSurface;
 
+/** UV shortcuts have their own bindings and never write to the scene magnet. */
+struct AxisMeldUVSnapState : AxisMeldSnapKeys {
+  short grid_key, vertex_key, step_key;
+  float move_step, angle_step, scale_step;
+
+  bool enabled() const
+  {
+    return grid_key || vertex_key || step_key;
+  }
+};
+
 struct AxisMeldSnapSettings {
   int mode;
   bool enabled;
@@ -107,6 +118,11 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
 };
 
 struct TransInfo;
+void axismeld_uv_snap_init(TransInfo *t, wmOperator *op, const wmEvent *event);
+bool axismeld_uv_snap_event(TransInfo *t, const wmEvent *event);
+bool axismeld_uv_snap_active(const TransInfo *t);
+bool axismeld_uv_snap_apply(TransInfo *t, float *values);
+
 /** Returns -1 when other gestures should handle this event. */
 int axismeld_slide_mode(bContext *C, bool temporary_edge);
 AxisMeldSlideSurface *axismeld_surface_begin(bContext *C,

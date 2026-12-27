@@ -3463,6 +3463,22 @@ static int rna_SpaceImageEditor_display_channels_get(PointerRNA *ptr)
   return sima->flag & mask;
 }
 
+static void rna_SpaceImageEditor_axismeld_grid_increment(SpaceImage *sima,
+                                                         ReportList *reports,
+                                                         ARegion *region,
+                                                         float r_step[2])
+{
+  const View2D &view = region->v2d;
+  if (region->regiontype != RGN_TYPE_WINDOW || view.mask.xmax <= view.mask.xmin ||
+      view.mask.ymax <= view.mask.ymin)
+  {
+    zero_v2(r_step);
+    BKE_report(reports, RPT_ERROR, "Expected a visible UV editor window region");
+    return;
+  }
+  ED_space_image_grid_increment(sima, &view, r_step);
+}
+
 static void rna_SpaceImageEditor_zoom_get(PointerRNA *ptr, float *values)
 {
   SpaceImage *sima = static_cast<SpaceImage *>(ptr->data);
@@ -9133,6 +9149,17 @@ static void rna_def_space_image(BlenderRNA *brna)
   srna = RNA_def_struct(brna, "SpaceImageEditor", "Space");
   RNA_def_struct_sdna(srna, "SpaceImage");
   RNA_def_struct_ui_text(srna, "Space Image Editor", "Image and UV editor space data");
+
+  FunctionRNA *func = RNA_def_function(
+      srna, "axismeld_grid_increment", "rna_SpaceImageEditor_axismeld_grid_increment");
+  RNA_def_function_ui_description(func, "Return the native horizontal and vertical UV grid steps");
+  RNA_def_function_flag(func, FUNC_USE_REPORTS);
+  prop = RNA_def_pointer(func, "region", "Region", "Region", "Image editor window region");
+  RNA_def_parameter_flags(prop, PROP_NEVER_NULL, PARM_REQUIRED);
+  prop = RNA_def_float_vector(
+      func, "step", 2, nullptr, 0.0f, FLT_MAX, "Step", "UV grid spacing", 0.0f, 1.0f);
+  RNA_def_parameter_flags(prop, PROP_THICK_WRAP, ParameterFlag(0));
+  RNA_def_function_output(func, prop);
 
   rna_def_space_generic_show_region_toggles(srna,
                                             ((1 << RGN_TYPE_TOOL_HEADER) | (1 << RGN_TYPE_TOOLS) |
