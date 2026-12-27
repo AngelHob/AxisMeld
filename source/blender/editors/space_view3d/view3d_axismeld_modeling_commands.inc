@@ -765,6 +765,7 @@
 "mesh.create_ultra_shape.options",
 "mesh.delete_edge_loop",
 "mesh.delete_edge_vertex",
+"mesh.delete_keep_motion",
 "mesh.detach_components",
 "mesh.detach_selection",
 "mesh.dissolve_edges",
