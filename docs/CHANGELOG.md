@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-27 · R996 核准 0.1.17 下载页的源码链接
+
+- 发布回读发现“查看源码”仍指向首次构建的提交，已改为[正式包的源码](https://github.com/AngelHob/AxisMeld/tree/92ed487c7af5e87dba07206e87517c637036aa4a)。下载地址、程序和发布标签没有变化。
+- 页面校验器支持用最终打包记录检查标签和源码。旧链接能复现报错，修正后通过。另检查了不同标签、上一版的记录和无效地址。
+- [原验收记录](compatibility/2026-12-27-0.1.17-windows.json)保留打包时的网页散列。只调整 index.html 中的源码链接，更新后的网页 SHA-256 为 `d4919d2de5b71687b0abad52127959c3b9381872e403838928f55a67fc27f1d4`。
+
 ## 2026-12-27 · R995 发布 0.1.17
 
 - [Windows 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.17-preview)的安装包、便携版、CAD 对应源码及其校验文件已从公开地址下载核对。同步下载页、项目首页与反馈入口。
