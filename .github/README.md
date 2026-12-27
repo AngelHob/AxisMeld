@@ -3,15 +3,15 @@
 基于 Blender 的 Maya 风格建模工作流，免费、非盈利、自由开源。
 
 <p align="center">
-  <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-short&amp;edition=3"><img src="https://raw.githubusercontent.com/AngelHob/AxisMeld/gh-pages/media/intro/poster.jpg?compare3" alt="AxisMeld · 有了 Maya Workflow Kit，为什么还要改 Blender 源码？" width="680"></a><br>
+  <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-short&amp;edition=4"><img src="https://raw.githubusercontent.com/AngelHob/AxisMeld/gh-pages/media/intro/poster.jpg?maya4" alt="AxisMeld · 同一个 Ctrl + 1，手感差在哪？" width="680"></a><br>
   <strong>让 Maya 用户保留操作习惯，自由使用 Blender 的开源生态。</strong><br>
-  <strong>中文</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-short&amp;edition=3">▶ 1 分钟看双视窗差异</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-long&amp;edition=3">▶ 10 分钟看实测、愿景与路线</a><br>
-  <strong>English</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-short&amp;edition=3">▶ 1 min comparison</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-long&amp;edition=3">▶ 10 min tests and roadmap</a>
+  <strong>中文</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-short&amp;edition=4">▶ 1 分钟看双视窗差异</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-long&amp;edition=4">▶ 10 分钟看手感、愿景与路线</a><br>
+  <strong>English</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-short&amp;edition=4">▶ 1 min comparison</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-long&amp;edition=4">▶ 10 min demo and roadmap</a>
 </p>
 
 <p align="center">
-  同一台控制器，Maya Workflow Kit 0.35.0 和 AxisMeld 0.1.17 隔离旋钮时，另一个视窗会怎样？长片还演示了 Maya 工程副本回写、STEP 曲面读写，并讲解开发路线。<br>
-  <sub>AI 旁白 · 英文长片第 5、9 章由字幕和配乐讲解。</sub>
+  在 Maya、Maya Workflow Kit 0.35.0 和 AxisMeld 0.1.18 里拉高同一颗旋钮。左边隔离后，右边还能看见整机吗？<br>长片再看<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-long&amp;edition=4&amp;t=180">拖动途中松开 X 的一刻</a>，讲清为什么要改 Blender 原生工具，以及接下来的开发路线。<br>
+  <sub>AI 旁白 · 英文长片第 2 章由字幕和配乐讲解。</sub>
 </p>
 
 <p align="center">

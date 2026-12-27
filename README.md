@@ -3,15 +3,15 @@
 **Maya-style modeling workflow, built on Blender.**
 
 <p align="center">
-  <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-short&amp;edition=3"><img src="https://raw.githubusercontent.com/AngelHob/AxisMeld/gh-pages/media/intro/poster-en.jpg?compare3" alt="AxisMeld · Why fork Blender when Maya Workflow Kit already exists?" width="680"></a><br>
+  <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-short&amp;edition=4"><img src="https://raw.githubusercontent.com/AngelHob/AxisMeld/gh-pages/media/intro/poster-en.jpg?maya4" alt="AxisMeld · Same keys. Same feel?" width="680"></a><br>
   <strong>Keep your Maya habits and explore Blender’s open-source ecosystem.</strong><br>
-  <strong>English</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-short&amp;edition=3">▶ 1 min comparison</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-long&amp;edition=3">▶ 10 min tests and roadmap</a><br>
-  <strong>中文</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-short&amp;edition=3">▶ 1 分钟看双视窗差异</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-long&amp;edition=3">▶ 10 分钟看实测、愿景与路线</a>
+  <strong>English</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-short&amp;edition=4">▶ 1 min comparison</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-long&amp;edition=4">▶ 10 min demo and roadmap</a><br>
+  <strong>中文</strong>　<a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-short&amp;edition=4">▶ 1 分钟看双视窗差异</a> · <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=zh-long&amp;edition=4">▶ 10 分钟看手感、愿景与路线</a>
 </p>
 
 <p align="center">
-  Isolate the same dial in two views with Maya Workflow Kit 0.35.0 and AxisMeld 0.1.17. The full film also follows a Maya scene update, a STEP surface and the roadmap.<br>
-  <sub>AI narration · Chapters 5 and 9 of the full English film use captions and music.</sub>
+  Raise one knob in Maya, Maya Workflow Kit 0.35.0 and AxisMeld 0.1.18. Can you still see the whole mixer in the other view?<br>See how we changed Blender’s native tools to keep familiar gestures, including <a href="https://angelhob.github.io/AxisMeld/media/intro/?v=en-long&amp;edition=4&amp;t=180">releasing X mid-drag</a>.<br>
+  <sub>AI narration · Chapter 2 of the full English film uses text and music.</sub>
 </p>
 
 <p align="center">
