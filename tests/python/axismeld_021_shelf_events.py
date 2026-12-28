@@ -168,7 +168,14 @@ def suite(phase):
             if notices:
                 break
         assert notices == [(main, CATEGORY, False)], notices
-        assert not dock._plugin_draws and not any(a.spaces.active.show_region_ui for a in views)
+        # With UI animation enabled, the RNA flag follows the end of the fade-out.
+        assert not dock._plugin_draws
+        for _ in range(25):
+            assert not views[1].spaces.active.show_region_ui
+            if not views[0].spaces.active.show_region_ui:
+                break
+            yield .06
+        assert not any(a.spaces.active.show_region_ui for a in views), [dock._current(a) for a in views]
         assert not reason()
         print('SHELF_PLUGIN_HIDDEN_PASS', flush=True)
     finally:

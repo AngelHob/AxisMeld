@@ -168,22 +168,25 @@ class WM_OT_probe_finish(bpy.types.Operator):
 
 def routing():
     configs = C.window_manager.keyconfigs
-    km = configs.user.keymaps['3D View']
     operators = (WM_OT_probe_poll_reject, WM_OT_probe_pass, WM_OT_probe_finish)
-    items = []
+    registered = []
     mods = (1, 1, 1)
-    try:
-        for cls in operators:
-            bpy.utils.register_class(cls)
-        items.append(km.keymap_items.new(operators[0].bl_idname, 'K', 'PRESS', ctrl=True, shift=True, alt=True))
+
+    def add(cls):
+        bpy.utils.register_class(cls)
+        registered.append(cls)
+        items = configs.user.keymaps['3D View'].keymap_items
+        items.new(cls.bl_idname, 'K', 'PRESS', ctrl=True, shift=True, alt=True)
         configs.update()
+
+    try:
+        add(operators[0])
         yield from wait(5)
         yield from arm('K', mods)
         yield from send('VIEW_3D', 'K', mods)
         assert result('poll_reject', matched=False).outcome == 'NONE'
         for i, cls in enumerate(operators[1:]):
-            items.append(km.keymap_items.new(cls.bl_idname, 'K', 'PRESS', ctrl=True, shift=True, alt=True))
-            configs.update()
+            add(cls)
             yield from wait(5)
             calls.clear()
             yield from arm('K', mods)
@@ -192,9 +195,13 @@ def routing():
             assert event.idname == cls.bl_idname and event.outcome == ('PASS', 'FINISHED')[i]
             assert calls == ['pass', 'finish'][:i+1]
     finally:
-        for item in reversed(items):
-            km.keymap_items.remove(item)
-        for cls in reversed(operators):
+        # Updating user keymaps invalidates RNA references to the old keymap items.
+        names = {cls.bl_idname for cls in registered}
+        items = configs.user.keymaps['3D View'].keymap_items
+        for item in tuple(items):
+            if item.idname in names:
+                items.remove(item)
+        for cls in reversed(registered):
             bpy.utils.unregister_class(cls)
         configs.update()
 
