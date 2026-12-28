@@ -331,6 +331,7 @@ set(SRC
   BKE_anonymous_attribute_id.hh
   BKE_anonymous_attribute_make.hh
   BKE_appdir.hh
+  BKE_axismeld_profiles.hh
   BKE_armature.hh
   BKE_asset.hh
   BKE_asset_edit.hh

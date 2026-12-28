@@ -207,7 +207,8 @@ class WM_OT_axismeld_command(Operator):
 
     @classmethod
     def poll(cls, context):
-        return adapter.modeling_adapter.menu_context(context)
+        return (not context.preferences.view.use_axismeld_blender_ui and
+                adapter.modeling_adapter.menu_context(context))
 
     def _run(self, context, invoke, keyboard_tool_session=False, select_event=None):
         try:

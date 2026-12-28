@@ -395,6 +395,10 @@ void WM_keyconfig_set_active(wmWindowManager *wm, const char *idname)
 
   WM_keyconfig_update(wm);
 
+  /* A preset can also be activated from a script or the native keymap picker. */
+  if ((U.flag & USER_AXISMELD_BLENDER_UI) && STREQ(idname, "AxisMeld_Maya_2026")) {
+    idname = "Blender";
+  }
   STRNCPY(U.keyconfigstr, idname);
   if (wm->init_flag & WM_INIT_FLAG_KEYCONFIG) {
     U.runtime.is_dirty = true;

@@ -26,6 +26,7 @@ set(SRC
   intern/wm_draw.cc
   intern/wm_event_query.cc
   intern/wm_event_system.cc
+  intern/wm_axismeld_profiles.cc
   intern/wm_files.cc
   intern/wm_files_colorspace.cc
   intern/wm_files_link.cc

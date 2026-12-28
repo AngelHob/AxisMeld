@@ -14,6 +14,7 @@
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 
@@ -85,7 +86,7 @@ struct WeldDrag {
 
 static bool weld_poll(bContext *C)
 {
-  if (!ED_operator_editmesh_region_view3d(C)) {
+  if ((U.flag & USER_AXISMELD_BLENDER_UI) || !ED_operator_editmesh_region_view3d(C)) {
     return false;
   }
   const View3D *view = CTX_wm_view3d(C);

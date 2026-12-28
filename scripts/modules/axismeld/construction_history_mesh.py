@@ -3,6 +3,7 @@
 """Restricted edit-mesh replay for a face region and an optional edge bevel."""
 
 from math import isfinite
+from typing import NamedTuple
 
 import bmesh
 from mathutils.bvhtree import BVHTree
@@ -253,10 +254,9 @@ def _equivalent(a, b):
     return True
 
 
-def _verified(mesh, live, name):
+def _verified(mesh, live, name, actual, digest):
     recipe = data.load(mesh, live, name)
-    actual = snapshot(live)
-    require(recipe['result'] == data.digest(actual),
+    require(recipe['result'] == digest,
             'Mesh changed outside history. Clear history to keep current shape',
             '网格在历史之外发生了变化，请清除历史以保留当前造型')
     check, sources = replay(recipe, mesh)
@@ -299,21 +299,70 @@ def _commit(mesh, live, result, pending):
             raise
 
 
-def _fresh(live, mesh):
-    recipe = dict(version=1, base=snapshot(live), extrude=None, bevel=None, sources=[], result='')
+def _fresh(live, mesh, actual):
+    recipe = dict(version=1, base=actual, extrude=None, bevel=None, sources=[], result='')
     _restore(recipe['base'], mesh)
     recipe['sources'] = [[False, [[i + 1, 1.0]]] for i in range(len(live.verts))]
     return recipe
 
 
-def prepare(context, action, op):
+def owner(obj, live):
+    return obj.session_uid, obj.data.session_uid, data.header(live)
+
+
+class _Origin(NamedTuple):
+    target: tuple
+    world: tuple
+    settings: tuple
+    selection: tuple
+    digest: str
+
+
+def _settings(obj):
+    uv = obj.data.uv_layers
+    return (tuple((slot.link, slot.material.session_uid if slot.material else None)
+                  for slot in obj.material_slots),
+            uv.active_index, tuple((layer.active_render, layer.active_clone) for layer in uv))
+
+
+def _selection(live):
+    return (frozenset(live.select_mode), bytes(v.select for v in live.verts),
+            bytes(e.select for e in live.edges), bytes(f.select for f in live.faces),
+            bytes(f.uv_select for f in live.faces),
+            bytes(l.uv_select_vert | l.uv_select_edge << 1 for f in live.faces for l in f.loops))
+
+
+def origin(context):
+    """Only immutable values survive the dialog. No borrowed BMesh or material references."""
+    _, live = _target(context)
+    _bounds(live)
+    obj = context.edit_object
+    return _Origin(owner(obj, live), tuple(map(tuple, obj.matrix_world)), _settings(obj),
+                   _selection(live), data.digest(snapshot(live)))
+
+
+def prepare(context, action, op, *, expected=None, preview=None):
     mesh, live = _target(context)
     name = data.header(live)
+    if expected is not None:
+        require(expected.target == owner(context.edit_object, live),
+                'Object or history changed. Reopen the tool', '物体或历史已变，请重新打开工具')
+        require(expected.world == tuple(map(tuple, context.edit_object.matrix_world)) and
+                expected.settings == _settings(context.edit_object),
+                'Transform, materials or UV layers changed. Reopen the tool',
+                '变换、材质或 UV 层已变，请重新打开工具')
     _supported(context.edit_object, live)
     require(not name or action != 'enable', 'History already enabled', '已开启建模历史')
     require(name or action in {'enable', 'extrude'}, 'Enable history first', '请先开启历史')
     saved = bool(name and data.unpack(name)[0])
-    recipe = _verified(mesh, live, name) if name else _fresh(live, mesh)
+    actual = snapshot(live)
+    digest = data.digest(actual) if name or expected is not None else None
+    if expected is not None:
+        require(expected.selection == _selection(live),
+                'Selection changed. Reopen the tool', '选择已变，请重新打开工具')
+        require(expected.digest == digest, 'Mesh or UVs changed. Reopen the tool',
+                '网格或 UV 已变，请重新打开工具')
+    recipe = _verified(mesh, live, name, actual, digest) if name else _fresh(live, mesh, actual)
     if action in {'enable', 'store'}:
         result = live.copy()
         if action == 'store':
@@ -346,12 +395,16 @@ def prepare(context, action, op):
                 '带 UV 接缝的网格请使用会话历史，保存工程时可能清除接缝')
     recipe['result'] = data.digest(snapshot(result))
     pending = data.attach(mesh, result, recipe, saved)
+    if preview is not None:
+        preview(live, result, len(recipe['extrude'][0]), len(recipe['bevel'][0]) if recipe['bevel'] else 0, saved)
     return mesh, live, result, pending
 
 
-def clear(context):
+def clear(context, expected=None):
     mesh, live = _target(context)
     name = data.header(live)
+    require(expected is None or expected == owner(context.edit_object, live),
+            'Object or history changed. Nothing cleared', '物体或历史已变，未清除记录')
     require(name, 'No history to clear', '没有可清除的历史')
     # Do not replace geometry here. The mesh may have gained unsupported
     # layers after the history was created. Back up just the owned data.

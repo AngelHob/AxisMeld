@@ -72,7 +72,7 @@ C = bpy.context
 STEP = os.environ['AXISMELD_UI_STEP']
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).parent
 CONFIG = Path(os.environ['BLENDER_USER_CONFIG'])
-assert Path(bpy.utils.user_resource('CONFIG')).resolve() == CONFIG
+assert Path(bpy.utils.user_resource('CONFIG')).resolve() == (CONFIG / 'blender' if STEP == 'compat' else CONFIG)
 assert not bpy.app.background
 C.preferences.use_preferences_save = False
 draws = []
@@ -135,8 +135,19 @@ def switch(native):
     else:
         with C.temp_override(window=prefs, area=area):
             assert bpy.ops.wm.axismeld_interface_mode(native=native) == {'FINISHED'}
+    from axismeld import interface_switch
+    for _ in range(240):
+        yield
+        if not interface_switch._request and C.preferences.view.use_axismeld_blender_ui == native:
+            break
+    assert not interface_switch.last_error
+    assert Path(bpy.utils.user_resource('CONFIG')).resolve() == (CONFIG / 'blender' if native else CONFIG)
+    assert (CONFIG / '.axismeld-profile').read_bytes() == (b'B' if native else b'A')
+    if native:
+        C.preferences.view.language = 'zh_HANS'
+        C.preferences.view.use_translate_interface = True
+        C.preferences.view.show_splash = False
     yield from settle()
-    assert C.preferences.is_dirty
     check(native)
     assert sorted((o.name, tuple(o.location)) for o in bpy.data.objects) == before
     with C.temp_override(window=prefs, area=area):

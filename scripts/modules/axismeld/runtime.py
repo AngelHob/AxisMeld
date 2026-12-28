@@ -14,7 +14,9 @@ sources = {}
 
 
 def profile_directory():
-    directory = bpy.utils.user_resource('CONFIG')
+    # AxisMeld-only readers (including deferred save handlers) must never fall
+    # through to the other profile when Blender's active CONFIG changes.
+    directory = getattr(bpy.app, 'axismeld_config', None) or bpy.utils.user_resource('CONFIG')
     return Path(directory) / 'axismeld' if directory else None
 
 

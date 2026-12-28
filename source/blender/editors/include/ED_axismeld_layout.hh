@@ -13,6 +13,10 @@ struct Scene;
 struct wmOperatorType;
 struct wmWindow;
 struct View3D;
+struct WorkSpace;
+
+/** Match the current interface, including the first switch after a file load. */
+bool ED_axismeld_workspace_visible(const WorkSpace &workspace, const wmWindow *win);
 
 /** Unique adjacent 3D view or validated parent of a floating Properties editor. */
 ScrArea *ED_axismeld_properties_source(const bContext *C,

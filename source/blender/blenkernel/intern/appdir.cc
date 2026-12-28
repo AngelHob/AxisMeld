@@ -23,6 +23,7 @@
 #include "BLI_vector.hh"
 
 #include "BKE_appdir.hh" /* own include */
+#include "BKE_axismeld_profiles.hh"
 #include "BKE_blender_version.h"
 
 #include "BLT_translation.hh"
@@ -77,6 +78,8 @@ static struct {
    * false when a session directory couldn't be created - in this case don't delete it.
    */
   bool temp_dirname_session_can_be_deleted;
+  axismeld::ProfilePaths profiles;
+  bool profiles_initialized;
 } g_app{};
 
 /** \} */
@@ -106,6 +109,7 @@ void BKE_appdir_exit()
    * disposed of here. Note that there may be several calls to this in `exit` process
    * (e.g. `wm_init/wm_exit` will currently both call GHOST API directly,
    * & `BKE_appdir_init/_exit`). */
+  g_app.profiles_initialized = false;
   GHOST_ISystemPaths::dispose();
 #ifndef NDEBUG
   BLI_assert(is_appdir_init == true);
@@ -646,6 +650,63 @@ static bool get_path_system_libs_ex(char *targetpath,
 /** \name Path Presets API
  * \{ */
 
+namespace axismeld {
+
+ProfilePaths *profile_paths()
+{
+  return g_app.profiles_initialized && g_app.profiles.axis[0] ? &g_app.profiles : nullptr;
+}
+
+ProfilePaths *init_profile_paths()
+{
+  if (g_app.profiles_initialized) {
+    return profile_paths();
+  }
+  ProfilePaths paths{};
+  const bool isolated = BLI_getenv("BLENDER_USER_CONFIG") || BLI_getenv("BLENDER_USER_RESOURCES");
+  const char *version = blender_version_decimal(BLENDER_VERSION);
+  char base[FILE_MAX];
+  const auto previous = BKE_appdir_folder_id_user_notest(BLENDER_USER_CONFIG, nullptr);
+  /* BLI_getenv returns a shared buffer on Windows. Resolve Blender's paths first. */
+  const char *override_dir = BLI_getenv("AXISMELD_USER_CONFIG");
+
+  /* Resolve before changing CONFIG routing. Tests, studios and child processes supplying
+   * Blender's overrides must neither read personal data nor escape their private directory. */
+  g_app.profiles_initialized = true;
+  if (override_dir || isolated) {
+    const char *axis = override_dir ? override_dir : (previous ? previous->c_str() : nullptr);
+    if (!axis || !BLI_path_is_abs_from_cwd(axis) || strlen(axis) >= FILE_MAX - 96) {
+      CLOG_ERROR(&LOG, "AxisMeld configuration needs an absolute, usable directory");
+      return nullptr;
+    }
+    STRNCPY(paths.axis, axis);
+    BLI_path_join(paths.blender, FILE_MAX, paths.axis, "blender");
+  }
+  else {
+    if (!BKE_appdir_folder_documents(base) || strlen(base) >= FILE_MAX - 128) {
+      CLOG_ERROR(&LOG, "Cannot resolve the Documents folder for AxisMeld preferences");
+      return nullptr;
+    }
+    BLI_path_join(paths.axis, FILE_MAX, base, "AxisMeld", version, "config");
+    BLI_path_join(paths.blender, FILE_MAX, base, "AxisMeld", version, "blender");
+    const char *stock = GHOST_ISystemPaths::get()->getUserDir(BLENDER_VERSION, version);
+    if (stock && stock[0] && strlen(stock) < FILE_MAX - 96) {
+      BLI_path_join(paths.personal, FILE_MAX, stock, "config");
+    }
+  }
+
+  if (previous && previous->size() < FILE_MAX - 96 &&
+      (!paths.personal[0] || BLI_path_cmp_normalized(previous->c_str(), paths.personal) != 0) &&
+      (!override_dir || isolated))
+  {
+    STRNCPY(paths.legacy, previous->c_str());
+  }
+  g_app.profiles = paths;
+  return profile_paths();
+}
+
+}  // namespace axismeld
+
 bool BKE_appdir_folder_id_ex(const int folder_id,
                              const char *subfolder,
                              char *path,
@@ -692,6 +753,10 @@ bool BKE_appdir_folder_id_ex(const int folder_id,
       return false;
 
     case BLENDER_USER_CONFIG:
+      if (g_app.profiles_initialized) {
+        const axismeld::ProfilePaths *profiles = axismeld::profile_paths();
+        return profiles && test_path(path, path_maxncpy, true, profiles->active(), subfolder, nullptr);
+      }
       if (get_path_environment(path, path_maxncpy, subfolder, "BLENDER_USER_CONFIG")) {
         break;
       }
@@ -785,6 +850,14 @@ std::optional<std::string> BKE_appdir_folder_id_user_notest(const int folder_id,
       get_path_user_ex(path, sizeof(path), "datafiles", subfolder, version, check_is_dir);
       break;
     case BLENDER_USER_CONFIG:
+      if (g_app.profiles_initialized) {
+        const axismeld::ProfilePaths *profiles = axismeld::profile_paths();
+        if (!profiles) {
+          return std::nullopt;
+        }
+        test_path(path, sizeof(path), false, profiles->active(), subfolder, nullptr);
+        break;
+      }
       if (get_path_environment_ex(
               path, sizeof(path), subfolder, "BLENDER_USER_CONFIG", check_is_dir))
       {

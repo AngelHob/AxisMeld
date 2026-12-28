@@ -57,7 +57,12 @@ def suite():
 
     def interface(native):
         request(native)
-        yield .4
+        from axismeld import interface_switch
+        for _ in range(160):
+            yield .06
+            if not interface_switch._request:
+                break
+        assert not interface_switch.last_error, interface_switch.last_error
         assert ctx.preferences.view.use_axismeld_blender_ui == native
         assert manager.keyconfigs.active.name == ('Blender' if native else PRESET_NAME)
         assert layout._tagged(main.workspace) != native

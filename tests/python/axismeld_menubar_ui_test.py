@@ -114,6 +114,8 @@ def load_ui():
                 del sys.modules[name]
         # The original shelf IDs are indexed from the Windows entries at import.
         from axismeld import menubar_actions as actions
+        nodes.append(dict(id='menubar.command.mesh.extrude_manifold', kind='command',
+                          command='mesh.extrude_manifold', label='Extrude Manifold'))
         editors = {'editor.geometry_nodes': actions.GEOMETRY_EDITOR_ROW,
                    **{key: actions.WINDOW_EDITOR_ROWS[key] for key in actions.LEGACY_EDITORS}}
         nodes.extend(dict(id=row, kind='action', action_key=key, label=actions.ACTIONS[key]['label'])
@@ -144,6 +146,18 @@ class MenuBarUIContract(unittest.TestCase):
         self.enterContext(patch.dict(sys.modules, lazy))
         self.context=types.SimpleNamespace(window_manager=types.SimpleNamespace(keyconfigs=types.SimpleNamespace(active=types.SimpleNamespace(name='Blender')), axismeld_menubar_set='MODELING'), window=types.SimpleNamespace(height=300), preferences=types.SimpleNamespace(system=types.SimpleNamespace(ui_scale=2),ui_styles=[types.SimpleNamespace(widget=types.SimpleNamespace(points=11))]))
         self.context.window.parent = None
+
+    def test_native_profile_bypasses_axis_menu_for_named_workspaces(self):
+        self.context.workspace = types.SimpleNamespace(name='Rigging')
+        self.context.area = types.SimpleNamespace(type='VIEW_3D')
+        self.context.window_manager.keyconfigs.active.name = self.ui.PRESET_NAME
+        self.context.preferences.view = types.SimpleNamespace(use_axismeld_blender_ui=False)
+        self.assertTrue(self.ui.enabled(self.context))
+        self.assertEqual(self.ui._viewport_role(self.context), 'RIGGING')
+        self.context.preferences.view.use_axismeld_blender_ui = True
+        self.assertFalse(self.ui.enabled(self.context))
+        self.assertIsNone(self.ui._viewport_role(self.context))
+
     def test_only_maya_named_separators_skip_the_icon_cell(self):
         host = sys.modules['bl_ui.space_axismeld_layout']
         for maya in (True, False):

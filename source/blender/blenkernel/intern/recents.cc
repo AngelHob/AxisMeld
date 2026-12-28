@@ -122,6 +122,11 @@ static void recents_init_impl()
 
 void init()
 {
+  if (recents_ready.load(std::memory_order_acquire)) {
+    /* Re-entering after a profile change must not reuse panel state if its file is absent. */
+    std::lock_guard lock(recents_mutex);
+    current_get() = defaults_get();
+  }
   recents_init_impl();
 }
 

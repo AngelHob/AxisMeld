@@ -177,13 +177,22 @@ def _icon(node):
     return node.get('icon') or ('FILE_FOLDER' if node['kind'] == 'menu' else 'TOOL_SETTINGS')
 
 
+def _native_profile(context):
+    view = getattr(getattr(context, 'preferences', None), 'view', None)
+    return getattr(view, 'use_axismeld_blender_ui', False)
+
+
 def enabled(context):
+    if _native_profile(context):
+        return False
     configs = getattr(context.window_manager, 'keyconfigs', None)
     return getattr(getattr(configs, 'active', None), 'name', '') == PRESET_NAME
 
 
 def _viewport_role(context):
     """Resolve eligibility independently of the selected menu style so users can switch back."""
+    if _native_profile(context):
+        return None
     workspace = getattr(context, 'workspace', None)
     if workspace is None or getattr(getattr(context, 'area', None), 'type', '') != 'VIEW_3D':
         return None

@@ -12,6 +12,7 @@ from .navigation import FRAME_ACTIONS
 
 _items = []
 _paint_timers = {}
+_paint_session = object()
 
 
 def _active_preset(context):
@@ -188,6 +189,7 @@ class UV_OT_axismeld_uv_shortcut(Operator):
             self.region_id = context.region.as_pointer()
             self.painted = False
             self.timer_id = self.as_pointer()
+            self.session = _paint_session
             if run(context, self.temporary) != {'FINISHED'}:
                 return {'CANCELLED'}
             context.window_manager.modal_handler_add(self)
@@ -212,7 +214,10 @@ class UV_OT_axismeld_uv_shortcut(Operator):
         _remove_paint_timer(self.timer_id)
 
     def modal(self, context, event):
-        if (not context.region or context.region.as_pointer() != self.region_id or
+        # A native selection stroke can own the mesh here. Test only interface
+        # ownership, not can_edit(), and reject late releases after a round trip.
+        if (self.session is not _paint_session or not _active_preset(context) or not in_editor(context) or
+                context.region.as_pointer() != self.region_id or
                 not context.area or context.area.ui_type != 'UV' or buttons.active_tool(context) != self.temporary):
             self.cancel(context)
             return {'CANCELLED', 'PASS_THROUGH'}
@@ -248,6 +253,12 @@ def _remove_paint_timer(token):
 def _clear_paint_timers(*_):
     for token in tuple(_paint_timers):
         _remove_paint_timer(token)
+
+
+def suspend():
+    global _paint_session
+    _paint_session = object()
+    _clear_paint_timers()
 
 
 def show_reference(context):
@@ -360,7 +371,7 @@ def register():
 
 
 def clear():
-    _clear_paint_timers()
+    suspend()
     while _items:
         km, item = _items.pop()
         try:

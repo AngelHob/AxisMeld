@@ -17,6 +17,7 @@ namespace blender {
 struct bContext;
 struct Main;
 struct ReportList;
+struct UserDef;
 struct wmFileReadPost_Params;
 struct wmGenericCallback;
 struct wmOperator;
@@ -30,6 +31,10 @@ void wm_history_file_read();
 
 /** Copy mode of the innermost save callback on this thread, unset outside callbacks. */
 std::optional<bool> wm_axismeld_save_as_copy();
+
+void wm_axismeld_profiles_init();
+bool wm_axismeld_profile_remember(bool initial);
+void wm_axismeld_profiles_free();
 
 struct wmHomeFileRead_Params {
   /** Load data, disable when only loading user preferences. */
@@ -63,6 +68,8 @@ struct wmHomeFileRead_Params {
    * When not-null, this is written into the user preferences.
    */
   const char *app_template_override;
+  /** Swap the whole preference set without reading a startup file or replacing Main. */
+  UserDef *profile_swap;
 };
 
 /**
@@ -114,6 +121,7 @@ void wm_save_file_overwrite_dialog(bContext *C, wmOperator *op);
 void WM_OT_save_auto_save(wmOperatorType *ot);
 void WM_OT_save_homefile(wmOperatorType *ot);
 void WM_OT_save_userpref(wmOperatorType *ot);
+void WM_OT_axismeld_profile(wmOperatorType *ot);
 void WM_OT_read_userpref(wmOperatorType *ot);
 void WM_OT_read_factory_userpref(wmOperatorType *ot);
 void WM_OT_read_history(wmOperatorType *ot);

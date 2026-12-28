@@ -75,6 +75,30 @@ WorkSpace *ED_workspace_add(Main *bmain, const char *name)
   return BKE_workspace_add(bmain, name);
 }
 
+static bool workspace_is_axismeld(const WorkSpace &workspace)
+{
+  const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace.id.properties,
+                                                       "axismeld_maya_layout");
+  return tag && tag->type == IDP_INT && IDP_int_get(tag) == 1;
+}
+
+bool ED_axismeld_workspace_visible(const WorkSpace &workspace, const wmWindow *win)
+{
+  if (G.background || G.factory_startup) {
+    return true;
+  }
+  if (U.flag & USER_AXISMELD_BLENDER_UI) {
+    return !workspace_is_axismeld(workspace);
+  }
+  /* Keep native project workspaces accessible until the first AxisMeld layout is active. */
+  return !win || !screen_maya_layout(win) || workspace_is_axismeld(workspace);
+}
+
+static bool workspace_same_group(const WorkSpace &a, const WorkSpace &b)
+{
+  return G.background || G.factory_startup || workspace_is_axismeld(a) == workspace_is_axismeld(b);
+}
+
 static void workspace_exit(WorkSpace *workspace, wmWindow *win)
 {
   /* Scene pinning: Store whatever scene was active when leaving the workspace. It's reactivated
@@ -241,17 +265,11 @@ bool ED_workspace_change(WorkSpace *workspace_new, bContext *C, wmWindowManager 
 {
   Main *bmain = CTX_data_main(C);
   WorkSpace *workspace_old = WM_window_get_active_workspace(win);
-  /* Workspace cycling and scripted workspace switches share this path. Keep the original
-   * layouts intact but out of the normal cycle until compatibility mode is requested. */
-  if (!G.background && !G.factory_startup && !(U.flag & USER_AXISMELD_BLENDER_UI) &&
-      workspace_old != workspace_new && screen_maya_layout(win))
-  {
-    const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace_new->id.properties,
-                                                         "axismeld_maya_layout");
-    if (!tag || tag->type != IDP_INT || IDP_int_get(tag) != 1) {
-      win->workspace_hook->temp_layout_store = nullptr;
-      return false;
-    }
+  /* Check the destination when consuming the notifier. Newly built AxisMeld layouts are
+   * tagged only after workspace_change_tool_test() succeeds. */
+  if (workspace_old != workspace_new && !ED_axismeld_workspace_visible(*workspace_new, win)) {
+    win->workspace_hook->temp_layout_store = nullptr;
+    return false;
   }
   WorkSpaceLayout *layout_new = workspace_change_get_new_layout(bmain, workspace_new, win);
   bScreen *screen_new = layout_new ? BKE_workspace_layout_screen_get(layout_new) : nullptr;
@@ -348,10 +366,9 @@ WorkSpace *ED_workspace_duplicate(WorkSpace *workspace_old, Main *bmain, wmWindo
    * the old workspace. */
   WorkSpaceLayout *layout_old = workspace_old->layouts.first();
   WorkSpaceLayout *layout_new = workspace_new->layouts.first();
-  const IDProperty *maya = IDP_GetPropertyFromGroup_null(workspace_old->id.properties,
-                                                        "axismeld_maya_layout");
+  const bool maya = workspace_is_axismeld(*workspace_old);
   for (; layout_old && layout_new; layout_old = layout_old->next, layout_new = layout_new->next) {
-    if (maya && maya->type == IDP_INT && IDP_int_get(maya) == 1) {
+    if (maya) {
       workspace_copy_sidebar_pages(layout_old->screen, layout_new->screen);
     }
     if (layout_old == layout_active_old) {
@@ -369,6 +386,13 @@ bool ED_workspace_delete(WorkSpace *workspace, Main *bmain, bContext *C, wmWindo
 
   Vector<ID *> ordered = BKE_id_ordered_list(
       reinterpret_cast<const ListBaseT<ID> *>(&bmain->workspaces));
+  /* Recheck after earlier queued deletions. Never use a hidden layout as the replacement. */
+  ordered.remove_if([&](ID *id) {
+    return !workspace_same_group(*workspace, *id_cast<WorkSpace *>(id));
+  });
+  if (ordered.size() < 2) {
+    return false;
+  }
   const int index = ordered.first_index_of(&workspace->id);
 
   WorkSpace *new_active = reinterpret_cast<WorkSpace *>(index == 0 ? ordered[1] :
@@ -419,23 +443,38 @@ static WorkSpace *workspace_context_get(bContext *C)
 
 static bool workspace_context_poll(bContext *C)
 {
-  return workspace_context_get(C) != nullptr;
+  const WorkSpace *workspace = workspace_context_get(C);
+  return workspace && ED_axismeld_workspace_visible(*workspace, CTX_wm_window(C));
+}
+
+static bool workspace_delete_poll(bContext *C)
+{
+  const WorkSpace *workspace = workspace_context_get(C);
+  if (!workspace || !ED_axismeld_workspace_visible(*workspace, CTX_wm_window(C))) {
+    return false;
+  }
+  for (const WorkSpace &candidate : CTX_data_main(C)->workspaces) {
+    if (&candidate != workspace && workspace_same_group(*workspace, candidate)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 static wmOperatorStatus workspace_maya_exec(bContext *C, wmOperator *op)
 {
   Main *bmain = CTX_data_main(C);
   wmWindow *win = CTX_wm_window(C);
-  if (!win || win->parent || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+  if (!win || win->parent || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)))
+  {
     return OPERATOR_CANCELLED;
   }
   /* During a release change startup.blend can contain old tagged screens.
    * Keep their data, but build the same initial screen as a clean install. */
   if (!RNA_boolean_get(op->ptr, "fresh")) {
     for (WorkSpace &workspace : bmain->workspaces) {
-      const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace.id.properties,
-                                                           "axismeld_maya_layout");
-      if (tag && tag->type == IDP_INT && IDP_int_get(tag) == 1) {
+      if (workspace_is_axismeld(workspace)) {
         WM_event_add_notifier(C, NC_SCREEN | ND_WORKSPACE_SET, &workspace);
         return OPERATOR_FINISHED;
       }
@@ -469,7 +508,8 @@ static wmOperatorStatus workspace_maya_exec(bContext *C, wmOperator *op)
                                        std::max(0.54f, 1.0f - properties_width / body_width)) :
                             nullptr;
   if (!properties) {
-    ED_workspace_delete(workspace, bmain, C, CTX_wm_manager(C));
+    /* Unpublished, still untagged, and possibly the only workspace without a marker. */
+    BKE_workspace_remove(bmain, workspace);
     return OPERATOR_CANCELLED;
   }
   auto setup = [&](ScrArea *area, const eSpace_Type type) {
@@ -580,7 +620,7 @@ static void WORKSPACE_OT_delete(wmOperatorType *ot)
   ot->idname = "WORKSPACE_OT_delete";
 
   /* API callbacks. */
-  ot->poll = workspace_context_poll;
+  ot->poll = workspace_delete_poll;
   ot->exec = workspace_delete_exec;
 }
 
@@ -590,7 +630,7 @@ static wmOperatorStatus workspace_delete_all_others_exec(bContext *C, wmOperator
   WorkSpace *workspace = workspace_context_get(C);
 
   for (WorkSpace &ws : bmain->workspaces) {
-    if (&ws != workspace) {
+    if (&ws != workspace && workspace_same_group(*workspace, ws)) {
       WM_event_add_notifier(C, NC_SCREEN | ND_WORKSPACE_DELETE, &ws);
       WM_event_add_notifier(C, NC_WINDOW, nullptr);
     }
@@ -607,7 +647,7 @@ static void WORKSPACE_OT_delete_all_others(wmOperatorType *ot)
   ot->idname = "WORKSPACE_OT_delete_all_others";
 
   /* api callbacks */
-  ot->poll = workspace_context_poll;
+  ot->poll = workspace_delete_poll;
   ot->exec = workspace_delete_all_others_exec;
 }
 
@@ -762,8 +802,9 @@ static void workspace_append_button(ui::Layout &layout,
   RNA_string_set(&opptr, "filepath", filepath);
 }
 
-static void workspace_add_menu(bContext * /*C*/, ui::Layout *layout, void *template_v)
+static void workspace_add_menu(bContext *C, ui::Layout *layout, void *template_v)
 {
+  const wmWindow *win = CTX_wm_window(C);
   const std::string *app_template_str = static_cast<const std::string *>(template_v);
   const char *app_template = app_template_str ? app_template_str->c_str() : nullptr;
   bool has_startup_items = false;
@@ -774,6 +815,9 @@ static void workspace_add_menu(bContext * /*C*/, ui::Layout *layout, void *templ
 
   if (startup_config) {
     for (WorkSpace &workspace : startup_config->workspaces) {
+      if (!ED_axismeld_workspace_visible(workspace, win)) {
+        continue;
+      }
       ui::Layout &row = layout->row(false);
       workspace_append_button(row, ot_append, &workspace, startup_config->main);
       has_startup_items = true;
@@ -784,10 +828,16 @@ static void workspace_add_menu(bContext * /*C*/, ui::Layout *layout, void *templ
     bool has_title = false;
 
     for (WorkSpace &workspace : builtin_config->workspaces) {
-      if (startup_config &&
-          BLI_findstring(&startup_config->workspaces, workspace.id.name, offsetof(ID, name)))
-      {
+      if (!ED_axismeld_workspace_visible(workspace, win)) {
         continue;
+      }
+      if (startup_config) {
+        const auto *saved = static_cast<const WorkSpace *>(
+            BLI_findstring(&startup_config->workspaces, workspace.id.name, offsetof(ID, name)));
+        /* A hidden, renamed workspace must not shadow the factory Layout. */
+        if (saved && ED_axismeld_workspace_visible(*saved, win)) {
+          continue;
+        }
       }
 
       if (!has_title) {

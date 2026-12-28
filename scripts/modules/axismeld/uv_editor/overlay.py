@@ -279,6 +279,8 @@ def release(*_):
 
 @persistent
 def resume(*_):
+    if bpy.context.preferences.view.use_axismeld_blender_ui:
+        return
     if not bpy.app.timers.is_registered(_sync):
         bpy.app.timers.register(_sync)
 

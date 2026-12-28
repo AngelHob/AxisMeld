@@ -362,7 +362,7 @@ def view_bar(self, context):
     self.layout.separator()
 
 
-def clear():
+def clear(*, keep_sync=False):
     if _defaults:
         for window in bpy.context.window_manager.windows:
             for area in window.screen.areas:
@@ -373,7 +373,8 @@ def clear():
         if bpy.app.timers.is_registered(fn):
             bpy.app.timers.unregister(fn)
     _activate.clear()
-    _sync_seen.clear()
+    if not keep_sync:
+        _sync_seen.clear()
     _sync_pending.clear()
     _initialized.clear()
     _pending.clear()

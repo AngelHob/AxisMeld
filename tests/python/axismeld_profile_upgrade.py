@@ -11,7 +11,7 @@ import traceback
 
 
 MAYA = 'AxisMeld_Maya_2026'
-INDUSTRY = 'industry_compatible'
+INDUSTRY = 'Industry_Compatible'
 PLUGIN = 'axm_upgrade_probe'
 PERSONAL = {'schema_version': 1, 'bindings': {
     'selection.vertex_mode': {'type': 'ONE', 'alt': True},
@@ -56,7 +56,7 @@ def digest(path):
 
 def launch():
     from axismeld_monitor_runner import run_private
-    from axismeld_test_environment import isolated_environment
+    from axismeld_test_environment import isolated_environment, gpu_backend_args
 
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('previous', 'blender', 'output'):
@@ -86,13 +86,14 @@ def launch():
                 assert not (root / 'STOP').exists()
                 env.update(AXM_PROFILE_KIND=profile, AXM_PROFILE_STAGE=stage)
                 log = folder / (stage + '.log')
-                command = [str(binary), '--disable-autoexec', '--offline-mode', '--enable-event-simulate',
+                command = [str(binary), *gpu_backend_args(env), '--disable-autoexec', '--offline-mode', '--enable-event-simulate',
                            '--window-geometry', '80', '80', '1440', '896',
                            '--python-exit-code', '1', '--python', str(script)]
                 entry = dict(profile=profile, stage=stage, binary=digest(binary))
                 report['steps'].append(entry)
                 assert entry['binary'] == report['previous' if stage == 'seed' else 'candidate']
-                entry.update(run_private(command, env, log, timeout=150))
+                # A cold launch from the prior package can spend minutes in disk I/O.
+                entry.update(run_private(command, env, log, timeout=420))
                 lines = log.read_text('utf8', errors='replace').splitlines()
                 entry['checks'] = [line for line in lines if line.startswith('PROFILE_CHECK ')]
                 marker = f'PROFILE_STAGE_PASS {profile} {stage}'
@@ -121,13 +122,16 @@ def suite(bpy):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from axismeld_scene_fixture import ensure_factory_objects
     ensure_factory_objects()
-    for kind in ('CONFIG', 'SCRIPTS', 'DATAFILES', 'EXTENSIONS'):
+    for kind in ('SCRIPTS', 'DATAFILES', 'EXTENSIONS'):
         assert Path(bpy.utils.user_resource(kind)).resolve() == root / 'user' / kind.lower()
     profile, stage = os.environ['AXM_PROFILE_KIND'], os.environ['AXM_PROFILE_STAGE']
     preset = {'maya': MAYA, 'industry': INDUSTRY}[profile]
     assert stage in ('seed', 'upgrade', 'restart')
     config = root / 'user/config'
-    prefs = config / 'userpref.blend'
+    separate = preset == INDUSTRY and stage != 'seed' and hasattr(bpy.app, 'axismeld_config')
+    active_config = config / 'blender' if separate else config
+    assert Path(bpy.utils.user_resource('CONFIG')).resolve() == active_config
+    prefs = active_config / 'userpref.blend'
     user = config / 'axismeld/user.json'
     addon = root / 'user/scripts/addons' / (PLUGIN + '.py')
     assert addon.read_text(encoding='utf8') == ADDON
@@ -140,7 +144,8 @@ def suite(bpy):
     def activate(name):
         assert bpy.utils.keyconfig_set(bpy.utils.preset_find(name, 'keyconfig'))
         keys.update()
-        assert keys.active.name == name
+        expected = 'Blender' if separate and name == MAYA else name
+        assert keys.active.name == expected, (keys.active.name, expected)
 
     if stage == 'seed':
         assert not prefs.exists() and not user.exists()
@@ -257,18 +262,33 @@ def suite(bpy):
         assert obj.select_get() and not child.select_get()
         print('PROFILE_CHECK native-hierarchy', keys.active.name, flush=True)
         if stage == 'upgrade':
-            # Only change the live preset. Restart must still open Industry.
+            # Native profiles cannot activate AxisMeld's keymap independently.
+            # The previous single-profile build used that temporary map for view history.
             activate(MAYA)
             yield .4
-            history_keys(False)
+            if separate:
+                assert ctx.preferences.view.use_axismeld_blender_ui
+                assert keys.active.name == 'Blender'
+                print('PROFILE_CHECK native-preset-guard', flush=True)
+            else:
+                history_keys(False)
             for index, key in enumerate(('ONE', 'TWO', 'FIVE')):
                 yield from tap(key, alt=True)
-                assert display() == tuple(value ^ (j == index) for j, value in enumerate(before)), (key, display())
-                yield from tap(key, alt=True)
-                assert display() == before
-            print('PROFILE_CHECK unclaimed-display-keys restored', flush=True)
+                if separate:
+                    # Blender's own Alt+number bindings must not toggle Maya display filters.
+                    assert display() == before, (key, display())
+                else:
+                    assert display() == tuple(value ^ (j == index) for j, value in enumerate(before)), (key, display())
+                    yield from tap(key, alt=True)
+                    assert display() == before
+            print('PROFILE_CHECK native-display' if separate else 'PROFILE_CHECK unclaimed-display-keys restored',
+                  flush=True)
 
-    if stage == 'upgrade':
+    if stage == 'upgrade' and separate:
+        activate(INDUSTRY)
+        yield .3
+        assert obj.select_get() and not child.select_get()
+    elif stage == 'upgrade':
         rv = view.region_3d
         distance = rv.view_distance
         rv.view_distance *= .75

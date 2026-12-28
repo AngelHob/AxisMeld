@@ -49,3 +49,32 @@ def unavailable(context):
 def can_edit(context, *, owner=None):
     from .geometry import mesh_busy
     return in_editor(context) and unavailable(context) is None and not mesh_busy(context, owner=owner)
+
+
+def suspend_interface():
+    """Release only UV session overrides, while the outgoing areas are still live."""
+    import bpy
+    context = bpy.context
+    if (not context.preferences.view.use_axismeld_blender_ui or
+            not hasattr(context.window_manager, 'axismeld_uv_fields')):
+        return
+    from . import (
+        brush, checker, display, header, marking, material_filter, overlay, picking, planar_preview, precision,
+        shortcuts, surface, toolkit,
+    )
+
+    # Keep the operators, add-on keymap rows and paired save handlers registered.
+    # The next Maya draw observes its new windows and starts only the timers it needs.
+    brush.clear()
+    surface.clear()
+    marking.clear()
+    picking.clear()
+    planar_preview.suspend()
+    precision.clear()
+    shortcuts.suspend()
+    overlay.release()
+    display.clear()
+    checker.clear()
+    toolkit.clear()
+    header.clear(keep_sync=True)
+    material_filter.suspend()

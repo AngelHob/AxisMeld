@@ -65,6 +65,7 @@
 
 #include "ED_anim_api.hh"
 #include "ED_armature.hh"
+#include "ED_axismeld_layout.hh"
 #include "ED_buttons.hh"
 #include "ED_fileselect.hh"
 #include "ED_image.hh"
@@ -8197,16 +8198,20 @@ static wmOperatorStatus space_workspace_cycle_invoke(bContext *C,
 
   const int index = ordered.first_index_of(&workspace_src->id);
 
+  /* A pending interface switch can leave the source temporarily outside the visible set. */
+  const int step = direction == SPACE_CONTEXT_CYCLE_PREV ? -1 : 1;
+  const int count = int(ordered.size());
   WorkSpace *workspace_dst = nullptr;
-  switch (direction) {
-    case SPACE_CONTEXT_CYCLE_PREV:
-      workspace_dst = reinterpret_cast<WorkSpace *>(index == 0 ? ordered.last() :
-                                                                 ordered[index - 1]);
+  for (int offset = 1; offset < count; offset++) {
+    const int target = (index + count + step * offset) % count;
+    WorkSpace *candidate = id_cast<WorkSpace *>(ordered[target]);
+    if (ED_axismeld_workspace_visible(*candidate, win)) {
+      workspace_dst = candidate;
       break;
-    case SPACE_CONTEXT_CYCLE_NEXT:
-      workspace_dst = reinterpret_cast<WorkSpace *>(
-          index == ordered.index_range().last() ? ordered.first() : ordered[index + 1]);
-      break;
+    }
+  }
+  if (!workspace_dst) {
+    return OPERATOR_CANCELLED;
   }
 
   win->workspace_hook->temp_workspace_store = workspace_dst;

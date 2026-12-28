@@ -56,6 +56,14 @@ class WorkspaceConfigTest(unittest.TestCase):
         self.assertFalse(config.may_resume(None, '0.1.6'))
         self.assertFalse(config.may_resume(dict(layout, layout_release=True), '0.1.6'))
 
+    def test_profile_split_resumes_only_the_previous_compatible_release(self):
+        for version in ('0.1.18', '0.1.19', '0.1.20', '0.1.21', '', None):
+            with self.subTest(version=version):
+                session = dict(self.layout, layout_release=version)
+                self.assertEqual(config.may_resume(session, '0.1.20'), version in {'0.1.19', '0.1.20'})
+        self.assertFalse(config.may_resume(dict(self.layout, layout_release='0.1.19'), '0.1.21'))
+        self.assertFalse(config.may_resume(dict(self.layout, layout_release='0.1.20'), '0.1.19'))
+
     def test_naming_order_and_session_survive_round_trip(self):
         self.state['session'] = self.layout
         self.assertEqual(config.put(self.state, ' 缩放 ', self.layout), '缩放')

@@ -7,8 +7,10 @@
  */
 
 #include "BKE_colorband.hh"
+#include "BKE_global.hh"
 #include "BKE_lib_id.hh"
 #include "DNA_mesh_types.h"
+#include "DNA_userdef_types.h"
 #include "DEG_depsgraph_query.hh"
 
 #include "ED_view3d.hh"
@@ -146,6 +148,7 @@ void Instance::init()
     /* Only suppress this region's interactive overlay pass. Never change the user's
      * overlay setting, selection passes, depth queries or offscreen drawing. */
     const bool reduce_overlays = (state.v3d->runtime.flag & V3D_RUNTIME_AXIS_FAST_INTERACTION) &&
+                                 (G.factory_startup || !(U.flag & USER_AXISMELD_BLENDER_UI)) &&
                                  ctx->mode == DRWContext::VIEWPORT && !resources.is_selection() &&
                                  state.rv3d && (state.rv3d->rflag & RV3D_NAVIGATING) &&
                                  state.v3d->shading.type == OB_SOLID &&

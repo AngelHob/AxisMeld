@@ -10,9 +10,25 @@ from . import translate as t
 from .geometry import apply, bounds, maps
 
 
+def area_normal(faces):
+    normal = sum((face.normal * face.calc_area() for face in faces), Vector())
+    return normal if normal.length_squared else faces[0].normal.copy()
+
+
+def planar_coords(context, points, first, automatic, fields):
+    """Shared by the editable UV command and its detached options preview."""
+    axis = fields.mapping_axis
+    normal = automatic.copy() if axis == 'AUTO' else Vector((axis == 'X', axis == 'Y', axis == 'Z'))
+    if normal.dot(first) < 0:
+        normal.negate()
+    return _fit(context, points, normal, fields.planar_keep_ratio)
+
+
 def _plane(context, points, faces, key):
     fields = context.window_manager.axismeld_uv_fields
-    chosen = fields.mapping_axis
+    if key == 'planar':
+        automatic = area_normal(faces) if fields.mapping_axis == 'AUTO' else None
+        return planar_coords(context, points, faces[0].normal, automatic, fields)
     fixed = key in {'planar_x', 'planar_y', 'planar_z'}
     if fixed:
         normal = Vector(tuple(axis == key[-1] for axis in 'xyz'))
@@ -22,8 +38,6 @@ def _plane(context, points, faces, key):
         normal = sum((face.normal for face in faces), Vector())
         if normal.length_squared < (len(faces) * 1e-6) ** 2:
             normal = next((f.normal.copy() for f in faces if f.normal.length_squared), normal)
-    elif key == 'planar' and chosen != 'AUTO':
-        normal = Vector((chosen == 'X', chosen == 'Y', chosen == 'Z'))
     elif key == 'best_plane':
         import numpy as np
 
@@ -34,11 +48,14 @@ def _plane(context, points, faces, key):
             raise ValueError(t(context, 'Choose a surface, not a line', '请选择有面积的曲面'))
         normal = Vector(axes[:, 0])
     else:
-        normal = sum((f.normal * f.calc_area() for f in faces), Vector())
-        if not normal.length_squared:
-            normal = faces[0].normal.copy()
+        normal = area_normal(faces)
     if not fixed and key != 'normal' and normal.dot(faces[0].normal) < 0:
         normal.negate()
+    keep_ratio = fields.project_keep_ratio if key == 'normal' else fields.planar_keep_ratio
+    return _fit(context, points, normal, keep_ratio)
+
+
+def _fit(context, points, normal, keep_ratio):
     normal.normalize()
     up = Vector((0, 1, 0)) if abs(normal.z) > .95 else Vector((0, 0, 1))
     u = up.cross(normal).normalized()
@@ -48,8 +65,6 @@ def _plane(context, points, faces, key):
     size = hi - lo
     if min(size) < 1e-10:
         raise ValueError(t(context, 'Projection has no area', '投影面积为零'))
-    # Normal and planar mapping have different defaults and independent options.
-    keep_ratio = fields.project_keep_ratio if key == 'normal' else fields.planar_keep_ratio
     if keep_ratio:
         center = (lo + hi) * .5
         return [(co - center) / max(size) + Vector((.5, .5)) for co in result]
@@ -159,6 +174,14 @@ def _contour(context, m, loops):
     return [coords[l.vert] for l in loops]
 
 
+def orient(coords, turn, clip):
+    if turn:
+        coords = [Vector((1 - p.y, p.x)) for p in coords]
+    if clip:
+        coords = [Vector(min(1., max(0., x)) for x in p) for p in coords]
+    return coords
+
+
 def project(context, key, value, *, clip=False, turn=False):
     if context.area.ui_type == 'UV':
         fields = context.window_manager.axismeld_uv_fields
@@ -177,10 +200,7 @@ def project(context, key, value, *, clip=False, turn=False):
             coords = _contour(context, m, loops)
         else:
             coords = _plane(context, [l.vert.co for l in loops], faces, key)
-        if turn:
-            coords = [Vector((1 - p.y, p.x)) for p in coords]
-        if clip:
-            coords = [Vector(min(1., max(0., x)) for x in p) for p in coords]
+        coords = orient(coords, turn, clip)
         changes.extend((m, l, p) for l, p in zip(loops, coords))
     if not changes:
         raise ValueError(t(context, 'Select complete UV faces', '请选择完整的 UV 面'))

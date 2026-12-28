@@ -18,6 +18,7 @@
 #include "DNA_lightprobe_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
@@ -358,7 +359,8 @@ static void axismeld_hotbox_keymap(wmWindowManager *wm,
                                    wmEventHandler_KeymapResult *result)
 {
   *result = {};
-  if (!wm->runtime->userconf) {
+  /* This handler precedes Frames. A saved hotbox binding must not intercept native playback. */
+  if (!wm->runtime->userconf || (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI))) {
     return;
   }
   wmKeyMap *keymap = WM_keymap_find_all(wm, "AxisMeld Hotbox", SPACE_VIEW3D, RGN_TYPE_WINDOW);

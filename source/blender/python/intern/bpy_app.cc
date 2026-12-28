@@ -41,6 +41,7 @@
 #include "BLI_utildefines.hh"
 
 #include "BKE_appdir.hh"
+#include "BKE_axismeld_profiles.hh"
 #include "BKE_blender_version.h"
 #include "BKE_global.hh"
 #include "BKE_main.hh"
@@ -587,6 +588,14 @@ static int bpy_app_binary_path_set(PyObject * /*self*/, PyObject *value, void * 
   return 0;
 }
 
+static PyObject *bpy_app_axismeld_config_get(PyObject * /*self*/, void * /*closure*/)
+{
+  if (const axismeld::ProfilePaths *paths = axismeld::profile_paths()) {
+    return PyC_UnicodeFromBytes(paths->axis);
+  }
+  Py_RETURN_NONE;
+}
+
 static PyObject *bpy_app_axismeld_version_get(PyObject * /*self*/, void * /*closure*/)
 {
   const std::string_view version = axismeld::project_version();
@@ -626,6 +635,11 @@ static PyGetSetDef bpy_app_getsets[] = {
      bpy_app_axismeld_exact_boolean_get,
      nullptr,
      "Native exact mesh Boolean solver is available (read-only).",
+     nullptr},
+    {"axismeld_config",
+     bpy_app_axismeld_config_get,
+     nullptr,
+     "AxisMeld settings directory, independent of the active interface (read-only).",
      nullptr},
     {"axismeld_version",
      bpy_app_axismeld_version_get,

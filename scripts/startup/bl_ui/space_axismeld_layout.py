@@ -4,7 +4,7 @@
 import bpy
 from bpy.types import Menu, Operator, Panel
 from bpy.props import StringProperty, BoolProperty
-from axismeld import cad_commands, menubar_runtime, paint_return, popup_choices, toolbox_recent
+from axismeld import cad_commands, interface_switch, menubar_runtime, paint_return, popup_choices, toolbox_recent
 from axismeld.modeling_common import BAR_BITS as _BAR_BITS
 from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
 from axismeld.workflows.modeling import SHELF_TOOL_ICONS
@@ -53,19 +53,34 @@ _interface_workspaces = {}
 _interface_pending = {}
 
 
+def _window_key(window, native):
+    return window.as_pointer(), window.stereo_3d_display.as_pointer(), native
+
+
+def remember_interface(window):
+    _interface_workspaces[_window_key(window, not _tagged(window.workspace))] = window.workspace.session_uid
+
+
+def queue_interface_window(window, target):
+    # Workspace notifications are deduplicated by target, ignoring the window.
+    # Queue one per event loop so two windows can share the same workspace.
+    key = _window_key(window, not _tagged(target))
+    _interface_pending[key] = window.workspace.session_uid, target.session_uid
+    if not bpy.app.timers.is_registered(_next_interface_window):
+        bpy.app.timers.register(_next_interface_window, first_interval=.02)
+
+
 def _next_interface_window():
     if not _interface_pending:
-        return
-    token, (origin, target) = _interface_pending.popitem()
-    window = next((w for w in bpy.context.window_manager.windows if w.as_pointer() == token), None)
-    if window and not window.parent and not window.screen.is_temporary and window.workspace.session_uid == origin:
+        return None
+    key, (origin, target) = _interface_pending.popitem()
+    native = bpy.context.preferences.view.use_axismeld_blender_ui
+    window = next((w for w in bpy.context.window_manager.windows
+                   if not w.parent and not w.screen.is_temporary and _window_key(w, native) == key), None)
+    if window and window.workspace.session_uid == origin:
         workspace = next((w for w in bpy.data.workspaces if w.session_uid == target), None)
-        if workspace and _tagged(workspace) != bpy.context.preferences.view.use_axismeld_blender_ui:
+        if workspace and _tagged(workspace) != native:
             window.workspace = workspace
-            if _tagged(workspace):
-                _interface_workspaces.pop(token, None)
-    else:
-        _interface_workspaces.pop(token, None)
     return .02 if _interface_pending else None
 
 
@@ -87,72 +102,60 @@ def _open_maya_workspace(context, *, fresh=False):
 
 
 def _apply_interface(context, *, switching=False):
-    """Use the user's interface preference, never a layout flag from a loaded file."""
+    """Use the selected profile, never a layout flag from a loaded file."""
     native = context.preferences.view.use_axismeld_blender_ui
     manager = context.window_manager
     windows = [w for w in manager.windows if not w.parent and not w.screen.is_temporary]
     if not windows:
         return False
-    _interface_pending.clear()
-    targets = set()
-
-    def assign(window, target):
-        # Native workspace notifiers are deduplicated by target, ignoring the window.
-        # Queue explicit preferences too, so a second click can supersede an
-        # unsent request. First display still needs its immediate notification.
-        if switching or target.session_uid in targets:
-            _interface_pending[window.as_pointer()] = window.workspace.session_uid, target.session_uid
-            if not bpy.app.timers.is_registered(_next_interface_window):
-                bpy.app.timers.register(_next_interface_window, first_interval=.02)
-        else:
-            targets.add(target.session_uid)
-            window.workspace = target
 
     if native:
-        if switching and not _set_keymap(context, 'Blender'):
+        # The native profile owns its own preset (including Industry Compatible).
+        if manager.keyconfigs.active.name == bar.PRESET_NAME and not _set_keymap(context, 'Blender'):
             return False
-        # A previous file may have saved Maya as its active workspace.
-        original = [w for w in bpy.data.workspaces if not _tagged(w)]
-        if original:
-            target = next((w for w in original if w.name == 'Layout'), original[0])
-            for window in windows:
-                if _tagged(window.workspace):
-                    if switching:
-                        _interface_workspaces[window.as_pointer()] = window.workspace.session_uid
-                    assign(window, target)
-        return True
-    if not _set_keymap(context, bar.PRESET_NAME):
+    elif not _set_keymap(context, bar.PRESET_NAME):
         return False
-    if manager.axismeld_viewport_menus == 'BLENDER':
-        manager.axismeld_viewport_menus = 'MAYA'
+
+    _interface_pending.clear()
+    targets = set()
     for window in windows:
         with context.temp_override(window=window):
-            from .space_axismeld_workspaces import restore_startup
-            if not switching and window == windows[0] and restore_startup(context):
-                continue
-            if _tagged(window.workspace):
-                _interface_workspaces.pop(window.as_pointer(), None)
-                continue
-            if switching:
-                uid = _interface_workspaces.get(window.as_pointer())
-                previous = next((w for w in bpy.data.workspaces if w.session_uid == uid and _tagged(w)), None)
-                if previous is not None:
-                    assign(window, previous)
+            if not native and window == windows[0] and _window_key(window, False) not in _interface_workspaces:
+                from .space_axismeld_workspaces import restore_startup
+                if restore_startup(context):
+                    targets.update(w.session_uid for w in bpy.data.workspaces if _tagged(w))
                     continue
-            # A native project can open with several windows and no saved return
-            # targets. Use the same first tagged workspace as the native operator.
-            existing = next((w for w in bpy.data.workspaces if _tagged(w)), None) if len(windows) > 1 else None
-            if existing is not None:
-                assign(window, existing)
-            elif _open_maya_workspace(context) != {'FINISHED'}:
-                return False
-            elif len(windows) > 1:
-                targets.update(w.session_uid for w in bpy.data.workspaces if _tagged(w))
+            if _tagged(window.workspace) != native:
+                continue
+            remember_interface(window)
+            uid = _interface_workspaces.get(_window_key(window, native))
+            candidates = [w for w in bpy.data.workspaces if _tagged(w) != native]
+            target = next((w for w in candidates if w.session_uid == uid), None)
+            if target is None and native:
+                target = next((w for w in candidates if w.name == 'Layout'), None)
+            if target is None and candidates:
+                target = candidates[0]
+            if target is None:
+                if native:
+                    result = bpy.ops.workspace.append_activate(
+                        'EXEC_DEFAULT', False, idname='Layout', filepath='<startup.blend>')
+                else:
+                    result = _open_maya_workspace(context)
+                if result != {'FINISHED'}:
+                    return False
+                targets.update(w.session_uid for w in bpy.data.workspaces if _tagged(w) != native)
+                continue
+            if switching or target.session_uid in targets:
+                queue_interface_window(window, target)
+            else:
+                targets.add(target.session_uid)
+                window.workspace = target
     return True
 
 
 @bpy.app.handlers.persistent
 def _load_interface(_filepath):
+    interface_switch.cancel()
     quick.reset()
     command.reset()
     _interface_pending.clear()
@@ -179,32 +182,38 @@ def _retry_interface():
 
 class WM_OT_axismeld_interface_mode(Operator):
     bl_idname = 'wm.axismeld_interface_mode'
-    bl_label = 'Interface'
+    bl_label = 'Switch Interface'
     bl_options = {'INTERNAL'}
 
     native: BoolProperty(options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
-        return context.area and context.area.type == 'PREFERENCES'
+        return bool(context.area and context.area.type in {'TOPBAR', 'PREFERENCES'} and
+                    not bpy.app.background)
+
+    @classmethod
+    def description(cls, context, properties):
+        name = 'Blender' if properties.native else 'AxisMeld'
+        return _t(context,
+                  f'Switch to {name} with its own layout, shortcuts and preferences. Keep this project open',
+                  f'切换到 {name} 的界面、快捷键和个人偏好，保留当前工程')
 
     def execute(self, context):
-        view = context.preferences.view
-        previous = view.use_axismeld_blender_ui
-        keymap = context.window_manager.keyconfigs.active.name
-        view.use_axismeld_blender_ui = self.native
-        if not _apply_interface(context, switching=True):
-            view.use_axismeld_blender_ui = previous
-            _set_keymap(context, keymap)
-            self.report({'WARNING'}, _t(context, 'Check the window size and keymap',
-                                        '请检查主窗口大小和键位预设'))
+        if not interface_switch.request(context, self.native):
+            self.report({'WARNING'}, _t(context, 'Finish the current tool or workspace change first',
+                                        '请先结束当前工具或等待工作区切换完成'))
             return {'CANCELLED'}
-        quick.reset()
-        command.reset()
-        for window in context.window_manager.windows:
-            for area in window.screen.areas:
-                area.tag_redraw()
         return {'FINISHED'}
+
+
+def draw_interface_switch(layout, context):
+    if (bpy.app.factory_startup or context.window.parent or context.screen.is_temporary or
+            context.screen.show_fullscreen):
+        return
+    native = context.preferences.view.use_axismeld_blender_ui
+    layout.operator('wm.axismeld_interface_mode', icon='ARROW_LEFTRIGHT',
+                    text='AxisMeld' if native else 'Blender', translate=False).native = not native
 
 
 def _t(context, english, chinese):
@@ -1788,6 +1797,7 @@ def draw_topbar(layout, context):
             command.dismiss(context)
             layout.template_reports_banner()
             layout.template_running_jobs()
+        draw_interface_switch(layout, context)
         layout.label(text=_t(context, 'Workspace', '工作区'))
         work = layout.row(align=True)
         # Match the stock menu labels while allowing long project names to grow the popup.
@@ -2085,6 +2095,7 @@ def register_props():
 
 
 def unregister_props():
+    interface_switch.cancel()
     command.unregister_props()
     toolbox_recent.unsubscribe()
     quick.unregister_props()

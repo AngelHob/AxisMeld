@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Personal workspaces live outside the project. Persist editor layout, never project IDs."""
 import json
-from pathlib import Path
 
 import bpy
 from axismeld.modeling_common import BAR_BITS
@@ -31,10 +30,11 @@ _errors = (OSError, RuntimeError, ReferenceError, ValueError, KeyError, TypeErro
 
 
 def _root():
-    folder = bpy.utils.user_resource('CONFIG')
+    from axismeld.runtime import profile_directory
+    folder = profile_directory()
     if not folder:
         raise config.WorkspaceError('No user configuration folder')
-    return Path(folder) / 'axismeld'
+    return folder
 
 
 def _read():
@@ -255,8 +255,15 @@ def _try_capture(context, window):
         return None
 
 
+def switch_pending():
+    return bool(_pending)
+
+
 def _complete_switch():
     context = bpy.context
+    if context.preferences.view.use_axismeld_blender_ui:
+        _pending.clear()
+        return None
     windows = {w.as_pointer(): w for w in context.window_manager.windows if not w.parent}
     for token, (uid, data, attempts, owner, incoming) in tuple(_pending.items()):
         window = windows.get(token)
@@ -450,7 +457,7 @@ def restore_startup(context):
     return False
 
 
-def save_session(context):
+def save_session(context, *, strict=False):
     if not _enabled(context) or _pending or _load_error or not context.window_manager:
         return
     window = next((w for w in context.window_manager.windows
@@ -466,6 +473,8 @@ def save_session(context):
             state['last'] = profile
             _write(state)
     except _errors as error:
+        if strict:
+            raise
         print('AxisMeld: previous workspace kept:', error)
 
 

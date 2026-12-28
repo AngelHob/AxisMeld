@@ -76,6 +76,7 @@
 #  include "BKE_addon.h"
 #endif
 #include "BKE_appdir.hh"
+#include "BKE_axismeld_profiles.hh"
 #include "BKE_autoexec.hh"
 #include "BKE_blender.hh"
 #include "BKE_blender_version.h"
@@ -93,6 +94,7 @@
 #include "BKE_node.hh"
 #include "BKE_node_tree_update.hh"
 #include "BKE_packedFile.hh"
+#include "BKE_recents.hh"
 #include "BKE_report.hh"
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
@@ -135,6 +137,7 @@
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
+#include "UI_string_search.hh"
 #include "UI_view2d.hh"
 
 /* Only to report a missing engine. */
@@ -523,7 +526,7 @@ static void wm_gpu_backend_override_from_userdef()
 /**
  * In case #UserDef was read, re-initialize values that depend on it.
  */
-static void wm_init_userdef(Main *bmain)
+static void wm_init_userdef(Main *bmain, const bool switching_profile)
 {
   /* Not versioning, just avoid errors. */
 #ifndef WITH_CYCLES
@@ -551,7 +554,10 @@ static void wm_init_userdef(Main *bmain)
   BKE_sound_init(bmain);
 
   /* Update the temporary directory from the preferences or fall back to the system default. */
-  BKE_tempdir_init(U.tempdir);
+  /* Reinitializing this directory purges the session, including files of the open project. */
+  if (!switching_profile) {
+    BKE_tempdir_init(U.tempdir);
+  }
 
   /* Update input device preference. */
   WM_init_input_devices();
@@ -1279,7 +1285,7 @@ void wm_homefile_read_ex(bContext *C,
     /* This may be clearing the current template by setting to an empty string. */
     app_template = app_template_override;
   }
-  else if (!use_factory_settings && U.app_template[0]) {
+  else if (!params_homefile->profile_swap && !use_factory_settings && U.app_template[0]) {
     app_template = U.app_template;
   }
 
@@ -1335,6 +1341,30 @@ void wm_homefile_read_ex(bContext *C,
     wm_setup_data = wm_file_read_setup_wm_init(C, bmain, true);
   }
 
+  if (params_homefile->profile_swap) {
+    BLI_assert(use_userdef && !use_data);
+    /* Add-ons have been unregistered using the old profile. New registrations and
+     * any reads of CONFIG below must already see the matching directory. */
+    axismeld::ProfilePaths *paths = axismeld::profile_paths();
+    ui::string_search::write_recent_searches_file();
+    if (!recents::save()) {
+      CLOG_WARN(&LOG, "Could not persist current editor panel state");
+    }
+    paths->native = !paths->native;
+    BKE_blender_userdef_data_swap(&U, params_homefile->profile_swap);
+    /* A freshly loaded profile has no runtime DPI yet. Workspace creation uses
+     * UI_SCALE_FAC before the first redraw, even when Preferences owns focus. */
+    if (const wmWindow *window = CTX_wm_window(C); window && window->runtime->ghostwin) {
+      WM_window_dpi_set_userdef(window);
+    }
+    recents::init();
+    ui::string_search::read_recent_searches_file();
+    wm_history_file_read();
+    skip_flags |= BLO_READ_SKIP_USERDEF;
+    is_factory_startup = false;
+    success = true;
+  }
+
   filepath_startup[0] = '\0';
   filepath_userdef[0] = '\0';
   app_template_system[0] = '\0';
@@ -1362,7 +1392,7 @@ void wm_homefile_read_ex(bContext *C,
   }
 
   /* Load preferences before `startup.blend`. */
-  if (use_userdef) {
+  if (use_userdef && !params_homefile->profile_swap) {
     if (use_factory_settings_app_template_only) {
       /* Use the current preferences as-is (only load in the app_template preferences). */
       skip_flags |= BLO_READ_SKIP_USERDEF;
@@ -1416,7 +1446,7 @@ void wm_homefile_read_ex(bContext *C,
     }
   }
 
-  if (!use_factory_settings || (filepath_startup[0] != '\0')) {
+  if (!params_homefile->profile_swap && (!use_factory_settings || (filepath_startup[0] != '\0'))) {
     if (BLI_access(filepath_startup, R_OK) == 0) {
       BlendFileReadParams params{};
       params.is_startup = true;
@@ -1451,6 +1481,16 @@ void wm_homefile_read_ex(bContext *C,
       UserDef *userdef_default = BKE_blendfile_userdef_from_defaults();
       BKE_blender_userdef_data_set_and_free(userdef_default);
       skip_flags |= BLO_READ_SKIP_USERDEF;
+    }
+  }
+
+  if (use_userdef) {
+    if (const axismeld::ProfilePaths *paths = axismeld::profile_paths()) {
+      /* A copied or reset userpref.blend may still carry the other profile's old flag. */
+      SET_FLAG_FROM_TEST(U.flag, paths->native, USER_AXISMELD_BLENDER_UI);
+      if (paths->native && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+        STRNCPY(U.keyconfigstr, "Blender");
+      }
     }
   }
 
@@ -1530,7 +1570,7 @@ void wm_homefile_read_ex(bContext *C,
 
   if (use_userdef) {
     /* Check userdef before open window, keymaps etc. */
-    wm_init_userdef(bmain);
+    wm_init_userdef(bmain, params_homefile->profile_swap != nullptr);
   }
 
   if (use_data) {
@@ -2796,6 +2836,100 @@ static void wm_userpref_update_when_changed(bContext *C,
   WM_keyconfig_reload(C);
 
   userdef_curr->runtime.is_dirty = is_dirty;
+}
+
+/* Hold exactly one inactive preference tree. Keep unsaved customizations in memory when
+ * Auto-Save Preferences is disabled, just as Blender does while a session is open. */
+static UserDef *inactive_profile = nullptr;
+static bool inactive_no_save = false;
+
+void wm_axismeld_profiles_free()
+{
+  if (inactive_profile) {
+    BKE_blender_userdef_data_free(inactive_profile, false);
+    MEM_delete(inactive_profile);
+    inactive_profile = nullptr;
+  }
+}
+
+static wmOperatorStatus wm_axismeld_profile_exec(bContext *C, wmOperator *op)
+{
+  axismeld::ProfilePaths *paths = axismeld::profile_paths();
+  if (!paths || G.background || G.is_rendering || !CTX_wm_manager(C)) {
+    BKE_report(op->reports, RPT_WARNING, "Interface profiles are not available in this context");
+    return OPERATOR_CANCELLED;
+  }
+
+  const bool native = RNA_boolean_get(op->ptr, "native");
+  if (RNA_boolean_get(op->ptr, "remember")) {
+    if (native != paths->native || !wm_axismeld_profile_remember(false)) {
+      BKE_report(op->reports, RPT_ERROR, "Could not save the selected interface");
+      return OPERATOR_CANCELLED;
+    }
+    return OPERATOR_FINISHED;
+  }
+  if (native == paths->native) {
+    return OPERATOR_FINISHED;
+  }
+
+  const char *target = native ? paths->blender : paths->axis;
+  if (!BLI_dir_create_recursive(target) || !BLI_is_dir(target)) {
+    BKE_reportf(op->reports, RPT_ERROR, "Cannot open preferences directory: %s", target);
+    return OPERATOR_CANCELLED;
+  }
+
+  wmWindowManager *wm = CTX_wm_manager(C);
+  /* Flush keymap edits before switching U. Otherwise pending diffs go to the incoming user. */
+  WM_keyconfig_update(wm);
+  const bool no_save = (G.f & G_FLAG_USERPREF_NO_SAVE_ON_EXIT) != 0;
+  /* An unsuccessful activation is not a user edit to the incoming profile. */
+  if (!RNA_boolean_get(op->ptr, "rollback") && !no_save && (U.pref_flag & USER_PREF_FLAG_SAVE) &&
+      U.runtime.is_dirty &&
+      !BKE_blendfile_userdef_write_all(op->reports))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  if (!inactive_profile) {
+    char filename[FILE_MAX];
+    BLI_path_join(filename, FILE_MAX, target, BLENDER_USERPREF_FILE);
+    if (BLI_exists(filename)) {
+      inactive_profile = BKE_blendfile_userdef_read(filename, op->reports);
+    }
+    else {
+      inactive_profile = BKE_blendfile_userdef_from_defaults();
+    }
+    if (!inactive_profile) {
+      BKE_reportf(op->reports, RPT_ERROR, "Unable to read interface preferences: %s", filename);
+      return OPERATOR_CANCELLED;
+    }
+  }
+
+  Main *bmain = CTX_data_main(C);
+  BKE_callback_exec_null(bmain, BKE_CB_EVT_EXTENSION_REPOS_UPDATE_PRE);
+  wmHomeFileRead_Params params{};
+  params.use_userdef = true;
+  params.profile_swap = inactive_profile;
+  wm_homefile_read(C, &params, op->reports);
+  SET_FLAG_FROM_TEST(G.f, inactive_no_save, G_FLAG_USERPREF_NO_SAVE_ON_EXIT);
+  inactive_no_save = no_save;
+  wm_userpref_update_when_changed(C, bmain, inactive_profile, &U);
+  BKE_callback_exec_null(bmain, BKE_CB_EVT_EXTENSION_REPOS_UPDATE_POST);
+  wm_window_clear_drawable(bmain->wm.first());
+  WM_event_add_notifier(C, NC_WINDOW, nullptr);
+  WM_event_add_notifier(C, NC_UI | ND_UI_FONT, nullptr);
+  return OPERATOR_FINISHED;
+}
+
+void WM_OT_axismeld_profile(wmOperatorType *ot)
+{
+  ot->name = "Switch Interface Preferences";
+  ot->idname = "WM_OT_axismeld_profile";
+  ot->description = "Internal preference step of the AxisMeld interface switch";
+  ot->exec = wm_axismeld_profile_exec;
+  ot->flag = OPTYPE_INTERNAL;
+  RNA_def_boolean(ot->srna, "native", false, "Blender", "Use Blender preferences");
+  RNA_def_boolean(ot->srna, "remember", false, "Remember", "Remember a completed switch");
+  RNA_def_boolean(ot->srna, "rollback", false, "Rollback", "Return without saving a failed switch");
 }
 
 static wmOperatorStatus wm_userpref_read_exec(bContext *C, wmOperator *op)

@@ -102,10 +102,11 @@ _last_page = None
 
 
 def path():
-    folder = bpy.utils.user_resource('CONFIG')
+    from axismeld.runtime import profile_directory
+    folder = profile_directory()
     if not folder:
         raise OSError('Blender user configuration folder is unavailable')
-    return Path(folder) / 'axismeld' / 'shelves.json'
+    return folder / 'shelves.json'
 
 
 def _reload():

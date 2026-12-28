@@ -303,8 +303,28 @@ class UV_OT_axismeld_uv_options(Operator):
             setattr(self, prop, getattr(fields, prop))
         self._source = edit_source(context)
         title = self.description(context, self)
-        return context.window_manager.invoke_props_dialog(
-            self, width=330, title=title, confirm_text=t(context, 'Apply', '应用'), translate=False)
+        if self.action == 'planar' and can_edit(context, owner=self):
+            from .planar_preview import Preview
+            self._preview = Preview(context, self)
+        try:
+            result = context.window_manager.invoke_props_dialog(
+                self, width=330, title=title, confirm_text=t(context, 'Apply', '应用'), translate=False)
+        except Exception:
+            self.cancel(context)
+            raise
+        if 'RUNNING_MODAL' not in result:
+            self.cancel(context)
+        return result
+
+    def check(self, context):
+        preview = getattr(self, '_preview', None)
+        return preview.update(context, self) if preview else False
+
+    def cancel(self, context):
+        preview = getattr(self, '_preview', None)
+        if preview:
+            preview.close(context)
+            self._preview = None
 
     def draw(self, context):
         layout = self.layout
@@ -314,14 +334,45 @@ class UV_OT_axismeld_uv_options(Operator):
             row = layout.row()
             row.enabled = _enabled(self, name)
             row.prop(self, name, text=t(context, *LABELS[name]), translate=False)
+        preview = getattr(self, '_preview', None)
+        if preview:
+            layout.label(text=preview.message, translate=False, icon='MESH_GRID' if preview.lines else 'INFO')
         if self.action != 'image_range':
             layout.separator()
             layout.prop(self, 'run_after', text=t(context, 'Run after applying', '应用后执行'), translate=False)
 
     def execute(self, context):
+        preview = getattr(self, '_preview', None)
+        if preview:
+            try:
+                preview.validate(context, self)
+            except (ValueError, RuntimeError, ReferenceError) as error:
+                self.report({'WARNING'}, str(error))
+                return {'CANCELLED'}
+            finally:
+                self.cancel(context)
         if self.action not in SPECS or getattr(self, '_source', None) != edit_source(context):
             return {'CANCELLED'}
         fields = context.window_manager.axismeld_uv_fields
+        if self.action == 'planar' and self.run_after:
+            if not preview:
+                return {'CANCELLED'}
+            # The nested UV operator owns the only undo step. Restore option defaults
+            # too if it cannot finish (including over-limit, unpreviewed inputs).
+            old = {k: getattr(fields, k) if fields.is_property_set(k) else None for k in SPECS['planar']}
+            result = {'CANCELLED'}
+            try:
+                for name in old:
+                    setattr(fields, name, getattr(self, name))
+                result = _run(context, self.action, self.value)
+                return result
+            finally:
+                if result != {'FINISHED'}:
+                    for name, value in old.items():
+                        if value is None:
+                            fields.property_unset(name)
+                        else:
+                            setattr(fields, name, value)
         from . import display
         invalid_stats = self.action == 'stats' and self.hud_used and (
             self.hud_u[0] >= self.hud_u[1] or self.hud_v[0] >= self.hud_v[1])

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Two viewport rows, backed by the active area's native SpaceView3D."""
 from functools import lru_cache
-from pathlib import Path
 
 import bpy
 from bpy.types import Menu, Operator
@@ -964,10 +963,11 @@ class VIEW3D_MT_axismeld_viewport(Menu):
 
 
 def _preset_file():
-    folder = bpy.utils.user_resource('CONFIG')
+    from axismeld.runtime import profile_directory
+    folder = profile_directory()
     if not folder:
         raise OSError('Missing user configuration directory')
-    return Path(folder) / 'axismeld' / 'viewport_presets.json'
+    return folder / 'viewport_presets.json'
 
 
 @lru_cache(maxsize=1)

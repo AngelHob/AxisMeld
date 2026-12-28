@@ -265,10 +265,6 @@ void WM_init(bContext *C, int argc, const char **argv)
 
   BLF_init();
 
-  if (!G.background) {
-    recents::init_async();
-  }
-
   BLT_lang_init();
   /* Must call first before doing any `.blend` file reading,
    * since versioning code may create new IDs. See #57066. */
@@ -307,6 +303,12 @@ void WM_init(bContext *C, int argc, const char **argv)
    * would resolve this and may be worth looking into long-term, see: D12184 for details.
    */
   wmFileReadPost_Params *params_file_read_post = nullptr;
+  if (!G.factory_startup) {
+    wm_axismeld_profiles_init();
+  }
+  if (!G.background) {
+    recents::init_async();
+  }
   wmHomeFileRead_Params read_homefile_params{};
   read_homefile_params.use_data = true;
   read_homefile_params.use_userdef = true;
@@ -734,6 +736,7 @@ void WM_exit_ex(bContext *C, const bool do_python_exit, const bool do_user_exit_
     ui::exit();
   }
 
+  wm_axismeld_profiles_free();
   BKE_blender_userdef_data_free(&U, false);
 
   RNA_exit(); /* Should be after #BPY_python_end so struct python slots are cleared. */

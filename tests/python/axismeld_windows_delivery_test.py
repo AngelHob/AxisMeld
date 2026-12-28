@@ -165,6 +165,8 @@ class DeliveryTests(unittest.TestCase):
         readme = (stage / wd.README).read_text(encoding='utf-8')
         self.assertIn('启动 AxisMeld.exe', readme)
         self.assertIn('Run AxisMeld.exe', readme)
+        self.assertIn('Documents/AxisMeld/5.4', readme)
+        self.assertIn('independent Blender', readme)
         self.assertNotIn('blender.exe', readme.casefold())
 
     def test_new_gui_receipt_rejects_original_binary_path(self):

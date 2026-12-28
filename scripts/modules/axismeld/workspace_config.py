@@ -38,7 +38,11 @@ def session_layout(session):
 
 
 def may_resume(session, release):
-    return bool(session and release and session.get('layout_release') == release)
+    if not session or not release:
+        return False
+    saved = session.get('layout_release')
+    # The split from the last portable profile keeps the same window/area schema.
+    return saved == release or (saved, release) == ('0.1.19', '0.1.20')
 
 
 def clean_name(name):

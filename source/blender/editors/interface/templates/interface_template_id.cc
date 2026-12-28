@@ -31,6 +31,7 @@
 #include "DNA_scene_types.h"
 #include "DNA_workspace_types.h"
 
+#include "ED_axismeld_layout.hh"
 #include "ED_id_management.hh"
 #include "ED_node.hh"
 #include "ED_object.hh"
@@ -1462,6 +1463,11 @@ static void template_ID_tabs(const bContext *C,
   const uiStyle *style = style_get_dpi();
 
   for (ID *id : BKE_id_ordered_list(template_id.idlb)) {
+    if (GS(id->name) == ID_WS &&
+        !ED_axismeld_workspace_visible(*id_cast<WorkSpace *>(id), CTX_wm_window(C)))
+    {
+      continue;
+    }
     const char *caption = id->name + 2;
     if (GS(id->name) == ID_WS &&
         STR_ELEM(caption,

@@ -486,7 +486,8 @@ static bool sculpt_hotbox_ready(bContext *C)
 /* Invoke narrows this shared operator to the exact root and trigger allowed in each mode. */
 static bool modeling_menu_poll(bContext *C)
 {
-  return STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_area(C) &&
+  return (G.factory_startup || !(U.flag & USER_AXISMELD_BLENDER_UI)) &&
+         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_area(C) &&
          CTX_wm_area(C)->spacetype == SPACE_VIEW3D && CTX_wm_region(C) &&
          CTX_wm_region(C)->regiontype == RGN_TYPE_WINDOW && CTX_wm_region_view3d(C) &&
          (ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH,

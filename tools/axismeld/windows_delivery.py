@@ -297,19 +297,23 @@ Blender upstream / Blender 基线 {UPSTREAM}
 Windows libraries / Windows 依赖 {args.library}
 
 完整解压到独立可写目录，启动 {PUBLIC_EXE}。首次正常启动默认使用 Maya 界面和 AxisMeld Maya 2026 键位。
-如需 Blender 原生界面，请在左上角菜单的“偏好设置 → 界面 → 显示”选择“Blender 兼容界面”。保存偏好设置后重启仍然生效。
+点击顶栏右侧的 Blender 或 AxisMeld 切换界面、偏好和快捷键，保留当前工程。重启会沿用上次切换。
 在 3D 视窗中，Q、W、E、R 分别对应选择、移动、旋转、缩放。改绑后使用实际快捷键。
 已落段的多切割可直接切换工具确认。拖拽操纵器时，请先松开鼠标再按工具键。
 保留旧版本和原项目，使用副本验证扩展、保存、重开、恢复和导入导出。
-偏好保存在 portable 目录。外部 BLENDER_USER_* 环境变量优先，请先确认环境。
+安装版和便携版默认使用 文档/AxisMeld/5.4。config 保存 AxisMeld 偏好和工具架，blender 单独保存 Blender 偏好。
+首次运行复制旧便携版的已知配置，保留原件。独立安装的 Blender 配置不会被改写。
+可通过 AXISMELD_USER_CONFIG 指定绝对目录。已有 BLENDER_USER_CONFIG 或 BLENDER_USER_RESOURCES 隔离设置仍受支持。
 本预览基于 Blender 开发版。请查阅 copying.txt 及 license 目录中的许可。
 
 Extract to a separate writable directory. Run {PUBLIC_EXE}. First launch uses the Maya interface and AxisMeld Maya 2026 keymap.
-To switch to the native Blender interface, choose Blender Compatibility in the top-left menu > Preferences > Interface > Display. Save preferences to keep this choice.
+Click Blender or AxisMeld at the top right to switch the interface, keymap and preferences. Your project stays open. The last choice persists.
 In a 3D viewport, Q/W/E/R select, move, rotate and scale. Use your own bindings if customized.
 Switch tools to commit a placed Multi-Cut segment. Release a dragged handle before switching.
 Keep originals and the previous version. Check extensions, save, reopen, recovery and interchange on copies.
-Preferences use portable unless BLENDER_USER_* overrides apply.
+Both editions use Documents/AxisMeld/5.4 by default. The config directory holds the AxisMeld profile and shelves. The blender directory holds independent Blender preferences.
+Known settings from the previous portable installation are copied on first launch. Originals and separately installed Blender preferences are preserved.
+Set AXISMELD_USER_CONFIG to an absolute directory to override the location. Isolated BLENDER_USER_CONFIG or BLENDER_USER_RESOURCES also remain supported.
 This preview is based on a Blender development build. See copying.txt and license for terms.
 https://angelhob.github.io/AxisMeld/
 """

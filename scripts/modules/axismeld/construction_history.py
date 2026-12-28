@@ -55,10 +55,47 @@ def action_state(context, action):
         return False
 
 
+def _preview_lines(live, result, world):
+    """Compare line positions only for display. Mesh replay uses the ordered recipe."""
+    def segment(edge):
+        a, b = (tuple(v.co) for v in edge.verts)
+        return (a, b) if a < b else (b, a)
+
+    old = {segment(e) for e in live.edges}
+    selected, changed = [], []
+    for edge in result.edges:
+        if edge.select:
+            selected.extend(world @ v.co for v in edge.verts)
+        elif segment(edge) not in old:
+            changed.extend(world @ v.co for v in edge.verts)
+    return selected, changed
+
+
+def _summary(context, live, result, faces, edges, saved):
+    steps = text(context, f'Extrude {faces} face' + ('s' if faces != 1 else ''), f'挤出 {faces} 个面')
+    if edges:
+        steps += text(context, f'  →  Bevel {edges} edge' + ('s' if edges != 1 else ''), f'  →  倒角 {edges} 条边')
+    totals = text(context, 'Vertices {} → {}    Faces {} → {}', '顶点 {} → {}    面 {} → {}')
+    storage = text(context, 'In file', '随工程保存') if saved else text(context, 'Session only', '仅本次会话')
+    layers = len(result.loops.layers.uv)
+    return (steps, totals.format(len(live.verts), len(result.verts), len(live.faces), len(result.faces)),
+            text(context, f'UV layers {layers}', f'UV 层 {layers}') + '    ·    ' + storage)
+
+
 def _draw_preview(op):
-    if bpy.context.area != op._area or not op._lines:
+    context = bpy.context
+    if not context.area or context.area.as_pointer() != op._area or not (op._lines or op._changed):
+        return
+    obj = context.edit_object
+    try:
+        if (context.mode != 'EDIT_MESH' or not obj or
+                mesh_ops.owner(obj, bmesh.from_edit_mesh(obj.data)) != op._origin.target or
+                tuple(map(tuple, obj.matrix_world)) != op._origin.world):
+            return
+    except _ERRORS:
         return
     from .parameter_draw import _line
+    _line(op._changed, (.15, .84, 1, 1), 1.5, 'LINES')
     _line(op._lines, (1, .58, .08, 1), 2, 'LINES')
 
 
@@ -71,12 +108,10 @@ class _History:
 
     def execute(self, context):
         try:
-            if hasattr(self, '_origin'):
-                data.require(self._origin == _origin(context), 'Edit target changed', '编辑目标已变化')
             if self.action == 'clear':
-                mesh_ops.clear(context)
+                mesh_ops.clear(context, getattr(self, '_clear_target', None))
             else:
-                mesh_ops._commit(*mesh_ops.prepare(context, self.action, self))
+                mesh_ops._commit(*mesh_ops.prepare(context, self.action, self, expected=getattr(self, '_origin', None)))
             return {'FINISHED'}
         except _ERRORS as exc:
             self.report({'WARNING'}, str(exc) or text(context, 'Invalid history', '记录无效'))
@@ -88,24 +123,17 @@ class _History:
         if getattr(self, '_handle', None):
             bpy.types.SpaceView3D.draw_handler_remove(self._handle, 'WINDOW')
             self._handle = None
-            self._lines = []
             if context.area:
                 context.area.tag_redraw()
-
-
-def _origin(context):
-    mesh, live = mesh_ops._target(context)
-    mesh_ops._bounds(live)
-    return (context.edit_object.session_uid, mesh.session_uid, data.header(live),
-            data.digest(mesh_ops.snapshot(live)), tuple(e.select for e in live.edges),
-            tuple(f.select for f in live.faces))
+        if hasattr(self, '_lines'):
+            self._lines, self._changed, self._summary = [], [], ()
 
 
 class _Adjust(_History):
     def invoke(self, context, event):
         try:
-            self._origin = _origin(context)
-            self._area = context.area
+            self._origin = mesh_ops.origin(context)
+            self._area = context.area.as_pointer() if context.area else None
             self._last = None
             if self.action == 'edit':
                 mesh, live = mesh_ops._target(context)
@@ -115,9 +143,9 @@ class _Adjust(_History):
                 if recipe['bevel']:
                     self.width, self.segments = recipe['bevel'][1:]
             self.check(context)
-            if self._area and self._area.type == 'VIEW_3D':
+            if context.area and context.area.type == 'VIEW_3D':
                 self._handle = bpy.types.SpaceView3D.draw_handler_add(_draw_preview, (self,), 'WINDOW', 'POST_VIEW')
-            return context.window_manager.invoke_props_dialog(self, width=350)
+            return context.window_manager.invoke_props_dialog(self, width=390)
         except _ERRORS as exc:
             self.cancel(context)
             self.report({'WARNING'}, str(exc))
@@ -127,13 +155,17 @@ class _Adjust(_History):
         params = tuple(getattr(self, k, None) for k in ('height', 'width', 'segments'))
         if params == getattr(self, '_last', None):
             return False
-        self._last, self._error, self._lines = params, '', []
+        self._last, self._error = params, ''
+        self._lines, self._changed, self._summary = [], [], ()
+
+        def preview(live, result, faces, edges, saved):
+            self._lines, self._changed = _preview_lines(live, result, context.edit_object.matrix_world)
+            self._summary = _summary(context, live, result, faces, edges, saved)
+
         try:
-            _, _, result, _ = mesh_ops.prepare(context, self.action, self)
-            world = context.edit_object.matrix_world
-            self._lines = [world @ v.co for e in result.edges if e.select for v in e.verts]
+            mesh_ops.prepare(context, self.action, self, expected=getattr(self, '_origin', None), preview=preview)
         except _ERRORS as exc:
-            self._error = str(exc)
+            self._error = str(exc) or text(context, 'Invalid history', '记录无效')
         if context.area:
             context.area.tag_redraw()
         return True
@@ -147,6 +179,10 @@ class _Adjust(_History):
             self.layout.prop(self, 'segments', text=text(context, 'Segments', '段数'), translate=False)
         if getattr(self, '_error', ''):
             self.layout.label(text=self._error, icon='ERROR', translate=False)
+        elif getattr(self, '_summary', ()):
+            col = self.layout.column(align=True)
+            for line in self._summary:
+                col.label(text=line, translate=False)
 
 
 class MESH_OT_axismeld_history_enable(_History, bpy.types.Operator):
@@ -192,7 +228,14 @@ class MESH_OT_axismeld_history_clear(_History, bpy.types.Operator):
     action = 'clear'
 
     def invoke(self, context, event):
-        return context.window_manager.invoke_confirm(self, event)
+        try:
+            _, live = mesh_ops._target(context)
+            self._clear_target = mesh_ops.owner(context.edit_object, live)
+            data.require(self._clear_target[2], 'No history to clear', '没有可清除的历史')
+            return context.window_manager.invoke_confirm(self, event)
+        except _ERRORS as exc:
+            self.report({'WARNING'}, str(exc))
+            return {'CANCELLED'}
 
 
 classes = (MESH_OT_axismeld_history_enable, MESH_OT_axismeld_history_extrude,

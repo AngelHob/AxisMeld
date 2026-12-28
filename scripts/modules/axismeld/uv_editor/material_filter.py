@@ -148,6 +148,18 @@ def _watch():
         bpy.app.timers.register(_tick, first_interval=.25)
 
 
+def suspend():
+    # Keep _seen for undo records that can still bring back our private face layer.
+    _suspended.clear()
+    if _active:
+        if mesh_busy(bpy.context):
+            _watch()
+            return
+        _release()
+    if bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.unregister(_tick)
+
+
 @persistent
 def _history(*_):
     if not _seen:
@@ -163,7 +175,9 @@ def _history(*_):
                 _active[data.session_uid] = next((abs(f[layer]) for f in bm.faces if f[layer]), 0)
         else:
             _release_object(data)
-    if _active:
+    if bpy.context.preferences.view.use_axismeld_blender_ui:
+        suspend()
+    elif _active:
         _watch()
 
 
@@ -177,6 +191,9 @@ def _before_save(*_):
 @persistent
 def _resume(*_):
     if _suspended:
+        if bpy.context.preferences.view.use_axismeld_blender_ui:
+            _suspended.clear()
+            return
         for data in bpy.data.meshes:
             number = _suspended.get(data.session_uid)
             if number and data.is_editmode:

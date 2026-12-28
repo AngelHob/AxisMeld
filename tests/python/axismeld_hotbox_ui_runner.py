@@ -97,14 +97,16 @@ if sys.platform == 'win32':
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
 with tempfile.TemporaryDirectory(prefix='axismeld-hotbox-') as directory:
-    from axismeld_test_environment import isolated_environment
+    from axismeld_test_environment import isolated_environment, gpu_backend_args
     env = isolated_environment(directory)
     env['AXISMELD_TEST_SUITE'] = args.suite
     if args.artifacts:
         artifacts = Path(args.artifacts).resolve()
         artifacts.mkdir(parents=True, exist_ok=True)
         env['AXISMELD_TEST_ARTIFACTS'] = str(artifacts)
-    blender_args = [args.blender, '--factory-startup']
+    blender_args = [args.blender, '--factory-startup', *gpu_backend_args(env)]
+    if '--gpu-backend' in blender_args:
+        print('AXISMELD_TEST_GPU_BACKEND', blender_args[-1], flush=True)
     if args.suite in {'docking', 'maya-range', 'layout-lock', 'maya-timeline', 'maya-layout', 'maya-dock', 'bilingual', 'compact-companion', 'workspace-bar', 'hotbox-reasons'} and os.environ.get('AXISMELD_TEST_WINDOW_SIZE'):
         width, height = map(int, os.environ['AXISMELD_TEST_WINDOW_SIZE'].split('x'))
         blender_args += ['--window-border', '--window-geometry', '100', '100', str(width), str(height)]
