@@ -870,7 +870,7 @@ def run(context, command, *, invoke=True):
             raise ValueError(reason)
     if command in {'mesh.merge_distance', 'mesh.connect_path', 'mesh.connect_pairs', 'mesh.connect_components'}:
         from .edit_session import safe_indices
-        if not safe_indices(context):
+        if not safe_indices(context, merge=command == 'mesh.merge_distance'):
             return {'CANCELLED'}
     if command == 'display.restore_material_color':
         kwargs['clear_all'] = not context.selected_objects

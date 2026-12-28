@@ -8,10 +8,9 @@ import bmesh
 import bpy
 from bpy.props import BoolProperty, FloatProperty
 
-from . import edit_session, menubar_runtime
+from . import component_options_preview as preview, edit_session
 from .custom_axis import text
 from .modeling_schema import NativeCall
-from .normal_options import selection_signature
 
 
 COMMAND = 'mesh.merge_distance'
@@ -30,20 +29,53 @@ def _snapshot(context):
 
     if not modeling_adapter.available(context, COMMAND)[0]:
         return None
-    selection = selection_signature(context, COMMAND)
-    if not selection:
-        return None
-    # Reopening with the same selection flags after moving a vertex can yield
-    # a different set of welds. Retain only a fingerprint of those coordinates.
-    positions = []
+    return preview.snapshot(context, COMMAND)
+
+
+def _merge_plan(context, threshold, use_centroid):
+    """Native find/weld on detached points in edit iteration order, never on the live mesh."""
+    if not isfinite(threshold):
+        return preview.Preview(text(context, 'Choose a finite merge distance.', '请输入有效的合并距离。'))
+    if sum(obj.data.total_vert_sel for obj in context.objects_in_mode_unique_data) > preview.LIMIT:
+        return preview.unavailable(context)
+    points, targets = [], []
+    meshes = removed = 0
     for obj in context.objects_in_mode_unique_data:
+        if obj.data.total_vert_sel < 2:
+            continue
         bm = bmesh.from_edit_mesh(obj.data)
-        stamp = hash(bm)
-        for vert in bm.verts:
-            if vert.select:
-                stamp = hash((stamp, hash(vert), tuple(vert.co)))
-        positions.append((obj.data.session_uid, stamp))
-    return selection, tuple(sorted(positions))
+        selected = [v for v in bm.verts if v.select]
+        if any(v.hide or not all(map(isfinite, v.co)) for v in selected):
+            return preview.Preview(text(context, 'Check for hidden or invalid selected vertices.',
+                                        '请检查选区内的隐藏点或无效坐标。'))
+        probe = bmesh.new()
+        try:
+            verts = [probe.verts.new(v.co) for v in selected]
+            mapping = bmesh.ops.find_doubles(probe, verts=verts, dist=threshold)['targetmap']
+            if not mapping:
+                continue
+            meshes += 1
+            removed += len(mapping)
+            survivors = set(mapping.values())
+            affected = [v for v, copy in zip(selected, verts) if copy in mapping or copy in survivors]
+            if reason := edit_session.protection(context, target=obj.data, affected=affected):
+                return preview.Preview(reason)
+            world = obj.matrix_world
+            points.extend(world @ v.co for v in affected)
+            for v in survivors:
+                v.select = True
+            bmesh.ops.weld_verts(probe, targetmap=mapping, use_centroid=use_centroid)
+            targets.extend(world @ v.co for v in probe.verts if v.select)
+        finally:
+            probe.free()
+    if not removed:
+        return preview.Preview(text(context, 'No matches at this distance.', '此距离内没有可合并的选点。'))
+    count = len(points)
+    if count != len(targets) + removed:
+        return preview.unavailable(context)
+    return preview.Preview(text(context, f'Meshes {meshes}    Affected {count} → {len(targets)}    Remove {removed}',
+                                f'网格 {meshes}    涉及顶点 {count} → {len(targets)}    移除 {removed}'),
+                           points=tuple(points), targets=tuple(targets))
 
 
 def problem(context, threshold):
@@ -58,15 +90,19 @@ def problem(context, threshold):
         verts = [v for v in bm.verts if v.select]
         if any(v.hide or not all(map(isfinite, v.co)) for v in verts):
             return text(context, 'Check for hidden or invalid selected vertices.', '请检查选区内的隐藏点或无效坐标。')
-        if not found and len(verts) > 1:
-            found = bool(bmesh.ops.find_doubles(bm, verts=verts, dist=threshold)['targetmap'])
+        mapping = bmesh.ops.find_doubles(bm, verts=verts, dist=threshold)['targetmap']
+        if mapping:
+            found = True
+            affected = set(mapping).union(mapping.values())
+            if reason := edit_session.protection(context, target=obj.data, affected=affected):
+                return reason
     if not found:
         return text(context, 'No selected vertices within the merge distance on the same mesh.',
                     '同一网格的选中顶点之间没有满足合并距离的点对。')
     return ''
 
 
-class MESH_OT_axismeld_merge_options(bpy.types.Operator):
+class MESH_OT_axismeld_merge_options(preview.Dialog, bpy.types.Operator):
     bl_idname = 'mesh.axismeld_merge_options'
     bl_label = 'Merge by Distance Options'
     bl_options = {'INTERNAL'}
@@ -85,12 +121,16 @@ class MESH_OT_axismeld_merge_options(bpy.types.Operator):
                 bpy.ops.mesh.remove_doubles.poll())
 
     def invoke(self, context, _event):
-        self._source = menubar_runtime.source_token(context)
-        self._stamp = _snapshot(context)
-        if not self._source or not self._stamp:
-            return {'CANCELLED'}
-        _settings.begin(self)
-        return context.window_manager.invoke_props_dialog(self, width=440)
+        return self.open_preview(context, width=440)
+
+    def _settings(self):
+        return _settings
+
+    def _snapshot(self, context):
+        return _snapshot(context) if self.poll(context) else None
+
+    def _plan(self, context):
+        return _merge_plan(context, self.threshold, self.use_centroid)
 
     def draw(self, context):
         if edit_session.draw_actions(context, self.layout, self):
@@ -99,34 +139,26 @@ class MESH_OT_axismeld_merge_options(bpy.types.Operator):
         self.layout.prop(self, 'use_centroid')
         self.layout.label(text=text(context, 'Distance is measured in each mesh’s local space.',
                                     '按每个网格的局部坐标计算距离。'), translate=False)
+        self.draw_summary()
 
-    def execute(self, context):
-        owner = menubar_runtime._from_token(context, getattr(self, '_source', ''), True)
-        if not owner:
+    def _submit(self, ctx, settings):
+        if not isfinite(self.threshold):
+            self.report({'WARNING'}, text(ctx, 'Choose a finite merge distance.', '请输入有效的合并距离。'))
             return {'CANCELLED'}
-        self._source = ''
-        with menubar_runtime._override(owner):
-            ctx = bpy.context
-            if not _settings.current(self) or not self.poll(ctx) or _snapshot(ctx) != self._stamp:
-                self.report({'WARNING'}, text(ctx, 'Selection or settings changed. Reopen the options.',
-                                              '选区或设置已变化，请重新打开选项。'))
+        values = dict(threshold=self.threshold, use_centroid=self.use_centroid)
+        if self.operation == 'SAVE':
+            settings.remember(**values)
+            return {'FINISHED'}
+        if reason := problem(ctx, self.threshold):
+            self.report({'INFO'}, reason)
+            return {'CANCELLED'}
+        if not edit_session.safe_indices(ctx, merge=True):
+            return {'CANCELLED'}
+        before = sum(len(bmesh.from_edit_mesh(obj.data).verts) for obj in ctx.objects_in_mode_unique_data)
+        result = bpy.ops.mesh.remove_doubles('EXEC_DEFAULT', True, **values)
+        if result == {'FINISHED'} and settings.current(self):
+            after = sum(len(bmesh.from_edit_mesh(obj.data).verts) for obj in ctx.objects_in_mode_unique_data)
+            if after >= before:
                 return {'CANCELLED'}
-            if self.operation == 'RESET':
-                _settings.reset()
-                return {'FINISHED'}
-            if not isfinite(self.threshold):
-                self.report({'WARNING'}, text(ctx, 'Choose a finite merge distance.', '请输入有效的合并距离。'))
-                return {'CANCELLED'}
-            values = dict(threshold=self.threshold, use_centroid=self.use_centroid)
-            if self.operation == 'SAVE':
-                _settings.remember(**values)
-                return {'FINISHED'}
-            if reason := problem(ctx, self.threshold):
-                self.report({'INFO'}, reason)
-                return {'CANCELLED'}
-            if not edit_session.safe_indices(ctx):
-                return {'CANCELLED'}
-            result = bpy.ops.mesh.remove_doubles('EXEC_DEFAULT', True, **values)
-            if result == {'FINISHED'} and _settings.current(self):
-                _settings.remember(**values)
-            return result
+            settings.remember(**values)
+        return result

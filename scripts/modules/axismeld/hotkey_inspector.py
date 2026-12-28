@@ -6,6 +6,7 @@ import bpy
 from bpy.props import CollectionProperty, IntProperty, StringProperty
 
 from . import hotkey_assign, hotkey_diagnostics as diagnostics, hotkey_keyboard as keys, keymap
+from . import hotkey_probe
 from .custom_axis import text
 from .translations import iface
 
@@ -27,6 +28,7 @@ def button(context, layout):
     slot.operator_context = 'INVOKE_REGION_WIN'
     slot.operator('wm.axismeld_hotkey_diagnose', icon='VIEWZOOM',
                   text=text(context, 'Diagnose Key', '按键诊断'), translate=False)
+    hotkey_probe.button(context, slot)
 
 
 def _query(context):
@@ -86,7 +88,10 @@ class WM_OT_axismeld_hotkey_diagnose(bpy.types.Operator):
             entry.keymap = iface(row.map_name, 'WindowManager')
             entry.icon = ('ERROR' if row.overlap else 'CHECKBOX_DEHLT' if row.group == 'OFF' else
                           'TIME' if row.group == 'RUNNING' else 'KEYINGSET')
-        self.index = next((i for i, row in enumerate(self._rows) if row.overlap), 0)
+        observed = None if preview else hotkey_probe.matching_index(context, self._rows)
+        self._unmatched = not preview and observed is None and hotkey_probe.has_dispatch(context)
+        self.index = (observed if observed is not None else
+                      next((i for i, row in enumerate(self._rows) if row.overlap), 0))
         confirm = (text(context, 'Show Native Row', '定位原生行') if self._can_jump else
                    text(context, 'Close', '关闭'))
         return context.window_manager.invoke_props_dialog(
@@ -95,10 +100,15 @@ class WM_OT_axismeld_hotkey_diagnose(bpy.types.Operator):
 
     def draw(self, context):
         layout = self.layout
+        if not self._query[2]:
+            hotkey_probe.draw_result(context, layout)
         if not self._rows:
             layout.label(text=text(context, 'No matching keymap rows. Tool gestures may still handle this key.',
                                    '没有匹配的键表行。工具内部仍可处理此按键。'), icon='INFO', translate=False)
             return
+        if self._unmatched:
+            layout.label(text=text(context, 'No unique row for this test. The rows below are candidates.',
+                                   '本次试按没有唯一对应行。下方仅列候选。'), translate=False, icon='INFO')
         mode = keymap.interaction_mode(context.mode) or context.mode
         layout.label(text=text(context, 'Reference mode · ', '参考模式 · ') + iface(mode, 'WindowManager') +
                      text(context, '    All keymaps · ', '    全部键表 · ') + str(len(self._rows)), translate=False)
@@ -139,4 +149,5 @@ class WM_OT_axismeld_hotkey_diagnose(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_PG_key_match, AXISMELD_UL_key_matches, WM_OT_axismeld_hotkey_diagnose)
+classes = (AXISMELD_PG_key_match, AXISMELD_UL_key_matches, WM_OT_axismeld_hotkey_diagnose,
+           hotkey_probe.WM_OT_axismeld_hotkey_probe)

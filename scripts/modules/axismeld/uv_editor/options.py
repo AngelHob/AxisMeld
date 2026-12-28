@@ -46,7 +46,8 @@ GROUPS = {
     'sphere': 'project_scale project_aspect project_clip',
     'planar': 'mapping_axis planar_keep_ratio project_turn project_clip',
     'best_plane': 'planar_keep_ratio project_turn project_clip',
-    'camera contour unitize': 'project_turn project_clip',
+    'camera contour': 'project_turn project_clip',
+    'unitize': 'unitize_square project_turn project_clip',
     'auto_seams': 'seam_angle cut_gap',
     'split separate create_shell': 'cut_gap',
     'cut_brush': 'edge_radius cut_gap',
@@ -84,6 +85,7 @@ GROUPS = {
     'pixel_snap': 'pixel_center',
 }
 SPECS = {key: tuple(names.split()) for commands, names in GROUPS.items() for key in commands.split()}
+_PROJECTION_PREVIEWS = {'planar', 'normal', 'best_plane', 'camera', 'contour', 'unitize'}
 LABELS = {
     'pin_scope': ('Pin Scope', '固定范围'),
     'align_direction': ('Align', '对齐方向'), 'uv_direction': ('Distribute Along', '分布方向'),
@@ -111,6 +113,7 @@ LABELS = {
     'project_angle': ('Angle Limit (°)', '角度限制 (°)'), 'project_margin': ('Shell Padding', '壳间距'),
     'project_keep_ratio': ('Keep Ratio', '保持比例'),
     'planar_keep_ratio': ('Keep Planar Ratio', '保持平面比例'),
+    'unitize_square': ('Follow Square Boundary', '沿正方形边界'),
     'project_scale': ('Scale to Bounds', '缩放到边界'), 'project_aspect': ('Correct Aspect', '校正宽高比'),
     'project_clip': ('Clip to Bounds', '限制在边界内'), 'project_radius': ('Radius', '半径'),
     'mapping_axis': ('Projection Axis', '投影轴'), 'project_turn': ('Rotate 90°', '旋转 90°'),
@@ -303,7 +306,7 @@ class UV_OT_axismeld_uv_options(Operator):
             setattr(self, prop, getattr(fields, prop))
         self._source = edit_source(context)
         title = self.description(context, self)
-        if self.action == 'planar' and can_edit(context, owner=self):
+        if self.action in _PROJECTION_PREVIEWS and can_edit(context, owner=self):
             from .planar_preview import Preview
             self._preview = Preview(context, self)
         try:
@@ -354,12 +357,12 @@ class UV_OT_axismeld_uv_options(Operator):
         if self.action not in SPECS or getattr(self, '_source', None) != edit_source(context):
             return {'CANCELLED'}
         fields = context.window_manager.axismeld_uv_fields
-        if self.action == 'planar' and self.run_after:
+        if self.action in _PROJECTION_PREVIEWS and self.run_after:
             if not preview:
                 return {'CANCELLED'}
             # The nested UV operator owns the only undo step. Restore option defaults
             # too if it cannot finish (including over-limit, unpreviewed inputs).
-            old = {k: getattr(fields, k) if fields.is_property_set(k) else None for k in SPECS['planar']}
+            old = {k: getattr(fields, k) if fields.is_property_set(k) else None for k in SPECS[self.action]}
             result = {'CANCELLED'}
             try:
                 for name in old:

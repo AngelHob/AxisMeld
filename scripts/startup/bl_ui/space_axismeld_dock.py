@@ -172,6 +172,116 @@ def _show(window, area, page, *, toggle=False):
     return True
 
 
+_plugin_draws = set()
+
+
+def _plugin_notice(context, page, timeout):
+    from .space_axismeld_layout import _t
+    reason = (_t(context, 'The 3D sidebar did not finish drawing. Try again.', '三维视图侧栏未完成绘制，请重试。')
+              if timeout else
+              _t(context, 'No visible panel in this view. Check the add-on, mode and selection.',
+                 '此视图没有可见的插件面板。请检查插件、编辑模式和选区。'))
+    context.window_manager.popup_menu(
+        lambda menu, ctx: menu.layout.label(text=reason, translate=False),
+        title=_t(context, 'Add-on tab unavailable', '插件页签不可用') + ' · ' + page, icon='INFO')
+
+
+class _PluginReveal:
+    """Wait for the source sidebar's own poll results. Keep only identities across events."""
+    def __init__(self, key, area, page, still_valid):
+        self.key, self.page, self.still_valid = key, page, still_valid
+        self.region = _sidebar(area).as_pointer()
+        self.opened = not area.spaces.active.show_region_ui
+        self.initial = None if self.opened else self.category(_sidebar(area))
+        self.drawn = None
+        self.attempts = 0
+        self.handle = None
+
+    @staticmethod
+    def category(region):
+        if region.is_property_readonly('active_panel_category'):
+            return ''
+        return region.active_panel_category or ''
+
+    def observe(self):
+        # No writes to RNA from a draw callback. The native category list now includes
+        # only the panels Blender polled successfully for this view.
+        region = bpy.context.region
+        if (self.drawn is None and region and region.as_pointer() == self.region and region.width > 1 and
+                _pending.get(self.key) is self):
+            self.drawn = self.category(region)
+
+    def close(self):
+        if _pending.get(self.key) is self:
+            _pending.pop(self.key)
+        _plugin_draws.discard(self)
+        if self.handle is not None:
+            bpy.types.SpaceView3D.draw_handler_remove(self.handle, 'UI')
+            self.handle = None
+
+    def finish(self, ctx, target):
+        sidebar = _sidebar(target)
+        if not sidebar or sidebar.as_pointer() != self.region or not self.still_valid(ctx, live=False):
+            return
+        current = self.category(sidebar)
+        if any(value is not None and value != current for value in (self.initial, self.drawn)):
+            return  # A different category was chosen while this request was pending.
+        if (self.drawn is not None and self.still_valid(ctx) and _activate(target, self.page) and
+                self.category(sidebar) == self.page):
+            if not self.opened and ctx.workspace.get('axismeld_layout_locked') != 1:
+                target.spaces.active.show_region_ui = True  # Expand a tabs-only strip only after success.
+        else:
+            if self.opened and ctx.workspace.get('axismeld_layout_locked') != 1:
+                target.spaces.active.show_region_ui = False
+                target.tag_redraw()
+            _plugin_notice(ctx, self.page, self.drawn is None)
+        _redraw_navigation(ctx.window)
+
+    def tick(self):
+        if _pending.get(self.key) is not self:
+            self.close()
+            return None
+        self.attempts += 1
+        try:
+            ctx = bpy.context
+            owner = next((w for w in ctx.window_manager.windows if w.as_pointer() == self.key[0]), None)
+            if owner and owner.screen.as_pointer() == self.key[1]:
+                target = next((a for a in owner.screen.areas if a.as_pointer() == self.key[2]), None)
+                if (target and target.type == 'VIEW_3D' and target.spaces.active.as_pointer() == self.key[3] and
+                        target.spaces.active.show_region_ui):
+                    if self.drawn is None and self.attempts < 24:
+                        return .04
+                    with ctx.temp_override(window=owner, area=target):
+                        self.finish(ctx, target)
+        except (AttributeError, ReferenceError, RuntimeError, ValueError):
+            pass  # The window or its sidebar can disappear between callbacks.
+        self.close()
+        return None
+
+
+def show_plugin_category(window, area, destination, still_valid):
+    from axismeld import shelf_plugins
+    identity = shelf_plugins.identity(destination)
+    if (not identity or window != bpy.context.window or area != bpy.context.area or
+            area.type != 'VIEW_3D' or not still_valid(bpy.context)):
+        return False
+    key = (window.as_pointer(), window.screen.as_pointer(), area.as_pointer(), area.spaces.active.as_pointer())
+    request = _PluginReveal(key, area, identity[2], still_valid)
+    previous = _pending.get(key)
+    if isinstance(previous, _PluginReveal):
+        if previous.opened and previous.drawn in (None, request.initial):
+            request.opened, request.initial = True, None
+        previous.close()
+    request.handle = bpy.types.SpaceView3D.draw_handler_add(request.observe, (), 'UI', 'POST_PIXEL')
+    _plugin_draws.add(request)
+    _pending[key] = request
+    if request.opened:
+        area.spaces.active.show_region_ui = True
+    area.tag_redraw()
+    bpy.app.timers.register(request.tick, first_interval=.04)
+    return True
+
+
 def activate_default(window, area):
     """Called only for a newly prepared Maya workspace."""
     with bpy.context.temp_override(window=window, area=area):
@@ -3956,6 +4066,8 @@ def _reset(_unused):
     from .space_axismeld_channel_controls import reset as reset_controls
     reset_display()
     reset_controls()
+    for request in tuple(_plugin_draws):
+        request.close()
     _pending.clear()
     _panel_requests.clear()
     _attribute_tabs.clear()

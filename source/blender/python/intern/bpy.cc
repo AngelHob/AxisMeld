@@ -22,6 +22,8 @@
 
 #include "BLI_string.hh"
 #include "BLI_string_utils.hh"
+#include "BLI_threads.hh"
+#include "BLI_time.hh"
 #include "BLI_utildefines.hh"
 
 #include "BKE_appdir.hh"
@@ -30,9 +32,11 @@
 #include "BKE_context.hh"
 #include "BKE_global.hh" /* XXX, G_MAIN only */
 #include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
 
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
+#include "DNA_userdef_types.h"
 
 #include "RNA_access.hh"
 #include "RNA_enum_types.hh"
@@ -782,6 +786,82 @@ bool uv_items(PyObject *values,
 }
 }  // namespace
 
+/* Private bridge for the visual keyboard. Arm one known chord from Preferences, cancel
+ * with None, or take the single result. There is no stream of UI events or typed text. */
+static PyObject *bpy_axismeld_hotkey_probe(PyObject * /*self*/, PyObject *args)
+{
+  bContext *C = BLI_thread_is_main() ? BPY_context_get() : nullptr;
+  wmWindowManager *wm = C ? CTX_wm_manager(C) : nullptr;
+  if (!wm || !wm->runtime) {
+    PyErr_SetString(PyExc_RuntimeError, "Expected the active window manager on the main thread");
+    return nullptr;
+  }
+  auto &probe = wm->runtime->axismeld_key_probe;
+  if (PyTuple_GET_SIZE(args) == 1 && PyTuple_GET_ITEM(args, 0) == Py_None) {
+    probe.reset();
+    Py_RETURN_NONE;
+  }
+  if (PyTuple_GET_SIZE(args) != 0) {
+    const char *key;
+    int ctrl, shift, alt;
+    if (!PyArg_ParseTuple(args, "sppp:axismeld_hotkey_probe", &key, &ctrl, &shift, &alt)) {
+      return nullptr;
+    }
+    int type;
+    if (!RNA_enum_value_from_id(rna_enum_event_type_items, key, &type) || !ISKEYBOARD(type) ||
+        ISKEYMODIFIER(type))
+    {
+      PyErr_SetString(PyExc_ValueError, "Expected a keyboard key");
+      return nullptr;
+    }
+    const wmWindow *win = CTX_wm_window(C);
+    const ScrArea *area = CTX_wm_area(C);
+    if (!win || !area || area->spacetype != SPACE_USERPREF || (U.flag & USER_AXISMELD_BLENDER_UI) ||
+        !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+    {
+      PyErr_SetString(PyExc_RuntimeError, "Select an AxisMeld key in Preferences first");
+      return nullptr;
+    }
+    constexpr int timeout = 20;
+    probe.emplace();
+    probe->owner_window = win->winid;
+    probe->type = type;
+    probe->modifier = (ctrl ? int(KM_CTRL) : 0) | (shift ? int(KM_SHIFT) : 0) |
+                      (alt ? int(KM_ALT) : 0);
+    probe->deadline = BLI_time_now_seconds() + timeout;
+    return PyLong_FromLong(timeout);
+  }
+  if (!probe) {
+    Py_RETURN_NONE;
+  }
+  if (probe->state != bke::AxisMeldKeyProbe::State::Done) {
+    if (BLI_time_now_seconds() < probe->deadline) {
+      Py_RETURN_FALSE;
+    }
+    probe.reset();
+    return PyUnicode_FromString("EXPIRED");
+  }
+
+  const int status = probe->status;
+  const char *outcome = (status & OPERATOR_PASS_THROUGH) ? "PASS" :
+                        (status & OPERATOR_CANCELLED)    ? "CANCELLED" :
+                        (status & OPERATOR_FINISHED)     ? "FINISHED" :
+                        (status & OPERATOR_RUNNING_MODAL) ? "RUNNING" :
+                        (status & OPERATOR_HANDLED)       ? "HANDLED" :
+                                                           "NONE";
+  PyObject *result = Py_BuildValue("(sssssiii)",
+                                   probe->space == SPACE_VIEW3D ? "3D" : "UV",
+                                   outcome,
+                                   probe->op.c_str(),
+                                   probe->keymap.c_str(),
+                                   probe->action.c_str(),
+                                   probe->item_id,
+                                   int(probe->modal),
+                                   int(probe->snap_hint));
+  probe.reset();
+  return result;
+}
+
 static PyObject *bpy_axismeld_uv_marking_draw(PyObject * /*self*/, PyObject *args)
 {
   bContext *C = BPY_context_get();
@@ -919,6 +999,7 @@ static PyMethodDef bpy_methods[] = {
      bpy_rna_enum_items_static_doc},
 
     /* Private functions (not part of the public API and may be removed at any time). */
+    {"axismeld_hotkey_probe", bpy_axismeld_hotkey_probe, METH_VARARGS, nullptr},
     {"axismeld_uv_marking_draw", bpy_axismeld_uv_marking_draw, METH_VARARGS, nullptr},
     {"_driver_secure_code_test",
      reinterpret_cast<PyCFunction>(bpy_driver_secure_code_test),

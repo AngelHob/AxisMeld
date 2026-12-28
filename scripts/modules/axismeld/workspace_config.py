@@ -41,8 +41,10 @@ def may_resume(session, release):
     if not session or not release:
         return False
     saved = session.get('layout_release')
-    # The split from the last portable profile keeps the same window/area schema.
-    return saved == release or (saved, release) == ('0.1.19', '0.1.20')
+    # These forward upgrades use the same window/area schema, including the portable split.
+    return (saved == release or
+            (saved == '0.1.19' and release == '0.1.20') or
+            (saved in ('0.1.19', '0.1.20') and release == '0.1.21'))
 
 
 def clean_name(name):

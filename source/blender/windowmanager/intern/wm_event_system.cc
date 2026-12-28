@@ -21,6 +21,7 @@
 #include "DNA_listBase.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_space_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_windowmanager_types.h"
 
@@ -36,6 +37,7 @@
 #include "BLI_math_vector_c.hh"
 #include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
+#include "BLI_time.hh"
 #include "BLI_timer.hh"
 
 #include "BKE_collection.hh"
@@ -1825,6 +1827,42 @@ static void wm_region_mouse_co(bContext *C, wmEvent *event)
   }
 }
 
+/* A poll, a nested Python operator or a deferred synthetic confirmation is not evidence
+ * of a shortcut. Save only the live dispatch identity, before the callback can free it. */
+static void wm_axismeld_probe_receiver(bke::AxisMeldKeyProbe &probe,
+                                       const wmOperatorType &ot,
+                                       const wmKeyMap *map,
+                                       const int item_id,
+                                       const wmEvent *modal_event = nullptr)
+{
+  probe.op = ot.idname;
+  probe.keymap = map ? map->idname : "";
+  probe.item_id = item_id;
+  probe.modal = modal_event != nullptr;
+  probe.action.clear();
+  if (modal_event && modal_event->type == EVT_MODAL_MAP && map && map->modal_items) {
+    const char *id = nullptr;
+    if (RNA_enum_identifier(static_cast<const EnumPropertyItem *>(map->modal_items),
+                            modal_event->val,
+                            &id))
+    {
+      probe.action = id;
+    }
+  }
+}
+
+static void wm_axismeld_probe_status(const bContext *C,
+                                     wmWindowManager *wm,
+                                     const wmOperatorStatus status)
+{
+  if (CTX_wm_manager(C) == wm) {
+    auto &probe = wm->runtime->axismeld_key_probe;
+    if (probe && probe->state == bke::AxisMeldKeyProbe::State::Dispatching) {
+      probe->status = int(status);
+    }
+  }
+}
+
 /**
  * Also used for exec when 'event' is nullptr.
  */
@@ -1834,7 +1872,9 @@ static wmOperatorStatus wm_operator_invoke(bContext *C,
                                            PointerRNA *properties,
                                            ReportList *reports,
                                            const bool poll_only,
-                                           bool use_last_properties)
+                                           bool use_last_properties,
+                                           const wmKeyMap *source_keymap = nullptr,
+                                           int source_item_id = 0)
 {
   wmOperatorStatus retval = OPERATOR_PASS_THROUGH;
 
@@ -1884,6 +1924,14 @@ static wmOperatorStatus wm_operator_invoke(bContext *C,
                  ot->idname);
     }
 
+    auto &probe = wm->runtime->axismeld_key_probe;
+    const bool observe = source_keymap && probe &&
+                         probe->state == bke::AxisMeldKeyProbe::State::Dispatching && event &&
+                         event->type == probe->type && (op->type->invoke || op->type->exec);
+    if (observe) {
+      wm_axismeld_probe_receiver(*probe, *ot, source_keymap, source_item_id);
+    }
+
     if (op->type->invoke && event) {
       /* Make a copy of the event as it's `const` and the #wmEvent.mval to be written into. */
       wmEvent event_temp = *event;
@@ -1915,6 +1963,10 @@ static wmOperatorStatus wm_operator_invoke(bContext *C,
     else {
       /* Debug, important to leave a while, should never happen. */
       CLOG_ERROR(WM_LOG_OPERATORS, "Invalid operator call '%s'", op->idname);
+    }
+
+    if (observe) {
+      wm_axismeld_probe_status(C, wm, retval);
     }
 
     /* NOTE: if the report is given as an argument then assume the caller will deal with displaying
@@ -3245,6 +3297,7 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
 }
 
 struct wmEvent_ModalMapStore {
+  int item_id = 0;
   wmEventType prev_type;
   short prev_val;
 
@@ -3294,6 +3347,7 @@ static void wm_event_modalkeymap_begin(const bContext *C,
     }
 
     if (event_match != nullptr) {
+      event_backup->item_id = kmi->id;
       event_backup->prev_type = event->prev_type;
       event_backup->prev_val = event->prev_val;
 
@@ -3430,7 +3484,8 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
                                                    PointerRNA *properties,
                                                    const char *kmi_idname,
                                                    bool *r_completed = nullptr,
-                                                   const wmKeyMapItem *source_kmi = nullptr)
+                                                   const wmKeyMapItem *source_kmi = nullptr,
+                                                   const wmKeyMap *source_keymap = nullptr)
 {
   wmOperatorStatus retval = OPERATOR_PASS_THROUGH;
 
@@ -3484,7 +3539,22 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
         retval = OPERATOR_RUNNING_MODAL;
       }
       else {
+        auto &probe = wm->runtime->axismeld_key_probe;
+        const bool observe = probe && probe->state == bke::AxisMeldKeyProbe::State::Dispatching &&
+                             handoff == wmToolHandoff::Keep &&
+                             (event->type == EVT_MODAL_MAP ? event->prev_type : event->type) ==
+                                 probe->type;
+        if (observe) {
+          const wmOperatorType &target = *(op->opm ? op->opm : op)->type;
+          const wmKeyMap *map = event->type == EVT_MODAL_MAP && target.modalkeymap ?
+                                    WM_keymap_active(wm, target.modalkeymap) :
+                                    nullptr;
+          wm_axismeld_probe_receiver(*probe, target, map, event_backup.item_id, event);
+        }
         retval = ot->modal(C, op, handoff == wmToolHandoff::Keep ? event : &finish);
+        if (observe) {
+          wm_axismeld_probe_status(C, wm, retval);
+        }
       }
       OPERATOR_RETVAL_CHECK(retval);
 
@@ -3622,7 +3692,15 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
         use_last_properties = false;
       }
 
-      retval = wm_operator_invoke(C, ot, event, properties, nullptr, false, use_last_properties);
+      retval = wm_operator_invoke(C,
+                                  ot,
+                                  event,
+                                  properties,
+                                  nullptr,
+                                  false,
+                                  use_last_properties,
+                                  source_keymap,
+                                  source_kmi ? source_kmi->id : 0);
 
       if (use_tool_properties) {
         WM_operator_properties_free(&tool_properties);
@@ -4313,7 +4391,8 @@ static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
                 break;
               }
             }
-            deferred = wm_handler_operator_call(C, handlers, &handler->head, event, &props, idname);
+            deferred = wm_handler_operator_call(
+                C, handlers, &handler->head, event, &props, idname, nullptr, &kmi, keymap);
             WM_operator_properties_free(&props);
           }
           if (deferred != WM_HANDLER_CONTINUE) {
@@ -4331,7 +4410,8 @@ static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
                                                 bone_tool.data ? &bone_tool : kmi.ptr,
                                                 kmi.idname,
                                                 nullptr,
-                                                &kmi);
+                                                &kmi,
+                                                keymap);
             if (bone_tool.data) {
               WM_operator_properties_free(&bone_tool);
             }
@@ -5637,8 +5717,53 @@ static void wm_axismeld_snap_highlight(bContext *C, wmWindow &win, const wmEvent
   hold.area = area;
   hold.view = area->spacedata.first();
   if (hold.keys.press(key)) {
+    auto &probe = wm->runtime->axismeld_key_probe;
+    if (probe && probe->state == bke::AxisMeldKeyProbe::State::Dispatching) {
+      probe->snap_hint = true;
+    }
     redraw();
   }
+}
+
+static bool wm_axismeld_probe_begin(const bContext *C,
+                                    const wmWindowManager &wm,
+                                    const wmWindow &win,
+                                    const wmEvent &event,
+                                    bke::AxisMeldKeyProbe &probe)
+{
+  if (probe.state != bke::AxisMeldKeyProbe::State::Armed || probe.type != event.type ||
+      probe.modifier != event.modifier || event.val != KM_PRESS ||
+      (event.flag & WM_EVENT_IS_REPEAT) || event.keymodifier != EVENT_NONE ||
+      BLI_time_now_seconds() >= probe.deadline)
+  {
+    return false;
+  }
+  const ScrArea *area = CTX_wm_area(C);
+  const ARegion *region = CTX_wm_region(C);
+  if (!area || !region || region->regiontype != RGN_TYPE_WINDOW ||
+      !(area->spacetype == SPACE_VIEW3D ||
+        (area->spacetype == SPACE_IMAGE && CTX_wm_space_image(C)->mode == SI_MODE_UV)) ||
+      (U.flag & USER_AXISMELD_BLENDER_UI) || !screen_maya_view_interface(&win) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      CTX_wm_region_popup(C) || CTX_data_mode_enum(C) == CTX_MODE_EDIT_TEXT ||
+      ED_area_find_region_xy_visual(area, RGN_TYPE_ANY, event.xy) != region)
+  {
+    return false;
+  }
+  /* Editable buttons and popups install a UI handler. Ignore even the requested key here. */
+  for (const wmEventHandler &handler : win.runtime->modalhandlers) {
+    if (!(handler.flag & WM_HANDLER_DO_FREE) && handler.type == WM_HANDLER_TYPE_UI) {
+      return false;
+    }
+  }
+  for (const wmWindow &owner : wm.windows) {
+    if (owner.winid == probe.owner_window) {
+      probe.space = area->spacetype;
+      probe.state = bke::AxisMeldKeyProbe::State::Dispatching;
+      return true;
+    }
+  }
+  return false;
 }
 
 void wm_event_do_handlers(bContext *C)
@@ -5771,6 +5896,9 @@ void wm_event_do_handlers(bContext *C)
 
       wm_region_mouse_co(C, event);
 
+      const bool probing = wm->runtime->axismeld_key_probe &&
+                           wm_axismeld_probe_begin(
+                               C, *wm, win, *event, *wm->runtime->axismeld_key_probe);
       wm_axismeld_snap_highlight(C, win, *event);
 
       /* A running transform has already latched its own constraint. Do not consume the event. */
@@ -5898,6 +6026,13 @@ void wm_event_do_handlers(bContext *C)
             GPU_render_end();
             return;
           }
+        }
+      }
+
+      if (probing && CTX_wm_manager(C) == wm) {
+        auto &probe = wm->runtime->axismeld_key_probe;
+        if (probe && probe->state == bke::AxisMeldKeyProbe::State::Dispatching) {
+          probe->state = bke::AxisMeldKeyProbe::State::Done;
         }
       }
 

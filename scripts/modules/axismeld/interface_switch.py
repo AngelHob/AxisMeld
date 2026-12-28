@@ -54,6 +54,8 @@ def request(context, native):
 
 
 def _swap(context, native, *, rollback=False):
+    from . import hotkey_probe
+    hotkey_probe.reset()
     if bpy.app.factory_startup:
         # An explicit factory diagnostic has no personal profile on disk.
         context.preferences.view.use_axismeld_blender_ui = native

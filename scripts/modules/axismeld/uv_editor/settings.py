@@ -109,6 +109,7 @@ class AXISMELD_PG_uv_fields(PropertyGroup):
     project_clip: BoolProperty(default=False)
     project_keep_ratio: BoolProperty(default=True)
     planar_keep_ratio: BoolProperty(default=False)
+    unitize_square: BoolProperty(default=False)
     project_turn: BoolProperty(default=False)
     merge_threshold: FloatProperty(default=.0001, min=.000001, max=1, precision=6)
     object_uv_borders: EnumProperty(items=(

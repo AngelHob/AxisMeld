@@ -11,6 +11,8 @@ import unicodedata
 
 from _bpy_internal.filesystem.locking import mutex_lock_and_open
 
+from . import shelf_plugins
+
 
 MAX_TABS = 32
 MAX_ITEMS = 160
@@ -127,6 +129,8 @@ def _button(item, commands, command, allowed):
 
 
 def _version(shelves):
+    if any(action(item).startswith(shelf_plugins.PREFIX) for items in shelves.values() for item in items):
+        return 5
     if any(double_click(item) for items in shelves.values() for item in items):
         return 4
     if any(popup(item) for items in shelves.values() for item in items):
@@ -135,9 +139,13 @@ def _version(shelves):
 
 
 def _item(item, allowed, version):
+    key = item.get('key') if isinstance(item, dict) else item
+    if isinstance(key, str) and key.startswith(shelf_plugins.PREFIX):
+        if version != 5 or not shelf_plugins.identity(key):
+            raise ValueError('Invalid sidebar destination')
     if isinstance(item, str) and item in allowed:
         return item
-    if version in (2, 3, 4) and isinstance(item, dict):
+    if version in (2, 3, 4, 5) and isinstance(item, dict):
         fields = {'key', 'label', 'tip', 'icon', 'badge'}
         if version >= 3 and type(item.get('popup')) is list and item['popup']:
             fields.add('popup')
@@ -167,7 +175,7 @@ def _unique_object(pairs):
     return result
 
 
-def _validate(shelves, defaults, allowed, *, version=4):
+def _validate(shelves, defaults, allowed, *, version=5):
     if not isinstance(shelves, dict) or not 1 <= len(shelves) <= MAX_TABS:
         raise ValueError('Expected 1 to 32 shelf tabs')
     if not defaults.keys() <= shelves.keys():
@@ -228,7 +236,7 @@ def _read(path, defaults, allowed):
     except FileNotFoundError:
         return None, None
     if (not isinstance(document, dict) or document.keys() != {'schema_version', 'shelves'} or
-            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3, 4)):
+            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3, 4, 5)):
         raise ValueError('Unsupported shelf configuration')
     version = document['schema_version']
     pages = _decode_pages(document['shelves'], defaults, allowed, version,
@@ -414,7 +422,7 @@ def read_page(filepath, allowed, *, expected=None):
     if expected is not None and expected != digest:
         raise ShelfChangedError('Shelf source changed')
     if (not isinstance(document, dict) or document.keys() != {'schema_version', 'name', 'items'} or
-            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3, 4) or
+            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3, 4, 5) or
             not isinstance(document['name'], str)):
         raise ValueError('Unsupported shelf page')
     tab = document['name']
@@ -431,6 +439,8 @@ def export_page(filepath, tab, items, allowed, *, legacy=False):
         raise ValueError('Invalid shelf export mode')
     if legacy:
         # Validate decorated records first. Never strip malformed data into a valid action.
+        if any(action(item).startswith(shelf_plugins.PREFIX) for item in items):
+            raise ValueError('Sidebar buttons require shelf format v5')
         items = [action(item) for item in items]
     document = {
         'schema_version': _version({tab: items}),

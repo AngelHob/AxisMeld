@@ -406,8 +406,9 @@ def draw(context, layout, display_keymaps):
     elif current:
         info.label(text=_query(current, modifiers)[1:] + '   ' + str(active[current]) + ' / ' +
                    str(totals[current]) + '  ' + iface('active / total'), translate=False, icon='KEYINGSET')
-        from . import hotkey_inspector
+        from . import hotkey_inspector, hotkey_probe
         hotkey_inspector.button(context, keyboard if narrow else info)
+        hotkey_probe.draw_result(context, keyboard)
     else:
         info.label(text='Highlighted keys have active exact bindings', icon='INFO')
     draw_keys(keyboard, narrow=narrow, extra=prefs.hotkey_extra, current=current, active=active)
@@ -595,7 +596,8 @@ class WM_OT_axismeld_hotkey_related(bpy.types.Operator):
 
 
 def clear_related(context):
-    from . import hotkey_assign
+    from . import hotkey_assign, hotkey_probe
+    hotkey_probe.reset()
     hotkey_assign.discard(context.space_data)
     _routes.pop(context.space_data.as_pointer(), None)
 

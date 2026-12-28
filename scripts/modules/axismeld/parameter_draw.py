@@ -38,31 +38,35 @@ def button_at(s, xy):
                  if x <= xy[0] < x + w and y <= xy[1] < y + h), None)
 
 
-def _line(points, color, width, primitive='LINE_STRIP'):
+def _line(points, color, width, primitive='LINE_STRIP', *, batch=None):
     if not points:
         return
     import gpu
     from gpu_extras.batch import batch_for_shader
     shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
-    batch = batch_for_shader(shader, primitive, {'pos': points})
+    if batch is None:
+        batch = batch_for_shader(shader, primitive, {'pos': points})
     shader.bind()
     shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
     shader.uniform_float('lineWidth', width)
     shader.uniform_float('color', color)
     batch.draw(shader)
+    return batch
 
 
-def _points(points, color, size):
+def _points(points, color, size, *, batch=None):
     if not points:
         return
     import gpu
     from gpu_extras.batch import batch_for_shader
     shader = gpu.shader.from_builtin('POINT_UNIFORM_COLOR')
-    batch = batch_for_shader(shader, 'POINTS', {'pos': points})
+    if batch is None:
+        batch = batch_for_shader(shader, 'POINTS', {'pos': points})
     shader.bind()
     shader.uniform_float('size', size)
     shader.uniform_float('color', color)
     batch.draw(shader)
+    return batch
 
 
 def guide_draw(s):

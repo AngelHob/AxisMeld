@@ -61,8 +61,15 @@ class WorkspaceConfigTest(unittest.TestCase):
             with self.subTest(version=version):
                 session = dict(self.layout, layout_release=version)
                 self.assertEqual(config.may_resume(session, '0.1.20'), version in {'0.1.19', '0.1.20'})
-        self.assertFalse(config.may_resume(dict(self.layout, layout_release='0.1.19'), '0.1.21'))
+        self.assertFalse(config.may_resume(dict(self.layout, layout_release='0.1.19'), '0.1.22'))
         self.assertFalse(config.may_resume(dict(self.layout, layout_release='0.1.20'), '0.1.19'))
+
+    def test_preview_021_accepts_only_compatible_sessions(self):
+        for version in ('0.1.18', '0.1.19', '0.1.20', '0.1.21', '0.1.22', None, '', False, []):
+            with self.subTest(version=version):
+                saved = dict(self.layout, layout_release=version)
+                self.assertEqual(config.may_resume(saved, '0.1.21'), version in ('0.1.19', '0.1.20', '0.1.21'))
+        self.assertFalse(config.may_resume(dict(self.layout, layout_release='0.1.21'), '0.1.20'))
 
     def test_naming_order_and_session_survive_round_trip(self):
         self.state['session'] = self.layout

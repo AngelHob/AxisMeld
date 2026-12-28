@@ -5,7 +5,7 @@ from bpy.types import Operator, KeyConfigPreferences, WindowManager
 from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty
 
 from axismeld import adapter, runtime, hotbox_runtime, hotkey_keyboard, hotkey_assign, marking_editor, marking_files, viewport_actions
-from axismeld import hotkey_inspector
+from axismeld import hotkey_inspector, hotkey_probe
 from axismeld.context_hotbox import COMPONENT_HOTBOX
 from axismeld import bezier_hotbox, control_hotbox, control_target
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
@@ -786,6 +786,7 @@ def register():
     quad_draw.register()
     construction_history.register_runtime()
     append_polygon.register()
+    bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(hotkey_probe.reset))
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(key_mark.key_mark_edit.reset))
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(property_navigation.clear_navigation))
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(context_materials.clear_favorites))
@@ -812,6 +813,8 @@ def unregister():
     del WindowManager.axismeld_hotbox_repeat_row
     del WindowManager.axismeld_hotbox_repeat_command
     del WindowManager.axismeld_hotbox_snapshot
+    bpy.app.handlers.load_pre.remove(hotkey_probe.reset)
+    hotkey_probe.reset()
     bpy.app.handlers.load_pre.remove(key_mark.key_mark_edit.reset)
     key_mark.key_mark_edit.reset()
     bpy.app.handlers.load_pre.remove(property_navigation.clear_navigation)

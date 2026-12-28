@@ -6,7 +6,7 @@ from pathlib import Path
 import bpy
 from bpy.types import Menu, Operator
 from bpy.props import BoolProperty, IntProperty, StringProperty
-from axismeld import cad_commands, shelf_config, menubar_runtime, pane_shelf, popup_choices
+from axismeld import cad_commands, shelf_config, shelf_plugins, menubar_runtime, pane_shelf, popup_choices
 from axismeld.workflows.modeling import SHELF_COMMAND_ICONS
 from . import space_axismeld_menubar as bar
 from . import space_axismeld_shelf_marking as shelf_marking
@@ -65,6 +65,10 @@ _DOUBLE_COMMANDS = frozenset({
 
 
 class _ShelfActions(set):
+    def __contains__(self, key):
+        # Keep iteration (search and command assignment) limited to fixed actions.
+        return super().__contains__(key) or shelf_plugins.identity(key) is not None
+
     @classmethod
     def double_choices(cls, key):
         # Match the built-in shelf buttons marked axismeld_shelf_tool by _button.
@@ -364,6 +368,9 @@ class WM_OT_axismeld_shelf_drop(_Shelf, Operator):
         tab = self.destination or active(context)
         if self.key not in _ALLOWED or tab not in pages():
             return {'CANCELLED'}
+        if self.key.startswith(shelf_plugins.PREFIX) and self.source < 0 and getattr(self, 'copy_index', -1) < 0:
+            # New add-on entries require live discovery. Existing slots can still be moved or copied.
+            return {'CANCELLED'}
         # An indexed middle-drag belongs to the row drawn at press time.
         # Another window can change both the active tab and the in-memory revision.
         if self.drag_token and self.drag_token != _drag_token(active(context)):
@@ -575,7 +582,7 @@ _binding_cache = {}
 
 
 def _bindable(key):
-    if not key or key == '|' or key not in _ALLOWED:
+    if not key or key == '|' or key not in _ALLOWED or key.startswith(shelf_plugins.PREFIX):
         return False
     if not key.startswith('#'):
         return True
@@ -1016,6 +1023,8 @@ def _label(key, context):
         return key['label'] or _label(key['key'], context)
     if key == '|':
         return _t(context, 'Separator', '分隔线')
+    if key.startswith(shelf_plugins.PREFIX):
+        return shelf_plugins.identity(key)[2]
     if key.startswith('#'):
         node = _COMMANDS[key]
         if node.get('option_owner'):
@@ -1360,6 +1369,8 @@ def _popup_commands(layout, context, tab, index, item):
 
 
 def _binding_id(key, tab=None):
+    if shelf_plugins.identity(key):
+        return ''
     node = _COMMANDS.get(key)
     if node and node.get('kind') == 'command':
         return node.get('command')
@@ -1508,6 +1519,10 @@ class AXISMELD_MT_shelf_button(Menu):
 
         self.layout.enabled = not _problem
         option('remove', 'Remove from Shelf', '从工具架移除', 'X')
+        if key.startswith(shelf_plugins.PREFIX):
+            reason = shelf_plugins.Catalog(bpy.types, context.workspace).reason(key)
+            if reason:
+                self.layout.label(text=_t(context, *reason), translate=False, icon='INFO')
         target_text = _t(context, 'Copy or Move To…', '复制或移动到…')
         if key == '|':
             _restore_option(self.layout, context, tab)
@@ -1842,6 +1857,118 @@ class AXISMELD_MT_shelf_view(Menu):
             op.style, op.revision = style, _view_revision
 
 
+def _plugin_pin_reason(context, catalog, key, items):
+    if reason := catalog.reason(key):
+        return _t(context, *reason)
+    if _problem or len(items) >= shelf_config.MAX_ITEMS:
+        return _problem or _t(context, 'Shelf is full', '工具架已满')
+    if any(shelf_config.action(item) == key for item in items):
+        return _t(context, 'Already on this shelf', '本页已有此插件页签')
+    return ''
+
+
+def _plugin_reason(context, catalog, key, source):
+    if reason := catalog.reason(key):
+        return _t(context, *reason)
+    from . import space_axismeld_dock as dock
+    sidebar = dock._sidebar(source.area) if source else None
+    if not sidebar:
+        return _t(context, 'Requires a 3D viewport', '需要可用的三维视图')
+    if context.workspace.get('axismeld_layout_locked') == 1 and (
+            not dock._current(source.area) or sidebar.is_property_readonly('active_panel_category')):
+        return _t(context, 'Unlock the workspace to expand the sidebar', '请解锁工作区以展开侧栏')
+    return ''
+
+
+def _open_plugin(context, key, index, revision, token):
+    from . import space_axismeld_dock as dock
+
+    # The timer retains only data. Check the live registry on click and once after real sidebar draw.
+    def still_valid(ctx, *, live=True):
+        if not is_maya(ctx):
+            return False
+        tab = active(ctx)
+        items = pages()[tab]
+        if (revision != _drag_token(tab) or not 0 <= index < len(items) or
+                shelf_config.action(items[index]) != key):
+            return False
+        current = menubar_runtime._from_token(ctx, token, True)
+        if not current or current.area != ctx.area:
+            return False
+        if not live:
+            return True
+        catalog = shelf_plugins.Catalog(bpy.types, ctx.workspace)
+        return not _plugin_reason(ctx, catalog, key, current)
+
+    source = menubar_runtime._from_token(context, token, True)
+    if not source:
+        return False
+    with context.temp_override(window=source.window, area=source.area, region=source.region):
+        return dock.show_plugin_category(source.window, source.area, key, still_valid)
+
+
+class WM_OT_axismeld_shelf_plugin(_Shelf, Operator):
+    bl_idname = 'wm.axismeld_shelf_plugin'
+    bl_label = 'Open Add-on Tab'
+    pin: BoolProperty(options=_hidden)
+    token: StringProperty(options=_hidden)
+    hint: StringProperty(options=_hidden)
+    axismeld_shelf_index: IntProperty(default=-1, options=_hidden)
+    axismeld_shelf_key: StringProperty(options=_hidden)
+    axismeld_shelf_revision: StringProperty(options=_hidden)
+
+    @classmethod
+    def description(cls, context, properties):
+        identity = shelf_plugins.identity(properties.axismeld_shelf_key)
+        if not identity:
+            return cls.bl_label
+        package, panel, category = identity
+        title = (_t(context, 'Add Add-on Tab', '添加插件页签') if properties.pin else
+                 _t(context, 'Open Add-on Tab', '打开插件页签'))
+        return '\n'.join(filter(None, (properties.hint, f'{title} · {category}', f'{package} · {panel}')))
+
+    def execute(self, context):
+        key, index = self.axismeld_shelf_key, self.axismeld_shelf_index
+        revision = self.axismeld_shelf_revision
+        if not is_maya(context) or not shelf_plugins.identity(key):
+            return {'CANCELLED'}
+        if not self.pin:
+            return {'FINISHED'} if _open_plugin(context, key, index, revision, self.token) else {'CANCELLED'}
+        tab = active(context)
+        items = pages()[tab]
+        catalog = shelf_plugins.Catalog(bpy.types, context.workspace)
+        if (index != -1 or revision != _drag_token(tab) or key not in catalog.choices() or
+                _plugin_pin_reason(context, catalog, key, items)):
+            return {'CANCELLED'}
+        value = shelf_config.insert(pages(), tab, len(items), key)
+        return _publish_transfer(self, context, tab, 'insert', value)
+
+
+class AXISMELD_MT_shelf_plugins(Menu):
+    bl_label = 'Add Add-on Tab'
+
+    @classmethod
+    def poll(cls, context):
+        return is_maya(context)
+
+    def draw(self, context):
+        tab = active(context)
+        items = pages()[tab]
+        catalog = shelf_plugins.Catalog(bpy.types, context.workspace)
+        if not catalog.panels:
+            self.layout.label(text=_t(context, 'No enabled add-on tabs in the 3D viewport',
+                                      '暂无已启用的三维视图插件页签'), icon='INFO', translate=False)
+        for key in catalog.choices():
+            package, _, category = shelf_plugins.identity(key)
+            reason = _plugin_pin_reason(context, catalog, key, items)
+            row = self.layout.row()
+            row.enabled = not reason
+            op = row.operator('wm.axismeld_shelf_plugin', text=f'{category} · {package}',
+                              icon='INFO' if reason else 'PLUGIN', translate=False)
+            op.pin, op.hint = True, reason
+            op.axismeld_shelf_key, op.axismeld_shelf_revision = key, _drag_token(tab)
+
+
 class AXISMELD_MT_shelf(Menu):
     bl_label = 'Shelf'
 
@@ -1875,6 +2002,8 @@ class AXISMELD_MT_shelf(Menu):
         layout.label(text=_t(context, 'Middle-drag a tool here or Ctrl Shift click a menu action',
                              '中键拖入工具，或 Ctrl+Shift 单击菜单命令'))
         layout.menu('AXISMELD_MT_shelf_add', text=_t(context, 'Add Button', '添加按钮'), icon='ADD')
+        layout.menu('AXISMELD_MT_shelf_plugins', text=_t(context, 'Add Add-on Tab', '添加插件页签'),
+                    translate=False, icon='PLUGIN')
         layout.menu('AXISMELD_MT_shelf_copy', text=_t(context, 'Copy from Shelf', '从其他页复制'), icon='DUPLICATE')
         option('separator', 'Add Separator', '添加分隔线', 'GRIP_V')
         if tab in _DEFAULTS:
@@ -1888,7 +2017,8 @@ class AXISMELD_MT_shelf(Menu):
                 ('export_v1', 'Export v1 Without Styles, Right-click or Double-click…',
                  '导出 v1 副本（不含外观、右键和双击命令）…', 'DUPLICATE'),
                 ('import', 'Import as New Shelf…', '导入为新工具架…', 'IMPORT')):
-            if action == 'export_v1' and not any(isinstance(item, dict) for item in pages()[tab]):
+            if action == 'export_v1' and (not any(isinstance(item, dict) for item in pages()[tab]) or
+                                          any(shelf_plugins.identity(shelf_config.action(item)) for item in pages()[tab])):
                 continue
             row = layout.row()
             row.enabled = not _problem and (action != 'import' or len(pages()) < shelf_config.MAX_TABS)
@@ -1986,6 +2116,7 @@ def draw_items(layout, context, source):
     feedback = _placement_feedback(context, source)
     # One draw has one source viewport. Capture lazily and retry an empty token.
     token = ''
+    catalog = None
     if not items:
         row.label(text=_t(context, 'Middle-drag tools here', '用鼠标中键将工具拖到这里'), icon='ADD')
     for index, item in enumerate(items):
@@ -1998,6 +2129,24 @@ def draw_items(layout, context, source):
             cell = row.row(align=True)
             cell.context_string_set('axismeld_shelf_separator', str(index))
             cell.separator(type='LINE')
+        elif key.startswith(shelf_plugins.PREFIX):
+            if catalog is None:
+                catalog = shelf_plugins.Catalog(bpy.types, context.workspace)
+                token = token or menubar_runtime.source_token(context)
+                viewport = menubar_runtime._from_token(context, token, True)
+            reason = _plugin_reason(context, catalog, key, viewport)
+            cell = row.row(align=True)
+            cell.enabled = not reason
+            if style.get('badge') and _view_style != 'TEXT':
+                cell.context_string_set('axismeld_shelf_badge', style['badge'])
+            title = _label(item, context)
+            cell.context_string_set('axismeld_help', reason or style.get('tip') or title)
+            icon = 'NONE' if _view_style == 'TEXT' else style.get('icon') or 'PLUGIN'
+            op = cell.operator('wm.axismeld_shelf_plugin', text='' if _view_style == 'ICONS' else title,
+                               translate=False, icon=icon)
+            op.axismeld_shelf_index, op.axismeld_shelf_key = index, key
+            op.axismeld_shelf_revision = _drag_token(tab)
+            op.token, op.hint = token, reason or custom
         elif key.startswith('#'):
             node = _COMMANDS[key]
             kind = node['kind']
@@ -2052,6 +2201,7 @@ classes = (WM_OT_axismeld_shelf_tab, WM_OT_axismeld_shelf_drop, WM_OT_axismeld_s
            WM_OT_axismeld_shelf_position, WM_OT_axismeld_shelf_targets, WM_OT_axismeld_shelf_jump,
            WM_OT_axismeld_shelf_find_copy, *shelf_marking.classes,
            WM_OT_axismeld_hotbox_shelf,
+           WM_OT_axismeld_shelf_plugin, AXISMELD_MT_shelf_plugins,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
            AXISMELD_MT_shelf_navigation, WM_OT_axismeld_shelf_view, AXISMELD_MT_shelf_view, AXISMELD_MT_shelf)

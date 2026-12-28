@@ -746,6 +746,7 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 #  include "BKE_anim_data.hh"
 #  include "BKE_brush.hh"
 #  include "BKE_context.hh"
+#  include "BKE_editmesh.hh"
 #  include "BKE_global.hh"
 #  include "BKE_icons.hh"
 #  include "BKE_idprop.hh"
@@ -775,6 +776,7 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 #  include "ED_clip.hh"
 #  include "ED_fileselect.hh"
 #  include "ED_image.hh"
+#  include "ED_mesh_axismeld_connect.hh"
 #  include "ED_node.hh"
 #  include "ED_render.hh"
 #  include "ED_screen.hh"
@@ -1532,6 +1534,47 @@ static void rna_SpaceView3D_axismeld_isolate_faces(View3D *view,
       if (mask->faces[i]) {
         (*r_faces)[(*r_faces_num)++] = i;
       }
+    }
+  }
+}
+
+static void rna_SpaceView3D_axismeld_connect_preview(View3D *view,
+                                                     bContext *C,
+                                                     int cuts,
+                                                     float slide,
+                                                     float pinch,
+                                                     float **r_lines,
+                                                     int *r_lines_num)
+{
+  *r_lines = nullptr;
+  *r_lines_num = 0;
+  if (!C || CTX_wm_view3d(C) != view || !CTX_wm_region_view3d(C) || cuts < 1 || cuts > 50) {
+    return;
+  }
+  Object *ob = CTX_data_edit_object(C);
+  const BMEditMesh *em = ob && ob->type == OB_MESH && ob->data ? BKE_editmesh_from_object(ob) :
+                                                                 nullptr;
+  if (!em || !em->bm) {
+    return;
+  }
+  /* The options command never expands a single edge into a ring. Bound even single cuts
+   * before building the tool plan, then check the actual output before the RNA allocation. */
+  constexpr int max_segments = 100000;
+  const int selected = em->selectmode == SCE_SELECT_FACE ? em->bm->totfacesel :
+                                                          em->bm->totedgesel;
+  if (selected < 2 || selected > max_segments / cuts) {
+    return;
+  }
+  Vector<float3> lines;
+  if (!ED_mesh_axismeld_connect_preview(C, cuts, slide, pinch, lines) ||
+      lines.size() > 2 * max_segments)
+  {
+    return;
+  }
+  *r_lines = MEM_new_array_uninitialized<float>(3 * lines.size(), "Connect preview endpoints");
+  for (const float3 &point : lines) {
+    for (int axis = 0; axis < 3; axis++) {
+      (*r_lines)[(*r_lines_num)++] = point[axis];
     }
   }
 }
@@ -7668,6 +7711,21 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_function_ui_description(func, "Face indices isolated in this active edit viewport");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   prop = RNA_def_int_array(func, "faces", 1, nullptr, 0, INT_MAX, "", "Face indices", 0, INT_MAX);
+  RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(
+      srna, "axismeld_connect_preview", "rna_SpaceView3D_axismeld_connect_preview");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(
+      func, "Read local XYZ endpoint pairs for Connect options, or an empty array if unavailable");
+  prop = RNA_def_int(func, "cuts", 1, 1, 50, "", "Segments", 1, 50);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_float(func, "slide", 0.5f, 0.01f, 0.99f, "", "Slide", 0.01f, 0.99f);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_float(func, "pinch", 0.0f, -0.99f, 10.0f, "", "Pinch", -0.99f, 10.0f);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_float_array(
+      func, "lines", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Endpoint pairs", -FLT_MAX, FLT_MAX);
   RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
 
   func = RNA_def_function(

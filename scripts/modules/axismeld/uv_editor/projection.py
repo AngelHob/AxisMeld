@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Face projections and quad grids without modifying mesh topology."""
 from collections import defaultdict
-from math import cos, sin, tau
+from math import cos, isfinite, sin, tau
 
 from mathutils import Vector
 
@@ -24,11 +24,7 @@ def planar_coords(context, points, first, automatic, fields):
     return _fit(context, points, normal, fields.planar_keep_ratio)
 
 
-def _plane(context, points, faces, key):
-    fields = context.window_manager.axismeld_uv_fields
-    if key == 'planar':
-        automatic = area_normal(faces) if fields.mapping_axis == 'AUTO' else None
-        return planar_coords(context, points, faces[0].normal, automatic, fields)
+def _direction(context, points, faces, key):
     fixed = key in {'planar_x', 'planar_y', 'planar_z'}
     if fixed:
         normal = Vector(tuple(axis == key[-1] for axis in 'xyz'))
@@ -43,7 +39,10 @@ def _plane(context, points, faces, key):
 
         xyz = np.asarray([tuple(p) for p in points], dtype=np.float64)
         xyz -= xyz.mean(axis=0)
-        values, axes = np.linalg.eigh(xyz.T @ xyz)
+        try:
+            values, axes = np.linalg.eigh(xyz.T @ xyz)
+        except np.linalg.LinAlgError as error:
+            raise ValueError(t(context, 'Cannot fit a plane', '无法拟合平面')) from error
         if values[1] <= 1e-14 * values[2]:
             raise ValueError(t(context, 'Choose a surface, not a line', '请选择有面积的曲面'))
         normal = Vector(axes[:, 0])
@@ -51,8 +50,7 @@ def _plane(context, points, faces, key):
         normal = area_normal(faces)
     if not fixed and key != 'normal' and normal.dot(faces[0].normal) < 0:
         normal.negate()
-    keep_ratio = fields.project_keep_ratio if key == 'normal' else fields.planar_keep_ratio
-    return _fit(context, points, normal, keep_ratio)
+    return normal
 
 
 def _fit(context, points, normal, keep_ratio):
@@ -75,20 +73,37 @@ def _fit(context, points, normal, keep_ratio):
 def _camera(context, obj, loops):
     from bpy_extras.object_utils import world_to_camera_view
 
-    camera = context.scene.camera
+    scene = context.scene
+    camera = scene.camera
     if camera is None or camera.type != 'CAMERA':
         raise ValueError(t(context, 'Set the scene camera first', '请先设置场景摄影机'))
-    coords = [world_to_camera_view(context.scene, camera, obj.matrix_world @ l.vert.co) for l in loops]
-    if any(p.z <= 0 for p in coords):
-        raise ValueError(t(context, 'Some UVs are behind the camera', '部分 UV 位于摄影机后方'))
-    return [p.to_2d() for p in coords]
+    world = obj.matrix_world
+    projected = {}
+    coords = []
+    for loop in loops:
+        vert = loop.vert
+        if vert not in projected:
+            try:
+                p = world_to_camera_view(scene, camera, world @ vert.co)
+            except (ValueError, ArithmeticError) as error:
+                raise ValueError(t(context, 'Invalid camera transform or frame', '摄影机变换或画幅无效')) from error
+            if p.z <= 0:
+                raise ValueError(t(context, 'Some UVs are behind the camera', '部分 UV 位于摄影机后方'))
+            projected[vert] = p.to_2d()
+        coords.append(projected[vert])
+    return coords
 
 
-def _unit_face(n):
+def _unit_face(n, square=False):
     if n == 4:
         return [(0., 0.), (1., 0.), (1., 1.), (0., 1.)]
     if n == 3:
-        return [(0., 0.), (1., 0.), (.5, 1.)]
+        return [(0., 0.), (1., 0.), (1. if square else .5, 1.)]
+    if square:
+        # Keep all four corners exact. Additional intervals go right, top, bottom.
+        base, extra = divmod(n, 4)
+        counts = (base + (extra == 3), base + (extra >= 1), base + (extra >= 2), base)
+        return [_square(side + step / count) for side, count in enumerate(counts) for step in range(count)]
     return [(.5 + .5 * cos(i * tau / n), .5 + .5 * sin(i * tau / n)) for i in range(n)]
 
 
@@ -176,15 +191,70 @@ def _contour(context, m, loops):
 
 def orient(coords, turn, clip):
     if turn:
-        coords = [Vector((1 - p.y, p.x)) for p in coords]
+        coords = [Vector((1 - v, u)) for u, v in coords]
     if clip:
         coords = [Vector(min(1., max(0., x)) for x in p) for p in coords]
     return coords
 
 
+def _has_area(sizes, coords):
+    """A clipped camera can leave several lines but no usable face."""
+    start = 0
+    for size in sizes:
+        u, v = coords[start]
+        end = start + size
+        axis = None
+        for i in range(start + 1, end):
+            x, y = coords[i]
+            dx, dy = x - u, y - v
+            if axis is None:
+                if dx or dy:
+                    axis = dx, dy
+            elif axis[0] * dy != axis[1] * dx:
+                return True
+        start = end
+    return False
+
+
+class Projection:
+    """One mesh, no BMesh or RNA references. Only orientation and fitting vary in the dialog."""
+
+    def __init__(self, context, key, mesh, faces, loops):
+        self.key = key
+        self.sizes = tuple(len(f.loops) for f in faces)
+        if key == 'camera':
+            self.base = _camera(context, mesh.obj, loops)
+        elif key == 'contour':
+            self.base = _contour(context, mesh, loops)
+        elif key != 'unitize':
+            self.points = tuple(loop.vert.co.copy() for loop in loops)
+            if key == 'planar':
+                self.first = faces[0].normal.copy()
+                self.normal = area_normal(faces)
+            else:
+                self.normal = _direction(context, self.points, faces, key)
+
+    def coordinates(self, context, fields, *, turn, clip):
+        if self.key == 'planar':
+            coords = planar_coords(context, self.points, self.first, self.normal, fields)
+        elif self.key == 'unitize':
+            coords = [co for size in self.sizes for co in _unit_face(size, fields.unitize_square)]
+        elif self.key in {'camera', 'contour'}:
+            coords = self.base
+        else:
+            ratio = fields.project_keep_ratio if self.key == 'normal' else fields.planar_keep_ratio
+            coords = _fit(context, self.points, self.normal.copy(), ratio)
+        if any(not isfinite(x) for point in coords for x in point):
+            raise ValueError(t(context, 'Invalid UV coordinate', 'UV 坐标无效'))
+        coords = orient(coords, turn, clip)
+        if self.key in {'camera', 'normal', 'best_plane', 'contour'} and not _has_area(self.sizes, coords):
+            raise ValueError(t(context, 'Projection has no area', '投影面积为零'))
+        return coords
+
+
 def project(context, key, value, *, clip=False, turn=False):
+    fields = context.window_manager.axismeld_uv_fields
     if context.area.ui_type == 'UV':
-        fields = context.window_manager.axismeld_uv_fields
         clip, turn = fields.project_clip, fields.project_turn
     changes = []
     for m in maps(context):
@@ -192,15 +262,7 @@ def project(context, key, value, *, clip=False, turn=False):
         if not faces:
             continue
         loops = [l for f in faces for l in f.loops]
-        if key == 'camera':
-            coords = _camera(context, m.obj, loops)
-        elif key == 'unitize':
-            coords = [co for f in faces for co in _unit_face(len(f.loops))]
-        elif key == 'contour':
-            coords = _contour(context, m, loops)
-        else:
-            coords = _plane(context, [l.vert.co for l in loops], faces, key)
-        coords = orient(coords, turn, clip)
+        coords = Projection(context, key, m, faces, loops).coordinates(context, fields, turn=turn, clip=clip)
         changes.extend((m, l, p) for l, p in zip(loops, coords))
     if not changes:
         raise ValueError(t(context, 'Select complete UV faces', '请选择完整的 UV 面'))

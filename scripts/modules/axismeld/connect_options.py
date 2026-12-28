@@ -7,11 +7,11 @@ from math import isfinite
 import bmesh
 import bpy
 from bpy.props import EnumProperty, FloatProperty, IntProperty
+from mathutils import Vector
 
-from . import edit_session, menubar_runtime
+from . import component_options_preview as preview, edit_session
 from .custom_axis import text
 from .modeling_schema import NativeCall
-from .normal_options import selection_signature
 from .translations import iface
 
 
@@ -45,26 +45,52 @@ def _available(context):
 
 
 def _snapshot(context):
-    if (not _available(context) or not context.scene.is_editable or not context.preferences.edit.undo_steps or
-            context.window_manager.is_interface_locked or context.screen.is_animation_playing):
-        return None
-    stamp = selection_signature(context, 'connect')
-    if not stamp:
-        return None
-    # A different order can change a path. Moving or rewiring the same
-    # number of elements can change the strip without changing selection.
-    meshes = []
+    return preview.snapshot(context, 'connect') if _available(context) else None
+
+
+def _strip_plan(context, cuts, slide, pinch):
+    query = getattr(context.space_data, 'axismeld_connect_preview', None)
+    mesh = context.edit_object.data
+    selected = mesh.total_face_sel if context.tool_settings.mesh_select_mode[2] else mesh.total_edge_sel
+    if not query or selected * cuts > preview.LIMIT:
+        return preview.unavailable(context)
+    raw = query(cuts, slide, pinch if cuts > 1 else 0.)
+    if not raw:
+        return preview.Preview(text(context, 'Check opposite edges, connected quads and spacing.',
+                                    '请检查对边、连续四边面和间距。'))
+    world = context.edit_object.matrix_world
+    lines = tuple(world @ Vector(raw[i:i + 3]) for i in range(0, len(raw), 3))
+    count = len(lines) // 2
+    return preview.Preview(text(context, f'Strip faces {count // cuts}    Connecting edges {count}',
+                                f'条带面数 {count // cuts}    连接边数 {count}'), lines)
+
+
+def _vertex_plan(context, method):
+    if not _vertex_op(context, method):
+        return preview.Preview(text(context, 'Check vertices for this connection method.',
+                                    '请选择适合当前连接方式的顶点。'))
+    if sum(obj.data.total_vert_sel for obj in context.objects_in_mode_unique_data) > preview.LIMIT:
+        return preview.unavailable(context)
+    points, lines = [], []
     for obj in context.objects_in_mode_unique_data:
         bm = bmesh.from_edit_mesh(obj.data)
-        geometry = hash(bm)
-        for v in bm.verts:
-            geometry = hash((geometry, hash(v), tuple(v.co)))
-        for edge in bm.edges:
-            geometry = hash((geometry, hash(edge), hash(edge.verts[0]), hash(edge.verts[1])))
-        for face in bm.faces:
-            geometry = hash((geometry, hash(face), tuple(map(hash, face.verts))))
-        meshes.append((obj.session_uid, geometry, tuple(map(hash, bm.select_history))))
-    return stamp, tuple(sorted(meshes))
+        selected = [v for v in bm.verts if v.select and not v.hide]
+        if len(selected) < 2:
+            continue
+        points.extend(obj.matrix_world @ v.co for v in selected)
+        # A straight chord is misleading for a path over several faces.
+        if len(selected) == 2 and not bm.edges.get(tuple(selected)):
+            a, b = selected
+            faces = [f for f in a.link_faces if not f.hide and b in f.verts]
+            if (len(faces) == 1 and len(faces[0].verts) == 4 and faces[0].calc_area() > 0 and
+                    all(loop.is_convex for loop in faces[0].loops)):
+                lines.extend(points[-2:])
+    n = len(points)
+    if len(lines) == n and n:
+        label = text(context, f'Input vertices {n}    Diagonals {n // 2}', f'输入顶点 {n}    对角线 {n // 2}')
+    else:
+        label = text(context, f'Input vertices {n}    Path solved on apply', f'输入顶点 {n}    执行时求解连接路径')
+    return preview.Preview(label, tuple(lines), tuple(points))
 
 
 def _edge_count(context):
@@ -85,7 +111,7 @@ def _vertex_op(context, method):
     return op if op.poll() and predicate(context) else None
 
 
-class MESH_OT_axismeld_connect_options(bpy.types.Operator):
+class MESH_OT_axismeld_connect_options(preview.Dialog, bpy.types.Operator):
     bl_idname = 'mesh.axismeld_connect_options'
     bl_label = 'Connect Components Options'
     bl_options = {'INTERNAL'}
@@ -105,15 +131,20 @@ class MESH_OT_axismeld_connect_options(bpy.types.Operator):
         return _available(context)
 
     def invoke(self, context, _event):
-        self._source = menubar_runtime.source_token(context)
-        self._stamp = _snapshot(context)
-        if not self._source or not self._stamp:
-            return {'CANCELLED'}
         self._vertex = context.tool_settings.mesh_select_mode[0]
-        settings = _vertex if self._vertex else _strip
-        settings.begin(self)
-        return context.window_manager.invoke_props_dialog(
-            self, width=460, title=iface(self.bl_label), translate=False)
+        return self.open_preview(context, width=460, title=iface(self.bl_label), translate=False)
+
+    def _settings(self):
+        return _vertex if self._vertex else _strip
+
+    def _snapshot(self, context):
+        return _snapshot(context)
+
+    def _plan(self, context):
+        if reason := edit_session.protection(context):
+            return preview.Preview(reason)
+        return (_vertex_plan(context, self.method) if self._vertex else
+                _strip_plan(context, self.cuts, self.slide, self.pinch))
 
     def draw(self, context):
         if edit_session.draw_actions(context, self.layout, self):
@@ -123,55 +154,43 @@ class MESH_OT_axismeld_connect_options(bpy.types.Operator):
         else:
             from .connect_tool import draw_parameters
             draw_parameters(context, self.layout, self)
-            self.layout.label(text='Use opposite edges or a strip of adjacent quads.', icon='INFO')
+        self.draw_summary()
 
-    def execute(self, context):
-        owner = menubar_runtime._from_token(context, getattr(self, '_source', ''), True)
-        if not owner:
+    def _submit(self, ctx, settings):
+        if self._vertex:
+            values = {'method': self.method}
+            op = _vertex_op(ctx, self.method)
+            if op is None:
+                self.report({'WARNING'}, text(ctx, 'Select vertices compatible with this connection method.',
+                                              '请选择适合当前连接方式的顶点。'))
+                return {'CANCELLED'}
+        else:
+            values = dict(cuts=self.cuts, slide=self.slide, pinch=self.pinch if self.cuts > 1 else 0.0)
+            if not all(map(isfinite, values.values())):
+                self.report({'WARNING'}, text(ctx, 'Check the connection spacing.', '请检查连接间距。'))
+                return {'CANCELLED'}
+            op = bpy.ops.mesh.axismeld_connect_components
+        if self.operation == 'SAVE':
+            settings.remember(**values)
+            return {'FINISHED'}
+        if not edit_session.safe_indices(ctx):
+            if reason := edit_session.protection(ctx):
+                self.report({'WARNING'}, reason)
             return {'CANCELLED'}
-        self._source = ''
-        with menubar_runtime._override(owner):
-            ctx = bpy.context
-            settings = _vertex if self._vertex else _strip
-            if not settings.current(self) or self._stamp != _snapshot(ctx):
-                self.report({'WARNING'}, text(ctx, 'Selection or settings changed. Reopen the options.',
-                                              '选区或设置已变化，请重新打开选项。'))
+        before = _edge_count(ctx)
+        try:
+            result = op('EXEC_DEFAULT', True, **({} if self._vertex else values))
+        except RuntimeError as error:
+            self.report({'WARNING'}, str(error))
+            return {'CANCELLED'}
+        if result == {'FINISHED'}:
+            if _edge_count(ctx) <= before:
+                self.report({'WARNING'}, text(ctx, 'No new connections. Settings unchanged.',
+                                              '未生成新连接，保留原设置。'))
                 return {'CANCELLED'}
-            if self.operation == 'RESET':
-                settings.reset()
-                return {'FINISHED'}
-            if self._vertex:
-                values = {'method': self.method}
-                op = _vertex_op(ctx, self.method)
-                if op is None:
-                    self.report({'WARNING'}, text(ctx, 'Select vertices compatible with this connection method.',
-                                                  '请选择适合当前连接方式的顶点。'))
-                    return {'CANCELLED'}
-            else:
-                values = dict(cuts=self.cuts, slide=self.slide, pinch=self.pinch if self.cuts > 1 else 0.0)
-                if not all(map(isfinite, values.values())):
-                    self.report({'WARNING'}, text(ctx, 'Check the connection spacing.', '请检查连接间距。'))
-                    return {'CANCELLED'}
-                op = bpy.ops.mesh.axismeld_connect_components
-            if self.operation == 'SAVE':
+            if settings.current(self):
                 settings.remember(**values)
-                return {'FINISHED'}
-            if not edit_session.safe_indices(ctx):
-                return {'CANCELLED'}
-            before = _edge_count(ctx)
-            try:
-                result = op('EXEC_DEFAULT', True, **({} if self._vertex else values))
-            except RuntimeError as error:
-                self.report({'WARNING'}, str(error))
-                return {'CANCELLED'}
-            if result == {'FINISHED'}:
-                if _edge_count(ctx) <= before:
-                    self.report({'WARNING'}, text(ctx, 'No new connections. Settings unchanged.',
-                                                  '未生成新连接，保留原设置。'))
-                    return {'CANCELLED'}
-                if settings.current(self):
-                    settings.remember(**values)
-            return result
+        return result
 
 
 COMMAND_POLLS = {'mesh.connect_path.options': _available}

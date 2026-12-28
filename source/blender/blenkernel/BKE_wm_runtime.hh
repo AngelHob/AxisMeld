@@ -9,6 +9,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 
 #include "BKE_axismeld_snap_keys.hh"
 #include "BKE_report.hh"
@@ -64,7 +65,28 @@ struct AxisMeldCameraVisibility {
   }
 };
 
+/** One explicit shortcut query. Never retain an event, RNA properties or editor pointers. */
+struct AxisMeldKeyProbe {
+  enum class State { Armed, Dispatching, Done };
+  State state = State::Armed;
+  int owner_window = 0;
+  int type = 0;
+  int modifier = 0;
+  double deadline = 0.0;
+
+  int space = 0;
+  bool snap_hint = false;
+  bool modal = false;
+  int item_id = 0;
+  int status = 0;
+  std::string op;
+  std::string keymap;
+  std::string action;
+};
+
 struct WindowManagerRuntime {
+  std::optional<AxisMeldKeyProbe> axismeld_key_probe;
+
   /** Scene-specific visibility shared across this session's interactive camera views. */
   Map<unsigned int, AxisMeldCameraVisibility> axismeld_camera_visibility;
   uint64_t axismeld_camera_revision = 0;

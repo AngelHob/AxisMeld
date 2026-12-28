@@ -39,8 +39,35 @@ class Settings:
         self._revision += 1
 
 
-def safe_indices(context):
+def protection(context, *, target=None, affected=None):
+    """Check participating edit owners, including non-active owners of shared geometry."""
+    import bmesh
+    from .custom_axis import text
+
+    for obj in context.objects_in_mode:
+        if obj.type != 'MESH' or obj.data.total_vert_sel < 2 or (target is not None and obj.data != target):
+            continue
+        mesh = obj.data
+        if any(not item.is_editable or item.library or item.override_library for item in (obj, mesh)):
+            return text(context, 'Use an editable local mesh.', '请使用可编辑的本地网格。')
+        keys = mesh.shape_keys
+        if keys and (not keys.is_editable or any(key.lock_shape for key in keys.key_blocks)):
+            return text(context, 'A shape key is locked. Mesh unchanged.', '形态键已锁定，网格未修改。')
+        locked = {group.index for group in obj.vertex_groups if group.lock_weight}
+        if locked:
+            bm = bmesh.from_edit_mesh(mesh)
+            layer = bm.verts.layers.deform.active
+            vertices = affected if affected is not None else (v for v in bm.verts if v.select)
+            if layer and any(locked.intersection(v[layer].keys()) for v in vertices):
+                return text(context, 'Affected vertices have locked weights.', '受影响的顶点包含已锁定的权重。')
+    return ''
+
+
+def safe_indices(context, *, merge=False):
     """Use the native RNA path check only when a participant has animation data."""
+    # Merge checks only actual target-map members in merge_options.problem.
+    if not merge and protection(context):
+        return False
     for obj in context.objects_in_mode:
         if obj.type != 'MESH' or obj.data.total_vert_sel < 2:
             continue
