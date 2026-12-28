@@ -776,6 +776,7 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 #  include "ED_clip.hh"
 #  include "ED_fileselect.hh"
 #  include "ED_image.hh"
+#  include "ED_mesh.hh"
 #  include "ED_mesh_axismeld_connect.hh"
 #  include "ED_node.hh"
 #  include "ED_render.hh"
@@ -1536,6 +1537,11 @@ static void rna_SpaceView3D_axismeld_isolate_faces(View3D *view,
       }
     }
   }
+}
+
+static int rna_SpaceView3D_axismeld_pick_revision(View3D *view, bContext *C, Object *object)
+{
+  return C && CTX_wm_view3d(C) == view ? EDBM_pick_order_revision(C, object) : 0;
 }
 
 static void rna_SpaceView3D_axismeld_connect_preview(View3D *view,
@@ -7714,6 +7720,16 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
 
   func = RNA_def_function(
+      srna, "axismeld_pick_revision", "rna_SpaceView3D_axismeld_pick_revision");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(
+      func, "Get the current sequence of individual edit-mesh picks, or zero if unordered");
+  prop = RNA_def_pointer(func, "object", "Object", "", "Edit mesh in this view");
+  RNA_def_parameter_flags(prop, PROP_NEVER_NULL, PARM_REQUIRED);
+  prop = RNA_def_int(func, "revision", 0, 0, INT_MAX, "", "Pick sequence revision", 0, INT_MAX);
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
       srna, "axismeld_connect_preview", "rna_SpaceView3D_axismeld_connect_preview");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(
@@ -8608,7 +8624,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                              "rna_SpaceView3D_axismeld_hud_readouts_get",
                              "rna_SpaceView3D_axismeld_hud_readouts_set",
                              nullptr);
-  RNA_def_property_range(prop, 0, 16383);
+  RNA_def_property_range(prop, 0, 32767);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "AxisMeld HUD", "Session readouts for this viewport");

@@ -33,6 +33,19 @@ TEST(axismeld_hotbox_menu, MayaContentCompanionMappingsAreExact)
   EXPECT_TRUE(companion_owner("tools.move_menu_typo").empty());
 }
 
+TEST(axismeld_hotbox_menu, OrderedVertexCommandsStayInTheirOwnVertexSlots)
+{
+  constexpr std::string_view vertex = "context.modeling_vertex";
+  constexpr std::string_view arrange = "context.modeling_vertex_menu.arrange";
+  constexpr std::string_view match = "context.modeling_vertex_menu.match_pairs";
+  EXPECT_TRUE(modeling_menu_allows_command(vertex, arrange, "mesh.arrange_vertices"));
+  EXPECT_TRUE(modeling_menu_allows_command(vertex, match, "mesh.match_vertex_pairs"));
+  EXPECT_FALSE(modeling_menu_allows_command(vertex, match, "mesh.arrange_vertices"));
+  EXPECT_FALSE(modeling_menu_allows_command(vertex, arrange, "mesh.match_vertex_pairs"));
+  EXPECT_FALSE(modeling_menu_allows_command("context.modeling_edge", arrange, "mesh.arrange_vertices"));
+  EXPECT_FALSE(modeling_menu_allows_command("context.modeling_face", match, "mesh.match_vertex_pairs"));
+}
+
 TEST(axismeld_hotbox_menu, MayaCompanionCommandsCannotCrossTargetsOrDomains)
 {
   EXPECT_EQ(companion_root("context.convert"), "context.convert_menu");

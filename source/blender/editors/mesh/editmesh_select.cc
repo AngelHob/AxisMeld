@@ -21,6 +21,7 @@
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_rand_c.hh"
+#include "BLI_session_uid.hh"
 #include "BLI_utildefines_stack.hh"
 #include "BLI_set.hh"
 #include "BLI_string.hh"
@@ -3548,10 +3549,73 @@ static void axismeld_expand_pick(bContext *C,
   EDBM_uvselect_clear(bm);
 }
 
+/* select_history is persisted by Blender. Only a completed, single-component pick can
+ * attest the order for this view. Keep picking O(1) beyond the native selection work;
+ * processing the full list is deferred to a tool actually requesting the order. */
+static int pick_count(const BMesh &bm, const short mode)
+{
+  switch (mode) {
+    case SCE_SELECT_VERTEX:
+      return bm.totvertsel;
+    case SCE_SELECT_EDGE:
+      return bm.totedgesel;
+    case SCE_SELECT_FACE:
+      return bm.totfacesel;
+    default:
+      return 0;
+  }
+}
+
+static bool pick_order_current(const View3D *view,
+                               const Scene *scene,
+                               const ViewLayer *layer,
+                               const Object *ob,
+                               const BMesh &bm,
+                               const short mode)
+{
+  const BMesh::PickOrder &order = bm.pick_order;
+  return order.revision && order.mode == mode && order.count == pick_count(bm, mode) &&
+         order.object_uid == ob->id.session_uid && order.scene_uid == scene->id.session_uid &&
+         order.view_key == uintptr_t(view) && order.layer_key == uintptr_t(layer);
+}
+
+int EDBM_pick_order_revision(const bContext *C, Object *ob)
+{
+  const Scene *scene = CTX_data_scene(C);
+  const View3D *view = CTX_wm_view3d(C);
+  if (!scene || !view || !ob || ob->type != OB_MESH || !ob->data ||
+      !(ob->mode & OB_MODE_EDIT) || !CTX_wm_window(C) ||
+      !screen_maya_view_interface(CTX_wm_window(C)))
+  {
+    return 0;
+  }
+  const BMEditMesh *em = BKE_editmesh_from_object(ob);
+  if (!em || !em->bm || em->selectmode != scene->toolsettings->selectmode ||
+      !pick_order_current(view, scene, CTX_data_view_layer(C), ob, *em->bm, em->selectmode))
+  {
+    return 0;
+  }
+
+  const BMesh &bm = *em->bm;
+  const char type = em->selectmode == SCE_SELECT_FACE ? BM_FACE :
+                    em->selectmode == SCE_SELECT_EDGE ? BM_EDGE : BM_VERT;
+  int count = 0;
+  for (const BMEditSelection &item : bm.selected) {
+    if (item.htype != type || !BM_elem_flag_test(item.ele, BM_ELEM_SELECT) ||
+        BM_elem_flag_test(item.ele, BM_ELEM_HIDDEN))
+    {
+      return 0;
+    }
+    count++;
+  }
+  return count == bm.pick_order.count ? bm.pick_order.revision : 0;
+}
+
 static bool edbm_select_pick_with_constraint(bContext *C,
                                              const int mval[2],
                                              const SelectPick_Params &params,
-                                             int constraint)
+                                             int constraint,
+                                             const bool track_order = false)
 {
   int base_index_active = -1;
   BMVert *eve = nullptr;
@@ -3629,6 +3693,15 @@ static bool edbm_select_pick_with_constraint(bContext *C,
     BMEditMesh *em = vc.em;
     BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
 
+    /* A Shift pick on a second, as yet unselected edit mesh starts its own sequence.
+     * A Shift pick on a box selection cannot turn it into an ordered selection. */
+    const int before = pick_count(*bm, em->selectmode);
+    const bool ordered = track_order && constraint == V3D_AXIS_PICK_OFF &&
+                         em->selectmode == vc.scene->toolsettings->selectmode &&
+                         (before == 0 ||
+                          pick_order_current(
+                              vc.v3d, vc.scene, vc.view_layer, obedit, *bm, em->selectmode));
+    bm->pick_order.revision = 0;
     const int cd_loop_uv_offset = CustomData_get_offset(&bm->ldata, CD_PROP_FLOAT2);
     const BMUVSelectPickParams uv_pick_params = {
         /*cd_loop_uv_offset*/ cd_loop_uv_offset,
@@ -3802,6 +3875,18 @@ static bool edbm_select_pick_with_constraint(bContext *C,
     }
     edbm_selectmode_flush_filtered(bm, em->selectmode, pick_mask ? &filter : nullptr);
 
+    const int after = pick_count(*bm, em->selectmode);
+    if (ordered && after > 0 && bm->selected.last() && std::abs(after - before) <= 1) {
+      const int revision = int(BLI_session_uid_generate().hash() % INT_MAX) + 1;
+      bm->pick_order = {uintptr_t(vc.v3d),
+                        uintptr_t(vc.view_layer),
+                        vc.scene->id.session_uid,
+                        obedit->id.session_uid,
+                        revision,
+                        after,
+                        em->selectmode};
+    }
+
     if (efa) {
       ed::object::material_active_index_set(obedit, efa->mat_nr);
       em->mat_nr = efa->mat_nr;
@@ -3826,12 +3911,13 @@ static bool edbm_select_pick_with_constraint(bContext *C,
 bool EDBM_select_pick(bContext *C,
                       const int mval[2],
                       const SelectPick_Params &params,
-                      const bool use_view_constraints)
+                      const bool use_view_constraints,
+                      const bool track_order)
 {
   const View3D *v3d = use_view_constraints ? CTX_wm_view3d(C) : nullptr;
   const int constraint = v3d ? (v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) :
                                V3D_AXIS_PICK_OFF;
-  return edbm_select_pick_with_constraint(C, mval, params, constraint);
+  return edbm_select_pick_with_constraint(C, mval, params, constraint, track_order);
 }
 
 static bool axismeld_select_face_shell_poll(bContext *C)
@@ -3922,6 +4008,9 @@ void EDBM_selectmode_set(BMEditMesh *em, BMesh *bm, const short selectmode)
   BMIter iter;
 
   const short selectmode_prev = em->selectmode;
+  if (selectmode != selectmode_prev) {
+    bm->pick_order.revision = 0;
+  }
   em->selectmode = selectmode;
   bm->selectmode = selectmode;
 

@@ -417,6 +417,22 @@ struct BMesh {
   ListBaseT<BMEditSelection> selected = {};
 
   /**
+   * Origin of an explicit sequence of picks, for operations where order matters.
+   * The list above is authoritative. It can also come from undo, a file or a generated
+   * selection, so a history mutation revokes this stamp until the picking code renews it.
+   * Never copied to Mesh. Keys are compared only and never dereferenced.
+   */
+  struct PickOrder {
+    uintptr_t view_key = 0;
+    uintptr_t layer_key = 0;
+    unsigned int scene_uid = 0;
+    unsigned int object_uid = 0;
+    int revision = 0;
+    int count = 0;
+    short mode = 0;
+  } pick_order;
+
+  /**
    * The active face.
    * This is kept even when unselected, mainly so UV editing can keep showing the
    * active faces image while the selection is being modified in the 3D viewport.

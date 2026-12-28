@@ -82,6 +82,12 @@ for _options in (False, True):
           difference='Mirror selected faces across a local plane outside the mesh or on its boundary. '
                      'Only matching open seam vertices exactly on the plane can be merged.')
 
+_edit('mesh.arrange_vertices', 'Arrange Vertices by Pick Order', 'mesh.axismeld_arrange_vertices',
+      invoke=True, requires='two_vertices', source='scripts/modules/axismeld/ordered_vertices.py',
+      difference='Preview vertices in pick order along a line, keeping the first and last positions fixed.')
+_edit('mesh.match_vertex_pairs', 'Match Vertex Pairs', 'mesh.axismeld_match_vertex_pairs',
+      invoke=True, requires='two_vertices', source='scripts/modules/axismeld/ordered_vertices.py',
+      difference='Move picked source vertices to their paired targets without welding or changing topology.')
 _edit('mesh.reorder_vertices', 'Reorder Vertices on Copy', 'mesh.axismeld_reorder_vertices',
       invoke=True, replayable=False, maya=('ReorderVertex',),
       source='scripts/modules/axismeld/reorder_vertices.py',

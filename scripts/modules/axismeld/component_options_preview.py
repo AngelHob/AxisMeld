@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Read-only, source-region previews for Connect and Merge by Distance."""
+"""Read-only, source-region previews for component commands."""
 
+from contextlib import ExitStack
 import logging
 from typing import NamedTuple
 import weakref
@@ -24,6 +25,8 @@ class Preview(NamedTuple):
     lines: tuple = ()
     points: tuple = ()
     targets: tuple = ()
+    labels: tuple = ()
+    revision: int = 0
 
 
 def _view(context):
@@ -85,24 +88,74 @@ class _Overlay:
         self.view = dialog._stamp[0]
         self.settings = dialog._settings()
         self._edit_revision = dialog._edit_revision
+        self._handlers = ExitStack()
+        self.close = weakref.finalize(self, self._handlers.close)
+        self.close.atexit = False  # The host releases its draw handlers during shutdown.
+        self._numbered = False
         self.update(Preview(''))
+        self._add(_draw, 'POST_VIEW')
+
+    def _add(self, callback, stage):
         space = bpy.types.SpaceView3D
-        handle = space.draw_handler_add(_draw, (weakref.ref(self),), 'WINDOW', 'POST_VIEW')
-        self.close = weakref.finalize(self, space.draw_handler_remove, handle, 'WINDOW')
+        handle = space.draw_handler_add(callback, (weakref.ref(self),), 'WINDOW', stage)
+        self._handlers.callback(space.draw_handler_remove, handle, 'WINDOW')
 
     def update(self, result):
         self.result = result
         self.lines = self.points = self.targets = None
+        if result.labels and not self._numbered:
+            self._add(_draw_labels, 'POST_PIXEL')
+            self._numbered = True
+
+    def current(self, context):
+        if not self.settings.current(self) or _view(context) != self.view:
+            return False
+        if self.result.revision:
+            return context.space_data.axismeld_pick_revision(context.edit_object) == self.result.revision
+        return True
+
+
+def ranked_labels(points):
+    # A long path is still actionable. Avoid a screen full of overlapping numbers.
+    if len(points) > 128:
+        return ((points[0], '1'), (points[-1], str(len(points))))
+    return tuple((position, str(rank)) for rank, position in enumerate(points, 1))
+
+
+def _draw_labels(reference):
+    import blf
+    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    from mathutils import Vector
+    from .parameter_draw import _text
+    from .viewport_hud import pick_numbers_visible
+
+    overlay = reference()
+    ctx = bpy.context
+    if not overlay or not overlay.result.labels or not overlay.current(ctx):
+        return
+    if len(overlay.result.points) <= 128 and pick_numbers_visible(ctx.space_data):
+        return  # The same numbers are already drawn by the viewport.
+    region = ctx.region
+    scale = ctx.preferences.system.ui_scale
+    blf.size(0, round(12 * scale))
+    for point, label in overlay.result.labels:
+        pixel = location_3d_to_region_2d(region, ctx.region_data, Vector(point))
+        if pixel is None:
+            continue
+        x, y = (round(v + 6 * scale) for v in pixel)
+        if 0 <= x < region.width and 0 <= y < region.height:
+            _text(x + 1, y - 1, label, (0., 0., 0., 1.))
+            _text(x, y, label, (1., .91, .64, 1.))
 
 
 def _draw(reference):
     from .parameter_draw import _line, _points
 
     overlay = reference()
-    if overlay is None or not overlay.settings.current(overlay):
+    if overlay is None or not overlay.current(bpy.context):
         return
     result = overlay.result
-    if not (result.lines or result.points or result.targets) or _view(bpy.context) != overlay.view:
+    if not (result.lines or result.points or result.targets):
         return
     # Reuse unchanged vertex buffers across redraws of this single source region.
     overlay.lines = _line(result.lines, (.15, .84, 1., 1.), 2., 'LINES', batch=overlay.lines)
@@ -111,7 +164,7 @@ def _draw(reference):
 
 
 class Dialog:
-    """The native inner operator owns the only undo step. No BMesh handles survive check()."""
+    """One undo owner per command. No BMesh handles survive check()."""
 
     def open_preview(self, context, **kwargs):
         self._source = menubar_runtime.source_token(context)

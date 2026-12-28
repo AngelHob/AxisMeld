@@ -42,9 +42,9 @@ def may_resume(session, release):
         return False
     saved = session.get('layout_release')
     # These forward upgrades use the same window/area schema, including the portable split.
+    compatible = ('0.1.19', '0.1.20', '0.1.21', '0.1.22')
     return (saved == release or
-            (saved == '0.1.19' and release == '0.1.20') or
-            (saved in ('0.1.19', '0.1.20') and release == '0.1.21'))
+            (release in compatible and saved in compatible[:compatible.index(release)]))
 
 
 def clean_name(name):

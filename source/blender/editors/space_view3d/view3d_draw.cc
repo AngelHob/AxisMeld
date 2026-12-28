@@ -29,6 +29,7 @@
 #include "BKE_collection.hh"
 #include "BKE_context.hh"
 #include "BKE_customdata.hh"
+#include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_grease_pencil.hh"
 #include "BKE_idprop.hh"
@@ -74,6 +75,7 @@
 #include "ED_axismeld_layout.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_info.hh"
+#include "ED_mesh.hh"
 #include "ED_mesh_axismeld_connect.hh"
 #include "ED_scene.hh"
 #include "ED_armature.hh"
@@ -1854,6 +1856,57 @@ static void axismeld_append_camera_cut(const Scene &scene,
   }
 }
 
+/* Optional feedback while picking. Read the edit cage, never the evaluated mesh, and do
+ * not enumerate scene objects or scan the unselected topology on redraw. */
+static void draw_axismeld_pick_order(const bContext *C,
+                                     const ARegion *region,
+                                     const View3D *v3d,
+                                     const rcti &rect)
+{
+  if (G.background || (G.f & G_FLAG_RENDER_VIEWPORT) || G.moving ||
+      region != CTX_wm_region(C) || CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH ||
+      !ED_view3d_axismeld_maya_panel(C) || ED_view3d_axismeld_controls_hidden(C, v3d, OB_MESH))
+  {
+    return;
+  }
+  const Base *base = BKE_view_layer_active_base_get(CTX_data_view_layer(C));
+  if (!base || base->object != CTX_data_edit_object(C) || !BASE_VISIBLE(v3d, base) ||
+      ED_view3d_axismeld_camera_hidden(C, base->object))
+  {
+    return;
+  }
+  Object *ob = base->object;
+  const BMEditMesh *em = BKE_editmesh_from_object(ob);
+  constexpr int max_labels = 128;
+  if (!em || !em->bm || em->bm->pick_order.count > max_labels ||
+      !EDBM_pick_order_revision(C, ob))
+  {
+    return;
+  }
+
+  int rank = 0;
+  for (BMEditSelection &item : em->bm->selected) {
+    rank++;
+    float co[3], screen[2];
+    BM_editselection_center(&item, co);
+    mul_m4_v3(ob->object_to_world().ptr(), co);
+    if (!is_finite_v3(co) ||
+        ED_view3d_project_float_global(
+            region, co, screen, V3D_PROJ_TEST_CLIP_DEFAULT | V3D_PROJ_TEST_CLIP_FAR) !=
+            V3D_PROJ_RET_OK)
+    {
+      continue;
+    }
+    const float x = screen[0] + 6 * UI_SCALE_FAC;
+    const float y = screen[1] + 6 * UI_SCALE_FAC;
+    if (x >= rect.xmin && x < rect.xmax && y >= rect.ymin && y < rect.ymax) {
+      char label[16];
+      const int len = BLI_snprintf(label, sizeof(label), "%d", rank);
+      BLF_draw_default(x, y, 0.0f, label, len);
+    }
+  }
+}
+
 static void draw_axismeld_readouts(const bContext *C,
                                    const ARegion *region,
                                    View3D *v3d,
@@ -2556,6 +2609,9 @@ void view3d_draw_region_info(const bContext *C, ARegion *region, const int camer
                           !ED_view3d_axismeld_maya_panel(C);
     const bool show_text = (v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0;
     if (show_hud && show_text) {
+      if (ED_axismeld_hud_readouts_get(v3d) & HUD_PICK_ORDER) {
+        draw_axismeld_pick_order(C, region, v3d, *rect);
+      }
       if (U.uiflag & USER_SHOW_VIEWPORTNAME) {
         draw_viewport_name(C, region, v3d, xoffset, &yoffset);
       }
@@ -2600,7 +2656,7 @@ void view3d_draw_region_info(const bContext *C, ARegion *region, const int camer
     const bool quad_user = region->alignment == RGN_ALIGN_QSPLIT &&
                            region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopRight;
     if (show_hud && show_text && (region_ok || quad_user)) {
-      int flags = ED_axismeld_hud_readouts_get(v3d);
+      int flags = ED_axismeld_hud_readouts_get(v3d) & ~HUD_PICK_ORDER;
       constexpr int maya_only = HUD_IN_VIEW_MESSAGES | HUD_CACHE | HUD_MATERIAL_LOADING |
                                 HUD_ARMATURE_DETAILS | HUD_HAIR_CURVES;
       if ((flags & maya_only) && !ED_view3d_axismeld_maya_panel(C)) {

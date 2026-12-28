@@ -17,6 +17,9 @@ COMMANDS = MappingProxyType({
     'display.hud_scene_timecode': (
         'Scene Timecode', 'Scene Timecode',
         'Show Blender timecode for the current scene frame.'),
+    'display.hud_pick_order': (
+        'Component Pick Order', 'Component Pick Order',
+        'Number individual vertex, edge or face picks on the active edit mesh in this view (up to 128).'),
     'display.hud_select_details': (
         'Select Details', 'Select Details (Proportional Editing)',
         'Show proportional editing and radius for object or edit mode.'),
@@ -98,6 +101,7 @@ _READOUTS = {
     'display.hud_material_loading': 1 << 11,
     'display.hud_hik_details': 1 << 12,
     'display.hud_xgen_info': 1 << 13,
+    'display.hud_pick_order': 1 << 14,
 }
 _OVERLAYS = {
     'display.hud_evaluation': 'show_performance',
@@ -210,6 +214,12 @@ def _toggle_axes(view):
         target = _axis_masks.pop(key, (True, True, True))
     for prop, value in zip(_AXES, target):
         setattr(view.overlay, prop, value)
+
+
+def pick_numbers_visible(view):
+    """Avoid drawing the same labels again in a temporary vertex preview."""
+    return (view.axismeld_hud_readouts & _READOUTS['display.hud_pick_order'] and
+            view.axismeld_viewport_hud and view.overlay.show_overlays and view.overlay.show_text)
 
 
 def run(context, command):

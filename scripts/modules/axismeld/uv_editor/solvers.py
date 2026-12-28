@@ -9,6 +9,7 @@ from bpy.types import Operator
 
 from . import can_edit
 from .boundaries import solver_input
+from .chain import UV_OT_axismeld_uv_straight_chain
 
 
 def solve(context, operator, **args):
@@ -165,4 +166,5 @@ class UV_OT_axismeld_uv_linear(Operator):
 
 
 classes = (UV_OT_axismeld_uv_unwrap, UV_OT_axismeld_uv_automatic, UV_OT_axismeld_uv_follow_quads,
-           UV_OT_axismeld_uv_arrange, UV_OT_axismeld_uv_stitch, UV_OT_axismeld_uv_linear)
+           UV_OT_axismeld_uv_arrange, UV_OT_axismeld_uv_stitch, UV_OT_axismeld_uv_linear,
+           UV_OT_axismeld_uv_straight_chain)

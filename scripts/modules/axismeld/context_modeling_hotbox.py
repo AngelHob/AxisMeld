@@ -18,7 +18,7 @@ _OPTION_BODIES = frozenset({
 def requires_explicit_selection(command):
     return command.endswith('.options') or command.startswith('mapping.face.') or command in {
         'mesh.wedge_face', 'mesh.subdiv_hole_copy', 'mesh.reorder_vertices', 'mesh.remesh_faces',
-        'mesh.transform_components'}
+        'mesh.arrange_vertices', 'mesh.match_vertex_pairs', 'mesh.transform_components'}
 
 
 def _option_command(body):
@@ -168,6 +168,8 @@ _COMPANION_ROWS = {
         ('connect_tool', 'Connect Tool', True, 'tool.mesh_connect'),
         ('sep_tools', '|', False, ''),
         ('circularize', 'Circularize Vertices', True, 'mesh.circularize'),
+        ('arrange', 'Arrange Vertices by Pick Order', False, 'mesh.arrange_vertices'),
+        ('match_pairs', 'Match Vertex Pairs', False, 'mesh.match_vertex_pairs'),
         ('reorder', 'Reorder Vertices on Copy', False, 'mesh.reorder_vertices'),
         ('sep_reorder', '|', False, ''),
         ('apply_color', 'Apply Color', True, 'color.set_value'),

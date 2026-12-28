@@ -952,6 +952,7 @@ static bool do_lasso_select_mesh(const ViewContext *vc,
 
   BLI_assert(vc->em == BKE_editmesh_from_object(vc->obedit));
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc->obedit);
+  bm->pick_order.revision = 0;
 
   BLI_lasso_boundbox(&rect, mcoords);
 
@@ -3914,7 +3915,13 @@ static wmOperatorStatus view3d_select_impl(bContext *C,
         vc.v3d->runtime.axismeld_pick_data_uid = remember ? obedit->data->session_uid : 0;
       }
       const bool constraints = maya_pick && (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK);
-      changed = EDBM_select_pick(C, mval, params, constraints);
+      /* A coordinate pick from the API and a mouse pick both go through the native hit
+       * test. A repeated operator, macro or selection expansion cannot certify a sequence. */
+      const bool track_order = !center && !enumerate && !op->opm &&
+                               !(op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)) &&
+                               vc.v3d && CTX_wm_window(C) &&
+                               screen_maya_view_interface(CTX_wm_window(C));
+      changed = EDBM_select_pick(C, mval, params, constraints, track_order);
     }
     else if (obedit->type == OB_ARMATURE) {
       if (enumerate) {
@@ -4559,6 +4566,7 @@ static bool do_mesh_box_select(const ViewContext *vc,
   ToolSettings *ts = vc->scene->toolsettings;
   const short select_mode = mode_override ? mode_override : ts->selectmode;
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc->obedit);
+  bm->pick_order.revision = 0;
 
   view3d_userdata_boxselect_init(&data, vc, rect, sel_op);
   data.bm = bm;
@@ -5131,6 +5139,7 @@ static wmOperatorStatus axismeld_drag_select_exec(bContext *C, wmOperator *op)
     ED_view3d_viewcontext_init_object(&vc, ob_iter);
     vc.em = BKE_editmesh_from_object(vc.obedit);
     BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
+    bm->pick_order.revision = 0;
     ED_view3d_init_mats_rv3d(vc.obedit, vc.rv3d);
     bool changed = false;
     if (SEL_OP_USE_PRE_DESELECT(sel_op) && bm->totvertsel) {
@@ -5528,6 +5537,7 @@ static bool mesh_circle_select(const ViewContext *vc,
   CircleSelectUserData data;
   BLI_assert(vc->em == BKE_editmesh_from_object(vc->obedit));
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc->obedit);
+  bm->pick_order.revision = 0;
 
   bool changed = false;
   if (SEL_OP_USE_PRE_DESELECT(sel_op)) {

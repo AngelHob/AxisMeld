@@ -196,7 +196,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 1438, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 1454, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -340,9 +340,13 @@ class FinalCatalogBindingTest(unittest.TestCase):
             'maya.modeling.mesh.smooth_proxy': (6, [
                 'm3.mesh.preview_base', 'm3.mesh.preview_both',
                 'm3.mesh.preview_smooth', 'm3.mesh.mirror_smooth_proxy']),
-            'modeling.edit_mesh': (35, ['m3.mesh.create_crease_set']),
+            'modeling.edit_mesh': (35, [
+                'm3.mesh.create_crease_set', 'm3.mesh.smart_bevel', 'm3.mesh.smart_bevel_sharp',
+                'm3.mesh.smart_bevel_angle', 'm3.mesh.arrange_vertices', 'm3.mesh.match_vertex_pairs']),
         }
         children = list(actual['children'])
+        if expected['id'] == 'maya.common.display.heads_up_display':
+            self.assertEqual(children.pop(17)['id'], 'axismeld.display.hud_pick_order')
         if expected['id'] == 'modeling.deform':
             branch = children.pop(16)
             self.assertEqual(branch['id'], 'maya.modeling.deform.muscle')

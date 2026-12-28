@@ -48,6 +48,8 @@ SHELF_COMMAND_ICONS = {
     BY_ANGLE: 'NORMALS_VERTEX_FACE',
     '#menubar.command.mesh.smart_extrude': 'MOD_SOLIDIFY',
     '#menubar.command.mesh.smart_bevel': 'MOD_BEVEL',
+    '#menubar.command.mesh.arrange_vertices': 'ALIGN_JUSTIFY',
+    '#menubar.command.mesh.match_vertex_pairs': 'SNAP_PERPENDICULAR',
     '#menubar.command.mesh.smart_bevel_sharp': 'EDGESEL',
     '#menubar.command.mesh.smart_bevel_angle': 'DRIVER_ROTATIONAL_DIFFERENCE',
 }

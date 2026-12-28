@@ -9,6 +9,7 @@ import bmesh
 import bpy
 from bpy.props import FloatProperty
 
+from . import component_pick_order as picks
 from .make_hole_copy import _text
 
 
@@ -48,9 +49,8 @@ def _read(ctx):
             any(s.link != 'DATA' for s in ob.material_slots)):
         raise _Issue('Use an untracked mesh of up to 100,000 vertices with data-linked materials',
                      '需无追踪层、使用数据材质槽且不超过十万点的网格')
-    history = tuple(bm.select_history)
-    if (len(history) != 3 or
-            not all(isinstance(v, bmesh.types.BMVert) and v.select and not v.hide for v in history)):
+    history = picks.history(ob, bm)
+    if len(history) != 3:
         raise _Issue('Click three consecutive vertices of one face in order',
                      '请按顺序逐个点选同一面的三个连续顶点')
     if (any(v.hide or not v.is_manifold or not all(map(isfinite, v.co)) for v in bm.verts) or
@@ -60,7 +60,7 @@ def _read(ctx):
                      '请使用全部可见、无松散或退化元素的流形网格')
     index = {v: i for i, v in enumerate(bm.verts)}
     stamp = (ctx.scene.session_uid, ctx.view_layer.as_pointer(), ctx.collection.session_uid,
-             ob.session_uid, ob.data.session_uid, tuple(map(tuple, ob.matrix_world)))
+             ob.session_uid, ob.data.session_uid, picks.token(ctx, ob, bm), tuple(map(tuple, ob.matrix_world)))
     return (stamp, tuple(tuple(v.co) for v in bm.verts),
             tuple(tuple(index[v] for v in f.verts) for f in bm.faces),
             tuple(index[v] for v in history))
@@ -190,7 +190,9 @@ class MESH_OT_axismeld_reorder_vertices(bpy.types.Operator):
     def draw(self, context):
         layout = self.layout
         a, b, c = self._start[-1]
-        layout.label(text=f'{a} → {b} → {c}    ⇒    0 → 1 → 2', translate=False)
+        origin = (_text(context, 'Picked', '本次点选') if self._start[0][-2] else
+                  _text(context, 'Blender history', 'Blender 选择历史'))
+        layout.label(text=f'{origin}    {a} → {b} → {c}    ⇒    0 → 1 → 2', translate=False)
         layout.prop(self, 'offset', text=_text(context, 'World X Offset', '世界 X 偏移'), translate=False)
         layout.label(text=_text(context, 'Geometry copy only. Excluded from rendering.',
                                 '仅生成独立几何副本，默认不渲染。'), translate=False)

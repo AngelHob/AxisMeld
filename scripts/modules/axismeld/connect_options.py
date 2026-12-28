@@ -9,7 +9,7 @@ import bpy
 from bpy.props import EnumProperty, FloatProperty, IntProperty
 from mathutils import Vector
 
-from . import component_options_preview as preview, edit_session
+from . import component_options_preview as preview, component_pick_order as picks, edit_session
 from .custom_axis import text
 from .modeling_schema import NativeCall
 from .translations import iface
@@ -45,7 +45,13 @@ def _available(context):
 
 
 def _snapshot(context):
-    return preview.snapshot(context, 'connect') if _available(context) else None
+    result = preview.snapshot(context, 'connect') if _available(context) else None
+    if not result or not context.tool_settings.mesh_select_mode[0]:
+        return result
+    # Identical selected coordinates can come from a new pick sequence or a batch gesture.
+    orders = tuple(sorted((obj.session_uid, context.space_data.axismeld_pick_revision(obj))
+                          for obj in context.objects_in_mode_unique_data))
+    return (*result, orders)
 
 
 def _strip_plan(context, cuts, slide, pinch):
@@ -72,12 +78,17 @@ def _vertex_plan(context, method):
     if sum(obj.data.total_vert_sel for obj in context.objects_in_mode_unique_data) > preview.LIMIT:
         return preview.unavailable(context)
     points, lines = [], []
+    labels, revision = (), 0
+    show_order = method == 'PATH' and len(context.objects_in_mode) == 1
     for obj in context.objects_in_mode_unique_data:
         bm = bmesh.from_edit_mesh(obj.data)
-        selected = [v for v in bm.verts if v.select and not v.hide]
+        current, ordered = picks.read_order(context, obj, bm) if show_order else (None, ())
+        selected = ordered or [v for v in bm.verts if v.select and not v.hide]
         if len(selected) < 2:
             continue
         points.extend(obj.matrix_world @ v.co for v in selected)
+        if ordered:
+            labels, revision = preview.ranked_labels(points), current
         # A straight chord is misleading for a path over several faces.
         if len(selected) == 2 and not bm.edges.get(tuple(selected)):
             a, b = selected
@@ -90,7 +101,7 @@ def _vertex_plan(context, method):
         label = text(context, f'Input vertices {n}    Diagonals {n // 2}', f'输入顶点 {n}    对角线 {n // 2}')
     else:
         label = text(context, f'Input vertices {n}    Path solved on apply', f'输入顶点 {n}    执行时求解连接路径')
-    return preview.Preview(label, tuple(lines), tuple(points))
+    return preview.Preview(label, tuple(lines), tuple(points), labels=labels, revision=revision)
 
 
 def _edge_count(context):

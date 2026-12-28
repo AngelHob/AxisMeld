@@ -106,21 +106,44 @@ def _draw(reference):
             draw('TRIS', preview.arrow, (1., .49, .06, 1.))
 
 
-class Preview:
-    def __init__(self, context, owner):
+class Overlay:
+    """A UV dialog owns its draw handle, including while its source window closes."""
+
+    def __init__(self, context):
         self.origin = _origin(context)
-        self.action = owner.action
-        # The normal tool consumes the shared clip flag but has no control for it.
-        self.clip = context.window_manager.axismeld_uv_fields.project_clip if self.action == 'normal' else None
-        self.stamps, self.batches, self.input_error = _capture(context, self.action, snapshot=True)
-        self.params = self.cleanup = None
-        self.update(context, owner)
-        if self.batches:
-            # The draw callback must not keep the dialog alive when its window closes.
+        self.cleanup = None
+        self.lines, self.arrow = [], ()
+
+    def show(self, enabled=True):
+        if enabled:
             handle = SpaceImageEditor.draw_handler_add(_draw, (weakref.ref(self),), 'WINDOW', 'POST_VIEW')
             self.cleanup = weakref.finalize(self, SpaceImageEditor.draw_handler_remove, handle, 'WINDOW')
             self.cleanup.atexit = False
         _open.add(self)
+
+    def active(self, context, owner):
+        return self in _open and can_edit(context, owner=owner) and _origin(context) == self.origin
+
+    def close(self, context):
+        _open.discard(self)
+        if self.cleanup:
+            self.cleanup()
+            self.cleanup = None
+        self.lines, self.arrow = [], ()
+        if context.area:
+            context.area.tag_redraw()
+
+
+class Preview(Overlay):
+    def __init__(self, context, owner):
+        super().__init__(context)
+        self.action = owner.action
+        # The normal tool consumes the shared clip flag but has no control for it.
+        self.clip = context.window_manager.axismeld_uv_fields.project_clip if self.action == 'normal' else None
+        self.stamps, self.batches, self.input_error = _capture(context, self.action, snapshot=True)
+        self.params = None
+        self.update(context, owner)
+        self.show(bool(self.batches))
 
     def update(self, context, owner):
         from .options import SPECS
@@ -159,9 +182,9 @@ class Preview:
         return True
 
     def validate(self, context, owner):
-        if (self not in _open or owner.action != self.action or not can_edit(context, owner=owner)
+        if (owner.action != self.action or not self.active(context, owner)
                 or (self.clip is not None and self.clip != context.window_manager.axismeld_uv_fields.project_clip)
-                or _origin(context) != self.origin or _capture(context, self.action, snapshot=False)[0] != self.stamps):
+                or _capture(context, self.action, snapshot=False)[0] != self.stamps):
             raise ValueError(t(context, 'Projection input changed. Reopen options.', '投影输入已变化，请重新打开选项'))
         if owner.run_after:
             self.update(context, owner)
@@ -169,10 +192,5 @@ class Preview:
                 raise ValueError(self.message)
 
     def close(self, context):
-        _open.discard(self)
-        if self.cleanup:
-            self.cleanup()
-            self.cleanup = None
-        self.batches, self.lines, self.arrow = [], [], ()
-        if context.area:
-            context.area.tag_redraw()
+        self.batches = []
+        super().close(context)

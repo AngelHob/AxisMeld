@@ -206,6 +206,12 @@ def _align(row, ctx, fields):
         button(row, ctx, key, text='')
 
 
+def _linear(row, ctx, fields):
+    button(row, ctx, 'straight', icon='NONE')
+    row.operator_context = 'INVOKE_REGION_WIN'
+    row.operator('uv.axismeld_uv_straight_chain', text=t(ctx, 'Straighten Chain', '拉直边链'), translate=False)
+
+
 def _rectangle(row, ctx, fields):
     _label(row, ctx, 'Long Side', '长边')
     row.prop(fields, 'rect_axis', text='')
@@ -285,7 +291,7 @@ _ROWS = (
     *_group('unfold', (_buttons, 'optimize', 'optimize_tool'), (_buttons, 'unfold', 'unfold_tool'),
             (_direction, 'unfold', 'Unfold Along', '展开方向'), (_straight,), (_buttons, 'straight_shell'),
             (_buttons, 'follow_quads'), (_buttons, 'angle', 'conformal'), (_buttons, 'stretch')),
-    *_group('align', (_align,), (_buttons, 'straight'), (_buttons, 'rectangularize'), (_rectangle,),
+    *_group('align', (_align,), (_linear,), (_buttons, 'rectangularize'), (_rectangle,),
             (_prop, 'rect_corners', 'Use 4 Selected Corners', '使用选中的 4 个角点'),
             *((_grid, 'snap', y) for y in (2, 1, 0)), (_sides, 'snap_pair', 'snap_ab', 'snap_ba'),
             (_buttons, 'snap_stack'), (_option, 'match_grid', 'grid_steps'), (_option, 'match_uvs', 'match_distance'),

@@ -225,6 +225,8 @@ _MESH_REQUIREMENTS = {
 _SELECTION_HINTS = {
     'mesh.bridge': 'Select two disconnected edge loops on the same mesh',
     'mesh.split_by_edges': 'Select a visible face and a loose edge on the same mesh',
+    'mesh.arrange_vertices': 'Pick at least three vertices in order on one local single-user mesh without shape keys',
+    'mesh.match_vertex_pairs': 'Pick an even number of vertices in order on one local single-user mesh without shape keys',
     'mesh.connect_path': 'Select nonadjacent vertices on a connected mesh or an ordered vertex path',
     'mesh.connect_pairs': 'Select nonadjacent vertices on the same visible face',
     'mesh.connect_components': 'Select opposite edges or adjacent faces in a visible quad strip',
@@ -836,6 +838,7 @@ def run(context, command, *, invoke=True):
                                   'curve.ep_curve', 'curve.two_point_arc', 'curve.three_point_arc',
                                   'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
                                   'mesh.retopologize_copy', 'mesh.reorder_vertices', 'mesh.transfer_vertex_order',
+                                  'mesh.arrange_vertices', 'mesh.match_vertex_pairs',
                                   'mesh.remesh_faces',
                                   'object.smooth_preview_mesh', 'object.subdiv_to_polygons',
                                   'object.texture_to_geometry', 'object.create_illustrator',

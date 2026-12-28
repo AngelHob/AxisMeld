@@ -429,7 +429,17 @@ def visible_children(reference):
                 index = next((i + 1 for i, row in enumerate(children)
                               if row['id'] == 'maya.common.display.heads_up_display.viewport_renderer'),
                              len(children))
-                return (*children[:index], item, *children[index:])
+                children = (*children[:index], item, *children[index:])
+        if any(row['id'] == 'axismeld.display.hud_pick_order' for row in children):
+            return children
+        # Both menu builders consume this local extension. Keep the Maya capture unchanged.
+        title = HUD_COMMANDS['display.hud_pick_order'][1]
+        row = dict(id='axismeld.display.hud_pick_order', kind='item', label=title,
+                   path=('Display', 'Heads Up Display', title), maya_command='',
+                   indicator='checkbox', children=())
+        after = next((i + 1 for i, child in enumerate(children)
+                      if child['id'] == 'maya.common.display.heads_up_display.select_details'), len(children))
+        return (*children[:after], row, *children[after:])
     if (reference.get('id') == 'maya.common.modify.asset' and reference.get('kind') == 'menu' and
             not any(row.get('id') == _CONTROLS for row in children)):
         label = SPECS['asset.controls'].label
@@ -708,7 +718,8 @@ def rebuild_maya_menus(roots, node):
                     MAYA_ADAPTATION_REASONS[row] = hint
             extra = {'maya.modeling.mesh.smooth_proxy': (*SMOOTH_DISPLAY, 'mesh.mirror_smooth_proxy'),
                      'modeling.edit_mesh': ('mesh.create_crease_set', 'mesh.smart_bevel',
-                                            'mesh.smart_bevel_sharp', 'mesh.smart_bevel_angle')}.get(identifier)
+                                            'mesh.smart_bevel_sharp', 'mesh.smart_bevel_angle',
+                                            'mesh.arrange_vertices', 'mesh.match_vertex_pairs')}.get(identifier)
             if extra:
                 # Retain the captured Maya entries; append explicit Blender extensions.
                 for command in extra:

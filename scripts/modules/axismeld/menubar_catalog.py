@@ -372,6 +372,8 @@ KEY_ICONS = {
     'edit.repeat_last': 'FILE_REFRESH', 'edit.search': 'VIEWZOOM',
     'mesh.check_point_data': 'VIEWZOOM',
     'mesh.smart_extrude': 'MOD_SOLIDIFY', 'mesh.smart_bevel': 'MOD_BEVEL',
+    'display.hud_pick_order': 'SORT_ASC',
+    'mesh.arrange_vertices': 'ALIGN_JUSTIFY', 'mesh.match_vertex_pairs': 'SNAP_PERPENDICULAR',
     'snap.quad_references': 'MOD_SHRINKWRAP',
     'mesh.history_enable': 'ADD', 'mesh.history_extrude': 'MOD_SOLIDIFY',
     'mesh.history_bevel': 'MOD_BEVEL', 'mesh.history_edit': 'PREFERENCES',

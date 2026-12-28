@@ -355,7 +355,11 @@ bool EDBM_unified_findnearest_from_raycast(ViewContext *vc,
 bool EDBM_select_pick(bContext *C,
                       const int mval[2],
                       const SelectPick_Params &params,
-                      bool use_view_constraints = false);
+                      bool use_view_constraints = false,
+                      bool track_order = false);
+
+/** Positive only for complete, live picks in the current edit view. */
+int EDBM_pick_order_revision(const bContext *C, Object *ob);
 
 /**
  * When switching select mode, makes sure selection is consistent for editing

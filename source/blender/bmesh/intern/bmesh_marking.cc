@@ -812,6 +812,9 @@ void BM_mesh_select_mode_set(BMesh *bm, int selectmode)
   BMIter iter;
   BMElem *ele;
 
+  if (bm->selectmode != selectmode) {
+    bm->pick_order.revision = 0;
+  }
   bm->selectmode = selectmode;
 
   if (bm->selectmode & SCE_SELECT_VERTEX) {
@@ -1162,6 +1165,7 @@ bool _bm_select_history_remove(BMesh *bm, BMHeader *ele)
   BMEditSelection *ese = static_cast<BMEditSelection *>(
       BLI_findptr(&bm->selected, ele, offsetof(BMEditSelection, ele)));
   if (ese) {
+    bm->pick_order.revision = 0;
     BLI_freelinkN(&bm->selected, ese);
     return true;
   }
@@ -1170,12 +1174,14 @@ bool _bm_select_history_remove(BMesh *bm, BMHeader *ele)
 
 void _bm_select_history_store_notest(BMesh *bm, BMHeader *ele)
 {
+  bm->pick_order.revision = 0;
   BMEditSelection *ese = bm_select_history_create(ele);
   BLI_addtail(&(bm->selected), ese);
 }
 
 void _bm_select_history_store_head_notest(BMesh *bm, BMHeader *ele)
 {
+  bm->pick_order.revision = 0;
   BMEditSelection *ese = bm_select_history_create(ele);
   BLI_addhead(&(bm->selected), ese);
 }
@@ -1196,6 +1202,7 @@ void _bm_select_history_store_head(BMesh *bm, BMHeader *ele)
 
 void _bm_select_history_store_after_notest(BMesh *bm, BMEditSelection *ese_ref, BMHeader *ele)
 {
+  bm->pick_order.revision = 0;
   BMEditSelection *ese = bm_select_history_create(ele);
   BLI_insertlinkafter(&(bm->selected), ese_ref, ese);
 }
@@ -1210,6 +1217,7 @@ void _bm_select_history_store_after(BMesh *bm, BMEditSelection *ese_ref, BMHeade
 
 void BM_select_history_clear(BMesh *bm)
 {
+  bm->pick_order.revision = 0;
   bm->selected.free_no_destruct();
 }
 
@@ -1220,6 +1228,7 @@ void BM_select_history_validate(BMesh *bm)
   for (ese = bm->selected.first(); ese; ese = ese_next) {
     ese_next = ese->next;
     if (!BM_elem_flag_test(ese->ele, BM_ELEM_SELECT)) {
+      bm->pick_order.revision = 0;
       BLI_freelinkN(&(bm->selected), ese);
     }
   }
@@ -1339,6 +1348,7 @@ void BM_select_history_merge_from_targetmap(BMesh *bm,
           break;
         }
       }
+      bm->pick_order.revision = 0;
       ese.ele = ele_dst;
     }
   }

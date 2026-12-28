@@ -31,6 +31,7 @@ SNAP = (('OFF', 'Off', '禁用'), ('STEP', 'Relative', '相对'), ('ABS', 'Absol
 AXES = (('BOTH', 'UV', 'UV'), ('U', 'U', 'U'), ('V', 'V', 'V'))
 RECT_AXIS = (('AUTO', 'Auto', '自动'), ('U', 'U', 'U'), ('V', 'V', 'V'))
 RECT_SPACING = (('LENGTH', 'Length', '按边长'), ('EVEN', 'Even', '等间距'))
+CHAIN_SPACING = (('EVEN', 'Even', '等间距'), ('UV', 'UV Length', 'UV 边长'), ('WORLD', 'World Length', '世界边长'))
 LAYOUT_TILES = (('CLOSEST_UDIM', 'Closest UDIM', '最近的 UDIM'), ('ACTIVE_UDIM', 'Active UDIM', '活动 UDIM'),
                 ('ORIGINAL_AABB', 'Original Bounds', '原始边界'))
 ALONG_ALIGN = (('MIN', 'Minimum', '最小值'), ('CENTER', 'Center', '居中'), ('MAX', 'Maximum', '最大值'),
@@ -57,8 +58,10 @@ GRID = (('DYNAMIC', 'Dynamic', '动态'), ('FIXED', 'Fixed', '固定'), ('PIXEL'
 TEXT = {('AxisMeldUV', en): zh for group in (SYMMETRY, LIMIT, MEASURE, SNAP, AXES, RECT_AXIS, RECT_SPACING,
                                                   LAYOUT_TILES, ALONG_ALIGN, ALONG_ORDER, PROJECTION_AXIS,
                                                   UNFOLD_METHOD, DIRECTIONS, ALIGN_DIR, SPACING_DIR, SHADE,
-                                                  DISTORTION, GRID, RANGE, CHECKER, BORDER_SHAPE, GUIDE, PIN_SCOPE)
+                                                  DISTORTION, GRID, RANGE, CHECKER, BORDER_SHAPE, GUIDE, PIN_SCOPE,
+                                                  CHAIN_SPACING)
         for _, en, zh in group if en != zh}
+TEXT['AxisMeldUV', 'Straighten Chain'] = '拉直边链'
 
 
 class AXISMELD_PG_uv_row(PropertyGroup):

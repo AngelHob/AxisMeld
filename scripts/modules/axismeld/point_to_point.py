@@ -136,6 +136,8 @@ def _ordered_snapshot(context, count, *, hierarchy=False):
     import bmesh
     from .menubar_runtime import source_token
 
+    from . import component_pick_order as picks
+
     pair = _pair(context, count, hierarchy=hierarchy)
     token = source_token(context)
     if not pair or not token:
@@ -145,19 +147,21 @@ def _ordered_snapshot(context, count, *, hierarchy=False):
         if not _rigid_channels(obj) or obj.children or tuple(obj.users_scene) != (context.scene,):
             return None
         bm = bmesh.from_edit_mesh(obj.data)
-        if len(bm.select_history) != count:
+        ordered = picks.history(obj, bm)
+        if len(ordered) != count:
             return None
-        ordered = tuple(bm.select_history)
-        if any(not isinstance(v, bmesh.types.BMVert) or v.hide or not v.select for v in ordered):
-            return None
-        bm.verts.index_update()
+        # This legacy tool may use a complete Blender history after explicit confirmation.
+        # Expose its provenance and never write indices during preview.
+        revision = picks.token(context, obj, bm)
+        indices = {vertex: i for i, vertex in enumerate(bm.verts) if vertex.select}
         world = obj.matrix_world
         points = tuple(world @ v.co for v in ordered)
         if not all(isfinite(x) for p in points for x in p):
             return None
-        stamps.append((obj.session_uid, obj.data.session_uid, obj.name, tuple(v.index for v in ordered),
+        stamps.append((obj.session_uid, obj.data.session_uid, obj.name, tuple(indices[v] for v in ordered),
                        tuple(tuple(v.co) for v in ordered), tuple(obj.location), tuple(obj.scale),
-                       obj.rotation_mode, tuple(getattr(obj, _rotation_key(obj))), tuple(map(tuple, world))))
+                       obj.rotation_mode, tuple(getattr(obj, _rotation_key(obj))), tuple(map(tuple, world)),
+                       context.scene.session_uid, context.view_layer.as_pointer(), revision))
         groups.append(points)
     return (token, *stamps), pair, groups
 
@@ -224,6 +228,13 @@ def _commit_placement(obj, key, rotation, location):
     return True
 
 
+def _show_pairs(layout, context, source, target):
+    mapping = '    '.join(f'{a} → {b}' for a, b in zip(source[3], target[3]))
+    label = (_text(context, 'Pick pairs', '本次点选配对') if source[-1] and target[-1] else
+             _text(context, 'Blender history', 'Blender 选择历史'))
+    layout.label(text=label + '    ' + mapping, translate=False)
+
+
 class _OrderedPointSnap:
     @classmethod
     def poll(cls, context):
@@ -248,8 +259,7 @@ class _OrderedPointSnap:
         move, fixed = (active, first) if self.reverse else (first, active)
         for obj, en, zh in ((move, 'Move', '移动'), (fixed, 'Fixed', '固定')):
             self.layout.label(text=_text(context, en, zh) + '   ' + obj[2], translate=False)
-            self.layout.label(text=_text(context, 'Vertex order   ', '顶点顺序   ') +
-                              ' → '.join(map(str, obj[3])), translate=False)
+        _show_pairs(self.layout, context, move, fixed)
         self.layout.prop(self, 'reverse', text=_text(context, 'Move active object instead', '改为移动活动物体'),
                          translate=False)
         if self.point_count == 2:
@@ -401,8 +411,9 @@ class TRANSFORM_OT_axismeld_point_pair_options(Operator):
         stamp, count, _, choices = self._stamp
         i = int(self.reverse)
         for obj, en, zh in ((stamp[i + 1], 'Source', '源'), (stamp[2 - i], 'Fixed', '固定')):
-            order = '   ' + ' → '.join(map(str, obj[3])) if count > 1 else ''
-            self.layout.label(text=_text(context, en, zh) + '   ' + obj[2] + order, translate=False)
+            self.layout.label(text=_text(context, en, zh) + '   ' + obj[2], translate=False)
+        if count > 1:
+            _show_pairs(self.layout, context, stamp[i + 1], stamp[2 - i])
         self.layout.prop(self, 'reverse', text=_text(context, 'Move active side instead', '改为移动活动端'),
                          translate=False)
         row = self.layout.row(align=True)

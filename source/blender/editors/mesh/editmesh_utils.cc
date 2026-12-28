@@ -1813,6 +1813,7 @@ void EDBM_update(Mesh *mesh, const EDBMUpdate_Params *params)
   }
 
   if (params->is_destructive) {
+    bm->pick_order.revision = 0;
     /* TODO(@ideasman42): we may be able to remove this now! */
     // BM_mesh_elem_table_free(bm, BM_ALL_NOLOOP);
   }

@@ -26,7 +26,7 @@ from . import primitive_workflow
 from .modeling_mesh import MESH_TOOL_IDS
 from .pick_walk import MESH_OT_axismeld_pick_walk_loop
 from .make_hole_copy import MESH_OT_axismeld_m3_make_hole_copy
-from . import crease_sets, crease_tool, reorder_vertices, subdiv_hole, transfer_vertex_order
+from . import crease_sets, crease_tool, ordered_vertices, reorder_vertices, subdiv_hole, transfer_vertex_order
 from . import mesh_conform, mesh_flip, paint_reduce_weights, paint_return, smart_bevel, smart_extrude
 from . import transfer_weight_paint
 from . import cleanup_selection, connect_edges, explicit_normals, polygon_filter, transfer_attributes, vertex_normal
@@ -1390,7 +1390,7 @@ classes = (*smart_bevel.classes, *smart_extrude.classes,
            *bridge_faces.classes,
            nurbs_control.CURVE_OT_axismeld_nurbs_control,
            *wedge_face.classes, *polygon_filter.classes, *surface_display.classes, MESH_OT_axismeld_pick_walk_loop,
-           reorder_vertices.MESH_OT_axismeld_reorder_vertices,
+           *ordered_vertices.classes, reorder_vertices.MESH_OT_axismeld_reorder_vertices,
            transfer_vertex_order.MESH_OT_axismeld_transfer_vertex_order,
            subdiv_hole.MESH_OT_axismeld_subdiv_hole_copy, MESH_OT_axismeld_m3_make_hole_copy, *crease_sets.classes, polygon_display.VIEW3D_OT_axismeld_polygon_guides, polygon_preferences.VIEW3D_OT_axismeld_polygon_display_preferences,
            *color_link.classes, *face_material_clipboard.classes, OBJECT_OT_axismeld_m3_mesh_boolean, *_modifier_classes, VIEW3D_OT_axismeld_m3_mesh_overlay,
