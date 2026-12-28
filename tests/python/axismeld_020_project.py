@@ -97,6 +97,12 @@ def make_panel(window):
     trace('history-edit-and-uv', counts=data['size'])
 
 
+def assert_properties(window, expected):
+    pages = [a.spaces.active.context for a in window.screen.areas if a.type == 'PROPERTIES']
+    assert pages == [expected], (window.workspace.name, pages, expected)
+    trace('properties-page', page=expected)
+
+
 def project(w):
     assert_mode(w, False)
     ctx.preferences.view.show_splash = False
@@ -113,6 +119,7 @@ def project(w):
     assert bpy.ops.wm.save_userpref('EXEC_DEFAULT') == DONE
     yield from make_panel(w)
     yield .35
+    assert_properties(w, 'AXISMELD_CHANNEL')
     capture(w, 'project-axis')
     yield from switch(w, True, click=True)
     plugin_enabled(False)
@@ -124,6 +131,7 @@ def project(w):
     yield .3
     data = payload(w.scene.objects['AxisMeld Panel'])
     assert data['seams'] == [0]
+    assert_properties(w, 'OBJECT')
     capture(w, 'project-blender')
     return data, digest(root / ASSET)
 
@@ -139,6 +147,7 @@ def reopen(w):
     yield .7
     w = next(w for w in ctx.window_manager.windows if not w.parent)
     assert_mode(w, True)
+    assert_properties(w, 'OBJECT')
     assert payload(w.scene.objects['AxisMeld Panel']) == saved['geometry']
     uid = w.scene.session_uid
     yield from switch(w, False, click=True)
@@ -146,6 +155,7 @@ def reopen(w):
     plugin_enabled(True)
     data = payload(w.scene.objects['AxisMeld Panel'])
     assert data == saved['geometry'] and digest(path) == saved['sha256']
+    assert_properties(w, 'AXISMELD_CHANNEL')
     capture(w, 'project-reopened')
     trace('reopened-plugin-key', plugin=True, preserved=True)
     return data, saved['sha256']

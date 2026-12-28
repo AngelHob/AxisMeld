@@ -1117,7 +1117,11 @@ static void buttons_space_blend_read_data(BlendDataReader * /*reader*/, SpaceLin
   sbuts->path = nullptr;
   sbuts->texuser = nullptr;
   sbuts->mainbo = sbuts->mainb;
-  sbuts->mainbuser = sbuts->mainb;
+  /* Blender mode temporarily displays Object in place of Common. A saved, inactive
+   * AxisMeld workspace still owns the user's choice, even across a file reload. */
+  if (sbuts->mainb != BCONTEXT_OBJECT || sbuts->mainbuser != BCONTEXT_AXISMELD_CHANNEL) {
+    sbuts->mainbuser = sbuts->mainb;
+  }
 }
 
 static void buttons_space_blend_read_after_liblink(BlendLibReader * /*reader*/,
