@@ -1,0 +1,1195 @@
+{
+  "scope": "Windows x64 preview. Candidate-specific checks and separate development tests. No blanket production certification. OpenGL edit and reopen, plus a later separate default Vulkan launch and reopen on the same binary.",
+  "tag": "axismeld-0.1.22-preview",
+  "binarySha256": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+  "projectVersion": "0.1.22",
+  "files": 7525,
+  "sourceCommit": "75b8a83bdd0e502224a0473b580a63bb14c6104c",
+  "manifestSha256": "8881fadbb21b31b1d214eaf0726981428e6eec4054277e880a69eac880ca9ac7",
+  "assets": {
+    "AxisMeld-0.1.22-preview-windows-x64.zip": {
+      "bytes": 390310683,
+      "sha256": "15d70c2fe20fff41ba20a9038be81691bc49befdbc0ae978263bdbe5a3df238a"
+    },
+    "AxisMeld-0.1.22-preview-windows-x64.zip.sha256": {
+      "bytes": 106,
+      "sha256": "e2827184e799ff72943fc343af6a1d62216928ac18aa1ec0a471c246ee013a45"
+    },
+    "AxisMeld-0.1.22-Setup.exe": {
+      "bytes": 391341568,
+      "sha256": "1dd454bcdabb79203331c1e0ce4790eadf52b8b2c7b0fe2de6074a6b0fc6ba9b"
+    },
+    "AxisMeld-0.1.22-Setup.exe.sha256": {
+      "bytes": 92,
+      "sha256": "bc8e0d8a87546a88c887cef02eadb42483f30078a83b803ec58eb0bb3bfc1fba"
+    },
+    "AxisMeld-0.1.22-CAD-Sources.zip": {
+      "bytes": 13564428,
+      "sha256": "9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc"
+    },
+    "AxisMeld-0.1.22-CAD-Sources.zip.sha256": {
+      "bytes": 98,
+      "sha256": "6469a745130a0cdd5a131f303ac5a68610b060c5ab9616bfa9dc9c5618095962"
+    }
+  },
+  "packageSummarySha256": "167708e69fe688dbae2121bf0f1e923affc9705980ad05c9e8c377634d1df99a",
+  "installerReceiptSha256": "f5ad4f26a27c261b7cbcbace5b005c1147ef6a7a3dcb16624decf321b0bc4f04",
+  "installerSourceCommit": "75b8a83bdd0e502224a0473b580a63bb14c6104c",
+  "previousBuildId": "axismeld-0.1.21-preview",
+  "previousSourceCommit": "8c249df42b3d9b3eb88f37c06c29b336d08706b9",
+  "guiLogSha256": {
+    "tool-handoff": "325ea4609de2f32d8b69bfa863112b69435fbe89fc070b6dece7611f7d944b3a",
+    "knife-return": "02752d7531927d93b4da2752aafa33aceb5ac90f93fa50327ca6b2a502138780",
+    "tool-switch": "02da0ae0174037fd7197c4d63d42bbe42052bda14897bcb5195bf4210470d45f",
+    "tools-modifiers": "a7e953508c9a7a2d2f46dd40077b73f39768098b43bc801b9cf3c5b2f8ed208e",
+    "gesture-handoff": "15a60b9ef9f6bdcbaee3f61a5c3d19c443f7b8526f490d308d66b46f5e58f8d3",
+    "tool-entry": "9fba4a47e32d84d42d68cadb5fb99a183de00c1c2fb49ecb73b7dae2eb918c3b",
+    "tool-chain": "1e8fefd5ca406c251c18056b1c4dd71a434c4079dfcd7510d2640078ba8b8867",
+    "unified-input": "267eafafe6a5a18902f99b970f583ed5b1351b48a5daec69f22abbd697a22d5d",
+    "unified-ui": "5ea3e97c3a6eac3111530c7420c417799bafabf66d334c3bfc442f955a75c29a"
+  },
+  "cad": {
+    "runtimeSha256": "a046a4a3443d7518f45198f59fa641b1698e2f0204be6d1a87914d75feb21231",
+    "sourceFile": "AxisMeld-0.1.22-CAD-Sources.zip",
+    "sourceSha256": "9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc"
+  },
+  "cycles": {
+    "kernels": 38,
+    "hipImages": 19,
+    "oneAPI": {
+      "library": "65591e64240c43480c024a4d7c00233ec7f214c61e9a10c94953a9739da9ab25",
+      "members": [
+        "64.12.74.4",
+        "64.bmg",
+        "64.dg2",
+        "64.lnl",
+        "64.mtl",
+        "64.ptl",
+        "generic_ir"
+      ],
+      "spirv": 77,
+      "archives": 80
+    },
+    "packagedRuntime": {
+      "cycles_kernel_oneapi_aot.dll": "65591e64240c43480c024a4d7c00233ec7f214c61e9a10c94953a9739da9ab25",
+      "sycl9.dll": "9db8e69070f372224e91b0e471c9e190016d191ae708c3adfd562d01e0a20c35",
+      "ur_loader.dll": "27acdd9c2be0ddcbaedabf8fc9a09f66297d42dcd166efd4c67a021ec0739db4",
+      "ur_adapter_level_zero_v2.dll": "974b3cd9bf5dd564a17061d97de3a143211d29e019b6d2c45629e40d6cb5c626",
+      "ze_loader.dll": "8182fcea084a09a7d41fc5a8a9a268180bc463c8423d4e4ac9c2d4691fc7bb93",
+      "ur_win_proxy_loader.dll": "dac21337af48d1db08f486da4c68170fc2c91e2aed11184ecb53fc18c23b73c7",
+      "embree4.dll": "d0b84e426f897876711b0a8df0096f766ad9ab2bde31f6f93b3c4059a6d4ad4b",
+      "tbb12.dll": "6fa4a806fdc05c87c654ab28c925284c88fdf08aaee959005d858e4db0e1b33f"
+    },
+    "comparison": "All 38 kernel digests and 8 oneAPI runtime libraries match the verified 0.1.21 payload. No new hardware render claims.",
+    "deviceStatus": {
+      "ONEAPI": "NO_DEVICE",
+      "HIP": "NO_DEVICE"
+    },
+    "priorRenderEvidence": {
+      "version": "0.1.11",
+      "backends": [
+        "CUDA",
+        "OPTIX"
+      ],
+      "repeated": false
+    }
+  },
+  "registryRetained": true,
+  "inventory": {
+    "commands": {
+      "previous": 1745,
+      "current": 1748,
+      "added": 3,
+      "missing": 0
+    },
+    "menu_actions": {
+      "previous": 122,
+      "current": 122,
+      "added": 0,
+      "missing": 0
+    },
+    "panels": {
+      "previous": 24,
+      "current": 24,
+      "added": 0,
+      "missing": 0
+    },
+    "tools": {
+      "previous": 95,
+      "current": 95,
+      "added": 0,
+      "missing": 0
+    },
+    "shelf": {
+      "previous": 2343,
+      "current": 2346,
+      "added": 3,
+      "missing": 0
+    },
+    "hotbox_commands": {
+      "previous": 2106,
+      "current": 2109,
+      "added": 3,
+      "missing": 0
+    },
+    "menu_ids": {
+      "previous": 3871,
+      "current": 3874,
+      "added": 3,
+      "missing": 0
+    },
+    "menu_entries": {
+      "previous": 2071,
+      "current": 2074,
+      "added": 3,
+      "missing": 0
+    },
+    "shortcuts": {
+      "previous": 135,
+      "current": 135,
+      "added": 0,
+      "missing": 0
+    }
+  },
+  "installer": {
+    "passed": true,
+    "checks": {
+      "status": "passed",
+      "sourceCommit": "75b8a83bdd0e502224a0473b580a63bb14c6104c",
+      "installerSha256": "1dd454bcdabb79203331c1e0ce4790eadf52b8b2c7b0fe2de6074a6b0fc6ba9b",
+      "files": 7525,
+      "protected": true,
+      "corruptionRejected": true,
+      "shortcut": "AxisMeld.lnk",
+      "uninstallerSha256": "d804863cae7f59d2e3d9debb29e7776c7a96ceab194a31ad5eba6bb35b5b654e",
+      "legacyUpgrade": true,
+      "repeatedUpgrade": true,
+      "untrustedObsoleteRejected": true,
+      "legacyNotesPreserved": true,
+      "uninstall": true,
+      "lockedFileRejected": true,
+      "registryRemoved": true,
+      "customShortcutPreserved": true
+    }
+  },
+  "upgrade": {
+    "passed": true,
+    "scenarios": [
+      "portable",
+      "registered"
+    ],
+    "changed": [
+      "5.4/scripts/modules/axismeld/component_options_preview.py",
+      "5.4/scripts/modules/axismeld/connect_options.py",
+      "5.4/scripts/modules/axismeld/context_modeling_hotbox.py",
+      "5.4/scripts/modules/axismeld/maya_menu_catalog.py",
+      "5.4/scripts/modules/axismeld/menubar_catalog.py",
+      "5.4/scripts/modules/axismeld/modeling_adapter.py",
+      "5.4/scripts/modules/axismeld/modeling_mesh.py",
+      "5.4/scripts/modules/axismeld/modeling_mesh_ops.py",
+      "5.4/scripts/modules/axismeld/point_to_point.py",
+      "5.4/scripts/modules/axismeld/reorder_vertices.py",
+      "5.4/scripts/modules/axismeld/translations_reasons.py",
+      "5.4/scripts/modules/axismeld/translations_ui.py",
+      "5.4/scripts/modules/axismeld/uv_editor/planar_preview.py",
+      "5.4/scripts/modules/axismeld/uv_editor/settings.py",
+      "5.4/scripts/modules/axismeld/uv_editor/solvers.py",
+      "5.4/scripts/modules/axismeld/uv_editor/toolkit.py",
+      "5.4/scripts/modules/axismeld/viewport_hud.py",
+      "5.4/scripts/modules/axismeld/workflows/modeling.py",
+      "5.4/scripts/modules/axismeld/workspace_config.py",
+      "AxisMeld-README.txt",
+      "AxisMeld-build.json",
+      "AxisMeld.exe"
+    ],
+    "added": 5,
+    "removed": 0,
+    "initialResult": "Failed during portable uninstall polling with WinError 1018",
+    "initialSha256": "89d026cbcba90800aea941c9eae83e5928f7f0a2d7f1733bb8890b98896e651d",
+    "completionSha256": "3f37439ba1645d7a44a327eb82e1e919b0b6ad3baeec08a7cce0a6b525035ece",
+    "verifiedAfterResume": true,
+    "remainingUserFiles": 4,
+    "pollingChecks": 3,
+    "pollingLogSha256": "f1f11928a541110920d77840f3c4909f4478541b62de89160951bb1fc97e82ac",
+    "validator": "1b0e8ee54fdc23ddadc761599edcb3e4c6985b7c8aa19eae4bda948274ea2a5b"
+  },
+  "stageLogs": {
+    "package": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "34cebabbfbb91812a603eaedfb697c4e3d9d00e011339b14e889d6f90ab8412b"
+    },
+    "installer": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "986cc62ed6652337b4a78be0fd86d58f1fed5e54228d0de470bfe3bb2b05db2f"
+    },
+    "inventory": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "a55cd30730942a0554378c1a333c023a87fede78d009042651fdda6ff87c3dcd"
+    },
+    "install": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "928c67aba6852870c8d704d34d5f272d259dd7842b11f6c2b6298a5a7aadae5c"
+    },
+    "upgrade": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "00b18d2a296a56ede273699fe024d21af6472286973bd5c5679d8b35d34cffa9",
+      "initialReturnCode": 1,
+      "initialSha256": "e902e45fe4ccb214779b3ede49b5b7e660fdbc62f2bb870c4e4216ddec5f5e34",
+      "remainingCheck": "Portable asynchronous uninstall, verified separately"
+    },
+    "profile-cache": {
+      "complete": true,
+      "returnCode": 0,
+      "sha256": "292b31dee688130e11f25c3fc8ba007fa2c27d841329520da9b7b801c9dff94d"
+    }
+  },
+  "driverMonitor": {
+    "samples": 304,
+    "missing": 0,
+    "matchedEvents": 0,
+    "driver": [
+      "621.47"
+    ],
+    "peakC": 35.85,
+    "devicePeakMiB": 7986,
+    "maxGapSeconds": 11.807
+  },
+  "site": {
+    "mode": "github-issues",
+    "legacyRecords": 621,
+    "historicalResults": 47,
+    "manualChecklist": false,
+    "checks": [
+      "desktop",
+      "mobile",
+      "no-js"
+    ],
+    "files": {
+      "index.html": "f964fe85b64dd249680464cd064ebe04a80b96320a175bd82f950abfb31cba1d",
+      "app.mjs": "ff9dfd2e8d25eda845432e0e56a56d89ff856717384a516f767991fe353b6b77",
+      "styles.css": "8e634644551f61ab25541e5cd7e3638165b0e0f3ee08d316e15db9b238f44d3e",
+      "config.json": "3ebb4a3c6adba5c3e9184aa2d7bf31fe6088236cf23a90f002e62a673c290723",
+      "favicon.svg": "2cca7741a0dede35653d222677e15559e566c8dbab6882229ec6ab7b8f410737"
+    },
+    "startupHint": {
+      "staticCheckSha256": "fb4c26566726cd2ac9e126c51adb2b1a89d7b70c9bffd2f40f3aeb9371e5421d",
+      "previousSha256": "34eebfe4dfe118d7d565364e7f549d79de864a5c3188a0e2ce4455cb60fadb86",
+      "testSha256": "7627e8ef8be3744cc720d26bff0d9ebc87fdc435cfb3d2045976bb288d3a5ca5",
+      "screenshotSha256": {
+        "1440": "e1fed039a7eb16cecce125f1e81d6cddcd31387ca359ebf4ff85adfc6ae65e2d",
+        "360": "468fa7febd0bd4ae748c217717846f76156445c3ad2e1714aa42297849ed614e"
+      }
+    }
+  },
+  "profileCache": {
+    "passed": true,
+    "oldPyc": 1178,
+    "updatedPyc": 1183,
+    "changedPyc": 1183,
+    "newModules": 4,
+    "registryRemoved": true,
+    "uninstalled": true,
+    "firstRemoval": true,
+    "reinstall": true
+  },
+  "windowsAppId": "axismeld.5.4",
+  "identityTests": [
+    "auto",
+    "explicit",
+    "different",
+    "bad"
+  ],
+  "focused": {
+    "v22_edit": {
+      "script": "axismeld_022_project.py",
+      "scriptSha256": "a9415e91c739c59947ed9c68c2d5c8058f96adace3c9edbf7d7fef18647a3b08",
+      "logSha256": "9bec9591ab12287edbc5e69270a5f16d141f5b9698c2730f4a4731bbba4ce3b1",
+      "marker": "AXISMELD_022_PROJECT_PASS edit",
+      "evidence": {
+        "result.json": "4338dce47773a19129b36b389bbed644ffcee6ad1eb777eb1ddb35319562f88c",
+        "picked.png": "cdb29a85b94d09090951d679172c9cf930b0b4a593623eb7db57dad3e07ce0ea",
+        "preview.png": "60b0342efc4a8f82dccf8ba8d0a1338bf285888f360e5a612ea6e29fd12b4dd0",
+        "uv.png": "0401e47eb1fb3c1c6040e6652cd5a477ef3e173851f4bfdae89a47c198d7cef2",
+        "edit.png": "ee1acd5539d88a07d6911feb81c9862b2bb39ffa84e91a0d04b6999eba3e8061",
+        "Panel-022.blend": "9b6ea31d3e6e0e842228d6ed3d1757688877e053087642184abff23248724f73"
+      },
+      "passed": true,
+      "background": false,
+      "acceptanceScript": true,
+      "backend": "OPENGL",
+      "defaultBackend": false,
+      "window": "private-desktop",
+      "foreground": 0,
+      "visibilityCorrections": 0
+    },
+    "v22_reopen": {
+      "script": "axismeld_022_project.py",
+      "scriptSha256": "a9415e91c739c59947ed9c68c2d5c8058f96adace3c9edbf7d7fef18647a3b08",
+      "logSha256": "6dc9a165f8600adf58b53e0e97e35d160607b785f271aa6b052065b5605366f2",
+      "marker": "AXISMELD_022_PROJECT_PASS reopen",
+      "evidence": {
+        "result.json": "60cdf619a068fa0febedc2dffd22196feb0d93f756802a1cc6622f490aca803d",
+        "reopen.png": "0e7797835c4679810e654ee1d6c6d57220407362a1e4a7adbb199b9c6a48bb3f"
+      },
+      "passed": true,
+      "background": false,
+      "acceptanceScript": true,
+      "backend": "OPENGL",
+      "defaultBackend": false,
+      "window": "private-desktop",
+      "foreground": 0,
+      "visibilityCorrections": 0
+    }
+  },
+  "development": {
+    "source": "75b8a83bdd0e502224a0473b580a63bb14c6104c",
+    "passed": true,
+    "focusedChecks": 44,
+    "byGroup": {
+      "order": 14,
+      "model": 4,
+      "uv": 16,
+      "menu": 2,
+      "workspace": 2,
+      "contract": 4,
+      "binding": 1,
+      "hud": 1
+    },
+    "records": {
+      "order.vert": {
+        "case": "dev22_order",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "5b11e99fd202128dab473a65180d29d7f87f1225f5d5a9a11825e0fabce505a6",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "31b099db52da5a6151ad6b46f0e8ff22c8c0d9310a7c1bc384cc7b24b6e92a71",
+        "completeRun": false,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "593bfda1584907a8a07c3986a69a89523df4efa3a8df21e3ffde018a600138f6",
+        "passed": true
+      },
+      "order.edge": {
+        "case": "dev22_order",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "5b11e99fd202128dab473a65180d29d7f87f1225f5d5a9a11825e0fabce505a6",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "31b099db52da5a6151ad6b46f0e8ff22c8c0d9310a7c1bc384cc7b24b6e92a71",
+        "completeRun": false,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "593bfda1584907a8a07c3986a69a89523df4efa3a8df21e3ffde018a600138f6",
+        "passed": true
+      },
+      "order.face": {
+        "case": "dev22_order",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "5b11e99fd202128dab473a65180d29d7f87f1225f5d5a9a11825e0fabce505a6",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "31b099db52da5a6151ad6b46f0e8ff22c8c0d9310a7c1bc384cc7b24b6e92a71",
+        "completeRun": false,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "593bfda1584907a8a07c3986a69a89523df4efa3a8df21e3ffde018a600138f6",
+        "passed": true
+      },
+      "order.batch": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "partialBatch": {
+          "case": "dev22_order",
+          "method": "box",
+          "evidenceSha256": "593bfda1584907a8a07c3986a69a89523df4efa3a8df21e3ffde018a600138f6"
+        },
+        "passed": true
+      },
+      "order.constraint": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "passed": true
+      },
+      "order.mode": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "passed": true
+      },
+      "order.undo": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "passed": true
+      },
+      "order.history": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "passed": true
+      },
+      "order.hud": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "readoutEvidence": "9e47178d8862ea9c0894fc76e50ea4cb7aa75cc96ef7f8c06a2b414ab2312031",
+        "passed": true
+      },
+      "order.connect": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "passed": true
+      },
+      "order.reorder": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "passed": true
+      },
+      "order.align": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "passed": true
+      },
+      "order.topology": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "passed": true
+      },
+      "order.viewport": {
+        "case": "dev22_order_b",
+        "script": "axismeld_022_order.py",
+        "scriptSha256": "402dad9cc5c33ba6093b28968b840e430a0ee37795e28db0a36762991c4d6b32",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "6ba2a969047c4910a38cb9e42213b041fc2fca48d02f5bb48a4594b9e70591ab",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "052d304e13a771987bd31b41032322fd5462af810362131576487f30f3e7e48b",
+        "passed": true
+      },
+      "model.arrange": {
+        "case": "dev22_model",
+        "script": "axismeld_022_model.py",
+        "scriptSha256": "4d81885107f81d77428c95c48463f439ce4b4b44103b3692e35f03bf3dbec06b",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "89e6c0beb79b96fb051fb541c701a5e3a5d2f67dfc10d2bc1d580c6227d75f40",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "8ae52d0941b1ee7d7f746d00163dce23610e03e197d115f6f0125f4bfa2a820b",
+        "passed": true
+      },
+      "model.pairs": {
+        "case": "dev22_model",
+        "script": "axismeld_022_model.py",
+        "scriptSha256": "4d81885107f81d77428c95c48463f439ce4b4b44103b3692e35f03bf3dbec06b",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "89e6c0beb79b96fb051fb541c701a5e3a5d2f67dfc10d2bc1d580c6227d75f40",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "8ae52d0941b1ee7d7f746d00163dce23610e03e197d115f6f0125f4bfa2a820b",
+        "passed": true
+      },
+      "model.stale": {
+        "case": "dev22_model",
+        "script": "axismeld_022_model.py",
+        "scriptSha256": "4d81885107f81d77428c95c48463f439ce4b4b44103b3692e35f03bf3dbec06b",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "89e6c0beb79b96fb051fb541c701a5e3a5d2f67dfc10d2bc1d580c6227d75f40",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "8ae52d0941b1ee7d7f746d00163dce23610e03e197d115f6f0125f4bfa2a820b",
+        "passed": true
+      },
+      "model.protected": {
+        "case": "dev22_model",
+        "script": "axismeld_022_model.py",
+        "scriptSha256": "4d81885107f81d77428c95c48463f439ce4b4b44103b3692e35f03bf3dbec06b",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "89e6c0beb79b96fb051fb541c701a5e3a5d2f67dfc10d2bc1d580c6227d75f40",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "8ae52d0941b1ee7d7f746d00163dce23610e03e197d115f6f0125f4bfa2a820b",
+        "passed": true
+      },
+      "uv.even": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.uv": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.world": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.vertex": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.cancel": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.stale": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.suspend": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.collapsed": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.rollback": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.noop": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.branch": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.cycle": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.gap": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.pinned": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.hidden": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "uv.overlap": {
+        "case": "dev22_uv",
+        "script": "axismeld_022_uv_chain.py",
+        "scriptSha256": "314a5b37535d2d972fee093c4e3aff2c90e540a85dc592fffad72a9e94f7fc45",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "020df0a8c834161ed95505c06a47d2cd7570086b52c7f4e3d360e47b5d425379",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "323b6a3dfb1647961bfa36caa60c2013305fdf7b3ae07b42efa0a9c4896e4c3f",
+        "passed": true
+      },
+      "menu.arrange": {
+        "case": "dev22_menu",
+        "script": "axismeld_022_menu.py",
+        "scriptSha256": "0903fa763fee95c609e46907ebe84791bb47c50dbb753231c697c3dcb8762037",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "374898568f417a2edd0baf903204fc616c7305a37df32d89d94a470a3bf3c434",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "169ba8766a5b5e531aa963f1db1a57179132b1e2825984d4fc804a9c7d89dd7d",
+        "passed": true
+      },
+      "menu.match_pairs": {
+        "case": "dev22_menu",
+        "script": "axismeld_022_menu.py",
+        "scriptSha256": "0903fa763fee95c609e46907ebe84791bb47c50dbb753231c697c3dcb8762037",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "logSha256": "374898568f417a2edd0baf903204fc616c7305a37df32d89d94a470a3bf3c434",
+        "completeRun": true,
+        "productSource": "4360561988d670fbda19890cd3b93fd490db50a0",
+        "evidenceSha256": "169ba8766a5b5e531aa963f1db1a57179132b1e2825984d4fc804a9c7d89dd7d",
+        "passed": true
+      },
+      "workspace.profile_split_resumes_only_the_previous_compatible_release": {
+        "script": "axismeld_workspace_config_test.py",
+        "scriptSha256": "808938e20334c21c74057596eac5d77b0117ae703402c53164075ffdbe4204f8",
+        "logSha256": "e74c88f20e332c115ad687ecf7f56cb487393c956da1714ef0e79c50edb216be",
+        "passed": true
+      },
+      "workspace.preview_022_resumes_only_matching_or_older_compatible_sessions": {
+        "script": "axismeld_workspace_config_test.py",
+        "scriptSha256": "808938e20334c21c74057596eac5d77b0117ae703402c53164075ffdbe4204f8",
+        "logSha256": "e74c88f20e332c115ad687ecf7f56cb487393c956da1714ef0e79c50edb216be",
+        "passed": true
+      },
+      "contract.fixed_end_spacing": {
+        "script": "axismeld_022_contract.py",
+        "scriptSha256": "7ff58bdc67b6a7afc5f9338df99da35e793fd60b33d4ffc3402346e81c60a9b2",
+        "logSha256": "b4c09538402c6457b2228214956fe6488e1e5f2783fa5f2a20cb4384f0e92068",
+        "passed": true
+      },
+      "contract.malformed_or_unresolvable_spacing": {
+        "script": "axismeld_022_contract.py",
+        "scriptSha256": "7ff58bdc67b6a7afc5f9338df99da35e793fd60b33d4ffc3402346e81c60a9b2",
+        "logSha256": "b4c09538402c6457b2228214956fe6488e1e5f2783fa5f2a20cb4384f0e92068",
+        "passed": true
+      },
+      "contract.old_host_hud_cannot_clamp_bits": {
+        "script": "axismeld_022_contract.py",
+        "scriptSha256": "7ff58bdc67b6a7afc5f9338df99da35e793fd60b33d4ffc3402346e81c60a9b2",
+        "logSha256": "b4c09538402c6457b2228214956fe6488e1e5f2783fa5f2a20cb4384f0e92068",
+        "passed": true
+      },
+      "contract.unique_entry_in_each_menu": {
+        "script": "axismeld_022_contract.py",
+        "scriptSha256": "7ff58bdc67b6a7afc5f9338df99da35e793fd60b33d4ffc3402346e81c60a9b2",
+        "logSha256": "b4c09538402c6457b2228214956fe6488e1e5f2783fa5f2a20cb4384f0e92068",
+        "passed": true
+      },
+      "binding.all_specs_remain_reachable_from_maya_or_blender_extensions": {
+        "script": "axismeld_maya_menu_binding_test.py",
+        "scriptSha256": "f028c6e94df2e751e1df8a58969a1e98cc28244cd48d4f4bb25ad5648b685784",
+        "logSha256": "cd32a41ba0a354d51864245e391ce1a40a2fd8464f898ee04ab20eaed1c37df9",
+        "passed": true
+      },
+      "hud.extensions": {
+        "script": "axismeld_022_contract.py",
+        "scriptSha256": "36992a5fa5d7bf14b7df8deb9d1c02eac3198f0af876181f06c077e56bd4fe39",
+        "logSha256": "2b224416f9d2303920bf6617b31ff1e67951eca9951ad18c0429bd0ae5e04bf9",
+        "productSource": "75b8a83bdd0e502224a0473b580a63bb14c6104c",
+        "passed": true,
+        "originalRows": 24,
+        "finalRows": 26,
+        "beforeFailureLogSha256": "ae46d62b2cc1c658bf9f72df8d31831ce7a4747ecb80c99693e98358c647e46f"
+      }
+    },
+    "scope": "Private Windows desktops, simulated input, native viewport coordinate picks, generated fixtures and host-independent contracts. Each scenario credited once. A partially failed run contributes only explicitly completed scenarios. Tests on public ZIP recorded separately. 43 retained checks from the pre-HUD-fix source, 1 new HUD check. Only the HUD builder changed at runtime. Final ZIP registry and package checks are independent.",
+    "retainedEvidence": {
+      "source": "4360561988d670fbda19890cd3b93fd490db50a0",
+      "count": 43,
+      "changedPaths": [
+        "scripts/modules/axismeld/maya_menu_catalog.py",
+        "tests/python/axismeld_022_contract.py",
+        "tests/python/axismeld_maya_menu_binding_test.py"
+      ],
+      "sameExecutable": true,
+      "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+      "priorReceiptSha256": "edfb02481f3b4db6a459d43dee73d5b849aab4dc3aa7474def38f2ee6eaeced5"
+    }
+  },
+  "ctest": 6,
+  "pending": [
+    "Unsigned Windows x64 preview based on Blender 5.4.0 Alpha. Isolated Windows desktops, simulated input, coordinate picking and a generated panel. No new physical mouse or pen, live Maya comparison, studio project, long soak, hardware render or full add-on matrix.",
+    "Live component order is local to the edit mesh, source viewport and selection domain. No global inter-object order or persisted pick history. The optional readout is limited to 128 items on the active mesh.",
+    "Arrange and Match operate on one local single-user editable mesh without shape keys. Matching moves existing vertices without welding. Coincident corners, collapsed edges, degenerate faces and hidden neighbors are rejected. This is not a general self-intersection test.",
+    "Straighten Chain operates on one open UV path, with up to 65,536 affected corners. It preserves endpoints and rejects pinned interiors, hidden connected interiors, loops, gaps and branches. Maya layout save-time seam cleanup still applies to local writable UV meshes including hidden and shared data.",
+    "The initial direct-menu composition test rejected the two new context slots. The exact slot-command pairs and negative cross-domain cases were added before rebuilding. The download page source link and a one-session OpenGL hint were updated. Only the new text was checked again visually, at 360 and 1440 pixels. The static validator confirmed the links.",
+    "A previous failure was confined to the lasso automation input, which lacked the required empty name field. The already verified mouse and box cases remain on their first run. The remaining cases, including lasso and circle, use the corrected test script.",
+    "Recompiling an unchanged BMesh Python custom data binding emitted an MSVC C4312 conversion warning in bmesh_py_types_customdata.cc. No new custom-data binding was added for pick order.",
+    "The first ZIP inventory detected a missing XGen Info hotbox checkbox. The common HUD builder now preserves both extensions. Earlier development records keep their own source and file digests. Only the HUD builder and two tests changed for the final package.",
+    "Four default startup attempts on Windows stalled before the project ran. A 0.1.21 control and an independent Windows compositor probe also timed out. OpenGL edit and reopen passed in separate processes. The cause remains unknown.",
+    "The first portable teardown check failed during an asynchronous registry deletion. A bounded poll now waits for confirmed absence. The remaining checks used the same test registration and installation footprint. No installer code changed."
+  ],
+  "state": "PASS",
+  "exercise": {
+    "scene": "9b6ea31d3e6e0e842228d6ed3d1757688877e053087642184abff23248724f73",
+    "previous": "79ce4ebb0a18fa5352a2b5f28fff7e3dcc371381d3396d265fee8928a700f686",
+    "panel": {
+      "mesh": [
+        16,
+        26,
+        12
+      ],
+      "layers": [
+        "Lightmap",
+        "UVMap"
+      ],
+      "cornersPerLayer": 52,
+      "seamCount": 0
+    },
+    "dial": {
+      "mesh": [
+        14,
+        21,
+        9
+      ],
+      "layers": [
+        "Lightmap",
+        "UVMap"
+      ],
+      "cornersPerLayer": 42,
+      "seamCount": 0
+    },
+    "rail": {
+      "mesh": [
+        10,
+        13,
+        4
+      ],
+      "layers": [
+        "Lightmap",
+        "UVMap"
+      ],
+      "cornersPerLayer": 16,
+      "seamCount": 0
+    },
+    "changedUvCorners": 6,
+    "order": [
+      3,
+      1,
+      4,
+      0,
+      2
+    ],
+    "restoredHistory": [
+      3,
+      1,
+      4,
+      0,
+      2
+    ],
+    "liveAfterReopen": [],
+    "alignThroughMenuAdapter": true,
+    "uvWorldRatios": true,
+    "secondUvLayerPreserved": true,
+    "priorPanelPreserved": true,
+    "priorDialPreserved": true,
+    "passed": true
+  },
+  "reopened": {
+    "scene": "9b6ea31d3e6e0e842228d6ed3d1757688877e053087642184abff23248724f73",
+    "matched": true,
+    "passed": true,
+    "compared": [
+      "positions",
+      "edges",
+      "ordered face loops",
+      "UVMap",
+      "Lightmap",
+      "seam flags",
+      "Blender history",
+      "live revision cleared"
+    ]
+  },
+  "uvEditor": {
+    "modules": 66,
+    "sha256": {
+      "actions.py": "8c6c69735d5ef1e18fe32c140698c95893a90feb4911c3f34bdf6b59e1ccf036",
+      "align.py": "88d503735dc6f9a73490f6691f9682580e117434d3783a7ad5a3e4dc2919d609",
+      "arrange.py": "28cad176ee84017cadb401762475a68bb4499894e0cf418a83ae8101be9bdba3",
+      "border.py": "772bb5456c8482e92a97e779eba502a7006f3229d605bbbfbadcf1d6ca8e9345",
+      "boundaries.py": "6e3b17aa7cb845b585420ffd276271fb825b7b69d817a07e6f033f270259f179",
+      "brush.py": "494bf974a88af0f67d6f040db4c2c78553d7f8372843d3ccbc3be6f345f9190a",
+      "buttons.py": "2e9a55463a5efe82898006e241d3bcb629f4f1629eb848ad3df5a521f9f2169c",
+      "chain.py": "e6346eebc4748118d946514367d795a0faf2eb4965bc53f4fe939238012a646b",
+      "checker.py": "9aa702794afa2b0ebb6c1d74a47ec2b9df4b146420d0351c8d6a18676c63665a",
+      "colors.py": "24bea046b1634b69543bbfd8362cfe174c443bb3b903c9cf6765e95768401754",
+      "display.py": "6aebe10512119668a9168ef2aca5b8d1bce84960d40525b20d30e0350ad20906",
+      "double_select.py": "e1d55d49ae8c00fb2b143604517de013fe213e3c6a1a7cc5839df609fd1f29c4",
+      "drawing.py": "79a0d61254872c6a00a778d937a2027a29962c4056bdd03f19c6218432e58323",
+      "edge_path.py": "e59d01487ac5f1f74cf7d5b1a214c6bd4a753edf465c5ffc59d257d4241c2920",
+      "geometry.py": "49030e300a85d5a9a5ba86d743b7a4acd999c1646b7c870174171c4e810a490e",
+      "header.py": "c239d7857d8c7b9e4bd35e1c640392e70af86cce1a937e9658e8dbad7590dc69",
+      "icons.py": "683fb59dd8e2688897cb64a40cfee9ef2fce40a3ddba4d51c685a7079d569b22",
+      "image_view.py": "73bb31528dd43148de2c96579b545732bad82c0440116816cb6c8685925b00ea",
+      "isolate.py": "58867e3537a64e90e3611d873fa7e4d66106cb6ec02ba6a95a00b303f760f126",
+      "lightmap.py": "8888c64d3f7a4f3e8cd709827200dfaa46f7d7dd2eed06d8179ed9b068de6152",
+      "marking.py": "9b55c69dfe56f87902e791637d081c43e1ad7df1aeb0d0eed993585fbfe13df0",
+      "marking_layout.py": "90a064c28b49310bfc34cdaecd31007cf5cca7442ee92433eaf9ff2b6b96b9ee",
+      "materials.py": "28bab336ba185bfcca620d953cda73aed4462a69c235f753688c18687559caab",
+      "material_control.py": "64142346dc588cde16fe145a32b8a79e16709d5a319f352660213138cf47aab3",
+      "material_filter.py": "92b50ac3e3b202ef294ba8c00a3443493c68b6032a611f4f656601220b878a06",
+      "metrics.py": "424d56436aee170a33b276df13967b4a1cb194354afc7ff500e1df15f6303ab8",
+      "move_shell.py": "034df2a55ef06d34aa084102db3bc56ffa7cdb953d001a53ae9542a5fde61e67",
+      "navigation.py": "d31295894029084d648bbca807dd9018668dbf74486908eb5c74453f701f9989",
+      "object_projection.py": "00c2fff5a93f5858efc09f3dc2b7755a4358740f7963fbede9d7f99808bf3e0f",
+      "options.py": "d11402745c3f38fc390ad70928808dd6a13fbe9537e9b01897b7fdb7b561b931",
+      "overlay.py": "f571b06ce7d3f1a3465a8dd073176cd44a8adc9228793a8830a907596663a648",
+      "pack.py": "6c2c2175fdaa832fd3e26a862a3d27f92be7060a3aeb044661b0d0c86e4c3a0b",
+      "picking.py": "8ab7e6e16061a14f61c177d9feceeb2bfa31987dd7077c78073ef627a3da346a",
+      "pivot.py": "56ea7a806049c08a941f68f19c2e2a9fdc54901c74bbc66566237eb349952745",
+      "planar_preview.py": "32857822b51d6326ffb4c79a85e0f4b5002ad04c9cf4da75a18a7d0dce493e2a",
+      "precision.py": "54214d6a3e84f5241cf69e3b3d73ac660f2ca7365cdefee74fd47d67aebd24a0",
+      "presets.py": "cdefb6db36d902ac0769b2f7b1b1cfccdd5864e68dcdce172a17ae3c4fd64001",
+      "projection.py": "b53b371127080ce52c2b8e24f307ae54cd394cabb67c5fa209b64c84c8c049be",
+      "rectangle.py": "e79e2a70c69d68eae8a8f61d35bd4f4ac72fb9cee84ad06bafaaab17c20e401b",
+      "rect_surface.py": "3670701c6bc7f40e9cba0b8dbdc66a9a168acbab014ba41c9c7dcc050f25a38e",
+      "save.py": "a9b5e20e755ec76dfe7bc70b9c025cd1ab294f1c5732b32e36abb5d6a8948a95",
+      "seams.py": "c0d54867adcc0882f50efa0a9c077b7169cb4c3cd2e79471667bc0abe39b049f",
+      "search.py": "a0484af58d2ea821a54fec6b5fbb64b8d09ac3134319c5ab11d2f56c7f55b25c",
+      "selection.py": "42c5170062a622fddef89b3ce58518f06ed7ce62400c5aebdb912dfe063132e8",
+      "selection_paths.py": "f2609024762d9f12f5443e8c6ec05fd83d7aad69d495ca6326d9c6eefbc92e14",
+      "selection_steps.py": "de7aea3f0242d2f5409841b39d1d5d88f350ea129863f192d4d1e7079c82c649",
+      "sets.py": "dd58a2bfd713b36ef1de9358757016e5d6bfc68ceb7568f9afeeb18c0d7cc306",
+      "settings.py": "a7c8e44f939c20fa68bf13710dadade618247b30a85a12d8ccfa8a9db3a4f62d",
+      "sharing.py": "617ac9cad729ec2b123f948e146d4688e38bbf813ab7c6f6f317d36d15b5c9e8",
+      "shelf.py": "ea401c7db30983f205b80104001839a05faab7dadee86b6510cd3cc2c477c057",
+      "shell_components.py": "b412da86a67721a24f291aa584c0eccf4e8a5426fede633032c51ba6e6c2dbdf",
+      "shortcuts.py": "51edfa07cc4d86d54be20570f53f19b0315c2db910a4144320f14fd5bd922f47",
+      "snapshot.py": "4c0b853407f20216a98062f19138f3a965e157f0af46f0c4e9cc150a8b78c891",
+      "solvers.py": "8202b49982e85bf60de22c3533fb7e60df6f5ee485fc56c10a945753e37bab71",
+      "stroke_model.py": "b9cc75aaf9c391d20a0a728e357fc42ce1664bde05c1b8fa961a0e53181d03c7",
+      "surface.py": "b2fe6221c30f97e1d47260da868658cfa72c799328f16512794460c9cd0488a7",
+      "symmetry.py": "8dd5dcac996884e2fd81ac3866ad9dc9e22363e8a7c39619fdb0c68240885472",
+      "texture_links.py": "6f5bf126279e468654e7c1bfd48e04841a2d26840b552f0209ab2767e30b91dc",
+      "toolkit.py": "b10a1b3bf139bddb77c48a6abd4c69a74dc48a8fe905c04f0bf742469bb1b46f",
+      "transform.py": "083202df7bb238b24cb9a706aeb588c4434fe5d46cf4b4c9da5478958d0888aa",
+      "unfold.py": "73f7fc65304038db28a310aa1df4b81cd0eab55e08f23925a164d4665e2d4d65",
+      "viewport.py": "a36a087af71dab8dbf7d9bf523b04abe1b34fb92d11666fe8e29114fd9c1bc57",
+      "visual.py": "783ee3642746aac4aedeb6cc8bf9ce5869959dd8a74eefc995aaf2facb248a51",
+      "warp.py": "326f4edfd969b74f5260982aea3a21115d00c223317ec8792eac46698b217da5",
+      "_stroke_path.py": "34d69a750346b5649c96c8ec0eadb5f3467cf8f4ffa2fb53e111d74ad1500451",
+      "__init__.py": "5d2c952ae0babc54eaba23d76d38ee1817ba87452273b3b6d20fc9ab5720b014"
+    },
+    "byteIdentical": true
+  },
+  "deliveredScripts": {
+    "changed": 24,
+    "matching": true
+  },
+  "nativeMenu": {
+    "commands": 1454,
+    "masks": 37,
+    "changed": true,
+    "reference": "axismeld-0.1.21-preview"
+  },
+  "earlierStartupTimeout": {
+    "result": "timeout",
+    "enteredExercise": false,
+    "source": "75b8a83bdd0e502224a0473b580a63bb14c6104c",
+    "program": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+    "timeoutSeconds": 640,
+    "events": 0,
+    "traceSha256": "d671a962a6ad43e6c3a98689796eaf22ddda7f5d4125faef0c1692110d6cf68c",
+    "monitorSha256": "6a36350e663050c87a75c4e33d680fa900575c132a382f42e2710b8a2026d8f8",
+    "observation": "A private desktop startup waited for Windows desktop composition through NVIDIA Vulkan. The project script did not run. No driver event was recorded. Root cause undetermined."
+  },
+  "earlierStartupRetry": {
+    "source": "75b8a83bdd0e502224a0473b580a63bb14c6104c",
+    "program": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+    "result": "stopped",
+    "seconds": 181.4,
+    "enteredExercise": false,
+    "events": 0,
+    "traceSha256": "a9ab62a609965be185adb0f56ef2fe8ea7f9d4a4fc1d2a2d1f65a625e472cd1c",
+    "monitorSha256": "4e47d6c0ddaad249c2ba600044f0ce4cef9fc7ce6e99e2562a533bcb03ac5121",
+    "observation": "New private desktop with same DWM port wait. Stopped our own isolated instance before reading the project."
+  },
+  "installerVerificationTools": {
+    "docs/development/2026-12-29-022-windows-validation.md": "859e90ce042f4a2d27e8065cb7437510a1b579ef1fa8ed7b78a25e2ec3acfec0",
+    "tools/axismeld/installer/registry_poll.py": "c94ff31719820db45afd2feb27a15e796c2d2c77fdb5c48ce83bb72db1bf70e4",
+    "tools/axismeld/installer/test_verify_upgrade.py": "afba7c7841cf226a210380d4930f1c2cf1bacea95bf2edd26ba7c43934982cc1",
+    "tools/axismeld/installer/verify.py": "efa27ecd26bb3f817073ef6585f4925e2790fc29edc57aa2244ee6fcbd88375a",
+    "tools/axismeld/installer/verify_upgrade.py": "1b0e8ee54fdc23ddadc761599edcb3e4c6985b7c8aa19eae4bda948274ea2a5b"
+  },
+  "readout": {
+    "case": "dev22_order_b",
+    "passed": true,
+    "points": [
+      {
+        "at": [
+          948,
+          562
+        ],
+        "pixels": 41,
+        "box": [
+          6,
+          20,
+          14,
+          30
+        ]
+      },
+      {
+        "at": [
+          683,
+          562
+        ],
+        "pixels": 61,
+        "box": [
+          6,
+          20,
+          14,
+          30
+        ]
+      },
+      {
+        "at": [
+          860,
+          562
+        ],
+        "pixels": 61,
+        "box": [
+          5,
+          20,
+          14,
+          30
+        ]
+      },
+      {
+        "at": [
+          771,
+          562
+        ],
+        "pixels": 58,
+        "box": [
+          5,
+          20,
+          14,
+          30
+        ]
+      }
+    ],
+    "files": {
+      "hud-off.png": "99ba02fa4057617ba64a3a4441d232eada9c97623443c19486d364297d2de93e",
+      "hud-on.png": "20a8f22485bdb183c4cecb43867ea0dd5b0de65072c93e64edc20b062bd1d311"
+    }
+  },
+  "guiBackend": "OpenGL",
+  "matchesDevelopmentExecutable": true,
+  "startupComparison": {
+    "control": [
+      {
+        "version": "0.1.21",
+        "binary": "a8eeddda5d87a55aad0f0ec0a3a090490ee4b1d9acc6552a8453073d3bd78931",
+        "result": "timeout",
+        "traceSha256": "ad62be0f1bcc77b2f6ce36ef4bd1a88453f017cd50772a4cf1033ad3341fdf58",
+        "foreground": 0,
+        "noFocusRequested": true,
+        "waitChainSha256": "83d6fc2b30d11a9bbb1b944883b1d518e04e3a41a73ab13682a90610346d7616"
+      },
+      {
+        "version": "0.1.22",
+        "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+        "result": "timeout",
+        "traceSha256": "3d86fe8e32d4c2e36ae7f3d86614d4038f42d2f38722ff72d4508812b36f7823",
+        "foreground": 0,
+        "noFocusRequested": true,
+        "waitChainSha256": "e280fbd5f6fa0283c17bdfebbf117260efc4e4aac5d95de9d3b71901f7fe6ed8"
+      }
+    ],
+    "desktopProbe": "DwmFlush on a separate test window timed out without any Blender calls.",
+    "desktopProbeSha256": "87b163d05361ddce04f6de56ce276fd489f4aa89b0d368752b4eaf9c90392d60",
+    "desktopProbeSourceSha256": "cd25aa595dbb0cac60e91f1139916f6c3236e5f0e417fd4140439070652dbe0e",
+    "defaultVerified": true,
+    "offscreenInitialization": {
+      "version": "0.1.22",
+      "default": true,
+      "background": true,
+      "windowPresented": false,
+      "api": "VULKAN",
+      "vendor": "NVIDIA Corporation",
+      "renderer": "NVIDIA GeForce RTX 4090",
+      "logSha256": "18a34987aa4262ba8855aa8489dd8a34687e534783a137b959705ce9d6a0734c",
+      "resultSha256": "db2163c3197da355e5787e64026347e2009e64e69d944a54046f21e30eeb43dd",
+      "scriptSha256": "60e8f3147170f1947e87fb91c3b0a013abfa059d7ec14b994bf939b00d64a41a"
+    },
+    "windowProbe": {
+      "api": "DwmEnableBlurBehindWindow",
+      "owner": "diagnostic process",
+      "result": "timeout",
+      "timeoutSeconds": 9,
+      "logSha256": "e35b9fe4316d1fce28d8b155316df90676331a175e1da4cea0467760d64b163e",
+      "sourceSha256": "cdf3d6703061e0b128469aab405b45d106532a9c6cb94b9709244a345282482c"
+    },
+    "defaultWindowTimeout": {
+      "binary": "1f6394c01d38a9d4de7fa1a6510421d91cbcd78740b942a717b9f260197d2367",
+      "result": "timeout",
+      "windowSizeRequested": false,
+      "windowModeRequested": false,
+      "backendRequested": false,
+      "timeoutSeconds": 110,
+      "traceSha256": "8b0702882bee7dea5764bafd11ca04fee928ca89990380a7b78a1d3ccfb07fd9",
+      "waitChainSha256": "5a2a4d00b615d9a33d60f931e4e6f94ad8a204a1afd0b7ca2f5c05ddb52fc2a5",
+      "samplesSha256": "00cf18334fa0e40426e69d1b0e1aebe621790bd6764c7314b8efa119cd71829d",
+      "backendConfirmed": false
+    },
+    "recovery": {
+      "dwmFlushLogSha256": "380777370996a3cdf5b41a8d595c3f7ea2da77891762818605830962b18e16ab",
+      "windowProbeLogSha256": "8a2953f83a528859c93c163cea12bbe662481fb0c1281fe8357d0cdf94d60ff7",
+      "probeResult": "S_OK",
+      "windowOptions": [
+        "--disable-autoexec",
+        "--offline-mode"
+      ],
+      "start": "2026-12-29T12:05:45.736057+00:00",
+      "end": "2026-12-29T12:05:58.174441+00:00",
+      "samplesSha256": "308f30889600895d6b8e227677ca6d1bfb332794ccc607eac142b3e4f3963f84",
+      "attemptLogSha256": "882cb639f74c67fa62fae5b2f2e2057d1692f2870b79b885f301dcc78778c0f9"
+    },
+    "defaultReopen": {
+      "script": "axismeld_022_project.py",
+      "scriptSha256": "a9415e91c739c59947ed9c68c2d5c8058f96adace3c9edbf7d7fef18647a3b08",
+      "logSha256": "9b9e6632ae51f0a4cd46f988c8a9166d72d134a72f3dbd0f1b7ccb1e9d9dee5f",
+      "marker": "AXISMELD_022_PROJECT_PASS reopen",
+      "evidence": {
+        "result.json": "60cdf619a068fa0febedc2dffd22196feb0d93f756802a1cc6622f490aca803d",
+        "reopen.png": "96bf170215787bb5530f5348c103a2f0c3ea9cad5c962444de40f2adf80970bf"
+      },
+      "passed": true,
+      "background": false,
+      "acceptanceScript": true,
+      "backend": "VULKAN",
+      "defaultBackend": true,
+      "window": "private-desktop",
+      "foreground": 0,
+      "visibilityCorrections": 0
+    },
+    "releaseScope": "default-and-opengl",
+    "dataMatchesOpenGL": true
+  },
+  "basisSha256": "c0255297e19c1e9576a50acfab64ef8bdb56e3c946387a3b799f255e16568648",
+  "installerChecksArchiveSha256": "3e08f226f6cdbc3bd793ce6423d374b0af2b4a410871b04e8a4cd04df9f724e3"
+}

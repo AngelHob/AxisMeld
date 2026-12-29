@@ -18,6 +18,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import preview_version as preview
+from installer.registry_poll import registration_pending
 
 PREFIX = 'AxisMeld-Preview/'
 MANIFEST = 'AxisMeld-build.json'
@@ -277,12 +278,17 @@ def check_retired_script(root, token, new, row, seeded, name):
 
 
 def remove_test_install(root, token, package, row):
-    dest = root/TARGET
     need(not any(root.glob('AxisMeld-Uninstall-*.exe')), 'Preexisting worker')
     invoke(root, token, package, row, uninstall=True)
+    wait_for_uninstall(root, token, package, row)
+
+
+def wait_for_uninstall(root, token, package, row):
+    """Finish checking an already dispatched uninstall without invoking it twice."""
+    dest = root/TARGET
     deadline = time.monotonic()+300
-    while (registration(token) is not None or (dest/EXE).exists() or (dest/HELPER).exists()
-           or any(root.glob('.am-*'))):
+    while ((dest/EXE).exists() or (dest/HELPER).exists() or any(root.glob('.am-*'))
+           or registration_pending(registration, token)):
         need(time.monotonic() < deadline, 'Asynchronous uninstall incomplete')
         time.sleep(.25)
     row['registryRemoved'] = True

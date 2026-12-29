@@ -21,6 +21,45 @@ def hash_bytes(value):
     return sha256(value).hexdigest()
 
 
+class UninstallPolling(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(u, 'invoke'))
+        self.registration = self.enterContext(patch.object(u, 'registration'))
+        self.sleep = self.enterContext(patch.object(u.time, 'sleep'))
+        self.row = {}
+
+    def remove(self):
+        u.remove_test_install(self.root, 'a' * 32, None, self.row)
+
+    @staticmethod
+    def marked_for_deletion():
+        error = OSError('test key marked for deletion')
+        error.winerror = 1018
+        return error
+
+    def test_reread_after_key_marked_for_deletion(self):
+        self.registration.side_effect = [self.marked_for_deletion(), {}, None]
+        self.remove()
+        self.assertEqual(self.registration.call_count, 3)
+        self.assertEqual(self.sleep.call_count, 2)
+        self.assertTrue(self.row['registryRemoved'] and self.row['uninstalled'])
+
+    def test_deletion_still_has_a_deadline(self):
+        self.registration.side_effect = self.marked_for_deletion()
+        with patch.object(u.time, 'monotonic', side_effect=[0, 301]):
+            with self.assertRaisesRegex(ValueError, 'Asynchronous uninstall incomplete'):
+                self.remove()
+        self.assertNotIn('registryRemoved', self.row)
+
+    def test_registration_access_error_propagates(self):
+        self.registration.side_effect = PermissionError('denied')
+        with self.assertRaises(PermissionError):
+            self.remove()
+        self.sleep.assert_not_called()
+        self.assertNotIn('uninstalled', self.row)
+
+
 class Upgrade(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()

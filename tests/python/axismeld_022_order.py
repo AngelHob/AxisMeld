@@ -192,13 +192,15 @@ def baseline(indices=FIRST):
 def batch():
     # ADD onto an already selected point. The operator can report CANCELLED for the
     # no-op even though native hit testing has invalidated the old evidence.
-    for kind in ('box', 'lasso', 'circle'):
+    methods = os.environ.get('AXISMELD_022_BATCH_METHODS', 'box,lasso,circle').split(',')
+    assert methods and set(methods) <= {'box', 'lasso', 'circle'} and len(set(methods)) == len(methods)
+    for kind in methods:
         baseline()
         report['phase'] = kind
         with view():
             x, y = pixel('VERT', 1)
             args = dict(box=dict(xmin=x-9, xmax=x+9, ymin=y-9, ymax=y+9),
-                        lasso=dict(path=[dict(loc=(x+dx, y+dy), time=i * .01) for i, (dx, dy) in
+                        lasso=dict(path=[dict(name='', loc=(x+dx, y+dy), time=i * .01) for i, (dx, dy) in
                                          enumerate(((-9, -9), (9, -9), (9, 9), (-9, 9), (-9, -9)))]),
                         circle=dict(x=x, y=y, radius=9, wait_for_input=False))[kind]
             report['input'] = dict(method='view3d.select_' + kind, mode='ADD', **args)

@@ -19,6 +19,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import preview_version as preview
+from installer.registry_poll import registration_pending
 
 
 def digest(path):
@@ -166,7 +167,7 @@ def main():
         # Registration is removed before the worker prunes its backup. A second install
         # while that worker still owns the maintenance mutex would be rejected.
         while (binary.exists() or (path / 'AxisMeld.exe').exists() or any(root.glob('.am-*'))
-               or (not keep_link and link.exists()) or test_registration(key) is not None):
+               or (not keep_link and link.exists()) or registration_pending(test_registration, key)):
             need(time.monotonic() < deadline, 'Timed out waiting for asynchronous uninstall')
             time.sleep(0.25)
         need(inventory(path) == expected, 'Uninstall removed user data or left managed files')
